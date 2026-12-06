@@ -564,7 +564,11 @@ class Implicate(Serializable):
         )
 
         n_rows_before = safe_height(self.df)
-        self.df = impute.run()
+        #   Collect once: impute.run() returns this step's result as a
+        #   pending join (the data + the imputed values), and the row
+        #   count, bootstrap weights, summary stats and save below would
+        #   each re-run that join otherwise.
+        self.df = nw.from_native(impute.run()).lazy().collect().to_native()
         n_rows_after = safe_height(self.df)
 
         #   A step rerun after a resume replaces its earlier warnings
