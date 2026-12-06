@@ -4,7 +4,8 @@ imputation/utilities/random_intercepts.py):
   1. the estimator itself, on data with known variance components:
      maximum likelihood recovered (and identical to statsmodels' MixedLM,
      when statsmodels is installed), posterior draws with the posterior's
-     spread, a fixed group_shrinkage_k honoured
+     spread, a fixed group_shrinkage_k honoured, and drawn variances that
+     don't stick near an estimate on the boundary (a level with no effect)
   2. in SRMI, OLS: the intercepts track the true group effects in every
      iteration (they used to swing between ~0.15 and ~0.75 of it), and the
      imputed values carry the full group effect
@@ -33,6 +34,8 @@ from survey_kit.imputation.utilities.random_intercepts import (
     fit_random_intercepts,
     fit_linear_mixed,
     logit_mixed_gibbs,
+    RandomInterceptFit,
+    draw_random_intercepts,
     _draw_v,
 )
 from survey_kit.utilities.random import RandomData, RandomNumberGenerator, set_seed
@@ -167,6 +170,50 @@ def _run(df_in, variable, name, n_iterations=4, bootstrap=False):
 
 def _slope(a, b):
     return float(np.polyfit(np.asarray(b, float), np.asarray(a, float), 1)[0])
+
+
+#   1b) A county level with no true effect: EM converges to 0, and the
+#       drawn variances (bootstrap off) from that estimate still mix: a county
+#       level with no true effect, whose ML sd creeps toward 0. The short
+#       chain from there must match a long chain started well away from 0
+#       (without interweaving it stayed near its start: median ~0.03 vs ~0.07)
+logger.info("=== 1b) variance draws from a near-zero estimate ===")
+set_seed(19)
+rng_b = RandomNumberGenerator()
+state_b = np.repeat(np.arange(30), 20)
+county_b = np.tile(np.repeat(np.arange(5), 4), 30)
+y_b = rng_b.normal(size=30)[state_b] + rng_b.normal(size=len(state_b))
+df_b = pl.DataFrame({"state": state_b, "county": county_b})
+groups_b = encode_nested_groups(df_b, df_b.head(0), ["state", "county"])
+resid_b = y_b - y_b.mean()
+w_b = np.ones(len(y_b))
+fit_b = fit_random_intercepts(groups_b, resid_b, w_b)
+#   At the zero boundary EM creeps toward 0 like 1/iteration; a near-zero,
+#       stable level is taken as converged at 0 rather than running out
+#       the iteration cap with converged=False
+assert fit_b.converged and fit_b.sigma2[1] < 1e-8, (fit_b.converged, fit_b.sigma2)
+_, fit_b_lin = fit_linear_mixed(groups_b, np.ones((len(y_b), 1)), y_b, w_b)
+assert fit_b_lin.converged and fit_b_lin.sigma2[1] < 1e-8, fit_b_lin.sigma2
+short = np.array(
+    [
+        np.sqrt(draw_random_intercepts(groups_b, resid_b, w_b, fit_b, rng_b, True, False)[1][1])
+        for _ in range(200)
+    ]
+)
+start_b = RandomInterceptFit(sigma2=np.array([1.0, 0.25]), sigma2_e=fit_b.sigma2_e)
+long = np.array(
+    [
+        np.sqrt(
+            draw_random_intercepts(
+                groups_b, resid_b, w_b, start_b, rng_b, True, False, n_sweeps=400
+            )[1][1]
+        )
+        for _ in range(60)
+    ]
+)
+q_short, q_long = np.quantile(short, [0.5, 0.9]), np.quantile(long, [0.5, 0.9])
+logger.info(f"county sd draws median/q90: short chain {q_short}, long chain {q_long}")
+assert np.all(np.abs(q_short / q_long - 1) < 0.35), (q_short, q_long)
 
 
 #   2) SRMI, OLS - one level, large group effects

@@ -46,6 +46,12 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
+#   EM at the zero boundary (see _snap_near_zero): a level's
+#       variance under this share of the total variance is "near zero"...
+_NEAR_ZERO_SHARE = 1e-3
+#   ...and "stable" when one step moves it by less than this share
+_NEAR_ZERO_STEP = 1e-6
+
 
 @dataclass
 class NestedGroups:
@@ -292,6 +298,24 @@ def _posterior_moments(
     return mean_v, var_v, cov_parent
 
 
+def _snap_near_zero(
+    sigma2_new: np.ndarray, sigma2: np.ndarray, s2e_new: float, floor: float
+) -> np.ndarray:
+    """
+    Set to the floor (i.e. 0) each level whose variance is near zero (under
+    _NEAR_ZERO_SHARE of the total) and stable (moving under _NEAR_ZERO_STEP
+    of the total per step). When the likelihood peaks at 0, EM approaches
+    it only like 1/iteration, so the relative-change check never passes -
+    and sigma2_e, absorbing what that level gives up, drifts with it.
+    Taking the boundary value lets the rest converge at EM's usual rate.
+    """
+    total = s2e_new + float(np.sum(sigma2_new))
+    at_zero = (sigma2_new < _NEAR_ZERO_SHARE * total) & (
+        np.abs(sigma2_new - sigma2) < _NEAR_ZERO_STEP * total
+    )
+    return np.where(at_zero, floor, sigma2_new)
+
+
 def fit_random_intercepts(
     groups: NestedGroups,
     resid: np.ndarray,
@@ -378,6 +402,8 @@ def fit_random_intercepts(
                 sigma2_new[level_i] = max(
                     float(eu2[groups.has_data[level_i]].mean()), floor
                 )
+
+            sigma2_new = _snap_near_zero(sigma2_new, sigma2, s2e_new, floor)
 
         change = max(
             np.max(np.abs(sigma2_new - sigma2) / np.maximum(sigma2, floor)),
@@ -553,6 +579,51 @@ def _draw_v(
     return v
 
 
+def _interweave_scales(
+    groups: NestedGroups,
+    v: list[np.ndarray],
+    resid: np.ndarray,
+    prec_row: np.ndarray,
+    sigma2: np.ndarray,
+    rng: np.random.Generator,
+) -> tuple[list[np.ndarray], np.ndarray]:
+    """
+    ASIS (Yu & Meng 2011) step for the level variances: redraw them in the
+    non-centered form u_l = a_l * std_l, with std_l = u_l / sd_l held fixed.
+    resid ~ N(sum_l a_l std_l[g_l(i)], 1 / prec_row) is then a weighted
+    regression on one column per level; a flat prior on a_l is the uniform
+    prior on sd_l = |a_l|. Interleaved with the centered draw of the
+    variances | intercepts, it keeps a Gibbs chain from sticking near 0: in
+    the centered draw alone, a small variance gives small intercepts, which
+    give a small variance.
+
+    Returns (v rescaled to the new scales, the new variances). Unchanged if
+    the regression is singular.
+    """
+    n_levels = groups.n_levels
+    sd = np.sqrt(sigma2)
+    u = [
+        v[i] if i == 0 else v[i] - v[i - 1][groups.parent[i]]
+        for i in range(n_levels)
+    ]
+    std = [u[i] / sd[i] for i in range(n_levels)]
+    Z = np.column_stack([std[i][groups.codes_model[i]] for i in range(n_levels)])
+    WZ = Z * prec_row[:, None]
+    A = Z.T @ WZ
+    try:
+        chol = np.linalg.cholesky(A)
+    except np.linalg.LinAlgError:
+        return v, sigma2
+    a = np.linalg.solve(A, WZ.T @ resid) + np.linalg.solve(
+        chol.T, rng.standard_normal(n_levels)
+    )
+    v_new = []
+    for i in range(n_levels):
+        u_i = a[i] * std[i]
+        v_new.append(u_i if i == 0 else v_new[i - 1][groups.parent[i]] + u_i)
+    return v_new, np.maximum(a**2, 1e-10)
+
+
 def draw_random_intercepts(
     groups: NestedGroups,
     resid: np.ndarray,
@@ -572,7 +643,9 @@ def draw_random_intercepts(
     draw_variances=True: also integrating over the variance components -
     n_sweeps of blocked Gibbs started at the EM estimate (variances |
     intercepts are scaled inverse chi-square, with a uniform prior on each
-    standard deviation; intercepts | variances is the exact joint draw).
+    standard deviation, then redrawn non-centered - _interweave_scales - so
+    an estimate at or near 0 can't hold the chain there; intercepts |
+    variances is the exact joint draw).
 
     Returns (v per level, the sigma2 used for the final draw, sigma2_e used).
     """
@@ -601,6 +674,12 @@ def draw_random_intercepts(
                 df = len(u) - 1
                 if df >= 1:
                     sigma2[level_i] = max(np.sum(u**2) / rng.chisquare(df), floor)
+            #   ...and again non-centered, so a variance at or near 0 (e.g.
+            #       an ML estimate on the boundary) can't hold the chain there
+            _, sigma2 = _interweave_scales(
+                groups, v, resid, weight / s2e, sigma2, rng
+            )
+            sigma2 = np.maximum(sigma2, floor)
 
     v = _draw_v(groups, resid, weight / s2e, sigma2, rng)
     return v, sigma2, s2e
@@ -690,7 +769,7 @@ def logit_mixed_gibbs(
       4. each level's variance | intercepts (scaled inverse chi-square,
          uniform prior on its sd - as draw_random_intercepts), then again
          in the non-centered parameterization (interweaving, see
-         _interweave) so it can't stick near 0; or held at sigma2_e / k with
+         _interweave_scales) so it can't stick near 0; or held at sigma2_e / k with
          variance_ratio_k (sigma2_e is 1 here)
 
     draw_variances=False (the bootstrap supplies parameter uncertainty):
@@ -730,42 +809,6 @@ def logit_mixed_gibbs(
                 max(np.sum(u**2) / rng.chisquare(df), 1e-10) if df >= 1 else sigma2[level_i]
             )
         return sigma2_new
-
-    def _interweave(v, resid, omega):
-        """
-        ASIS (Yu & Meng 2011): redraw the variances in the non-centered
-        form u_l = a_l * std_l (std_l = u_l / sd_l held fixed). Given omega,
-        resid ~ N(sum_l a_l std_l[g_l(i)], 1 / omega) - a weighted
-        regression on one column per level, with a flat prior on a_l (the
-        uniform prior on sd_l = |a_l|). Without it the chain sticks near 0
-        when a variance gets small (centered Gibbs alone: a small variance
-        gives small intercepts, which give a small variance).
-        """
-        nonlocal sigma2
-        sd = np.sqrt(sigma2)
-        u = [
-            v[i] if i == 0 else v[i] - v[i - 1][groups.parent[i]]
-            for i in range(n_levels)
-        ]
-        std = [u[i] / sd[i] for i in range(n_levels)]
-        Z = np.column_stack(
-            [std[i][groups.codes_model[i]] for i in range(n_levels)]
-        )
-        WZ = Z * omega[:, None]
-        A = Z.T @ WZ
-        try:
-            chol = np.linalg.cholesky(A)
-        except np.linalg.LinAlgError:
-            return v
-        a = np.linalg.solve(A, WZ.T @ resid) + np.linalg.solve(
-            chol.T, rng.standard_normal(n_levels)
-        )
-        sigma2 = np.maximum(a**2, 1e-10)
-        v_new = []
-        for i in range(n_levels):
-            u_i = a[i] * std[i]
-            v_new.append(u_i if i == 0 else v_new[i - 1][groups.parent[i]] + u_i)
-        return v_new
 
     if variance_ratio_k is not None:
         sigma2 = np.full(n_levels, 1.0 / variance_ratio_k)
@@ -812,7 +855,7 @@ def logit_mixed_gibbs(
         #   variances | intercepts
         if variance_ratio_k is None and (draw_variances or sweep < n_burn):
             sigma2 = _variances_given(v)
-            v = _interweave(v, z - X @ beta, omega)
+            v, sigma2 = _interweave_scales(groups, v, z - X @ beta, omega, sigma2, rng)
             v_finest = v[-1]
             if sweep >= n_burn // 2 and sweep < n_burn:
                 burn_sigma2 += sigma2
