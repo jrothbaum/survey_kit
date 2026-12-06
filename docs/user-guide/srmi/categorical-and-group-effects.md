@@ -24,16 +24,37 @@ predictor for something else.
 
 ## Group effects
 
-`group_levels="state"` (or a list of column names) lets a model borrow statistical strength
-across observations that share a group - people in the same state should be a little more
-alike than the overall population, without treating "state" as an ordinary dummy-coded
-predictor (which would need one dummy per state, and wouldn't generalize well to states with
-few observations). It's automatically excluded from being used as a plain predictor too.
+People in the same state, county, or household tend to be more alike than the population as
+a whole. `group_levels` captures that with a random intercept for each group, instead of
+adding the group as an ordinary dummy-coded predictor.
 
-Not every model supports this - only Regression, RandomForest, XGBoost, CatBoost, and
-SklearnModel do. LightGBM (the default for continuous/binary variables) doesn't, so if you want
-group effects for a continuous variable, override its model - see
+- **Small groups borrow strength.** A large group's effect is estimated mostly from its own
+  data. A small group's is pulled toward the overall average, so a group with only a few
+  observations doesn't get an extreme effect from noise.
+- **Nested groups.** Give a list from coarsest to finest, like
+  `["state", "county", "hhid"]`. Each level gets its own effect, and the model estimates how
+  much each level matters.
+- **Uncertainty carries through.** Each implicate draws the group effects rather than using
+  one fixed estimate, so your standard errors reflect what's uncertain about them. A
+  recipient in a group with no observed values gets a draw for a typical group.
+
+The grouping columns are automatically left out of the ordinary predictors, and can't have
+missing values.
+
+Group effects work with Regression (OLS and Logit), RandomForest, XGBoost, CatBoost, and
+SklearnModel. LightGBM (the default for continuous and binary variables) doesn't support
+them, so to use group effects for one of those variables, override its model - see
 [Variable Types & Models](variable-types-and-models.md).
+
+Group effects with a Logit model need an optional extra package:
+
+```bash
+pip install "survey-kit[polyagamma]"
+```
+
+If there are too few groups to estimate how much a level matters, you can fix it instead with
+`group_shrinkage_k` in the model's parameters: a group of n observations is then pulled
+toward the average by a factor of n / (n + k).
 
 ## Walkthrough
 

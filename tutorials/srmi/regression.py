@@ -11,7 +11,7 @@ from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.selection import Selection
 
 from survey_kit import logger, config
-from survey_kit.utilities.dataframe import summary, columns_from_list
+from survey_kit.utilities.dataframe import columns_from_list
 from survey_kit.utilities.formula_builder import FormulaBuilder
 
 

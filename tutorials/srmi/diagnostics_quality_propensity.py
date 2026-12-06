@@ -1,9 +1,9 @@
 import os
-import numpy as np
 import polars as pl
 
 from survey_kit.imputation.srmi import SRMI
 from survey_kit import logger, config
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 
 
 # %%
@@ -12,7 +12,8 @@ from survey_kit import logger, config
 # imputed values themselves look plausible"
 
 n_rows = 3_000
-rng = np.random.default_rng(20260913)
+set_seed(20260913)
+rng = RandomNumberGenerator()
 
 x1 = rng.normal(size=n_rows)
 y = 2.0 * x1 + rng.normal(scale=1.0, size=n_rows)
