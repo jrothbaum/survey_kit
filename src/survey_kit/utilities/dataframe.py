@@ -17,6 +17,54 @@ from ..serializable import Serializable
 from .. import logger
 
 
+def expression_kind(arg) -> str | None:
+    """
+    "polars" if arg is (or, for a list/tuple, contains) a pl.Expr, "narwhals"
+    for an nw.Expr, None otherwise (strings, dicts, ...). Raises if both
+    kinds are mixed in one argument.
+    """
+    items = arg if isinstance(arg, (list, tuple)) else [arg]
+    kinds = set()
+    for item in items:
+        if isinstance(item, pl.Expr):
+            kinds.add("polars")
+        elif isinstance(item, nw.Expr):
+            kinds.add("narwhals")
+    if len(kinds) > 1:
+        raise TypeError(
+            "Mixed polars and narwhals expressions in one argument - "
+            "use one kind of expression per call."
+        )
+    return next(iter(kinds), None)
+
+
+def apply_expr(df, method: str, expr, name: str = "the data", **kwargs):
+    """
+    Call df.<method>(expr, **kwargs) where expr is a polars or a narwhals
+    expression (or a list of one kind). A polars expression runs natively on
+    a polars frame and raises a TypeError on any other backend - frames are
+    never converted between backends. A narwhals expression (or anything
+    else, e.g. strings) goes through narwhals.
+
+    df may be native or narwhals-wrapped; the result is wrapped the same way.
+    name is used in the error message.
+    """
+    is_nw = isinstance(df, (nw.DataFrame, nw.LazyFrame))
+    df_nw = df if is_nw else nw.from_native(df)
+
+    if expression_kind(expr) == "polars":
+        if df_nw.implementation != nw.Implementation.POLARS:
+            raise TypeError(
+                f"A polars expression can't be applied to {name}, which is a "
+                f"{df_nw.implementation} frame - use a narwhals expression."
+            )
+        out = getattr(df_nw.to_native(), method)(expr, **kwargs)
+        return nw.from_native(out) if is_nw else out
+
+    out = getattr(df_nw, method)(expr, **kwargs)
+    return out if is_nw else out.to_native()
+
+
 @nw.narwhalify
 def fill_missing(
     df: IntoFrameT, columns: list[str] | str | None = None, value=0

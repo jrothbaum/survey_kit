@@ -18,6 +18,8 @@ from ..utilities.dataframe import (
     fill_missing,
     columns_from_list,
     safe_columns,
+    expression_kind,
+    apply_expr,
 )
 from ..utilities.rounding import drb_round_table
 from ..serializable import Serializable
@@ -1167,27 +1169,6 @@ def _invalidate_extras(obj, method_name: str) -> None:
             setattr(obj, attr, None)
 
 
-def _expression_kind(arg) -> str | None:
-    """
-    "polars" if arg is (or, for a list/tuple, contains) a pl.Expr, "narwhals"
-    for an nw.Expr, None otherwise (strings, dicts, ...). Raises if both
-    kinds are mixed in one argument.
-    """
-    items = arg if isinstance(arg, (list, tuple)) else [arg]
-    kinds = set()
-    for item in items:
-        if isinstance(item, pl.Expr):
-            kinds.add("polars")
-        elif isinstance(item, nw.Expr):
-            kinds.add("narwhals")
-    if len(kinds) > 1:
-        raise TypeError(
-            "Mixed polars and narwhals expressions in one argument - "
-            "use one kind of expression per call."
-        )
-    return next(iter(kinds), None)
-
-
 def select_columns(df: IntoFrameT, select_expr) -> list[str]:
     """
     Resolve a select argument to column names: strings (with "*" wildcards)
@@ -1197,19 +1178,11 @@ def select_columns(df: IntoFrameT, select_expr) -> list[str]:
     apply_as_attribute.
     """
     items = list_input(select_expr)
-    kind = _expression_kind(items)
-    if kind is None:
+    if expression_kind(items) is None:
         return columns_from_list(df, columns=items)
 
-    df_nw = nw.from_native(df)
-    if kind == "polars":
-        if df_nw.implementation != nw.Implementation.POLARS:
-            raise TypeError(
-                f"A polars expression can't be applied to a {df_nw.implementation} "
-                "frame - use a narwhals expression."
-            )
-        return df_nw.to_native().lazy().select(items).collect_schema().names()
-    return df_nw.lazy().select(items).collect_schema().names()
+    df_lazy = nw.from_native(df).lazy()
+    return apply_expr(df_lazy, "select", items).collect_schema().names()
 
 
 _SORT_ORDER = "___sort_order___"
@@ -1280,20 +1253,8 @@ def apply_as_attribute(obj, df_name: str, nw_expr, nw_method: str, **kwargs):
     dfi = getattr(obj, df_name)
 
     if dfi is not None:
-        df_nw = nw.from_native(dfi)
-
-        if _expression_kind(nw_expr) == "polars":
-            #   polars expressions only run on a polars frame - no
-            #   conversion between backends here.
-            if df_nw.implementation != nw.Implementation.POLARS:
-                raise TypeError(
-                    f"A polars expression can't be applied to {df_name}, which is a "
-                    f"{df_nw.implementation} frame - use a narwhals expression."
-                )
-            setattr(
-                obj, df_name, getattr(df_nw.to_native(), nw_method)(nw_expr, **kwargs)
-            )
-        else:
-            setattr(
-                obj, df_name, getattr(df_nw, nw_method)(nw_expr, **kwargs).to_native()
-            )
+        setattr(
+            obj,
+            df_name,
+            apply_expr(dfi, nw_method, nw_expr, name=df_name, **kwargs),
+        )

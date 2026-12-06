@@ -20,6 +20,7 @@ from ..utilities.dataframe import (
     join_list,
     concat_wrapper,
     NarwhalsType,
+    apply_expr,
 )
 
 from ..utilities.random import set_seed, RandomNumberGenerator
@@ -1448,7 +1449,7 @@ class SRMI(Serializable):
         path: str,
         path_model_new: str,
         path_append: list[str] | None,
-        append_condition: nw.Expr | None,
+        append_condition: nw.Expr | pl.Expr | None,
         append_to_index: list[str] | str | None,
         seed: int = 0,
         pipe=None,
@@ -1473,7 +1474,7 @@ class SRMI(Serializable):
             List of paths to additional SRMI models to append
                 This lets you run any number of downstream models
                 and combine them into one "srmi" set of implicates
-        append_condition : nw.Expr | None
+        append_condition : nw.Expr | pl.Expr | None
             Condition for including appended data
                 I.e., maybe one model was run on the cps in 2023
                     but another predicted SSI state payments in 2023
@@ -1524,8 +1525,12 @@ class SRMI(Serializable):
                 do_append = True
                 if append_condition is not None:
                     do_append = (
-                        nw.from_native(srmi_other.df)
-                        .select(append_condition)
+                        apply_expr(
+                            nw.from_native(srmi_other.df),
+                            "select",
+                            append_condition,
+                            name=f"{pathi}'s data",
+                        )
                         .lazy()
                         .collect()
                         .item(0, 0)
@@ -1576,7 +1581,7 @@ class SRMI(Serializable):
         cls,
         path: str,
         srmi_continue: list[SRMIContinueLoad],
-        filter_cond: nw.Expr | None,
+        filter_cond: nw.Expr | pl.Expr | None,
     ) -> SRMI:
         """
         Load SRMI with additional continued imputation results.
@@ -1589,7 +1594,7 @@ class SRMI(Serializable):
             Path to the main SRMI model
         srmi_continue : list[SRMIContinueLoad]
             List of continuation data specifications
-        filter_cond : nw.Expr | None
+        filter_cond : nw.Expr | pl.Expr | None
             Filter condition for continued data
 
         Returns
@@ -1606,7 +1611,9 @@ class SRMI(Serializable):
             for i in range(0, srmi.replication.n_implicates):
                 dfi = srmi_i.implicates[i].df
                 if filter_cond is not None:
-                    dfi = nw.from_native(dfi).filter(filter_cond).to_native()
+                    dfi = apply_expr(
+                        dfi, "filter", filter_cond, name=f"{srmi_continue_i.path}'s data"
+                    )
                 dfi = (
                     nw.from_native(dfi)
                     .select(srmi.index + srmi_continue_i.varlist)
