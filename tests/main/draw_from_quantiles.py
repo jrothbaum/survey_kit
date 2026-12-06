@@ -1,5 +1,4 @@
 import time
-import numpy as np
 import polars as pl
 
 from survey_kit.imputation.utilities.draw_from_quantiles import DrawFromQuantileVectors

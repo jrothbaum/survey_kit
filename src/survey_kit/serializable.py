@@ -481,7 +481,7 @@ class Serializable:
         buffer = io.BytesIO(pickled_data)
         try:
             return pickle.load(buffer)
-        except:
+        except Exception:
             logger.info("Pickled item failed to load")
 
     @classmethod
@@ -733,10 +733,10 @@ class SerializableList(Serializable):
         args = locals().copy()
         del args["cls"]
         del args["__class__"]
-        l = super().load(**args)
+        loaded = super().load(**args)
 
         if not delete_only:
-            return l._l
+            return loaded._l
 
     #####################################################
     #   Serializable - END

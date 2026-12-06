@@ -1,6 +1,3 @@
-import os
-import sys
-from pathlib import Path
 from time import perf_counter
 from survey_kit.utilities.random import RandomData
 from survey_kit.utilities.formula_builder import FormulaBuilder

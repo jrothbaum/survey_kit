@@ -12,7 +12,7 @@ import numpy as np
 import polars as pl
 import narwhals as nw
 
-from survey_kit.utilities.random import RandomData
+from survey_kit.utilities.random import RandomData, RandomNumberGenerator, set_seed
 from survey_kit.utilities.dataframe import summary
 
 from survey_kit.imputation.variable import Variable
@@ -20,6 +20,7 @@ from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
 
 from survey_kit import logger, config
+from sklearn.linear_model import Ridge
 
 n_rows = 2_000
 impute_share = 0.25
@@ -44,7 +45,8 @@ df = (
 
 #   A native categorical predictor - shared across the XGBoost/CatBoost
 #       variables to cover categorical_feature end to end.
-rng = np.random.default_rng(90210)
+set_seed(90210)
+rng = RandomNumberGenerator()
 cat_levels = {"a": 0.0, "b": 3.0, "c": -2.0}
 df = df.with_columns(
     pl.Series("cat1", rng.choice(list(cat_levels.keys()), size=n_rows))
@@ -134,7 +136,6 @@ v_cb = Variable(
 vars_impute.append(v_cb)
 
 #   SklearnModel - the bring-your-own-estimator escape hatch, cv_folds on.
-from sklearn.linear_model import Ridge
 
 v_sk = Variable(
     impute_var="var_sk",
@@ -381,7 +382,8 @@ counties_per_state = 3
 hh_per_county = 15
 members_per_hh_choices = [1, 2, 3, 4]
 
-rng_g = np.random.default_rng(20260909)
+set_seed(20260909)
+rng_g = RandomNumberGenerator()
 state_ids = np.arange(n_states)
 county_ids = np.arange(n_states * counties_per_state)
 county_state = np.repeat(state_ids, counties_per_state)
@@ -537,7 +539,6 @@ run_group_case(
 )
 
 logger.info("group_levels: SklearnModel")
-from sklearn.linear_model import Ridge
 
 run_group_case(
     "group_sklearn",

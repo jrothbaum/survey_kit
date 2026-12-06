@@ -11,6 +11,7 @@ from survey_kit.statistics.calculator import StatCalculator
 from survey_kit.statistics.multiple_imputation import MultipleImputation
 from survey_kit.statistics.replicates import ReplicateStats, Replicates
 from survey_kit.statistics.statistics import Statistics
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 
 
 def _collect(df):
@@ -107,7 +108,8 @@ def test_rename_values_expr_fn():
 def test_stat_calculator_rename_values_includes_replicates():
     import numpy as np
 
-    rng = np.random.default_rng(0)
+    set_seed(1)
+    rng = RandomNumberGenerator()
     n = 100
     df = pl.DataFrame(
         {
@@ -276,7 +278,8 @@ def test_mi_sort_by_value_follows_implicates():
 def _grouped_calculator(columns):
     import numpy as np
 
-    rng = np.random.default_rng(0)
+    set_seed(1)
+    rng = RandomNumberGenerator()
     n = 300
     df = pl.DataFrame(
         {
@@ -379,7 +382,8 @@ def test_grouped_mi_operations_follow_implicates():
 def _regression_data(seed, n=400):
     import numpy as np
 
-    rng = np.random.default_rng(seed)
+    set_seed(seed + 1)
+    rng = RandomNumberGenerator()
     g = rng.integers(0, 2, n)
     x1 = rng.normal(size=n)
     slope = np.where(g == 0, 2.0, -1.0)

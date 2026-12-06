@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 
-import os
 import narwhals as nw
 import narwhals.selectors as cs
 from narwhals.typing import IntoFrameT
 
 from ..utilities.dataframe import (
-    join_wrapper,
     concat_wrapper,
     join_list,
     columns_from_list,
@@ -20,7 +18,6 @@ from ..statistics.calculator import StatCalculator
 
 from ..serializable import Serializable
 
-from .. import logger
 
 
 class DataFrameList(Serializable):

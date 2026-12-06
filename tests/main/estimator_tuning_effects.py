@@ -23,8 +23,13 @@ from survey_kit.imputation.utilities.tuning import (
     load_tuned_params,
 )
 from survey_kit import logger, config
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 
 from _imputation_test_utils import capture_global_log
+from survey_kit.imputation.impute import Impute
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import Ridge
+from survey_kit.imputation.utilities.tuning import FloatRange
 
 path_scratch = config.path_temp_files
 
@@ -46,7 +51,8 @@ def _build_and_run(df, variable, path_suffix):
     return srmi
 
 
-rng = np.random.default_rng(20260910)
+set_seed(20260910)
+rng = RandomNumberGenerator()
 n = 500
 x1 = rng.normal(size=n)
 y = 2.0 * x1 + rng.normal(scale=0.3, size=n)
@@ -95,8 +101,6 @@ assert 2 <= tuned_1["max_depth"] <= 3, f"tuned max_depth out of range: {tuned_1}
 
 #   Confirm the ACTUAL per-iteration model factory (Impute._tuned_model_factory)
 #       applies these, not just that they're sitting on disk unused.
-from survey_kit.imputation.impute import Impute
-from sklearn.ensemble import RandomForestRegressor
 
 
 class _FakeSRMI:
@@ -236,8 +240,6 @@ logger.info(f"shared tuner: var A -> {tuned_a}, var C -> {tuned_c} - PASSED")
 #   ============================================================
 logger.info("=== SklearnModel tune=True ===")
 
-from sklearn.linear_model import Ridge
-from survey_kit.imputation.utilities.tuning import FloatRange
 
 tuner_ridge = Tuner(
     space=HyperparameterSpace(alpha=FloatRange(0.01, 100.0, log=True)),

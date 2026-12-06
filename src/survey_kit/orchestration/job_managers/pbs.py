@@ -63,7 +63,7 @@ class Handle:
     def is_finished(self) -> bool:
         try:
             return self.job_data["is_finished"]
-        except:
+        except Exception:
             return False
 
     @property
@@ -78,14 +78,14 @@ class Handle:
     def ram_used(self):
         try:
             return self.job_data["resources_used"]["mem"]
-        except:
+        except Exception:
             return 0
 
     @property
     def cpu_used(self):
         try:
             return self.job_data["resources_used"]["cpupercent"]
-        except:
+        except Exception:
             return 0
 
     @property
@@ -96,7 +96,7 @@ class Handle:
             )
 
             return t.hour * 3600 + t.minute * 60 + t.second
-        except:
+        except Exception:
             return 0
 
 
@@ -156,7 +156,7 @@ class Executor:
                 #   The job_id is the first part of a string that includes
                 #       other info separated by periods
                 job_id = int(shellout.stdout.split(".")[0])
-            except:
+            except Exception:
                 logger.error("Invalid stdout for getting a job id")
 
                 call_status.end_time = time.time()
@@ -279,7 +279,7 @@ class JobInfo:
             exit_status_enum = None
             try:
                 exit_status_enum = JobInfo.Status(exit_status)
-            except:
+            except Exception:
                 pass
 
             d["exit_status_code"] = exit_status_enum

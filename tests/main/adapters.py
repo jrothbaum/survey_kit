@@ -28,10 +28,10 @@ against isn't present - same pattern r_arbitrary_estimators.py uses for
 the optional quantreg package.
 """
 
-import numpy as np
 import polars as pl
 
 from survey_kit import logger
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 from survey_kit.statistics import adapters
 from survey_kit.statistics.adapters import (
     mi_ses_from_statsmodels,
@@ -51,7 +51,8 @@ from survey_kit.statistics._stata_interop import check_stata_setup
 #   Shared synthetic data - y = 1 + 2*x1 - 1.5*x2 + noise, 5 implicates.
 #   ---------------------------------------------------------------------
 def _make_implicate(seed: int, n: int = 400) -> pl.DataFrame:
-    rng = np.random.default_rng(seed)
+    set_seed(seed + 1)
+    rng = RandomNumberGenerator()
     x1 = rng.normal(size=n)
     x2 = rng.normal(size=n)
     y = 1 + 2 * x1 - 1.5 * x2 + rng.normal(size=n) * 0.4

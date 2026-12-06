@@ -277,7 +277,6 @@ class Config:
             from .. import logger
 
             message = f"Must pass kb, mb, or gb ({unit})"
-            from .. import logger
 
             logger.error(message)
             raise Exception(message)
@@ -333,7 +332,7 @@ class Config:
             CleanTempDirectory.clean_old_files(
                 temp_dir_path=path_to_clean, clean_older_than_days=clean_older_than_days
             )
-        except:
+        except Exception:
             from .. import logger
 
             logger.info("Not temp directory to clean")
@@ -358,7 +357,6 @@ class CleanTempDirectory:
 
         # Convert to Path object and ensure it exists
         temp_dir_path = Path(temp_dir_path)
-        from .. import logger
 
         if not temp_dir_path.exists():
             logger.warning(f"Temp directory does not exist: {temp_dir_path}")

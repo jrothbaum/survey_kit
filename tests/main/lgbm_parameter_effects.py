@@ -22,8 +22,10 @@ from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.utilities.lightgbm_wrapper import Tuner
 from survey_kit.imputation.utilities.tuning import HyperparameterSpace, IntRange
 from survey_kit import logger, config
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 
 from _imputation_test_utils import read_variable_log, capture_global_log
+import re
 
 path_scratch = config.path_temp_files
 
@@ -56,7 +58,8 @@ def _collect(srmi, var_name):
 #   ============================================================
 logger.info("=== error=Random vs error=pmm ===")
 
-rng1 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng1 = RandomNumberGenerator()
 n1 = 1500
 x1_e = rng1.normal(size=n1)
 y_e = 2.0 * x1_e + rng1.normal(scale=1.0, size=n1)
@@ -116,7 +119,8 @@ logger.info("error=Random vs error=pmm: PASSED")
 #   ============================================================
 logger.info("=== quantiles ===")
 
-rng2 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng2 = RandomNumberGenerator()
 n2 = 1500
 x1_q = rng2.normal(size=n2)
 y_q = 2.0 * x1_q + rng2.normal(scale=1.0, size=n2)
@@ -158,7 +162,8 @@ logger.info("quantiles: PASSED")
 #   ============================================================
 logger.info("=== donate_list ===")
 
-rng3 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng3 = RandomNumberGenerator()
 n3 = 1500
 x1_d = rng3.normal(size=n3)
 primary = 2.0 * x1_d + rng3.normal(scale=1.0, size=n3)
@@ -218,7 +223,8 @@ logger.info("donate_list: PASSED")
 #   ============================================================
 logger.info("=== donate_by ===")
 
-rng4 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng4 = RandomNumberGenerator()
 n4 = 2000
 group = rng4.choice(["a", "b"], size=n4)
 #   No predictor carries any group signal - without donate_by, PMM's
@@ -279,7 +285,8 @@ logger.info("donate_by: PASSED")
 #   ============================================================
 logger.info("=== raw parameters (num_leaves) pass-through ===")
 
-rng5 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng5 = RandomNumberGenerator()
 n5 = 1500
 x1_p = rng5.normal(size=n5)
 y_p = 2.0 * x1_p + rng5.normal(scale=1.0, size=n5)
@@ -326,7 +333,8 @@ logger.info("raw parameters pass-through: PASSED")
 #   ============================================================
 logger.info("=== tune/tuner ===")
 
-rng6 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng6 = RandomNumberGenerator()
 n6 = 1500
 x1_t = rng6.normal(size=n6)
 y_t = 2.0 * x1_t + rng6.normal(scale=1.0, size=n6)
@@ -362,7 +370,6 @@ with capture_global_log() as get_log:
     log_tuned = get_log()
 assert "trials finished" in log_tuned, "expected tuning to have actually run"
 
-import re
 
 matches = re.findall(r"'num_leaves': (\d+)", log_tuned)
 assert len(matches) > 0, f"couldn't find a final num_leaves in the log: {log_tuned[:500]}"

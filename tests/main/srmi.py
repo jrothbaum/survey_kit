@@ -1,18 +1,14 @@
-import sys
 import os
-from pathlib import Path
 
 import numpy as np
 import narwhals as nw
 import polars as pl
 import polars.selectors as cs
 
-from survey_kit.utilities.random import RandomData
+from survey_kit.utilities.random import RandomData, RandomNumberGenerator, set_seed
 from survey_kit.utilities.dataframe import summary
 
 from survey_kit.utilities.formula_builder import FormulaBuilder
-from survey_kit.imputation.utilities.lasso import Lasso
-import survey_kit.imputation.utilities.lightgbm_wrapper as kit_lgbm
 from survey_kit.imputation.utilities.lightgbm_wrapper import Tuner, Objective
 from survey_kit.imputation.utilities.tuning import HyperparameterSpace, IntRange, FloatRange
 
@@ -22,7 +18,8 @@ from survey_kit.imputation.selection import Selection
 from survey_kit.imputation.srmi import SRMI
 
 from survey_kit import logger, config
-from survey_kit.utilities.dataframe import summary, columns_from_list
+from survey_kit.utilities.dataframe import columns_from_list
+import plotly.graph_objects as go
 
 n_rows = 10_000
 impute_share = 0.25
@@ -570,7 +567,8 @@ logger.info("ModelType.NearestNeighbor -> Regression consolidation passed")
 #       two-part imputation shortcut.
 #   ============================================================
 
-rng_tp = np.random.default_rng(20260909)
+set_seed(20260909)
+rng_tp = RandomNumberGenerator()
 n_tp = 3000
 x1_tp = rng_tp.normal(size=n_tp)
 x2_tp = rng_tp.normal(size=n_tp)
@@ -779,7 +777,8 @@ logger.info("srmi.py: two_part checks passed")
 #       possible (see utilities/convergence_diagnostics.py).
 #   ============================================================
 
-rng_conv = np.random.default_rng(20260909)
+set_seed(20260909)
+rng_conv = RandomNumberGenerator()
 n_conv = 800
 x1_conv = rng_conv.normal(size=n_conv)
 y_conv = 2.0 * x1_conv + rng_conv.normal(scale=0.5, size=n_conv)
@@ -906,7 +905,8 @@ logger.info(
     "convergence: two_part()'s Where-restricted value_variable isn't "
     "contaminated by value_if_no zeros"
 )
-rng_conv_tp = np.random.default_rng(3)
+set_seed(3)
+rng_conv_tp = RandomNumberGenerator()
 n_conv_tp = 1500
 x1_conv_tp = rng_conv_tp.normal(size=n_conv_tp)
 p_yes_conv_tp = 1 / (1 + np.exp(-x1_conv_tp))
@@ -982,7 +982,8 @@ logger.info("srmi.py: convergence checks passed")
 #       variable a second time.
 #   ============================================================
 
-rng_ext = np.random.default_rng(20260909)
+set_seed(20260909)
+rng_ext = RandomNumberGenerator()
 n_ext = 500
 x1_ext = rng_ext.normal(size=n_ext)
 y_ext = 2.0 * x1_ext + rng_ext.normal(scale=0.5, size=n_ext)
@@ -1060,7 +1061,6 @@ logger.info("srmi.py: extend-n_iterations checks passed")
 
 logger.info("plot_convergence: 'both' (default) parameter")
 fig_both = srmi_conv.plot_convergence()
-import plotly.graph_objects as go
 
 assert isinstance(fig_both, go.Figure)
 #   4 implicates x (1 variable x 2 parameters (mean, sd)) = 8 traces
@@ -1100,7 +1100,8 @@ logger.info("srmi.py: plot_convergence checks passed")
 #       stabilize". No auto-plot flag, same as plot_convergence().
 #   ============================================================
 
-rng_qual = np.random.default_rng(20260909)
+set_seed(20260909)
+rng_qual = RandomNumberGenerator()
 n_qual = 1000
 x1_qual = rng_qual.normal(size=n_qual)
 x2_qual = rng_qual.normal(size=n_qual)
@@ -1302,7 +1303,8 @@ assert os.path.getsize(path_prop_html) > 0
 #       out of the predictor list or crash on a raw string column.
 #   ------------------------------------------------------------
 
-rng_prop_cat = np.random.default_rng(20260910)
+set_seed(20260910)
+rng_prop_cat = RandomNumberGenerator()
 n_prop_cat = 800
 x_prop_cat = rng_prop_cat.normal(size=n_prop_cat)
 cat_levels_prop = {"a": 0.0, "b": 3.0, "c": -2.0}
@@ -1385,7 +1387,8 @@ logger.info("srmi.py: plot_propensity checks passed")
 #       the wrong scope (impute.py).
 #   ============================================================
 
-rng_simple = np.random.default_rng(20260911)
+set_seed(20260911)
+rng_simple = RandomNumberGenerator()
 n_simple = 1500
 
 x1_simple = rng_simple.normal(size=n_simple)
@@ -1696,7 +1699,8 @@ logger.info("srmi.py: simple_model checks passed")
 #       out-of-fold predictions are guaranteed to diverge.
 #   ============================================================
 
-rng_cv = np.random.default_rng(20260910)
+set_seed(20260910)
+rng_cv = RandomNumberGenerator()
 n_cv = 1500
 x1_cv = rng_cv.normal(size=n_cv)
 y_cv_data = 2.0 * x1_cv + rng_cv.normal(scale=3.0, size=n_cv)

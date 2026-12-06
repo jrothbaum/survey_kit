@@ -125,7 +125,7 @@ def run_jupyter_to_html(path: str):
     try:
         # Run the command, setting the current working directory (cwd)
         # This is safer and more robust than trying to use `cd` in the command string
-        result = subprocess.run(
+        subprocess.run(
             command_convert_args,
             cwd=path_dir,
             check=True,
@@ -133,7 +133,7 @@ def run_jupyter_to_html(path: str):
             text=True,
         )
 
-        result_final = subprocess.run(
+        subprocess.run(
             command_convert, cwd=path_dir, check=True, capture_output=True, text=True
         )
         logger.info(f"\nSuccess! file '{path_name}' successfully exported to html.")

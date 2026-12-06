@@ -1,11 +1,9 @@
 #   Create a decorator that sets the parameters to turn a function handle into
 #       a Function object
 from __future__ import annotations
-from typing import Optional, Callable, Any, TYPE_CHECKING, TypeVar, Generic
+from typing import Callable, Any, TYPE_CHECKING, TypeVar, Generic
 from typing_extensions import ParamSpec
 
-import os
-import logging
 import inspect
 from copy import deepcopy
 import re
@@ -14,7 +12,6 @@ import polars as pl
 from functools import update_wrapper
 
 from ..serializable import SerializableDictionary
-from .config import Config
 from .from_python import FunctionFromPython
 from .utilities import CallInputs, FileLoaderUtilities
 
@@ -84,7 +81,7 @@ class FunctionWrapper(Generic[P, R]):
     ) -> Function:
         try:
             f_original = inspect.unwrap(self.func)
-        except:
+        except Exception:
             f_original = self.func
         source_file = inspect.getfile(f_original)
 

@@ -45,7 +45,8 @@ def _collect(srmi):
 #   ============================================================
 logger.info("=== cv_folds ===")
 
-rng1 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng1 = RandomNumberGenerator()
 n1 = 1500
 x1_c = rng1.normal(size=n1)
 y_c = 2.0 * x1_c + rng1.normal(scale=3.0, size=n1)
@@ -94,7 +95,8 @@ logger.info("cv_folds: PASSED")
 #   ============================================================
 logger.info("=== error: Random / pmm / leaf ===")
 
-rng2 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng2 = RandomNumberGenerator()
 n2 = 1500
 x1_e = rng2.normal(size=n2)
 y_e = 2.0 * x1_e + rng2.normal(scale=1.0, size=n2)
@@ -197,7 +199,8 @@ logger.info("leaf + donate_by fallback - PASSED")
 #   ============================================================
 logger.info("=== group_levels ===")
 
-rng3 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng3 = RandomNumberGenerator()
 n3 = 2000
 group = rng3.choice(["a", "b"], size=n3)
 group_offset = np.where(group == "a", 50.0, -50.0)
@@ -252,7 +255,8 @@ logger.info(f"group_levels: MAE {mae_no_group:.2f} -> {mae_group:.2f} - PASSED")
 #   ============================================================
 logger.info("=== RandomForest has no native categorical handling (documented limitation) ===")
 
-rng4 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng4 = RandomNumberGenerator()
 n4 = 1000
 cat_levels = {"a": 0.0, "b": 5.0, "c": -5.0}
 cat = rng4.choice(list(cat_levels.keys()), size=n4)

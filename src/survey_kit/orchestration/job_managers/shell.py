@@ -50,7 +50,7 @@ class Handle:
         try:
             self.stdout_handle.close()
             self.stderr_handle.close()
-        except:
+        except Exception:
             logger.error("Failed to close file handles")
 
         if self.exit_code == 0:
