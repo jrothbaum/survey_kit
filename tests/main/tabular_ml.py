@@ -212,8 +212,7 @@ except Exception as e:
 
 #   Multinomial-specific coverage - paths the shared SRMI run above
 #       doesn't exercise: formula-form model=, donate_by (including a
-#       group with zero donors, which leaf_cooccurrence_match leaves
-#       unmatched), weight=, random_share<1, and n_iterations>1.
+#       group with zero donors, which is an error), weight=, random_share<1, and n_iterations>1.
 
 def run_multinomial_case(
     name, path_suffix, model=None, parameters=None, n_iterations=1, weight="",
@@ -345,22 +344,15 @@ n_null = run_multinomial_case(
 assert n_null == 0
 
 
-#   donate_by group with NO donors at all - leaf_cooccurrence_match
-#       leaves those recipients unmatched (-1); confirm that survives the
-#       full Impute.multinomial() -> _merge_imputes_to_df path as a null
-#       rather than crashing or silently mismatching.
-logger.info("Multinomial: donate_by group with zero donors stays null, doesn't crash")
-df_empty_group = df.clone()
-df_empty_group = df_empty_group.with_columns(
+#   donate_by group with NO donors at all: an error naming the group, not
+#       silently-null recipients
+logger.info("Multinomial: donate_by group with zero donors raises")
+df_empty_group = df.clone().with_columns(
     pl.when(pl.col("group") == "south")
     .then(pl.lit(None))
     .otherwise(pl.col("var_multi"))
     .alias("var_multi")
 )
-assert df_empty_group.filter(pl.col("group") == "south")["var_multi"].null_count() == (
-    df_empty_group.filter(pl.col("group") == "south").height
-)
-
 var_empty_group = Variable(
     impute_var="var_multi",
     model=["x1", "x2"],
@@ -379,13 +371,11 @@ srmi_empty_group = SRMI(
         path_model=f"{path_scratch}/py_tabular_ml_empty_group", force_start=True
     ),
 )
-srmi_empty_group.run()
-df_out_empty_group = srmi_empty_group.df_implicates[0].select("var_multi", "group").collect()
-n_null_south = df_out_empty_group.filter(pl.col("group") == "south")["var_multi"].null_count()
-n_null_north = df_out_empty_group.filter(pl.col("group") == "north")["var_multi"].null_count()
-logger.info(f"south (no donors) still null: {n_null_south}, north (has donors) still null: {n_null_north}")
-assert n_null_south > 0, "expected south group (no donors) to stay null - nothing to donate from"
-assert n_null_north == 0, "north group has donors and should have imputed fully"
+try:
+    srmi_empty_group.run()
+    raise AssertionError("a donate_by group with no donors should raise")
+except ValueError as e:
+    assert "south" in str(e), str(e)
 
 
 logger.info("tabular_ml.py: multinomial checks passed")
@@ -781,9 +771,8 @@ assert df_cb_leaf_out["var_cb"].null_count() == 0
 logger.info("error=ErrorDraw.leaf: CatBoost passed")
 
 
-#   donate_by group with NO donors at all - same zero-donor convention as
-#       Multinomial's: those recipients stay null rather than crashing.
-logger.info("error=ErrorDraw.leaf: donate_by group with zero donors stays null")
+#   donate_by group with NO donors at all: an error, as for Multinomial
+logger.info("error=ErrorDraw.leaf: donate_by group with zero donors raises")
 df_leaf_empty_group = df.clone().with_columns(
     pl.when(pl.col("group") == "south")
     .then(pl.lit(None))
@@ -810,12 +799,11 @@ srmi_leaf_empty = SRMI(
         path_model=f"{path_scratch}/py_tabular_ml_leaf_empty_group", force_start=True
     ),
 )
-srmi_leaf_empty.run()
-df_leaf_empty_out = srmi_leaf_empty.df_implicates[0].select("var_rf", "group").collect()
-n_null_south_leaf = df_leaf_empty_out.filter(pl.col("group") == "south")["var_rf"].null_count()
-n_null_north_leaf = df_leaf_empty_out.filter(pl.col("group") == "north")["var_rf"].null_count()
-assert n_null_south_leaf > 0, "expected south group (no donors) to stay null"
-assert n_null_north_leaf == 0, "north group has donors and should have imputed fully"
+try:
+    srmi_leaf_empty.run()
+    raise AssertionError("a donate_by group with no donors should raise")
+except ValueError as e:
+    assert "south" in str(e), str(e)
 logger.info("error=ErrorDraw.leaf: zero-donor donate_by group passed")
 
 

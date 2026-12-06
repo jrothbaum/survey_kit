@@ -10,6 +10,7 @@ import polars as pl
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 from survey_kit import logger, config
 
 from _imputation_test_utils import read_variable_log
@@ -144,6 +145,51 @@ assert all(v in observed_e_values for v in imputed_leaf), (
     "matching, not a predicted value)"
 )
 logger.info("error: Random / pmm / leaf - PASSED")
+
+
+#   2b) leaf + donate_by, recipients that share no leaf with any donor in
+#       their group: group c's 6 donors sit at x1 ~ 2.75 and its 3
+#       recipients at x1 ~ -3, with group a's donors in between, so no tree
+#       puts them in a leaf together. They fall back to pmm within c (all 6
+#       of its donors, fewer than knearest) instead of staying null.
+logger.info("=== leaf + donate_by: no shared leaf falls back to pmm ===")
+set_seed(20261205)
+rng2b = RandomNumberGenerator()
+n2b = 1500
+x1_2b = rng2b.normal(size=n2b)
+x1_2b[:6] = rng2b.uniform(2.5, 3.0, size=6)
+x1_2b[6:9] = rng2b.uniform(-3.2, -2.8, size=3)
+df_2b = pl.DataFrame(
+    dict(
+        idx=range(n2b),
+        x1=x1_2b,
+        group=np.where(np.arange(n2b) < 9, "c", "a"),
+        y=2.0 * x1_2b + rng2b.normal(size=n2b),
+    )
+)
+c_donor_values = set(df_2b["y"][:6].to_list())
+miss_2b = (pl.col("idx").is_between(6, 8)) | (
+    (pl.col("idx") >= 9) & (pl.col("x1") > 1.0)
+)
+df_2b = df_2b.with_columns(pl.when(miss_2b).then(None).otherwise(pl.col("y")).alias("y"))
+v_leaf_by = Variable(
+    impute_var="y",
+    model=["x1"],
+    modeltype=Variable.ModelType.RandomForest,
+    parameters=Parameters.RandomForest(
+        parameters={"n_estimators": 50},
+        error=Parameters.ErrorDraw.leaf,
+        parameters_pmm=Parameters.pmm(donate_by="group"),
+    ),
+)
+srmi_leaf_by = _build_and_run(df_2b, v_leaf_by, "leaf_no_shared_leaf")
+log_leaf_by = read_variable_log(srmi_leaf_by, "y")
+assert "3 recipient(s) shared no leaf with any donor" in log_leaf_by, log_leaf_by[-2000:]
+out_2b = _collect(srmi_leaf_by)
+assert out_2b["y"].null_count() == 0
+c_imputed = out_2b.filter(pl.col("idx").is_between(6, 8))["y"].to_list()
+assert set(c_imputed) <= c_donor_values, (c_imputed, c_donor_values)
+logger.info("leaf + donate_by fallback - PASSED")
 
 
 #   ============================================================

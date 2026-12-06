@@ -11,6 +11,8 @@ import polars as pl
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
+from survey_kit.imputation.utilities.pmm_matching import match_nearest, match_nearest_brute
+from survey_kit.utilities.random import RandomNumberGenerator, generate_seed, set_seed
 from survey_kit import logger, config
 
 from _imputation_test_utils import read_variable_log
@@ -292,6 +294,116 @@ assert n_wrong_side == 0, (
     f"side - {n_wrong_side}/{result_db.height} didn't"
 )
 logger.info("donate_by: PASSED")
+
+
+#   5b) donate_by groups too small for knearest, and with no donors at all.
+#       A group with fewer donors than knearest matches among all of them
+#       (k capped for that group only, with a warning); a group with
+#       recipients but no donors is an error naming the group.
+logger.info("=== donate_by: small and empty groups ===")
+set_seed(20261205)
+rng5b = RandomNumberGenerator()
+n5b = 2000
+df_small = pl.DataFrame(
+    dict(
+        idx=range(n5b),
+        x1=rng5b.normal(size=n5b),
+        group=rng5b.choice(["a", "b"], size=n5b),
+        e=rng5b.normal(size=n5b),
+    )
+).with_columns(
+    #   group c: 6 rows, 3 observed (donors) and 3 missing (recipients)
+    group=pl.when(pl.col("idx") < 6).then(pl.lit("c")).otherwise(pl.col("group"))
+)
+df_small = df_small.with_columns(
+    y=pl.when(pl.col("group") == "a")
+    .then(1000.0)
+    .when(pl.col("group") == "b")
+    .then(-1000.0)
+    .otherwise(0.0)
+    + pl.col("e")
+)
+miss_small = (pl.col("idx") < 3) | ((pl.col("idx") >= 6) & (pl.col("e") > 1.0))
+df_small_in = df_small.with_columns(
+    pl.when(miss_small).then(None).otherwise(pl.col("y")).alias("y")
+).drop("e")
+srmi_small = _build_and_run(df_small_in, v_donate_by, "donate_by_small")
+log_small = read_variable_log(srmi_small, "y")
+assert "fewer than knearest=10 donors" in log_small, "expected a capped-group warning"
+out_small = _collect(srmi_small)
+assert out_small["y"].null_count() == 0
+c_donors = set(df_small.filter(pl.col("idx").is_between(3, 5))["y"].to_list())
+c_imputed = out_small.filter(pl.col("idx") < 3)["y"].to_list()
+assert set(c_imputed) <= c_donors, (c_imputed, c_donors)
+
+
+#   Group d: recipients only
+df_empty_d = df_small_in.with_columns(
+    group=pl.when(pl.col("idx") < 3).then(pl.lit("d")).otherwise(pl.col("group"))
+)
+try:
+    _build_and_run(df_empty_d, v_donate_by, "donate_by_empty")
+    raise AssertionError("a donate_by group with no donors should raise")
+except ValueError as e:
+    assert "no donors" in str(e) and "│ d " in str(e), str(e)
+logger.info("donate_by small/empty groups: PASSED")
+
+
+#   5c) match_nearest directly: every pick is one of the k nearest donors in
+#       the recipient's group (brute force), picks are uniform over them,
+#       and chunking doesn't change the result
+logger.info("=== match_nearest vs brute force ===")
+rng5c = RandomNumberGenerator()
+n_d, n_r, k5c = 3000, 2000, 10
+d_vals = rng5c.normal(size=n_d)
+r_vals = rng5c.normal(size=n_r)
+#   group sizes from 1 to hundreds, incl. groups smaller than k
+d_grp = np.minimum(rng5c.geometric(0.05, size=n_d) - 1, 40)
+r_grp = rng5c.choice(np.unique(d_grp), size=n_r)
+seed5c = generate_seed()
+set_seed(seed5c)
+idx_5c, k_used = match_nearest(d_vals, r_vals, k5c, RandomNumberGenerator(), d_grp, r_grp)
+for i in range(n_r):
+    in_group = np.flatnonzero(d_grp == r_grp[i])
+    k_i = min(k5c, len(in_group))
+    assert k_used[i] == k_i
+    nearest = in_group[np.argsort(np.abs(d_vals[in_group] - r_vals[i]))[:k_i]]
+    assert idx_5c[i] in nearest, i
+for chunk in (1, 7, 500):
+    set_seed(seed5c)
+    again, _ = match_nearest(
+        d_vals, r_vals, k5c, RandomNumberGenerator(), d_grp, r_grp, chunk_size=chunk
+    )
+    assert np.array_equal(again, idx_5c), chunk
+#   uniform: one recipient matched many times picks each of its 10 nearest
+#       about 10% of the time
+reps = 20000
+idx_rep, _ = match_nearest(d_vals, np.full(reps, 0.1), k5c, RandomNumberGenerator())
+share = np.unique(idx_rep, return_counts=True)[1] / reps
+assert len(share) == k5c and np.all(np.abs(share - 0.1) < 0.015), share
+try:
+    match_nearest(d_vals, r_vals, k5c, rng5c, d_grp, r_grp + 1000)
+    raise AssertionError("recipients in a donor-less group should raise")
+except ValueError:
+    pass
+#   match_nearest_brute (leaf matching's fallback; any dimension): same
+#       k-nearest-in-group guarantee, on 1-D and 3-D match values
+for dim in (1, 3):
+    d_v = rng5c.normal(size=(n_d, dim))
+    r_v = rng5c.normal(size=(300, dim))
+    r_g = r_grp[:300]
+    idx_b = match_nearest_brute(d_v, r_v, k5c, RandomNumberGenerator(), d_grp, r_g, max_cells=5000)
+    for i in range(300):
+        in_group = np.flatnonzero(d_grp == r_g[i])
+        k_i = min(k5c, len(in_group))
+        dist = ((d_v[in_group] - r_v[i]) ** 2).sum(axis=1)
+        assert idx_b[i] in in_group[np.argsort(dist)[:k_i]], (dim, i)
+idx_b_rep = match_nearest_brute(
+    d_vals, np.full(reps, 0.1), k5c, RandomNumberGenerator()
+)
+share_b = np.unique(idx_b_rep, return_counts=True)[1] / reps
+assert len(share_b) == k5c and np.all(np.abs(share_b - 0.1) < 0.015), share_b
+logger.info("match_nearest: PASSED")
 
 
 #   ============================================================

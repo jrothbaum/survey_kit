@@ -42,6 +42,7 @@ from .utilities.draw_from_quantiles import DrawFromQuantileVectors
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
 from .utilities.tuning import load_tuned_params
 from .utilities.leaf_donor_matching import leaf_cooccurrence_match, extract_leaf_indices
+from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute
 from .utilities.category_stats import category_stats_long, category_stats_wide
 from .utilities.random_intercepts import (
     encode_nested_groups,
@@ -881,6 +882,8 @@ class Impute:
             df_model_pl=df_model_pl,
             df_impute_pl=df_impute_pl,
             donate_by=donate_by,
+            match_values_model=model.predict_proba(X_model),
+            match_values_impute=model.predict_proba(X_impute),
         )
 
         df_donated = self._leaf_gather_donations(
@@ -1089,6 +1092,8 @@ class Impute:
                 df_model_pl=df_model_pl,
                 df_impute_pl=df_impute_pl,
                 donate_by=donate_by,
+                match_values_model=np.asarray(predict_rank_model, dtype=float),
+                match_values_impute=np.asarray(predict_rank_impute, dtype=float),
             )
             df_donated = self._leaf_gather_donations(
                 df_model_pl=df_model_pl,
@@ -1499,6 +1504,8 @@ class Impute:
         df_model_pl: pl.DataFrame,
         df_impute_pl: pl.DataFrame,
         donate_by: list[str],
+        match_values_model: np.ndarray,
+        match_values_impute: np.ndarray,
     ) -> np.ndarray:
         """
         Shared leaf-co-occurrence donor-position matching, used by both
@@ -1511,10 +1518,14 @@ class Impute:
         already be row-aligned with df_model_pl/df_impute_pl (same order,
         same row count).
 
+        A recipient that shares no leaf with any donor (in its donate_by
+        group, if set) - possible when a small group's donors never land in
+        its leaves - falls back to pmm: one of the knearest donors in its
+        group closest on match_values (the model's prediction - for a
+        classifier, its class probabilities), logged with a count.
+
         Returns an int64 array of matched donor row-positions into
-        donor_leaves/df_model_pl, one per recipient row, or -1 for a
-        recipient that shared no leaf with any donor (in its donate_by
-        group, if set).
+        donor_leaves/df_model_pl, one per recipient row.
         """
         n_impute = recipient_leaves.shape[0]
         matched_donor_idx = np.full(n_impute, -1, dtype=np.int64)
@@ -1533,10 +1544,23 @@ class Impute:
             for keyi, impute_part in impute_groups.items():
                 impute_pos = impute_part["___row_pos___"].to_numpy()
                 if keyi not in model_groups:
-                    #   No donors at all in this recipient's group - left
-                    #       as -1 (unmatched), same as leaf_cooccurrence_match's
-                    #       own convention for "no shared leaf anywhere".
-                    continue
+                    #   No donors at all in this recipient's group - an
+                    #       error, as for pmm (see _find_nearest_neighbor):
+                    #       the donate_by restriction can't be met, and
+                    #       leaving the recipients unimputed would hide it.
+                    missing_groups = [
+                        k for k in impute_groups.keys() if k not in model_groups
+                    ]
+                    message = (
+                        f"leaf matching for {self.variable.impute_var}: "
+                        f"{len(missing_groups)} donate_by={donate_by} group(s) "
+                        f"have recipients but no donors, so they can't be "
+                        f"matched within their group: {missing_groups[:20]}. "
+                        "Coarsen donate_by, or check why those groups have no "
+                        "observed values (Where/Where_predict)."
+                    )
+                    self.logging.error(message)
+                    raise ValueError(message)
                 model_part = model_groups[keyi]
                 model_pos = model_part["___row_pos___"].to_numpy()
                 group_result = leaf_cooccurrence_match(
@@ -1549,11 +1573,29 @@ class Impute:
                 donor_leaves, recipient_leaves, rng
             )
 
-        n_unmatched = int((matched_donor_idx == -1).sum())
-        if n_unmatched > 0:
-            self.logging.info(
-                f"     {n_unmatched} recipient(s) shared no leaf with any "
-                f"donor (in their donate_by group, if set) - left null."
+        unmatched = np.flatnonzero(matched_donor_idx == -1)
+        if len(unmatched) > 0:
+            knearest = self.variable.parameters.get("knearest") or 10
+            self.logging.warning(
+                f"     {len(unmatched)} recipient(s) shared no leaf with any "
+                f"donor (in their donate_by group, if set) - matched instead "
+                f"to one of the {knearest} donors (in their group) nearest on "
+                f"the model's prediction"
+            )
+            if donate_by:
+                donor_groups, recipient_groups, _ = group_codes(
+                    df_model_pl.select(donate_by),
+                    df_impute_pl.select(donate_by)[unmatched],
+                )
+            else:
+                donor_groups = recipient_groups = None
+            matched_donor_idx[unmatched] = match_nearest_brute(
+                np.asarray(match_values_model),
+                np.asarray(match_values_impute)[unmatched],
+                knearest,
+                rng,
+                donor_groups,
+                recipient_groups,
             )
 
         return matched_donor_idx
@@ -2580,6 +2622,8 @@ class Impute:
                 df_model_pl=df_model_pl,
                 df_impute_pl=df_impute_pl,
                 donate_by=self.variable.parameters["donate_by"],
+                match_values_model=df_model_pl["___prediction"].to_numpy(),
+                match_values_impute=df_impute_pl["___prediction"].to_numpy(),
             )
 
             df_donated = self._leaf_gather_donations(
@@ -4532,45 +4576,14 @@ class Impute:
         donate_vars: list[str],
         donate_by: list[str] | None = None,
     ) -> IntoFrameT:
-        if donate_by is None or len(donate_by) == 0:
-            return self._find_nearest_neighbor(
-                df_model=df_model,
-                df_impute=df_impute,
-                knearest=knearest,
-                match_on=match_on,
-                donate_vars=donate_vars,
-            )
-        else:
-            nw_model = NarwhalsType(df_model)
-            nw_impute = NarwhalsType(df_impute)
-            d_model = nw_model.from_polars(
-                nw_model.to_polars().partition_by(
-                    donate_by, as_dict=True, include_key=True
-                )
-            )
-
-            d_impute = nw_impute.from_polars(
-                nw_impute.to_polars().partition_by(
-                    donate_by, as_dict=True, include_key=True
-                )
-            )
-
-            df_matched = []
-            for keyi in d_impute.keys():
-                self.logging.info(f"Matching on {donate_vars}:{keyi} - BEGIN")
-                df_matched.append(
-                    self._find_nearest_neighbor(
-                        df_model=d_model[keyi],
-                        df_impute=d_impute[keyi],
-                        knearest=knearest,
-                        match_on=match_on,
-                        donate_vars=donate_vars,
-                        extra_keep_vars=donate_by,
-                    )
-                )
-                self.logging.info(f"Matching on {donate_vars}:{keyi} - END")
-
-            return concat_wrapper(df_matched, how="diagonal")
+        return self._find_nearest_neighbor(
+            df_model=df_model,
+            df_impute=df_impute,
+            knearest=knearest,
+            match_on=match_on,
+            donate_vars=donate_vars,
+            donate_by=donate_by,
+        )
 
     def _find_nearest_neighbor(
         self,
@@ -4579,142 +4592,127 @@ class Impute:
         knearest: int,
         match_on: list[str],
         donate_vars: list[str],
-        extra_keep_vars: list[str] | None = None,
+        donate_by: list[str] | None = None,
     ) -> IntoFrameT:
-        self.logging.info(f"     Finding {knearest} nearest neighbors on {match_on}")
+        """
+        Predictive mean matching: each recipient (df_impute row) gets
+        donate_vars from a donor (df_model row) drawn at random from the
+        knearest donors closest on match_on - within its donate_by group, if
+        set. All groups are matched in one pass (see
+        utilities/pmm_matching.py).
+
+        A group with fewer donors than knearest matches among all of them
+        (logged). A group with recipients but no donors is an error: the
+        donate_by restriction can't be met there, and relaxing it or leaving
+        the recipients unimputed would hide that.
+
+        Returns df_impute's index (plus donate_by, and the Variable's
+        weight if present) with the donated donate_vars, in df_impute's row
+        order.
+        """
+        donate_by = list(donate_by) if donate_by else []
+        if len(match_on) != 1:
+            raise ValueError(
+                f"pmm matches on a single value - got match_on={match_on}"
+            )
+        match_col = match_on[0]
+        self.logging.info(
+            f"     Finding {knearest} nearest neighbors on {match_on}"
+            + (f", within donate_by={donate_by} groups" if donate_by else "")
+        )
 
         nw_model = NarwhalsType(df_model)
-        nw_impute = NarwhalsType(df_impute)
+        df_model = nw_model.to_polars().lazy().collect()
+        df_impute = NarwhalsType(df_impute).to_polars().lazy().collect()
 
-        df_model = nw_model.to_polars()
-        df_impute = nw_impute.to_polars()
+        donor_values = df_model[match_col].cast(pl.Float64).to_numpy()
+        recipient_values = df_impute[match_col].cast(pl.Float64).to_numpy()
 
-        #   Add random jitter to the points to make matching random in ties
-        c_match = pl.col(match_on)
-        min_model = (
-            df_model.select(match_on)
-            .filter(c_match.ne(0))
-            .select(pl.col(match_on).abs().min())
-            .lazy()
-            .collect()
-            .item()
+        #   Random jitter, so tied donors are chosen among at random - scaled
+        #       well below the smallest nonzero match value's magnitude
+        nonzero = np.abs(np.concatenate([donor_values, recipient_values]))
+        nonzero = nonzero[nonzero > 0]
+        jitter_base = (
+            10 ** (first_digit_position(float(nonzero.min())) - 8)
+            if nonzero.size
+            else 1e-8
         )
-        min_impute = (
-            df_impute.select(match_on)
-            .filter(c_match.ne(0))
-            .select(pl.col(match_on).abs().min())
-            .lazy()
-            .collect()
-            .item()
-        )
-        jitter_base = 10 ** (first_digit_position(min(min_model, min_impute)) - 8)
-
         rng = RandomNumberGenerator()
-        jitter_range_multiple = 500
-        jitter_model = rng.uniform(
-            low=-jitter_base * jitter_range_multiple,
-            high=jitter_base * jitter_range_multiple,
-            size=(safe_height(df_model), 1),
+        jitter_range = jitter_base * 500
+        donor_values = donor_values + rng.uniform(
+            -jitter_range, jitter_range, size=len(donor_values)
         )
-        jitter_impute = rng.uniform(
-            low=-jitter_base * jitter_range_multiple,
-            high=jitter_base * jitter_range_multiple,
-            size=(safe_height(df_impute), 1),
+        recipient_values = recipient_values + rng.uniform(
+            -jitter_range, jitter_range, size=len(recipient_values)
         )
 
-        #   Imported here (not at module level) since sklearn's base import is
-        #   ~450ms and this is the only place in the module that needs it -
-        #   HotDeck/StatMatch-only runs never call this and shouldn't pay for it.
-        from sklearn.neighbors import KDTree
-
-        #   Set up the nearest neighbor object for the donors (df_model)
-        kdt = KDTree(
-            df_model.select(match_on).lazy().collect().to_numpy() + jitter_model
-        )
-
-        #   Find the knearest from df_model to each observation in df_impute
-        df_matches = pl.from_numpy(
-            kdt.query(
-                df_impute.select(match_on).to_numpy() + jitter_impute,
-                k=knearest,
-                return_distance=False,
+        if donate_by:
+            donor_groups, recipient_groups, df_group_keys = group_codes(
+                df_model.select(donate_by), df_impute.select(donate_by)
             )
-        )
+            n_groups = df_group_keys.height
+            n_donors = np.bincount(donor_groups, minlength=n_groups)
+            n_recipients = np.bincount(recipient_groups, minlength=n_groups)
+
+            no_donors = (n_recipients > 0) & (n_donors == 0)
+            if no_donors.any():
+                df_empty = df_group_keys.with_columns(
+                    pl.Series("recipients", n_recipients)
+                ).filter(pl.Series(no_donors))
+                message = (
+                    f"pmm for {self.variable.impute_var}: {df_empty.height} "
+                    f"donate_by={donate_by} group(s) have recipients but no "
+                    f"donors, so they can't be matched within their group:\n"
+                    f"{df_empty.head(20)}\n"
+                    "Coarsen donate_by, or check why those groups have no "
+                    "observed values (Where/Where_predict)."
+                )
+                self.logging.error(message)
+                raise ValueError(message)
+
+            capped = (n_recipients > 0) & (n_donors < knearest)
+            if capped.any():
+                df_capped = df_group_keys.with_columns(
+                    pl.Series("donors", n_donors), pl.Series("recipients", n_recipients)
+                ).filter(pl.Series(capped))
+                self.logging.warning(
+                    f"     {df_capped.height} donate_by group(s) have fewer than "
+                    f"knearest={knearest} donors - matching among all of their "
+                    f"donors:\n{df_capped.sort('donors').head(10)}"
+                )
+        else:
+            donor_groups = recipient_groups = None
+            if len(donor_values) == 0 and len(recipient_values) > 0:
+                message = (
+                    f"pmm for {self.variable.impute_var}: no donors to match "
+                    f"{len(recipient_values)} recipient(s) to"
+                )
+                self.logging.error(message)
+                raise ValueError(message)
+            if 0 < len(donor_values) < knearest:
+                self.logging.warning(
+                    f"     Only {len(donor_values)} donors, fewer than "
+                    f"knearest={knearest} - matching among all of them"
+                )
 
         self.logging.info(f"     Randomly picking one and donating {donate_vars}")
-        #   Get an integer from 0-knearest-1 to pick the match randomly
-
-        rng = RandomNumberGenerator()
-        df_randoms = pl.DataFrame(
-            {
-                "___matched": np.floor(
-                    rng.uniform(low=0, high=knearest, size=safe_height(df_impute))
-                )
-            },
-            schema={"___matched": pl.Int32},
+        donor_index, _ = match_nearest(
+            donor_values=donor_values,
+            recipient_values=recipient_values,
+            knearest=knearest,
+            rng=rng,
+            donor_groups=donor_groups,
+            recipient_groups=recipient_groups,
         )
 
-        #   Convert the nearest neighbors to an array of knearest values
-        df_matches = drop_if_exists(
-            df_matches.with_columns(
-                pl.concat_list(pl.all())
-                .list.to_array(knearest)
-                .alias("___possiblematches")
-            ),
-            columns="column_*",
-        )
-
-        #   Merge the neighbors to the random draw
-        df_randoms = pl.concat([df_randoms, df_matches], how="horizontal")
-        #   Get the index of the selected neighbor
-        df_randoms = (
-            df_randoms.with_columns(
-                pl.col("___possiblematches")
-                .arr.get(pl.col("___matched"))
-                .alias("___selectedmatch")
-            )
-            .select("___selectedmatch")
-            #   Tag the original recipient row order explicitly before the
-            #       join below - polars' own docs disclaim relying on a
-            #       join's output row order without maintain_order, and the
-            #       result here gets paired with df_impute purely by row
-            #       position a few lines below (in the caller), so losing
-            #       that order would silently pair recipients with the
-            #       wrong donated value.
-            .with_row_index(name="___orig_row_order")
-        )
-
-        #   Get the donate variable values from df_model
-        df_matched = (
-            join_list(
-                [
-                    df_randoms,
-                    (
-                        df_model.lazy()
-                        .collect()
-                        .select(donate_vars + self.index)
-                        .with_row_index(name="___selectedmatch")
-                    ),
-                ],
-                on=["___selectedmatch"],
-                how="left",
-            )
-            #   Restore the original recipient row order regardless of what
-            #       the join itself did internally.
-            .sort("___orig_row_order")
-            .drop(["___selectedmatch", "___orig_row_order"])
-        )
+        df_matched = df_model.select(donate_vars + self.index)[donor_index]
 
         #   Most common matches
         self.logging.info("     Most common matches: ")
         df_matchcount = (
             nw.from_native(
                 calculate_by(
-                    df=(
-                        nw.from_native(df_matched)
-                        .with_columns(nw.lit(1).alias("nDonors"))
-                        .to_native()
-                    ),
+                    df=df_matched.with_columns(pl.lit(1).alias("nDonors")),
                     column_stats={"nDonors": ["count"]},
                     by=self.index,
                     no_suffix=True,
@@ -4723,33 +4721,23 @@ class Impute:
             .sort(["nDonors"], descending=True)
             .to_native()
         )
-
         self.logging.info(df_matchcount.head(5).lazy().collect())
-
         self.logging.info("\n\n")
-        #   extra_keep_vars carries the donate_by group key(s) through when
-        #       called from _find_nearest_neighbor_by, so the group identity
-        #       survives into the combined multi-group result and downstream
-        #       rank-alignment can stay within-group instead of mixing donor
-        #       values across donate_by strata.
-        keep_vars = self.index + (extra_keep_vars if extra_keep_vars else [])
+
+        #   donate_by rides along so downstream rank-alignment can stay
+        #       within-group.
+        keep_vars = self.index + [vari for vari in donate_by if vari not in self.index]
         #   self.original_variable.weight (the Variable's own declared
         #       weight - _post_impute_statistics reads it, not self.weight,
         #       for its descriptive display) needs to survive this narrowing
-        #       too, or that call fails looking for a column that got
-        #       dropped here even though an upstream caller fetched it.
-        #       Only added if the caller already fetched it (checked via
-        #       schema, not blindly appended) - not every caller of this
-        #       method does, and this is a read-only narrowing step, not
-        #       the place to go fetch a column nobody asked for.
+        #       too - only if the caller already fetched it.
         if (
             self.original_variable.weight != ""
             and self.original_variable.weight not in keep_vars
-            and self.original_variable.weight
-            in nw.from_native(df_impute).lazy().collect_schema().names()
+            and self.original_variable.weight in df_impute.columns
         ):
             keep_vars.append(self.original_variable.weight)
-        df_matched = concat_wrapper(
+        df_matched = pl.concat(
             [df_impute.select(keep_vars), df_matched.select(donate_vars)],
             how="horizontal",
         )
