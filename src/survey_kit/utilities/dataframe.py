@@ -61,8 +61,38 @@ def apply_expr(df, method: str, expr, name: str = "the data", **kwargs):
         out = getattr(df_nw.to_native(), method)(expr, **kwargs)
         return nw.from_native(out) if is_nw else out
 
-    out = getattr(df_nw, method)(expr, **kwargs)
+    if expression_kind(expr) == "narwhals" and method in ("drop", "sort"):
+        out = _nw_names_only(df_nw, method, list_input(expr), **kwargs)
+    else:
+        out = getattr(df_nw, method)(expr, **kwargs)
     return out if is_nw else out.to_native()
+
+
+def _nw_names_only(df_nw, method: str, items: list, **kwargs):
+    """
+    narwhals' drop() and sort() take column names only, not expressions:
+    drop the columns the expressions select; sort by temporary columns
+    holding the expressions' values.
+    """
+    if method == "drop":
+        names = []
+        for item in items:
+            if isinstance(item, nw.Expr):
+                names.extend(df_nw.lazy().select(item).collect_schema().names())
+            else:
+                names.append(item)
+        return df_nw.drop(names, **kwargs)
+
+    temp = {
+        f"___sort_{i}___": item
+        for i, item in enumerate(items)
+        if isinstance(item, nw.Expr)
+    }
+    by = [
+        f"___sort_{i}___" if isinstance(item, nw.Expr) else item
+        for i, item in enumerate(items)
+    ]
+    return df_nw.with_columns(**temp).sort(by, **kwargs).drop(list(temp))
 
 
 @nw.narwhalify
