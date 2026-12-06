@@ -1539,6 +1539,38 @@ logger.info("simple_model: running end to end (locks in the three bug fixes abov
 srmi_simple.run()
 logger.info("simple_model: run() completed OK")
 
+logger.info("simple_model: simple_model_summary() records each variable's choices")
+for _srmi_summary in (
+    srmi_simple,
+    SRMI.load(f"{path_scratch}/py_srmi_test_simple_model"),
+):
+    df_summary_simple = _srmi_summary.simple_model_summary()
+    logger.info(df_summary_simple)
+    assert df_summary_simple["variable"].to_list() == [
+        v.impute_var for v in _srmi_summary.variables
+    ]
+    _rows = {r["variable"]: r for r in df_summary_simple.to_dicts()}
+    assert _rows["y_cont_simple"]["class"] == "continuous"
+    assert _rows["y_cont_simple"]["class_from"] == "detected"
+    assert _rows["y_cont_simple"]["model_from"] == "default"
+    assert _rows["y_cont_simple"]["modeltype"] == "LightGBM"
+    assert _rows["y_cont_simple"]["group_levels"] == ["state_simple"]
+    assert "downstream_only_simple" not in _rows["y_cont_simple"]["predictors"]
+    assert set(_rows["y_cont_simple"]["categorical_predictors"]) == {
+        "cat_pred_simple",
+        "y_ordinal_simple",
+        "y_unordered_simple",
+    }, _rows["y_cont_simple"]
+    assert _rows["y_bin_simple"]["class"] == "binary"
+    assert _rows["y_bin_simple"]["class_from"] == "detected"
+    assert _rows["y_ordinal_simple"]["class"] == "ordered_categorical"
+    assert _rows["y_ordinal_simple"]["class_from"] == "given"
+    #   Formula model (C(...) terms) - categorical predictors read from it
+    assert "cat_pred_simple" in _rows["y_unordered_simple"]["categorical_predictors"]
+    assert "cat_pred_simple" in _rows["y_unordered_simple"]["predictors"]
+    assert _rows["y_unordered_simple"]["group_levels"] == []
+    assert _rows["hours_value_simple"]["two_part"] == "value, when hours_yn_simple"
+
 logger.info("simple_model: variables_to_impute gives an exact list, no auto-scan")
 srmi_simple2 = SRMI.simple_model(
     df=df_simple,
@@ -1607,6 +1639,15 @@ assert v_override.parameters.get("group_levels") == ["state_simple"], v_override
 assert "state_simple" not in v_override.model, (
     "group_levels var should still be excluded as an ordinary predictor"
 )
+_override_row = srmi_simple_model_override.simple_model_summary().to_dicts()[0]
+assert _override_row["model_from"] == "override", _override_row
+assert _override_row["modeltype"] == "RandomForest", _override_row
+
+#   A hand-built SRMI: the model columns, no simple_model() choices
+_df_hand = srmi_pf.simple_model_summary()
+assert _df_hand["variable"].to_list() == [v.impute_var for v in srmi_pf.variables]
+assert _df_hand["class"].null_count() == _df_hand.height, _df_hand
+assert _df_hand["modeltype"].null_count() == 0, _df_hand
 
 logger.info("simple_model: model= override, (ModelType, parameters) tuple - exact parameters used")
 custom_xgb_parameters = Parameters.XGBoost(

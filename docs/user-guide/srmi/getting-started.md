@@ -14,6 +14,11 @@ you'd build by hand (see [Advanced/Manual Construction](advanced-manual-construc
 picking sensible defaults for you. You can always inspect what it decided before running
 anything, and override any part of it - later pages in this section show how.
 
+To see what it chose, use `srmi.simple_model_summary()`. It returns a table with one row per
+variable: its model, its predictors (and which are treated as categories), any group effects,
+whether it was treated as binary, continuous, or categorical, and whether that was detected
+from the data or something you specified.
+
 ## Walkthrough
 
 === "Code"
