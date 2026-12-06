@@ -315,7 +315,7 @@ class Variable(Serializable):
             Where: nw.Expr | None = None,
             Where_impute: nw.Expr | None = None,
             Where_predict: nw.Expr | None = None,
-            Where_predict_only_when_not_imputed: bool = False,
+            Where_predict_only_when_not_imputed: bool = True,
             bimpute_if_missing: bool = True,
         ):
             """
@@ -329,7 +329,16 @@ class Variable(Serializable):
             Where_predict : nw.Expr, optional
                 Define the set of observations for the prediction | Where. The default is None.
             Where_predict_only_when_not_imputed : bool, optional
-                Predict only if not imputed.  The default is False.
+                Fit the model and draw donors only from rows whose value was
+                observed, not imputed in an earlier iteration. The default
+                is True, as in mice (its ry) and SRMI: each variable's model
+                uses the other variables' current imputations as predictors,
+                but never its own imputations as the outcome. False also
+                fits to and donates from this variable's previous
+                imputations (non-standard - recipients then partly copy
+                each other and the chain mixes more slowly). Rows count as
+                imputed through the bimpute_if_missing flag; rows added by
+                Where_impute alone aren't flagged.
             bimpute_if_missing : bool, optional
                 Make an imputation condition that the variable is initially missing.
                 The default is True.
@@ -626,7 +635,7 @@ class Variable(Serializable):
         Where: nw.Expr | None = None,
         Where_impute: nw.Expr | None = None,
         Where_predict: nw.Expr | None = None,
-        Where_predict_only_when_not_imputed: bool = False,
+        Where_predict_only_when_not_imputed: bool = True,
         bimpute_if_missing: bool = True,
         preFunctions=None,
         postFunctions=None,

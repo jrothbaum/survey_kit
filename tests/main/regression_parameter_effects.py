@@ -5,12 +5,16 @@ overall rationale. Not part of the fast day-to-day regression loop - run
 when imputation code changes.
 """
 
+from copy import deepcopy
+
 import numpy as np
+import narwhals as nw
 import polars as pl
 
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
+from survey_kit.imputation.impute import Impute
 from survey_kit.imputation.utilities.pmm_matching import match_nearest, match_nearest_brute
 from survey_kit.utilities.random import RandomNumberGenerator, generate_seed, set_seed
 from survey_kit import logger, config
@@ -176,15 +180,17 @@ logger.info(f"group_levels: MAE {mae_no_group:.2f} -> {mae_group:.2f} - PASSED")
 
 
 #   3b) group_levels over several iterations must not duplicate rows.
-#       From iteration 2 on (with the default
-#       Where_predict_only_when_not_imputed=False), previously imputed
+#       From iteration 2 on (with Where_predict_only_when_not_imputed=False,
+#       the default until 2026-12), previously imputed
 #       recipients are in both df_model and df_impute; the group intercept
 #       used to be handed back as a per-row table stacked from both, so the
 #       join duplicated them and the duplication compounded each iteration
 #       (2,000 rows -> 4.6 million by iteration 4). The section above only
 #       ever ran 1 iteration, which is why it never showed up.
 logger.info("=== group_levels, 4 iterations ===")
-srmi_group_4 = _build_and_run(df_g, v_group, "group_levels_4it", n_iterations=4)
+v_group_4 = deepcopy(v_group)
+v_group_4.Where_predict_only_when_not_imputed = False
+srmi_group_4 = _build_and_run(df_g, v_group_4, "group_levels_4it", n_iterations=4)
 result_group_4 = _collect(srmi_group_4)
 assert result_group_4.height == n3, (
     f"group_levels duplicated rows over 4 iterations: {result_group_4.height} != {n3}"
@@ -514,5 +520,43 @@ srmi_w = _build_and_run(df_w, v_w, "weighted_stats")
 assert abs(_donor_mean(srmi_w) - weighted_mean) < 1e-9
 assert abs(weighted_mean - unweighted_mean) > 1e-3
 logger.info("weighted post-imputation stats - PASSED")
+
+#   ============================================================
+#   9) Fitting/donor sample: by default (as in mice's ry), only rows whose
+#      value was observed - never this variable's own earlier imputations,
+#      from iteration 2 on too. Where_predict_only_when_not_imputed=False
+#      adds them back.
+#   ============================================================
+logger.info("=== model sample excludes earlier imputations ===")
+
+model_sizes = []
+_df_model = Impute.df_model
+
+
+def _recording_df_model(self, df, keep_vars=None, drop_imputed=False):
+    out = _df_model(self, df, keep_vars=keep_vars, drop_imputed=drop_imputed)
+    model_sizes.append(nw.from_native(out).lazy().collect().shape[0])
+    return out
+
+
+Impute.df_model = _recording_df_model
+n_observed = df_w.drop_nulls("y").height
+for only_observed in (True, False):
+    model_sizes.clear()
+    v_sample = Variable(
+        impute_var="y",
+        model=["x1"],
+        modeltype=Variable.ModelType.Regression,
+        parameters=Parameters.Regression(error=Parameters.ErrorDraw.pmm),
+    )
+    if not only_observed:
+        v_sample.Where_predict_only_when_not_imputed = False
+    _build_and_run(df_w, v_sample, f"model_sample_{only_observed}", n_iterations=2)
+    expected_2 = n_observed if only_observed else n_w
+    assert model_sizes[0] == n_observed and model_sizes[-1] == expected_2, (
+        only_observed, model_sizes, n_observed
+    )
+Impute.df_model = _df_model
+logger.info("model sample - PASSED")
 
 logger.info("regression_parameter_effects.py: all checks passed")

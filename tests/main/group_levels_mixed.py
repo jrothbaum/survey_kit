@@ -256,10 +256,10 @@ out = _run(
         ),
     ),
     "nested",
-    #   One iteration: from iteration 2, with the default
-    #       Where_predict_only_when_not_imputed=False, the rows imputed in
-    #       iteration 1 are donors too, so a "donor-less" county would be
-    #       fit to its own earlier imputations
+    #   One iteration: the donor-less counties' posterior is the thing
+    #       checked, and from iteration 2 on (with
+    #       Where_predict_only_when_not_imputed=False) a "donor-less" county
+    #       would be fit to its own earlier imputations
     n_iterations=1,
 )
 last = recorded[-1].join(
