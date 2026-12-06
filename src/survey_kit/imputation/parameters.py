@@ -153,6 +153,8 @@ class Parameters:
         error: Parameters.ErrorDraw = ErrorDraw.pmm,
         cv_folds: int = 0,
         parameters_pmm: dict | None = None,
+        group_levels: list[str] | None = None,
+        group_shrinkage_k: float | None = None,
     ) -> dict:
         """
         Parameters for LightGBM-based imputation.
@@ -188,6 +190,17 @@ class Parameters:
             from pmm()/regression() - the latter also covers RandomForest/
             XGBoost/CatBoost/SklearnModel, which route through regression(),
             but LightGBM has its own separate fit path that doesn't).
+        group_levels : list[str] | None, optional
+            Nested grouping columns, coarsest to finest, each getting a
+            random intercept - see Regression()'s group_levels. LightGBM is
+            fit with the current group intercepts as a fixed offset and the
+            intercepts to what it leaves unexplained, alternating across the
+            SRMI iterations (as for RandomForest()). With a binary objective
+            ("binary"/"cross_entropy") the intercepts are on the logit scale
+            and need the optional polyagamma package (survey-kit[polyagamma]).
+            Not available with quantiles. By default None (off).
+        group_shrinkage_k : float | None, optional
+            See Regression()'s group_shrinkage_k, by default None.
 
         Returns
         -------
@@ -208,6 +221,15 @@ class Parameters:
             logger.error(message)
             raise Exception(message)
 
+        if group_levels is None:
+            group_levels = []
+        elif isinstance(group_levels, str):
+            group_levels = [group_levels]
+        if group_levels and quantiles:
+            message = "LightGBM: group_levels isn't available with quantiles"
+            logger.error(message)
+            raise ValueError(message)
+
         return Parameters._tabular_ml_params(
             method_name="LightGBM",
             error=error,
@@ -224,13 +246,15 @@ class Parameters:
             extra={
                 "parameters": parameters,
                 "quantiles": quantiles,
+                "group_levels": group_levels,
+                "group_shrinkage_k": group_shrinkage_k,
             },
             #   LightGBM's own fit path never winsorizes impute_var (see
             #       the parameters_pmm docstring above) - drop it even if
             #       a passed-in parameters_pmm carries one, so it doesn't
             #       sit in the returned dict implying an effect it
             #       doesn't have.
-            reserved=("winsor",),
+            reserved=("winsor", "group_levels", "group_shrinkage_k"),
         )
 
     @staticmethod
@@ -665,10 +689,8 @@ class Parameters:
         PMM donor matching, cv_folds, error draws, group_levels). This is
         the sklearn-style-only counterpart of Regression()'s own
         group_levels/group_shrinkage_k - see Regression()'s docstring for
-        what they do (not LightGBM(), which routes through
-        _tabular_ml_params directly rather than through here, and doesn't
-        go through _run_regression at all - group_levels isn't wired into
-        its own fit path). prepare_data, if any, is owned entirely by the
+        what they do (LightGBM() has its own, handled in its own fit
+        path). prepare_data, if any, is owned entirely by the
         model choice itself - _run_regression just calls it, generically,
         without knowing what it does.
 

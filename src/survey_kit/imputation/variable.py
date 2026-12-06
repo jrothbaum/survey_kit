@@ -1396,16 +1396,24 @@ class Variable(Serializable):
         #   Logit with group_levels samples its random intercepts with
         #       Polya-Gamma augmentation - an optional dependency, so check
         #       for it now rather than when the variable comes up
+        from .utilities.lightgbm_wrapper import is_binary_objective
+
         if (
             self.parameters is not None
             and self.parameters.get("group_levels")
-            and self.parameters.get("model") == Parameters.RegressionModel.Logit
+            and (
+                self.parameters.get("model") == Parameters.RegressionModel.Logit
+                or (
+                    self.modeltype == Variable.ModelType.LightGBM
+                    and is_binary_objective(self.parameters.get("parameters"))
+                )
+            )
         ):
             try:
                 import polyagamma  # noqa: F401
             except ImportError as e:
                 message = (
-                    f"{self.impute_var}: Logit with group_levels needs the "
+                    f"{self.impute_var}: a binary model with group_levels needs the "
                     "optional polyagamma package - install survey-kit"
                     "[polyagamma] (e.g. uv add 'survey-kit[polyagamma]')."
                 )

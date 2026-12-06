@@ -40,17 +40,20 @@ from ..utilities.rounding import drb_round_table, first_digit_position
 
 from .utilities.draw_from_quantiles import DrawFromQuantileVectors
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
+from .utilities.lightgbm_wrapper import is_binary_objective
 from .utilities.tuning import load_tuned_params
 from .utilities.leaf_donor_matching import leaf_cooccurrence_match, extract_leaf_indices
 from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute
 from .utilities.category_stats import category_stats_long, category_stats_wide
 from .utilities.random_intercepts import (
     encode_nested_groups,
-    fit_linear_mixed,
     fit_random_intercepts,
     draw_random_intercepts,
     intercepts_by_group,
     logit_mixed_gibbs,
+    GIBBS_KEEP,
+    gibbs_burn_in,
+    logit_offset_group_effects,
 )
 from .variable import Variable
 from .parameters import Parameters
@@ -414,6 +417,7 @@ class Impute:
             formula=self.variable.model,
             weight=self.weight,
             parameters=parameters,
+            init_score=self._lightgbm_prior_intercepts(df_model),
         )
 
         if tune_hyperparameter_path != "":
@@ -480,8 +484,12 @@ class Impute:
                     keep_vars.append(vari)
 
         if self.weight != "":
-            keep_vars.append(self.weight)
-            model_vars.append(self.weight)
+            #   Already there when the weight is also a predictor (e.g. as
+            #       SRMI adds it with group_levels)
+            if self.weight not in keep_vars:
+                keep_vars.append(self.weight)
+            if self.weight not in model_vars:
+                model_vars.append(self.weight)
 
         #   self.weight (used for sample_weight, above) and
         #       self.original_variable.weight (the SRMI's survey
@@ -564,37 +572,7 @@ class Impute:
         )
 
         if group_levels:
-            #   Persist this iteration's freshly re-estimated group
-            #       intercept back into the working df - "just another
-            #       variable to keep and append", the same way
-            #       donate_list values ride along, so next iteration's
-            #       call to this same variable reads it back in via
-            #       keep_vars above instead of starting over from 0.
-            #
-            #   Joined on the GROUP columns, not the row index: the
-            #       intercept depends only on a row's groups, and
-            #       df_group_intercepts has exactly one row per group_levels
-            #       combination, so this join can never add rows. (It used
-            #       to be a per-row table stacked from df_model and
-            #       df_impute - from iteration 2 on, with
-            #       Where_predict_only_when_not_imputed=False, previously
-            #       imputed recipients are in BOTH, so the stack listed them
-            #       twice and the join duplicated them, compounding every
-            #       iteration: 2,000 rows -> 4.6 million by iteration 4.)
-            #
-            #   A row in a group this fit never saw gets 0 - its prior
-            #       mean. Values on rows outside this variable's sample are
-            #       never read (only df_model's rows start from them).
-            nw_df = nw.from_native(df)
-            if group_intercept_col in nw_df.lazy().collect_schema().names():
-                df = nw_df.drop(group_intercept_col).to_native()
-            df = (
-                nw.from_native(
-                    join_list([df, df_group_intercepts], on=group_levels, how="left")
-                )
-                .with_columns(nw.col(group_intercept_col).fill_null(0.0))
-                .to_native()
-            )
+            df = self._persist_group_intercepts(df, df_group_intercepts, group_levels)
 
         #   ___prediction is computed now - safe to swap back to the true
         #   (un-winsorized) value before _regression_draw_errors's pmm/leaf
@@ -829,7 +807,9 @@ class Impute:
         random_share = self.variable.parameters.get("random_share", 1.0)
         if random_share < 1:
             self.logging.info(f"     Using a {random_share} subsample")
-            df_model_pl = df_model_pl.sample(fraction=random_share, seed=generate_seed())
+            df_model_pl = df_model_pl.sample(
+                fraction=random_share, seed=generate_seed()
+            )
 
         df_model_mm, df_impute_mm, vars_rhs = self._build_model_matrix(
             df_model=df_model_pl,
@@ -1023,7 +1003,9 @@ class Impute:
         random_share = self.variable.parameters.get("random_share", 1.0)
         if random_share < 1:
             self.logging.info(f"     Using a {random_share} subsample")
-            df_model_pl = df_model_pl.sample(fraction=random_share, seed=generate_seed())
+            df_model_pl = df_model_pl.sample(
+                fraction=random_share, seed=generate_seed()
+            )
 
         #   The numeric rank proxy is what the regression estimator
         #       actually fits against/predicts - the real category
@@ -1354,8 +1336,7 @@ class Impute:
                     y_col = "___error___"
                     df_model_for_distribution = df_model_pl.with_columns(
                         (
-                            pl.col("___prediction")
-                            - pl.col(self.variable.impute_var)
+                            pl.col("___prediction") - pl.col(self.variable.impute_var)
                         ).alias(y_col)
                     )
                 stats = self._two_sample_quantile_stat_names(continuous_qtiles_y_cuts)
@@ -1376,9 +1357,7 @@ class Impute:
             #       run through drb_round_table's value-rounding below.
             bin_counts = None
             if "n" in df_distribution.columns:
-                bin_counts = df_distribution.select(
-                    bin_by + ["___prediction_cat", "n"]
-                )
+                bin_counts = df_distribution.select(bin_by + ["___prediction_cat", "n"])
                 df_distribution = df_distribution.drop("n")
 
             if round_digits > 0:
@@ -1753,8 +1732,16 @@ class Impute:
         del stats_impute
         del df_importance
 
-        #   Get the predictions
-        predict_impute = lgbm_model.predict(df_predict=df_impute, name="___prediction")
+        #   Get the predictions - with group_levels, LightGBM's own part
+        #       (on the logit scale for a binary objective); the group
+        #       intercepts are added below
+        group_levels = self.variable.parameters.get("group_levels") or []
+        binary = is_binary_objective(lgbm_model.parameters)
+        raw_score = bool(group_levels) and binary
+        u_prior = lgbm_model.init_score
+        predict_impute = lgbm_model.predict(
+            df_predict=df_impute, name="___prediction", raw_score=raw_score
+        )
 
         cv_folds = self.variable.parameters.get("cv_folds", 0)
         if cv_folds and cv_folds > 1:
@@ -1788,15 +1775,16 @@ class Impute:
                     #   is defined AND called); verified by running the
                     #   cv_folds>1 path directly, no NameError.
                     parameters=lgbm_model.parameters,  # noqa: F821
+                    init_score=None if u_prior is None else u_prior[train_mask],
                 )
                 fold_lgbm.parameters["seed"] = generate_seed()
                 fold_lgbm.train(show_eval=False)
                 pred = fold_lgbm.predict(
-                    df_predict=df_model_cv.filter(is_holdout), name="___prediction"
+                    df_predict=df_model_cv.filter(is_holdout),
+                    name="___prediction",
+                    raw_score=raw_score,
                 )
-                return (
-                    nw.from_native(pred).lazy().collect()["___prediction"].to_numpy()
-                )
+                return nw.from_native(pred).lazy().collect()["___prediction"].to_numpy()
 
             predict_model = pl.DataFrame(
                 {
@@ -1808,7 +1796,35 @@ class Impute:
                 }
             )
         else:
-            predict_model = lgbm_model.predict(name="___prediction")
+            predict_model = lgbm_model.predict(
+                name="___prediction", raw_score=raw_score
+            )
+
+        df_group_intercepts = None
+        if group_levels:
+            group_fit = self._lightgbm_group_effects(
+                df_model=df_model,
+                df_impute=df_impute,
+                f_model=nw.from_native(predict_model)
+                .lazy()
+                .collect()["___prediction"]
+                .to_numpy(),
+                f_impute=nw.from_native(predict_impute)
+                .lazy()
+                .collect()["___prediction"]
+                .to_numpy(),
+                binary=binary,
+            )
+            nw_type_model = NarwhalsType(df_model)
+            predict_model = nw_type_model.from_polars(
+                pl.DataFrame({"___prediction": group_fit["pred_model"]})
+            )
+            predict_impute = NarwhalsType(df_impute).from_polars(
+                pl.DataFrame({"___prediction": group_fit["pred_impute"]})
+            )
+            df_group_intercepts = nw_type_model.from_polars(
+                group_fit["df_group_intercepts"]
+            )
 
         df_model = concat_wrapper([df_model, predict_model], how="horizontal")
 
@@ -1903,9 +1919,134 @@ class Impute:
         df = self._merge_imputes_to_df(
             df_imputed=df_impute, df=df, merge_list=donate_vars
         )
+        if group_levels:
+            df = self._persist_group_intercepts(df, df_group_intercepts, group_levels)
 
         del lgbm_model
         return df
+
+    def _lightgbm_prior_intercepts(self, df_model: IntoFrameT) -> np.ndarray | None:
+        """
+        With group_levels, each donor row's group intercept from the last
+        SRMI iteration (0 in the first) - LightGBM's fixed offset
+        (init_score), so it fits what the group effects don't explain.
+        None without group_levels.
+        """
+        if not self.variable.parameters.get("group_levels"):
+            return None
+        col = f"___group_intercept_{self.variable.impute_var}___"
+        df_pl = NarwhalsType(df_model).to_polars().lazy().collect()
+        if col in df_pl.columns:
+            return df_pl[col].fill_null(0.0).cast(pl.Float64).to_numpy()
+        return np.zeros(df_pl.height)
+
+    def _lightgbm_group_effects(
+        self,
+        df_model: IntoFrameT,
+        df_impute: IntoFrameT,
+        f_model: np.ndarray,
+        f_impute: np.ndarray,
+        binary: bool,
+    ) -> dict:
+        """
+        Group intercepts for LightGBM with group_levels, given its
+        predictions f (fit with the last iteration's intercepts as a fixed
+        offset - the raw logit score for a binary objective), as in mixed-
+        effects boosting (GPBoost-style backfitting, one step per SRMI
+        iteration):
+          - continuous: the random-intercept model (EM) on y - f, then a
+            draw (as _fit_group_intercepts does for RandomForest() etc.)
+          - binary: the logistic GLMM with f as an offset plus a free
+            intercept, by Polya-Gamma Gibbs (logit_mixed_gibbs)
+        Returns the matching predictions (donors: posterior mean
+        intercepts; recipients: a draw), and df_group_intercepts to persist.
+        """
+        impute_var = self.variable.impute_var
+        group_levels = self.variable.parameters["group_levels"]
+        k = self.variable.parameters.get("group_shrinkage_k", None)
+        prior_col = f"___group_intercept_{impute_var}___"
+
+        df_model_pl = NarwhalsType(df_model).to_polars().lazy().collect()
+        df_impute_pl = NarwhalsType(df_impute).to_polars().lazy().collect()
+        groups = encode_nested_groups(
+            df_model_pl.select(group_levels),
+            df_impute_pl.select(group_levels),
+            group_levels,
+        )
+        y = df_model_pl[impute_var].cast(pl.Float64).to_numpy()
+        n_rows = len(y)
+        #   Unweighted, with posterior draws - see _fit_group_intercepts
+        w = np.ones(n_rows)
+        self._warn_sparse_group_levels(groups, group_levels)
+        codes_impute = groups.codes_impute[-1]
+
+        if binary:
+            v_start = None
+            if prior_col in df_model_pl.columns:
+                v_start = np.zeros(groups.n_nodes[-1])
+                v_start[groups.codes_model[-1]] = (
+                    df_model_pl[prior_col].fill_null(0.0).cast(pl.Float64).to_numpy()
+                )
+            draws = logit_mixed_gibbs(
+                groups,
+                np.ones((n_rows, 1)),
+                y,
+                w,
+                rng=RandomNumberGenerator(),
+                draw_variances=True,
+                variance_ratio_k=k,
+                init_v_finest=v_start,
+                offset=f_model,
+                #   Warm-started from the last SRMI iteration's intercepts
+                n_burn=gibbs_burn_in(warm=v_start is not None),
+                n_keep=GIBBS_KEEP,
+            )
+            fit = draws.fit
+            sigma2_draw = draws.sigma2_draw
+            eta_model = f_model + float(draws.beta[0]) + fit.total_model(groups)
+            eta_impute = (
+                f_impute + float(draws.beta_draw[0]) + draws.v_draw[-1][codes_impute]
+            )
+            pred_model = 1.0 / (1.0 + np.exp(-eta_model))
+            pred_impute = 1.0 / (1.0 + np.exp(-eta_impute))
+            n_steps, step_label = fit.n_iter, "Gibbs sweeps"
+        else:
+            #   LightGBM fit around the offset, with no fitted constant of
+            #       its own - center its residual so the intercepts (mean 0)
+            #       don't have to absorb a level shift
+            shift = float(np.average(y - f_model, weights=w))
+            resid = y - f_model - shift
+            fit = fit_random_intercepts(
+                groups, resid, w, sigma2_e=None, variance_ratio_k=k
+            )
+            v_draw, sigma2_draw, _ = draw_random_intercepts(
+                groups,
+                resid,
+                w,
+                fit,
+                rng=RandomNumberGenerator(),
+                draw_variances=True,
+                fixed_sigma2_e=False,
+                variance_ratio_k=k,
+            )
+            pred_model = f_model + shift + fit.total_model(groups)
+            pred_impute = f_impute + shift + v_draw[-1][codes_impute]
+            n_steps, step_label = 1, "backfitting step"
+            if not fit.converged:
+                self._warn(
+                    f"     group_levels: the variance components didn't converge in "
+                    f"{fit.n_iter} iterations"
+                )
+
+        self._log_group_intercepts(
+            groups, group_levels, fit, sigma2_draw, binary, n_steps, step_label, k
+        )
+        return dict(
+            pred_model=pred_model,
+            pred_impute=pred_impute,
+            df_group_intercepts=intercepts_by_group(groups, fit.mean_v[-1], prior_col),
+            sigma2=fit.sigma2.copy(),
+        )
 
     def _lightgbm_quantiles(
         self,
@@ -2156,9 +2297,7 @@ class Impute:
                     pred = fold_lgbm.predict(
                         df_predict=df_model_cv.filter(is_holdout), name="___yhat"
                     )
-                    return (
-                        nw.from_native(pred).lazy().collect()["___yhat"].to_numpy()
-                    )
+                    return nw.from_native(pred).lazy().collect()["___yhat"].to_numpy()
 
                 p_model = pl.DataFrame(
                     {
@@ -2294,16 +2433,22 @@ class Impute:
                 )
 
             if donate_by:
-                df_impute_collected = nw.from_native(df_impute).lazy().collect().to_native()
+                df_impute_collected = (
+                    nw.from_native(df_impute).lazy().collect().to_native()
+                )
                 df_marginal_collected = (
                     nw.from_native(df_marginal).lazy().collect().to_native()
                 )
-                d_impute_by = NarwhalsType(df_impute_collected).to_polars().partition_by(
-                    donate_by, as_dict=True, include_key=True
+                d_impute_by = (
+                    NarwhalsType(df_impute_collected)
+                    .to_polars()
+                    .partition_by(donate_by, as_dict=True, include_key=True)
                 )
-                d_marginal_by = NarwhalsType(
-                    df_marginal_collected
-                ).to_polars().partition_by(donate_by, as_dict=True, include_key=True)
+                d_marginal_by = (
+                    NarwhalsType(df_marginal_collected)
+                    .to_polars()
+                    .partition_by(donate_by, as_dict=True, include_key=True)
+                )
 
                 df_impute = concat_wrapper(
                     [
@@ -2595,7 +2740,10 @@ class Impute:
             df_model_pl = nw_model_type.to_polars().lazy().collect()
             df_impute_pl = nw_impute_type.to_polars().lazy().collect()
 
-            if leaf_col not in df_model_pl.columns or leaf_col not in df_impute_pl.columns:
+            if (
+                leaf_col not in df_model_pl.columns
+                or leaf_col not in df_impute_pl.columns
+            ):
                 message = (
                     f"error=ErrorDraw.leaf needs _run_regression to have "
                     f"persisted '{leaf_col}', but it's missing here - the "
@@ -3045,7 +3193,8 @@ class Impute:
                     **fold_extra_args,
                 )
                 return _predict_raw(
-                    fold_model, df_model_mm.filter(is_holdout)  # noqa: F821
+                    fold_model,
+                    df_model_mm.filter(is_holdout),  # noqa: F821
                 )
 
             predict_model_raw = self._pmm_cv_out_of_fold_predictions(
@@ -3087,7 +3236,9 @@ class Impute:
         #       _regression_draw_errors's leaf branch reads it back out
         #       after _run_regression returns.
         if errordraw == Parameters.ErrorDraw.leaf:
-            self.logging.info("     Extracting leaf indices for leaf-based donor matching")
+            self.logging.info(
+                "     Extracting leaf indices for leaf-based donor matching"
+            )
             if group_levels:
                 #   The model above was fit net of the group intercepts, so
                 #       its leaves only describe X - matching on them would
@@ -3142,9 +3293,7 @@ class Impute:
             #       from these posterior means. The prior iteration's copy
             #       has been consumed - drop it so a stale value can't ride
             #       along downstream.
-            df_group_intercepts = nw_model.from_polars(
-                group_fit["df_group_intercepts"]
-            )
+            df_group_intercepts = nw_model.from_polars(group_fit["df_group_intercepts"])
             df_model = drop_if_exists(df_model, prior_intercept_col)
             df_impute = drop_if_exists(df_impute, prior_intercept_col)
         else:
@@ -3219,8 +3368,12 @@ class Impute:
             round_output=False,
         )
         df_n_not0 = nw.from_native(sc.df_estimates).lazy().collect().to_native()
-        kept = df_n_not0.filter(pl.col("n (not 0)") >= min_n_x_var)["Variable"].to_list()
-        dropped = df_n_not0.filter(pl.col("n (not 0)") < min_n_x_var)["Variable"].to_list()
+        kept = df_n_not0.filter(pl.col("n (not 0)") >= min_n_x_var)[
+            "Variable"
+        ].to_list()
+        dropped = df_n_not0.filter(pl.col("n (not 0)") < min_n_x_var)[
+            "Variable"
+        ].to_list()
         if dropped:
             self.logging.info(f"            Dropping {dropped}")
         #   Keep predictors' own order (StatCalculator's Variable column
@@ -3360,12 +3513,16 @@ class Impute:
             else ""
         )
         if save_percentile_cuts and cuts_path != "" and os.path.isfile(cuts_path):
-            self.logging.info(f"     Reusing frozen percentile cutoffs from {cuts_path}")
+            self.logging.info(
+                f"     Reusing frozen percentile cutoffs from {cuts_path}"
+            )
             return pl.read_csv(cuts_path)["cut"].to_list()
 
-        cut_pcts = list(percentile_cuts) if percentile_cuts else [
-            i * 100 / bins for i in range(1, bins)
-        ]
+        cut_pcts = (
+            list(percentile_cuts)
+            if percentile_cuts
+            else [i * 100 / bins for i in range(1, bins)]
+        )
         stats = [f"q{cuti:g}" for cuti in cut_pcts]
         sc = StatCalculator(
             df=df_model_pl,
@@ -3379,9 +3536,9 @@ class Impute:
         if round_digits > 0:
             cuts = sorted(
                 set(
-                    drb_round_table(
-                        pl.DataFrame({"cut": cuts}), digits=round_digits
-                    )["cut"].to_list()
+                    drb_round_table(pl.DataFrame({"cut": cuts}), digits=round_digits)[
+                        "cut"
+                    ].to_list()
                 )
             )
 
@@ -3392,7 +3549,9 @@ class Impute:
 
         return cuts
 
-    def _two_sample_apply_bins(self, df_pl: pl.DataFrame, cuts: list[float]) -> pl.DataFrame:
+    def _two_sample_apply_bins(
+        self, df_pl: pl.DataFrame, cuts: list[float]
+    ) -> pl.DataFrame:
         """
         Bin ___prediction into cuts's percentile groups. Cast straight to
         a plain string label (e.g. "(3, 6]") rather than leaving it as a
@@ -3483,7 +3642,9 @@ class Impute:
 
         #   Only the quantile stats themselves can legitimately come back
         #       null (interval too coarse) - "n" never does.
-        any_missing = df_est.select(pl.any_horizontal(pl.col(stats).is_null())).to_series().any()
+        any_missing = (
+            df_est.select(pl.any_horizontal(pl.col(stats).is_null())).to_series().any()
+        )
         if any_missing:
             self.logging.info(
                 f"     two_sample_regression: a quantile came back null - "
@@ -4220,9 +4381,7 @@ class Impute:
         df_model = (
             nw.from_native(df_model)
             .with_columns(
-                nw.col(self.variable.impute_var).alias(
-                    self._PMM_WINSOR_TRUE_VALUE_COL
-                )
+                nw.col(self.variable.impute_var).alias(self._PMM_WINSOR_TRUE_VALUE_COL)
             )
             .to_native()
         )
@@ -4240,9 +4399,7 @@ class Impute:
         return (
             nw.from_native(df_model)
             .with_columns(
-                nw.col(self._PMM_WINSOR_TRUE_VALUE_COL).alias(
-                    self.variable.impute_var
-                )
+                nw.col(self._PMM_WINSOR_TRUE_VALUE_COL).alias(self.variable.impute_var)
             )
             .drop(self._PMM_WINSOR_TRUE_VALUE_COL)
             .to_native()
@@ -4289,6 +4446,84 @@ class Impute:
 
         return predictions
 
+    def _warn_sparse_group_levels(self, groups, group_levels: list[str]) -> None:
+        for level_i, level in enumerate(group_levels):
+            n_with_data = int(groups.has_data[level_i].sum())
+            if n_with_data < 5:
+                self._warn(
+                    f"     group_levels '{level}' has only {n_with_data} group(s) "
+                    "with donors - its variance component is poorly determined"
+                )
+
+    def _log_group_intercepts(
+        self,
+        groups,
+        group_levels: list[str],
+        fit,
+        sigma2_draw: np.ndarray,
+        is_logit: bool,
+        n_steps: int,
+        step_label: str,
+        k: float | None,
+    ) -> None:
+        scale = "logit scale, " if is_logit else ""
+        self.logging.info(
+            f"     group_levels random intercepts ({scale}{n_steps} {step_label}"
+            + (
+                ""
+                if step_label != "backfitting step"
+                else f", {fit.n_iter} EM iterations"
+            )
+            + (f", variances fixed by group_shrinkage_k={k}" if k is not None else "")
+            + "):"
+        )
+        for level_i, level in enumerate(group_levels):
+            self.logging.info(
+                f"         {level}: {int(groups.has_data[level_i].sum())} groups "
+                f"with donors, {groups.n_nodes[level_i]} in all, "
+                f"sd = {np.sqrt(fit.sigma2[level_i]):.4g} "
+                f"(drawn for this implicate: {np.sqrt(sigma2_draw[level_i]):.4g})"
+            )
+        if not is_logit:
+            self.logging.info(f"         residual sd = {np.sqrt(fit.sigma2_e):.4g}")
+
+    def _persist_group_intercepts(
+        self, df: IntoFrameT, df_group_intercepts, group_levels: list[str]
+    ) -> IntoFrameT:
+        group_intercept_col = f"___group_intercept_{self.variable.impute_var}___"
+        #   Persist this iteration's freshly re-estimated group
+        #       intercept back into the working df - "just another
+        #       variable to keep and append", the same way
+        #       donate_list values ride along, so next iteration's
+        #       call to this same variable reads it back in instead of
+        #       starting over from 0.
+        #
+        #   Joined on the GROUP columns, not the row index: the
+        #       intercept depends only on a row's groups, and
+        #       df_group_intercepts has exactly one row per group_levels
+        #       combination, so this join can never add rows. (It used
+        #       to be a per-row table stacked from df_model and
+        #       df_impute - from iteration 2 on, with
+        #       Where_predict_only_when_not_imputed=False, previously
+        #       imputed recipients are in BOTH, so the stack listed them
+        #       twice and the join duplicated them, compounding every
+        #       iteration: 2,000 rows -> 4.6 million by iteration 4.)
+        #
+        #   A row in a group this fit never saw gets 0 - its prior
+        #       mean. Values on rows outside this variable's sample are
+        #       never read (only df_model's rows start from them).
+        nw_df = nw.from_native(df)
+        if group_intercept_col in nw_df.lazy().collect_schema().names():
+            df = nw_df.drop(group_intercept_col).to_native()
+        df = (
+            nw.from_native(
+                join_list([df, df_group_intercepts], on=group_levels, how="left")
+            )
+            .with_columns(nw.col(group_intercept_col).fill_null(0.0))
+            .to_native()
+        )
+        return df
+
     def _fit_group_intercepts(
         self,
         df_model: pl.DataFrame,
@@ -4304,36 +4539,30 @@ class Impute:
         group_levels (coarsest to finest, e.g. state -> county -> household),
         and draw the recipients' intercepts for imputation.
 
-        Continuous target (OLS, or any regressor from RandomForest()/
-        XGBoost()/CatBoost()/SklearnModel()) - backfitting, as in mixed-
-        effects random forests (Hajjem, Bellavance & Larocque 2014):
-          1. fit the model to y - u (u: the current group intercepts)
-          2. on its residual r = y - f(X), fit the random-intercept model:
-             variance components by maximum likelihood (EM) and each group's
-             posterior mean (BLUP) - utilities/random_intercepts.py
-          3. repeat. For OLS this runs to convergence within the call (the
-             fits are cheap); for other estimators, one refit per call and
-             the SRMI iterations continue the backfitting, starting each
-             time from the intercepts persisted by the last one.
+        Backfitting, as in mixed-effects random forests (Hajjem, Bellavance
+        & Larocque 2014), alternating
+          1. the fixed part - the model, fit with the row weight (the
+             bootstrap's, or the survey weight) to y net of the current
+             group intercepts u (for Logit: a weighted logit with u as an
+             offset)
+          2. the group intercepts, fit UNWEIGHTED to what the fixed part
+             leaves: the random-intercept model by maximum likelihood (EM),
+             or for Logit the logistic GLMM by Polya-Gamma Gibbs with the
+             fixed part as an offset (random_intercepts.logit_mixed_gibbs;
+             needs the optional polyagamma package).
+        OLS backfits to convergence within the call (the fits are cheap);
+        Logit alternates twice in the first SRMI iteration and once after;
+        any other estimator once per call. The SRMI iterations continue it,
+        each starting from the intercepts persisted by the last.
 
-        Logit - the logistic GLMM by Gibbs sampling with Polya-Gamma
-        augmentation (random_intercepts.logit_mixed_gibbs; needs the
-        optional polyagamma package), warm-started from the intercepts the
-        last SRMI iteration persisted. Exact, where PQL underestimated the
-        group variances badly for small clusters such as households. The
-        fixed part is a linear model on the logit scale with a flat prior
-        (unpenalized), refit as a sklearn LinearRegression to its
-        posterior-mean linear predictor for prediction and df_betas.
-
-        Imputation draws: donors use the posterior mean intercepts and
-        recipients a draw from the posterior. With the bootstrap on, each
-        implicate's variance components already differ (refit on its
-        bootstrap weights), so the draw is given them; with it off, they are
-        drawn too (a short Gibbs chain), so the imputations reflect the
-        uncertainty in how big the group effects are, not just where each
-        group's effect sits.
-        (For Logit both come from its chain: with the bootstrap on, the
-        variances are held at their posterior mean for the kept draws.)
+        Why unweighted: a weight inside a group counts a row as several
+        identical members of it, overstating how alike the group's members
+        are (badly so for small groups such as households). The survey
+        weight is a predictor instead, as in mice (SRMI.AddVariable). So
+        the bootstrap supplies the fixed part's uncertainty, and the group
+        effects' is drawn: donors use the posterior mean intercepts,
+        recipients a posterior draw of the intercepts together with the
+        level variances.
 
         Parameters.Regression()'s group_shrinkage_k, if set, holds every
         level's variance at sigma2_e / k instead of estimating it.
@@ -4343,7 +4572,8 @@ class Impute:
         refits the same way), u_model (donor rows' posterior mean total
         intercept), u_impute (recipient rows' drawn total intercept),
         df_group_intercepts (posterior means, one row per group
-        combination, column prior_intercept_col).
+        combination, column prior_intercept_col), sigma2 (each level's
+        estimated variance).
         """
 
         impute_var = self.variable.impute_var
@@ -4359,176 +4589,170 @@ class Impute:
             w_original = df_model[self.weight].cast(pl.Float64).to_numpy()
         else:
             w_original = np.ones(n_rows)
-        #   Precision weights for the random part, rescaled to average 1 so
-        #       the residual variance is per observation whatever the
-        #       weight's scale (a survey weight often sums to a population
-        #       total). The fixed-part fits get the weight as is.
-        w = w_original * (n_rows / w_original.sum())
+        #   The group effects are fit unweighted, as in mice (the survey
+        #       weight is a predictor instead - see SRMI.AddVariable): a
+        #       row weight inside a group counts the row as several
+        #       identical members of it, which overstates how alike a
+        #       group's members are (badly so for small groups such as
+        #       households). Their uncertainty comes from drawing them, and
+        #       the variances, from the posterior - not from the bootstrap.
+        #       A tree model's own fit (its fixed part) keeps the weight.
+        w = np.ones(n_rows)
 
         if prior_intercept_col in df_model.columns:
             u = df_model[prior_intercept_col].fill_null(0.0).cast(pl.Float64).to_numpy()
         else:
             u = np.zeros(n_rows)
 
-        for level_i, level in enumerate(group_levels):
-            n_with_data = int(groups.has_data[level_i].sum())
-            if n_with_data < 5:
-                self._warn(
-                    f"     group_levels '{level}' has only {n_with_data} group(s) "
-                    "with donors - its variance component is poorly determined"
-                )
+        self._warn_sparse_group_levels(groups, group_levels)
 
         fit = None
-        bootstrap_on = (
-            self.parent is not None
-            and getattr(self.parent, "bootstrap", None) is not None
-            and self.parent.bootstrap.enabled
+        fit_sample_weight = w_original if self.weight != "" else None
+        has_prior = prior_intercept_col in df_model.columns
+        linear = (
+            not is_logit
+            and regmodel == Parameters.RegressionModel.OLS
+            and self.variable.parameters.get("estimator") is None
         )
-        if is_logit:
+        if is_logit or linear:
             from sklearn.linear_model import LinearRegression
 
+            X = np.column_stack([np.ones(n_rows), df_model_mm.to_numpy().astype(float)])
+        if is_logit:
+            #   The fixed part a weighted logit, the group intercepts an
+            #       unweighted logistic GLMM (Polya-Gamma Gibbs) with it as
+            #       the offset, the fixed part refit over posterior draws of
+            #       the intercepts (Monte Carlo EM). Starts from the last
+            #       SRMI iteration's intercepts, if any.
             fit_factory = LinearRegression
-            linear = False
-            X = np.column_stack(
-                [np.ones(n_rows), df_model_mm.to_numpy().astype(float)]
-            )
-            #   Start from the intercepts persisted by the last SRMI
-            #       iteration, if any
-            v_start = None
-            if prior_intercept_col in df_model.columns:
-                v_start = np.zeros(groups.n_nodes[-1])
-                v_start[groups.codes_model[-1]] = u
-            draws = logit_mixed_gibbs(
+            beta, draws = logit_offset_group_effects(
                 groups,
                 X,
                 y,
-                w,
+                w_original,
                 rng=RandomNumberGenerator(),
-                draw_variances=not bootstrap_on,
+                u_start=u if has_prior else None,
                 variance_ratio_k=k,
-                init_v_finest=v_start,
             )
             fit = draws.fit
+            u = float(draws.beta[0]) + fit.total_model(groups)
             n_steps, step_label = fit.n_iter, "Gibbs sweeps"
-            #   The fixed part as an ordinary sklearn model, for prediction
-            #       and df_betas: fit to its own posterior-mean linear
-            #       predictor, which reproduces the posterior-mean beta
-            #       exactly
-            target = X @ draws.beta + fit.total_model(groups)
-            fit_sample_weight = w_original if self.weight != "" else None
-        else:
+            target = X @ beta
+            #   The chain's free constant goes with the intercepts: the
+            #       recipients' draw keeps its own
+            u_model = u
+            v_draw = [vi + float(draws.beta_draw[0]) for vi in draws.v_draw]
+            sigma2_draw = draws.sigma2_draw
+        elif linear:
+            #   Backfitting: weighted least squares for the fixed part, net
+            #       of the group intercepts; unweighted ML (EM) for the
+            #       intercepts, on its residual - to convergence (each step
+            #       is cheap). The intercepts are centered each step, so the
+            #       constant doesn't drift slowly between beta and them.
             fit_factory = model_factory
-            linear = (
-                regmodel == Parameters.RegressionModel.OLS
-                and self.variable.parameters.get("estimator") is None
-            )
-            if linear:
-                #   Linear fixed part: solved jointly with the intercepts,
-                #       exactly (fit_linear_mixed)
-                X = np.column_stack(
-                    [np.ones(n_rows), df_model_mm.to_numpy().astype(float)]
-                )
-                _, fit = fit_linear_mixed(
-                    groups, X, y, w, sigma2_e=None, variance_ratio_k=k
-                )
-                n_steps, step_label = fit.n_iter, "ECM iterations"
-            else:
-                #   Any other estimator: one backfitting step per call - fit
-                #       it to y net of the intercepts persisted by the last
-                #       SRMI iteration, then the intercepts to its residual.
-                #       The SRMI iterations continue the backfitting.
-                model = fit_factory()
-                model.fit(
-                    X=df_model_mm,
-                    y=pl.Series(impute_var, y - u),
-                    **(
-                        {}
-                        if self.weight == ""
-                        else {"sample_weight": w_original}
-                    ),
-                )
-                f = np.asarray(model.predict(df_model_mm)).ravel()
+            n_steps = 0
+            beta = None
+            for n_steps in range(1, 201):
+                beta_new = np.linalg.lstsq(
+                    X * np.sqrt(w_original)[:, None],
+                    (y - u) * np.sqrt(w_original),
+                    rcond=None,
+                )[0]
                 fit = fit_random_intercepts(
-                    groups, y - f, w, sigma2_e=None, variance_ratio_k=k
+                    groups,
+                    y - X @ beta_new,
+                    w,
+                    sigma2_e=None,
+                    variance_ratio_k=k,
+                    init=fit,
                 )
-                n_steps, step_label = 1, "backfitting step"
-            fit_sample_weight = w_original if self.weight != "" else None
-            target = y
-
-        if is_logit or linear:
-            #   The fixed part as an ordinary sklearn model: refit to the
-            #       target net of the intercepts' posterior means. That
-            #       reproduces the mixed model's beta exactly (the first
-            #       block of Henderson's equations), and gives df_betas,
-            #       prediction and cv_folds a normal fitted estimator.
-            u = fit.total_model(groups)
+                u = fit.total_model(groups)
+                u = u - u.mean()
+                done = beta is not None and np.max(np.abs(beta_new - beta)) < 1e-7 * (
+                    1 + np.max(np.abs(beta))
+                )
+                beta = beta_new
+                if done:
+                    break
+            step_label = "backfitting steps"
+            target = X @ beta
+            fit = fit_random_intercepts(
+                groups, y - target, w, sigma2_e=None, variance_ratio_k=k, init=fit
+            )
+            u_model = fit.total_model(groups)
+            v_draw, sigma2_draw, _ = draw_random_intercepts(
+                groups,
+                y - target,
+                w,
+                fit,
+                rng=RandomNumberGenerator(),
+                draw_variances=True,
+                fixed_sigma2_e=False,
+                variance_ratio_k=k,
+            )
+        else:
+            #   Any other estimator: one backfitting step per call - fit it
+            #       (weighted) to y net of the intercepts persisted by the
+            #       last SRMI iteration, then the intercepts (unweighted) to
+            #       its residual. The SRMI iterations continue the
+            #       backfitting.
+            fit_factory = model_factory
             model = fit_factory()
             model.fit(
                 X=df_model_mm,
-                y=pl.Series(impute_var, target - u),
+                y=pl.Series(impute_var, y - u),
                 **(
                     {}
                     if fit_sample_weight is None
                     else {"sample_weight": fit_sample_weight}
                 ),
             )
-            y_fit = target - u
-        else:
-            y_fit = y - u
-        #   fit's posterior is already the one for this residual (the
-        #       refit above reproduces beta), so draws can use it as is
-        resid = target - np.asarray(model.predict(df_model_mm)).ravel()
-        prec = w
+            f = np.asarray(model.predict(df_model_mm)).ravel()
+            fit = fit_random_intercepts(
+                groups, y - f, w, sigma2_e=None, variance_ratio_k=k
+            )
+            n_steps, step_label = 1, "backfitting step"
+            u_model = fit.total_model(groups)
+            v_draw, sigma2_draw, _ = draw_random_intercepts(
+                groups,
+                y - f,
+                w,
+                fit,
+                rng=RandomNumberGenerator(),
+                draw_variances=True,
+                fixed_sigma2_e=False,
+                variance_ratio_k=k,
+            )
+            y_fit = y - u_model
 
-        if not fit.converged and step_label != "backfitting step":
+        if is_logit or linear:
+            #   The fixed part as an ordinary sklearn model, for prediction,
+            #       df_betas and cv_folds: fit to its own linear predictor
+            #       (reproducing beta exactly)
+            model = LinearRegression()
+            model.fit(X=df_model_mm, y=pl.Series(impute_var, target))
+            fit_factory = LinearRegression
+            y_fit = target
+            fit_sample_weight = None
+
+        if not fit.converged and step_label != "Gibbs sweeps":
             self._warn(
                 f"     group_levels: the variance components didn't converge in "
                 f"{fit.n_iter} iterations"
             )
-        if is_logit:
-            #   The chain's last draw (variances held at their posterior mean
-            #       with the bootstrap on - see logit_mixed_gibbs)
-            v_draw, sigma2_draw = draws.v_draw, draws.sigma2_draw
-        else:
-            v_draw, sigma2_draw, _ = draw_random_intercepts(
-                groups,
-                resid,
-                prec,
-                fit,
-                rng=RandomNumberGenerator(),
-                draw_variances=not bootstrap_on,
-                fixed_sigma2_e=False,
-                variance_ratio_k=k,
-            )
 
-        scale = "logit scale, " if is_logit else ""
-        self.logging.info(
-            f"     group_levels random intercepts ({scale}{n_steps} {step_label}"
-            + ("" if step_label != "backfitting step" else f", {fit.n_iter} EM iterations")
-            + (f", variances fixed by group_shrinkage_k={k}" if k is not None else "")
-            + "):"
+        self._log_group_intercepts(
+            groups, group_levels, fit, sigma2_draw, is_logit, n_steps, step_label, k
         )
-        for level_i, level in enumerate(group_levels):
-            self.logging.info(
-                f"         {level}: {int(groups.has_data[level_i].sum())} groups "
-                f"with donors, {groups.n_nodes[level_i]} in all, "
-                f"sd = {np.sqrt(fit.sigma2[level_i]):.4g}"
-                + (
-                    ""
-                    if bootstrap_on
-                    else f" (drawn for this implicate: {np.sqrt(sigma2_draw[level_i]):.4g})"
-                )
-            )
-        if not is_logit:
-            self.logging.info(f"         residual sd = {np.sqrt(fit.sigma2_e):.4g}")
 
         return dict(
             model=model,
             fit_factory=fit_factory,
             y_for_fit=pl.Series(impute_var, y_fit),
             fit_sample_weight=fit_sample_weight,
-            u_model=fit.total_model(groups),
+            u_model=u_model,
             u_impute=v_draw[-1][groups.codes_impute[-1]],
+            sigma2=fit.sigma2.copy(),
             df_group_intercepts=intercepts_by_group(
                 groups, fit.mean_v[-1], prior_intercept_col
             ),
@@ -4605,9 +4829,7 @@ class Impute:
         """
         donate_by = list(donate_by) if donate_by else []
         if len(match_on) != 1:
-            raise ValueError(
-                f"pmm matches on a single value - got match_on={match_on}"
-            )
+            raise ValueError(f"pmm matches on a single value - got match_on={match_on}")
         match_col = match_on[0]
         self.logging.info(
             f"     Finding {knearest} nearest neighbors on {match_on}"

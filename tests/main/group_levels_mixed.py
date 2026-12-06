@@ -20,6 +20,15 @@ imputation/utilities/random_intercepts.py):
      leaf matching doesn't)
   6. input errors: missing group values; Logit with group_levels and no
      polyagamma installed
+  7. LightGBM with group_levels, against LightGBM without: continuous and
+     binary-objective targets pick up the group effects (without them the
+     imputations miss them); quantiles + group_levels is an error, a binary
+     objective needs polyagamma, and simple_model() passes group_levels on
+  8. small groups (households of 1-3) with a survey weight and the
+     bootstrap on: the group effects are fit unweighted, so the household
+     sd isn't overstated (with the row weights inside them, a Logit
+     household sd of 0.7 came out ~2.1); the survey weight becomes a
+     predictor
 """
 
 import numpy as np
@@ -89,7 +98,9 @@ df = _nested_data(6000, 60, 8, sd_state=1.5, sd_county=0.7, seed=11)
 x = df["x"].to_numpy() + 0.5 * df["u_state"].to_numpy()
 y = 1.0 + 2.0 * x + (df["u_state"] + df["u_county"] + df["e"]).to_numpy()
 groups = encode_nested_groups(
-    df.select("state", "county"), df.head(0).select("state", "county"), ["state", "county"]
+    df.select("state", "county"),
+    df.head(0).select("state", "county"),
+    ["state", "county"],
 )
 assert groups.n_nodes == [60, 480], groups.n_nodes
 w = np.ones(df.height)
@@ -98,7 +109,9 @@ beta, fit = fit_linear_mixed(groups, X, y, w)
 assert fit.converged
 logger.info(f"beta {beta}, sigma2 {fit.sigma2}, sigma2_e {fit.sigma2_e}")
 assert np.allclose(beta, [1.0, 2.0], atol=0.25), beta
-assert abs(fit.sigma2[0] - 1.5**2) < 0.8 and abs(fit.sigma2[1] - 0.49) < 0.12, fit.sigma2
+assert abs(fit.sigma2[0] - 1.5**2) < 0.8 and abs(fit.sigma2[1] - 0.49) < 0.12, (
+    fit.sigma2
+)
 assert abs(fit.sigma2_e - 1.0) < 0.06, fit.sigma2_e
 
 try:
@@ -115,7 +128,10 @@ if smf is not None:
     ref = smf.mixedlm(
         "y ~ x", pdf, groups="state", re_formula="1", vc_formula={"sc": "0 + C(sc)"}
     ).fit(reml=False)
-    assert np.allclose(beta, np.asarray(ref.fe_params), atol=1e-3), (beta, ref.fe_params)
+    assert np.allclose(beta, np.asarray(ref.fe_params), atol=1e-3), (
+        beta,
+        ref.fe_params,
+    )
     assert abs(fit.sigma2[0] - float(ref.cov_re.iloc[0, 0])) < 1e-2
     assert abs(fit.sigma2[1] - float(ref.vcomp[0])) < 1e-2
     assert abs(fit.sigma2_e - ref.scale) < 1e-3
@@ -138,26 +154,28 @@ assert np.allclose(fit_k.sigma2, fit_k.sigma2_e / 4.0), (fit_k.sigma2, fit_k.sig
 
 #   SRMI helpers - record each fit's intercepts by group
 recorded = []
+recorded_sigma2 = []
 _original_fit = Impute._fit_group_intercepts
 
 
 def _recording_fit(self, *args, **kwargs):
     out = _original_fit(self, *args, **kwargs)
     recorded.append(out["df_group_intercepts"])
+    recorded_sigma2.append(out["sigma2"])
     return out
 
 
 Impute._fit_group_intercepts = _recording_fit
 
 
-def _run(df_in, variable, name, n_iterations=4, bootstrap=False):
+def _run(df_in, variable, name, n_iterations=4, bootstrap=False, weight=""):
     recorded.clear()
+    recorded_sigma2.clear()
     srmi = SRMI(
         df=df_in,
         variables=[variable],
-        replication=SRMI.Replication(
-            n_implicates=1, n_iterations=n_iterations, seed=3
-        ),
+        defaults=SRMI.Defaults(weight=weight),
+        replication=SRMI.Replication(n_implicates=1, n_iterations=n_iterations, seed=3),
         parallel=SRMI.Parallel(enabled=False),
         storage=SRMI.Storage(
             path_model=f"{path_scratch}/py_group_levels_{name}", force_start=True
@@ -196,7 +214,11 @@ _, fit_b_lin = fit_linear_mixed(groups_b, np.ones((len(y_b), 1)), y_b, w_b)
 assert fit_b_lin.converged and fit_b_lin.sigma2[1] < 1e-8, fit_b_lin.sigma2
 short = np.array(
     [
-        np.sqrt(draw_random_intercepts(groups_b, resid_b, w_b, fit_b, rng_b, True, False)[1][1])
+        np.sqrt(
+            draw_random_intercepts(groups_b, resid_b, w_b, fit_b, rng_b, True, False)[
+                1
+            ][1]
+        )
         for _ in range(200)
     ]
 )
@@ -233,7 +255,9 @@ for errordraw in (Parameters.ErrorDraw.Random, Parameters.ErrorDraw.pmm):
                 impute_var="y",
                 model=["x"],
                 modeltype=Variable.ModelType.Regression,
-                parameters=Parameters.Regression(error=errordraw, group_levels=["state"]),
+                parameters=Parameters.Regression(
+                    error=errordraw, group_levels=["state"]
+                ),
             ),
             f"ols_{errordraw.name}_{bootstrap}",
             bootstrap=bootstrap,
@@ -245,7 +269,9 @@ for errordraw in (Parameters.ErrorDraw.Random, Parameters.ErrorDraw.pmm):
             assert 0.9 < s < 1.1, (errordraw, bootstrap, it, s)
         imp = out.filter(pl.col("miss"))
         s_imp = _slope(imp["y"] - imp["x"], imp["u_state"])
-        logger.info(f"{errordraw.name}, bootstrap={bootstrap}: imputed slope on group effect {s_imp:.3f}")
+        logger.info(
+            f"{errordraw.name}, bootstrap={bootstrap}: imputed slope on group effect {s_imp:.3f}"
+        )
         assert 0.9 < s_imp < 1.1, (errordraw, bootstrap, s_imp)
         assert out["y"].null_count() == 0
 
@@ -283,7 +309,9 @@ for bootstrap in (False, True):
     imp = out.filter(pl.col("miss"))
     corr_imp = np.corrcoef(imp["b"].cast(float), imp["u_state"])[0, 1]
     corr_true = np.corrcoef(imp["b_true"].cast(float), imp["u_state"])[0, 1]
-    logger.info(f"Logit, bootstrap={bootstrap}: corr(imputed, group effect) {corr_imp:.3f} vs true {corr_true:.3f}")
+    logger.info(
+        f"Logit, bootstrap={bootstrap}: corr(imputed, group effect) {corr_imp:.3f} vs true {corr_true:.3f}"
+    )
     assert abs(corr_imp - corr_true) < 0.1
     assert abs(imp["b"].cast(float).mean() - imp["b_true"].cast(float).mean()) < 0.05
 
@@ -323,7 +351,9 @@ df_two = df_two.with_columns(
     no_donor=no_donor,
 ).with_columns(y=pl.when(pl.col("miss")).then(None).otherwise(pl.col("y_true")))
 out = _run(
-    df_two.select("state", "county", "x", "y", "miss", "no_donor", "u_state", "u_county"),
+    df_two.select(
+        "state", "county", "x", "y", "miss", "no_donor", "u_state", "u_county"
+    ),
     Variable(
         impute_var="y",
         model=["x"],
@@ -358,7 +388,9 @@ per_state = unseen.group_by("state").agg(
     pl.col("u_state").first(),
 )
 assert (per_state["n_values"] == 1).all(), per_state
-corr_unseen = np.corrcoef(per_state["___group_intercept_y___"], per_state["u_state"])[0, 1]
+corr_unseen = np.corrcoef(per_state["___group_intercept_y___"], per_state["u_state"])[
+    0, 1
+]
 assert corr_unseen > 0.8, corr_unseen
 #   ...and their imputed values get the county effect only through the
 #       prior draw. Net of the true state effect, the spread is about
@@ -471,4 +503,219 @@ finally:
         sys.modules["polyagamma"] = _polyagamma
 
 Impute._fit_group_intercepts = _original_fit
+
+#   7) LightGBM with group_levels, against LightGBM without
+logger.info("=== 7) LightGBM with and without group_levels ===")
+_original_lgbm_groups = Impute._lightgbm_group_effects
+
+
+def _recording_lgbm_groups(self, *args, **kwargs):
+    out = _original_lgbm_groups(self, *args, **kwargs)
+    recorded.append(out["df_group_intercepts"])
+    recorded_sigma2.append(out["sigma2"])
+    return out
+
+
+Impute._lightgbm_group_effects = _recording_lgbm_groups
+lgbm_small = {"num_leaves": 8, "min_data_in_leaf": 20}
+
+
+def _lgbm_variable(impute_var, group_levels, binary=False):
+    parameters = dict(lgbm_small)
+    if binary:
+        parameters["objective"] = "binary"
+    return Variable(
+        impute_var=impute_var,
+        model=["x"],
+        modeltype=Variable.ModelType.LightGBM,
+        parameters=Parameters.LightGBM(
+            parameters=parameters, group_levels=group_levels
+        ),
+    )
+
+
+#   7a) Continuous
+for bootstrap in (False, True):
+    slopes = {}
+    for with_groups in (False, True):
+        out = _run(
+            df_one.select("state", "x", "y", "miss", "u_state"),
+            _lgbm_variable("y", ["state"] if with_groups else None),
+            f"lgbm_cont_{with_groups}_{bootstrap}",
+            n_iterations=3,
+            bootstrap=bootstrap,
+        )
+        assert out["y"].null_count() == 0
+        if with_groups:
+            assert len(recorded) == 3
+            for it, t in enumerate(recorded, 1):
+                t = t.join(df_truth, on="state")
+                s_it = _slope(t["___group_intercept_y___"], t["u_state"])
+                assert 0.85 < s_it < 1.15, (bootstrap, it, s_it)
+        else:
+            assert len(recorded) == 0
+        imp = out.filter(pl.col("miss"))
+        slopes[with_groups] = _slope(imp["y"] - imp["x"], imp["u_state"])
+    logger.info(
+        f"LightGBM continuous, bootstrap={bootstrap}: imputed slope on group "
+        f"effect without {slopes[False]:.3f}, with {slopes[True]:.3f}"
+    )
+    assert slopes[False] < 0.3, slopes
+    assert 0.85 < slopes[True] < 1.15, slopes
+
+#   7b) Binary objective (logit-scale group effects, Polya-Gamma Gibbs)
+for bootstrap in (False, True):
+    corrs = {}
+    for with_groups in (False, True):
+        out = _run(
+            df_bin.select("state", "x", "b", "miss", "u_state", "b_true"),
+            _lgbm_variable("b", ["state"] if with_groups else None, binary=True),
+            f"lgbm_bin_{with_groups}_{bootstrap}",
+            n_iterations=3,
+            bootstrap=bootstrap,
+        )
+        assert out["b"].null_count() == 0
+        if with_groups:
+            for it, t in enumerate(recorded, 1):
+                t = t.join(df_truth, on="state")
+                c_it = np.corrcoef(t["___group_intercept_b___"], t["u_state"])[0, 1]
+                assert c_it > 0.85, (bootstrap, it, c_it)
+        imp = out.filter(pl.col("miss"))
+        corrs[with_groups] = np.corrcoef(imp["b"].cast(float), imp["u_state"])[0, 1]
+        corr_true = np.corrcoef(imp["b_true"].cast(float), imp["u_state"])[0, 1]
+        if with_groups:
+            #   One implicate's share of 1s among ~700 recipients varies by
+            #       sd ~0.05 around the truth (no bias over seeds - mean
+            #       difference 0.004 in 20 runs), so allow ~2.5 sd
+            assert (
+                abs(imp["b"].cast(float).mean() - imp["b_true"].cast(float).mean())
+                < 0.12
+            )
+    logger.info(
+        f"LightGBM binary, bootstrap={bootstrap}: corr(imputed, group effect) "
+        f"without {corrs[False]:.3f}, with {corrs[True]:.3f}, true {corr_true:.3f}"
+    )
+    assert abs(corrs[True] - corr_true) < 0.1, (corrs, corr_true)
+    assert corrs[False] < corr_true - 0.2, (corrs, corr_true)
+
+#   7c) Errors and simple_model()
+try:
+    Parameters.LightGBM(quantiles=[0.25, 0.5, 0.75], group_levels=["state"])
+    raise AssertionError("quantiles + group_levels should raise")
+except ValueError as e:
+    assert "quantiles" in str(e), e
+
+sys.modules["polyagamma"] = None
+try:
+    _run(
+        df_bin.select("state", "x", "b"),
+        _lgbm_variable("b", ["state"], binary=True),
+        "lgbm_no_polyagamma",
+        n_iterations=1,
+    )
+    raise AssertionError(
+        "LightGBM binary + group_levels without polyagamma should raise"
+    )
+except ImportError as e:
+    assert "survey-kit[polyagamma]" in str(e), e
+finally:
+    if _polyagamma is None:
+        del sys.modules["polyagamma"]
+    else:
+        sys.modules["polyagamma"] = _polyagamma
+
+srmi_simple = SRMI.simple_model(
+    df=df_one.select("state", "x", "y").with_row_index("idx"),
+    index="idx",
+    group_levels="state",
+    storage=SRMI.Storage(
+        path_model=f"{path_scratch}/py_group_levels_simple", force_start=True
+    ),
+)
+v_simple = srmi_simple.variables[0]
+assert v_simple.modeltype == Variable.ModelType.LightGBM
+assert v_simple.parameters["group_levels"] == ["state"]
+assert "state" not in v_simple.model
+
+#   8) Small groups, a survey weight, the bootstrap on
+logger.info("=== 8) households with a survey weight and the bootstrap ===")
+Impute._fit_group_intercepts = _recording_fit
+set_seed(20261207)
+rng_h = RandomNumberGenerator()
+n_hh, n_st = 3000, 30
+hh_state = rng_h.integers(0, n_st, n_hh)
+hh_size = rng_h.integers(1, 4, n_hh)
+state_h = np.repeat(hh_state, hh_size)
+hhid_h = np.repeat(np.arange(n_hh), hh_size)
+n_h = len(hhid_h)
+x_h = rng_h.normal(size=n_h)
+u_h = (
+    rng_h.normal(scale=0.5, size=n_st)[state_h]
+    + rng_h.normal(scale=0.7, size=n_hh)[hhid_h]
+)
+miss_h = rng_h.uniform(size=n_h) < 0.25
+y_lin_h = x_h + u_h + rng_h.normal(size=n_h)
+y_bin_h = rng_h.uniform(size=n_h) < 1 / (1 + np.exp(-(x_h + u_h)))
+df_h = pl.DataFrame(
+    {
+        "state": state_h,
+        "hhid": hhid_h,
+        "x": x_h,
+        "w": rng_h.uniform(0.5, 4.0, size=n_h),
+        "y": pl.Series(y_lin_h).set(pl.Series(miss_h), None),
+        "b": pl.Series(y_bin_h).set(pl.Series(miss_h), None),
+    }
+)
+cases_h = [
+    (
+        "OLS",
+        "y",
+        Variable.ModelType.Regression,
+        Parameters.Regression(group_levels=["state", "hhid"]),
+    ),
+    (
+        "Logit",
+        "b",
+        Variable.ModelType.Regression,
+        Parameters.Regression(
+            model=Parameters.RegressionModel.Logit, group_levels=["state", "hhid"]
+        ),
+    ),
+    (
+        "LightGBM",
+        "y",
+        Variable.ModelType.LightGBM,
+        Parameters.LightGBM(parameters=lgbm_small, group_levels=["state", "hhid"]),
+    ),
+]
+for label, var_h, mt_h, params_h in cases_h:
+    v_h = Variable(impute_var=var_h, model=["x"], modeltype=mt_h, parameters=params_h)
+    _run(df_h, v_h, f"households_{label}", n_iterations=3, bootstrap=True, weight="w")
+    sd_h = np.sqrt(recorded_sigma2[-1])
+    logger.info(
+        f"{label}: state sd {sd_h[0]:.3f} (true 0.5), household sd {sd_h[1]:.3f} (true 0.7)"
+    )
+    assert 0.5 < sd_h[1] < 0.9, (label, sd_h)
+    assert 0.3 < sd_h[0] < 0.75, (label, sd_h)
+
+#   The survey weight is a predictor of a group_levels variable
+srmi_w = SRMI(
+    df=df_h,
+    variables=[
+        Variable(
+            impute_var="y",
+            model=["x"],
+            modeltype=Variable.ModelType.Regression,
+            parameters=Parameters.Regression(group_levels=["state"]),
+        )
+    ],
+    defaults=SRMI.Defaults(weight="w"),
+    storage=SRMI.Storage(
+        path_model=f"{path_scratch}/py_group_levels_weight_predictor", force_start=True
+    ),
+)
+assert srmi_w.variables[0].model == ["x", "w"], srmi_w.variables[0].model
+
+Impute._fit_group_intercepts = _original_fit
+Impute._lightgbm_group_effects = _original_lgbm_groups
 logger.info("group_levels_mixed tests passed")

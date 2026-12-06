@@ -41,12 +41,14 @@ adding the group as an ordinary dummy-coded predictor.
 The grouping columns are automatically left out of the ordinary predictors, and can't have
 missing values.
 
-Group effects work with Regression (OLS and Logit), RandomForest, XGBoost, CatBoost, and
-SklearnModel. LightGBM (the default for continuous and binary variables) doesn't support
-them, so to use group effects for one of those variables, override its model - see
-[Variable Types & Models](variable-types-and-models.md).
+If you use a survey weight, it's automatically added as a predictor for variables with group
+effects.
 
-Group effects with a Logit model need an optional extra package:
+Group effects work with LightGBM (the default), Regression (OLS and Logit), RandomForest,
+XGBoost, CatBoost, and SklearnModel. They aren't available for LightGBM quantile models.
+
+Group effects with a Logit model, or a LightGBM model with a binary objective, need an
+optional extra package:
 
 ```bash
 pip install "survey-kit[polyagamma]"

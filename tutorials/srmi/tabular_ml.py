@@ -433,8 +433,8 @@ logger.info(
     "household). People in the same group tend to be more alike; each group "
     "gets its own effect, small groups borrow strength from the overall "
     "average, and each implicate draws the group effects so their "
-    "uncertainty carries into the imputations. Available for Regression(), "
-    "RandomForest(), XGBoost(), CatBoost() and SklearnModel()."
+    "uncertainty carries into the imputations. Available for LightGBM(), "
+    "Regression(), RandomForest(), XGBoost(), CatBoost() and SklearnModel()."
 )
 
 n_states = 4
