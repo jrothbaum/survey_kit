@@ -28,20 +28,27 @@ from .typing import Any, AnyArray, FArr, Optional
 
 
 def _make_mkl_rt_discoverable() -> None:
-    """Point MKL_RT at the venv's bundled library if the loader can't find it.
+    """Point MKL_RT and PYPARDISO_MKL_RT at the venv's bundled library if the
+    loader can't find it. Either variable already set is left alone.
 
     pip's ``mkl`` package drops ``libmkl_rt.so.<N>`` into ``<venv>/lib``, which
     isn't on the dynamic linker's search path, so ``ctypes.util.find_library``
-    fails even though the library is present right there.
+    fails even though the library is present right there. pypardiso then
+    falls back to a recursive glob over all of ``sys.prefix/lib*`` - on every
+    PyPardisoSolver() construction, i.e. once per calibration moment, which
+    took most of a calibration's time in a large environment.
+    PYPARDISO_MKL_RT is pypardiso's own override that skips that search.
     """
-    if os.environ.get("MKL_RT") or _ctypes_util.find_library("mkl_rt"):
+    names = ("MKL_RT", "PYPARDISO_MKL_RT")
+    if all(os.environ.get(n) for n in names) or _ctypes_util.find_library("mkl_rt"):
         return
     lib_dir = os.path.join(sys.prefix, "lib")
     if not os.path.isdir(lib_dir):
         return
     for name in sorted(os.listdir(lib_dir)):
         if name.startswith(("libmkl_rt.so", "libmkl_rt.dylib")):
-            os.environ["MKL_RT"] = os.path.join(lib_dir, name)
+            for env_name in names:
+                os.environ.setdefault(env_name, os.path.join(lib_dir, name))
             return
 
 
