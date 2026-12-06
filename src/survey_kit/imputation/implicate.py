@@ -68,7 +68,12 @@ class Implicate(Serializable):
     """
 
     _save_suffix = "srmi.implicate"
-    _save_exclude_items = ["parent"]
+    #   logging: run() replaces the shared "SRMI_Implicate" logger for each
+    #       implicate it runs, which leaves earlier implicates holding a
+    #       logger no longer registered under that name - and the logging
+    #       module refuses to pickle those, so SRMI.save() (all implicates
+    #       at once) failed after a run. run() sets it fresh anyway.
+    _save_exclude_items = ["parent", "logging"]
 
     def __init__(
         self,
@@ -96,6 +101,8 @@ class Implicate(Serializable):
         self.parent = parent
         self.number = number
         self.seed = seed
+        #   Replaced by run() with the implicate's own log
+        self.logging = logger
 
         #   Dataframe for only the imputed variables (and linkage keys)
         self.df = None
@@ -256,12 +263,17 @@ class Implicate(Serializable):
 
                     did_anything = did_anything or did_something
 
+                    #   Not while n_iterations="auto"/SRMI.Convergence is
+                    #       still deciding how many iterations to run -
+                    #       n_iterations is only the current target then
                     if (
                         iterationi == self.parent.replication.n_iterations
                         and self.status_iteration_complete
                         and self.status_iteration == self.parent.replication.n_iterations
+                        and getattr(self.parent.replication, "iterations_final", True)
                     ):
                         self.complete = True
+                        did_anything = True
 
             if self.complete:
                 #   post_finalize - the mirror image of
@@ -355,7 +367,6 @@ class Implicate(Serializable):
                     )
                     self.logging.info("\n\n")
 
-                self.seed = generate_seed()
                 np.random.seed(generate_seed())
 
                 self.logging.info(
@@ -410,6 +421,16 @@ class Implicate(Serializable):
                     "#########################################################"
                 )
                 self.logging.info("\n\n\n\n\n\n\n\n\n\n")
+
+                #   The seed the run continues from, set now and kept with this
+                #   step's progress - every save (whenever one happens) holds it,
+                #   and run() sets it again on re-entry, so a run that stops and
+                #   resumes (an extension, a parallel job, a crash) continues the
+                #   same random stream as one that never stopped. Done after
+                #   every variable, saved or not, so the save settings can't
+                #   change the stream.
+                self.seed = generate_seed()
+                set_seed(self.seed)
 
                 #   Skip the per-variable save at the last variable of an
                 #   iteration when save_every_iteration is on - the

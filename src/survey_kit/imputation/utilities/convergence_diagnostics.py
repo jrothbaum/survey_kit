@@ -246,3 +246,91 @@ def convergence_long_table(
         )
 
     return pl.DataFrame(rows)
+
+
+#   Calibrated R-hat limits for SRMI.Convergence(rhat_limit="calibrated").
+#
+#   With SRMI's short chains (a handful of implicates, tens of iterations)
+#       R-hat is noisy: even perfectly mixed chains exceed the usual 1.1
+#       (or 1.01) cutoffs often - those assume hundreds of draws. So the
+#       limit is instead the value perfectly mixed chains would only exceed
+#       with small probability, for this many chains and draws.
+#
+#   Exact by simulation: rank-normalized R-hat only sees ranks, and for
+#       exchangeable continuous draws every arrangement of ranks is equally
+#       likely, so its distribution for perfectly mixed chains depends only
+#       on (draws, chains) - not on the variable's distribution - and iid
+#       normal draws give it exactly.
+_rhat_limit_cache: dict = {}
+
+
+def _rhat_basic_vectorized(x: np.ndarray) -> np.ndarray:
+    """_rhat_basic for a stack of (n_iterations, n_chains) arrays, (S, n, m)."""
+    n = x.shape[1]
+    chain_mean = x.mean(axis=1)
+    var_within = x.var(axis=1, ddof=1).mean(axis=1)
+    var_between = n * chain_mean.var(axis=1, ddof=1)
+    return np.sqrt((var_between / var_within + n - 1) / n)
+
+
+def _z_scale_vectorized(x: np.ndarray) -> np.ndarray:
+    """z_scale applied to each (n, m) array in a (S, n, m) stack."""
+    s, n, m = x.shape
+    r = rankdata(x.reshape(s, n * m), method="average", axis=1)
+    c = 3.0 / 8.0
+    return norm.ppf((r - c) / (n * m - 2 * c + 1)).reshape(s, n, m)
+
+
+def _split_chains_vectorized(x: np.ndarray) -> np.ndarray:
+    """split_chains applied to each (n, m) array in a (S, n, m) stack."""
+    half = x.shape[1] / 2.0
+    first = x[:, : int(np.floor(half))]
+    second = x[:, int(np.ceil(half + 1)) - 1 :]
+    return np.concatenate([first, second], axis=2)
+
+
+def rhat_null_draws(
+    n_draws: int, n_chains: int, n_sims: int, rng: np.random.Generator
+) -> np.ndarray:
+    """
+    n_sims draws of rhat() for perfectly mixed chains (iid draws) of
+    n_draws draws each, n_chains chains.
+    """
+    x = rng.standard_normal((n_sims, n_draws, n_chains))
+    bulk = _rhat_basic_vectorized(_z_scale_vectorized(_split_chains_vectorized(x)))
+    folded = np.abs(x - np.median(x.reshape(n_sims, -1), axis=1)[:, None, None])
+    tail = _rhat_basic_vectorized(
+        _z_scale_vectorized(_split_chains_vectorized(folded))
+    )
+    return np.maximum(bulk, tail)
+
+
+def calibrated_rhat_limit(
+    n_draws: int,
+    n_chains: int,
+    n_tests: int,
+    alpha: float,
+    rng: np.random.Generator,
+) -> float:
+    """
+    The R-hat limit perfectly mixed chains stay under, for every one of
+    n_tests statistics at once, with probability 1 - alpha (Sidak: each
+    statistic's limit is its 1 - (1 - (1 - alpha)^(1/n_tests)) quantile).
+    The statistics checked (means and sds of related variables) aren't
+    independent, which makes this conservative - easier to pass - not
+    stricter. Cached by (n_draws, n_chains, n_tests, alpha).
+    """
+    key = (int(n_draws), int(n_chains), int(n_tests), float(alpha))
+    if key not in _rhat_limit_cache:
+        tail_prob = 1 - (1 - alpha) ** (1 / max(n_tests, 1))
+        #   Enough simulations to put ~100 in the tail
+        n_sims = int(min(max(100 / tail_prob, 20_000), 400_000))
+        chunk = 20_000
+        draws = np.concatenate(
+            [
+                rhat_null_draws(n_draws, n_chains, min(chunk, n_sims - start), rng)
+                for start in range(0, n_sims, chunk)
+            ]
+        )
+        _rhat_limit_cache[key] = float(np.quantile(draws, 1 - tail_prob))
+    return _rhat_limit_cache[key]

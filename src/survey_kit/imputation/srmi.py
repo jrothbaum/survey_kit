@@ -13,6 +13,7 @@ from pathlib import Path
 from ..utilities.inputs import create_folders_if_needed
 
 from ..utilities.dataframe import (
+    print_longer_table,
     safe_height,
     drop_if_exists,
     join_list,
@@ -20,7 +21,7 @@ from ..utilities.dataframe import (
     NarwhalsType,
 )
 
-from ..utilities.random import set_seed
+from ..utilities.random import set_seed, RandomNumberGenerator
 from ..utilities.dataframe_list import DataFrameList
 
 from ..orchestration.utilities import CallTypes, CallInputs
@@ -30,7 +31,12 @@ from ..orchestration.callers import run_function_list
 
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
 from .utilities.tuning import load_tuned_params
-from .utilities.convergence_diagnostics import convergence_table, convergence_long_table
+from .utilities.convergence_diagnostics import (
+    convergence_table,
+    convergence_long_table,
+    calibrated_rhat_limit,
+    rhat,
+)
 from .utilities.quality_diagnostics import (
     observed_vs_imputed_long_table,
     density_long_table,
@@ -102,32 +108,150 @@ class SRMI(Serializable):
     _save_suffix = "srmi"
     _save_exclude_items = ["implicates"]
 
+    class Convergence(Serializable):
+        """
+        Run until the implicates' chains have mixed, instead of a fixed
+        number of iterations - pass as Replication(n_iterations=...), or
+        n_iterations="auto" for the defaults.
+
+        Each implicate is one chain. Every check_every iterations from
+        min_iterations on, the rank-normalized split R-hat (Vehtari et al.
+        2021, as SRMI.convergence() and mice's convergence() report) is
+        computed over the second half of the iterations so far (the first
+        half is warm-up), for the mean and sd of every numeric imputed
+        variable's imputed values. The run stops when all are under
+        rhat_limit, or at max_iterations, with a warning naming what
+        hadn't mixed.
+
+        Passing means no evidence the chains haven't mixed, not proof that
+        they have - with a handful of implicates the check has limited
+        power, hence a minimum. Needs at least 2 implicates (with 1, runs
+        min_iterations and warns). Non-numeric imputed variables aren't
+        monitored.
+        """
+
+        _save_suffix = "srmi.convergence"
+
+        def __init__(
+            self,
+            min_iterations: int = 10,
+            max_iterations: int = 50,
+            rhat_limit: float | str = "calibrated",
+            check_every: int = 5,
+            alpha: float = 0.05,
+        ):
+            """
+            Parameters
+            ----------
+            min_iterations : int, optional
+                Iterations before the first check, by default 10. At least
+                8, so the second half has enough draws to split.
+            max_iterations : int, optional
+                Stop here even if the check hasn't passed, by default 50.
+            rhat_limit : float | str, optional
+                A number (e.g. 1.1): every R-hat must be under it.
+                "calibrated" (default): the limit perfectly mixed chains
+                stay under, for all the statistics checked at once, with
+                probability 1 - alpha, for this many implicates and
+                iterations. With SRMI's short chains a fixed limit like 1.1
+                is often exceeded by chance even by perfectly mixed chains
+                (about half the time with 5 implicates at 10 iterations),
+                so it would usually run to max_iterations.
+            check_every : int, optional
+                Iterations between checks, by default 5.
+            alpha : float, optional
+                For rhat_limit="calibrated": the chance perfectly mixed
+                chains fail the check, by default 0.05.
+            """
+            if min_iterations < 8:
+                raise ValueError(
+                    f"Convergence(min_iterations={min_iterations}): needs at "
+                    "least 8 - R-hat is computed on the second half of the "
+                    "iterations, split in two."
+                )
+            if max_iterations < min_iterations:
+                raise ValueError(
+                    f"Convergence: max_iterations ({max_iterations}) is below "
+                    f"min_iterations ({min_iterations})."
+                )
+            if check_every < 1:
+                raise ValueError("Convergence: check_every must be at least 1.")
+            if isinstance(rhat_limit, str):
+                if rhat_limit != "calibrated":
+                    raise ValueError(
+                        f"Convergence(rhat_limit={rhat_limit!r}): use a number "
+                        'or "calibrated".'
+                    )
+            elif not rhat_limit > 1:
+                raise ValueError(
+                    f"Convergence(rhat_limit={rhat_limit}): must be above 1."
+                )
+            if not 0 < alpha < 1:
+                raise ValueError(f"Convergence(alpha={alpha}): must be in (0, 1).")
+
+            self.min_iterations = min_iterations
+            self.max_iterations = max_iterations
+            self.rhat_limit = rhat_limit
+            self.check_every = check_every
+            self.alpha = alpha
+
     class Replication(Serializable):
         """How many implicates/iterations to run, and the base random seed."""
 
         _save_suffix = "srmi.replication"
 
-        def __init__(self, n_implicates: int = 5, n_iterations: int = 0, seed: int = 0):
+        def __init__(
+            self,
+            n_implicates: int = 5,
+            n_iterations: int | str | SRMI.Convergence = 10,
+            seed: int = 0,
+        ):
             """
             Parameters
             ----------
             n_implicates : int, optional
                 Number of separate implicates to impute, by default 5
                 (mice's own default m=5).
-            n_iterations : int
-                Number of iterations in each implicate.
+            n_iterations : int | str | SRMI.Convergence, optional
+                Number of iterations in each implicate, by default 10.
+                "auto" (= SRMI.Convergence()) or an SRMI.Convergence(...)
+                runs until the implicates' chains have mixed instead - see
+                SRMI.Convergence. Either way, SRMI.convergence() reports
+                the diagnostics afterwards.
             seed : int, optional
                 Random seed for replicability, by default 0 (no seed).
             """
             self.n_implicates = n_implicates
-            self.n_iterations = n_iterations
             self.seed = seed
+            self._set_iterations(n_iterations)
+
+        def _set_iterations(self, n_iterations) -> None:
+            if isinstance(n_iterations, str):
+                if n_iterations != "auto":
+                    raise ValueError(
+                        f"n_iterations={n_iterations!r}: use a number, "
+                        '"auto", or SRMI.Convergence(...).'
+                    )
+                n_iterations = SRMI.Convergence()
+
+            if isinstance(n_iterations, SRMI.Convergence):
+                #   n_iterations is then the current target, raised as the
+                #       run goes on; iterations_final once the check stops it
+                self.convergence = n_iterations
+                self.n_iterations = n_iterations.min_iterations
+                self.iterations_final = False
+            else:
+                self.convergence = None
+                self.n_iterations = n_iterations
+                self.iterations_final = True
 
         def with_n_implicates(self, value: int) -> SRMI.Replication:
             return self._with(n_implicates=value)
 
-        def with_n_iterations(self, value: int) -> SRMI.Replication:
-            return self._with(n_iterations=value)
+        def with_n_iterations(self, value: int | str | SRMI.Convergence) -> SRMI.Replication:
+            new = self._with()
+            new._set_iterations(value)
+            return new
 
         def with_seed(self, value: int) -> SRMI.Replication:
             return self._with(seed=value)
@@ -375,6 +499,8 @@ class SRMI(Serializable):
         self.storage = storage if storage is not None else SRMI.Storage()
         self.bootstrap = bootstrap if bootstrap is not None else SRMI.Bootstrap()
         self.defaults = defaults if defaults is not None else SRMI.Defaults()
+        #   n_iterations="auto"/SRMI.Convergence: every check's R-hats
+        self.df_convergence_checks = None
 
         #   Error checking
         if self.replication.n_implicates < 1:
@@ -511,7 +637,7 @@ class SRMI(Serializable):
         seed: int = 0,
         weight: str = "",
         n_implicates: int = 5,
-        n_iterations: int = 0,
+        n_iterations: int | str = 10,
         bayesian_bootstrap: bool = True,
         bootstrap_index: list[str] = None,
         bootstrap_where: str = "",
@@ -819,11 +945,50 @@ class SRMI(Serializable):
             self.setup_complete = True
             self.save()
 
+        convergence = self.replication.convergence
+        if (
+            convergence is not None
+            and not self.replication.iterations_final
+            and self.replication.n_implicates < 2
+        ):
+            logger.warning(
+                "n_iterations='auto'/SRMI.Convergence needs at least 2 implicates "
+                "(each is one chain) - running min_iterations="
+                f"{convergence.min_iterations} without a convergence check."
+            )
+            self.replication.iterations_final = True
+            self.save()
+
+        self._run_iterations(first_iteration=1)
+
+        if convergence is not None and not self.replication.iterations_final:
+            self._run_until_converged()
+
+        if self.complete:
+            drop_flags = []
+
+            var_index = 0
+            for vari in self.variables:
+                var_index += 1
+                if vari.bimpute_if_missing:
+                    drop_flags.append(f"___imp_missing_{vari.impute_var}_{var_index}")
+
+            if len(drop_flags) > 0:
+                self.df = nw.from_native(self.df).drop(drop_flags).to_native()
+
+    def _run_iterations(self, first_iteration: int = 1) -> None:
+        """
+        Run every implicate through iteration replication.n_iterations
+        (iterations already done are skipped). Parallel jobs are only set
+        up from first_iteration on.
+        """
         if self.parallel.enabled:
             #   Set up jobs to run the implicates in parallel
             f_implicates = []
             for impi in self.implicates:
-                for iterationi in range(1, self.replication.n_iterations + 1):
+                for iterationi in range(
+                    first_iteration, self.replication.n_iterations + 1
+                ):
                     if self.parallel.variables_per_job > 0:
                         n_jobs_per_loop = math.ceil(
                             len(self.variables) / self.parallel.variables_per_job
@@ -883,24 +1048,140 @@ class SRMI(Serializable):
                 testing=self.parallel.testing,
             )
 
+            #   The jobs ran (and saved) in other processes - reload
+            self.implicates = []
+            for number in range(1, self.replication.n_implicates + 1):
+                impi = Implicate(parent=self, number=number, load=True)
+                impi.parent = self
+                self.implicates.append(impi)
+
         else:
             #   Just run it
             for impi in self.implicates:
                 impi.run()
 
-            if self.complete:
-                drop_flags = []
+    def _run_until_converged(self) -> None:
+        """
+        n_iterations="auto"/SRMI.Convergence: check, and extend by
+        check_every until the check passes or max_iterations - then mark
+        the iteration count final, which lets the implicates complete
+        (and run their finalize hooks) at the iteration they stopped on.
+        """
+        convergence = self.replication.convergence
+        while True:
+            n_iterations = self.replication.n_iterations
+            converged, df_check = self._convergence_check()
+            if converged:
+                logger.info(
+                    f"Convergence: chains mixed by iteration {n_iterations} - stopping"
+                )
+                break
+            if n_iterations >= convergence.max_iterations:
+                not_mixed = (
+                    df_check.filter(~pl.col("passed"))
+                    .select(pl.format("{} ({})", "variable", "statistic"))
+                    .to_series()
+                    .to_list()
+                )
+                logger.warning(
+                    f"Convergence: reached max_iterations={convergence.max_iterations} "
+                    f"without the chains mixing for: {', '.join(not_mixed)}. "
+                    "Check SRMI.convergence()/plot_convergence() - more "
+                    "iterations, a different model, or fewer near-duplicate "
+                    "predictors may help."
+                )
+                break
 
-                var_index = 0
-                for vari in self.variables:
-                    var_index += 1
-                    if vari.bimpute_if_missing:
-                        drop_flags.append(
-                            f"___imp_missing_{vari.impute_var}_{var_index}"
-                        )
+            next_iterations = min(
+                n_iterations + convergence.check_every, convergence.max_iterations
+            )
+            logger.info(
+                f"Convergence: not yet mixed at iteration {n_iterations} - "
+                f"continuing to {next_iterations}"
+            )
+            self.replication.n_iterations = next_iterations
+            self.save()
+            self._run_iterations(first_iteration=n_iterations + 1)
 
-                if len(drop_flags) > 0:
-                    self.df = nw.from_native(self.df).drop(drop_flags).to_native()
+        #   Final: the implicates complete at the current iteration
+        self.replication.iterations_final = True
+        self.save()
+        self._run_iterations(first_iteration=self.replication.n_iterations)
+
+    def _convergence_check(self) -> tuple[bool, pl.DataFrame]:
+        """
+        R-hat over the second half of the iterations so far, for the mean
+        and sd of each numeric imputed variable's imputed values, against
+        the Convergence's rhat_limit. Returns (all passed, a table of the
+        checks, also appended to self.df_convergence_checks and logged).
+        """
+        convergence = self.replication.convergence
+        n_iterations = self.replication.n_iterations
+        chain_mean, chain_std = self._collect_chain_arrays()
+
+        rows = []
+        for statistic, source in (("mean", chain_mean), ("sd", chain_std)):
+            for variable, values in source.items():
+                draws = values[n_iterations // 2 : n_iterations]
+                if np.isnan(draws).any():
+                    #   Non-numeric variable, or nothing imputed in some
+                    #       iteration - nothing to check
+                    continue
+                rows.append(
+                    {"variable": variable, "statistic": statistic, "rhat": rhat(draws)}
+                )
+
+        if not rows:
+            logger.warning(
+                "Convergence: no numeric imputed variable to monitor - stopping "
+                f"at iteration {n_iterations}"
+            )
+            return True, pl.DataFrame()
+
+        n_draws = n_iterations - n_iterations // 2
+        n_chains = len(self.implicates)
+        if convergence.rhat_limit == "calibrated":
+            limit = calibrated_rhat_limit(
+                n_draws=n_draws,
+                n_chains=n_chains,
+                n_tests=len(rows),
+                alpha=convergence.alpha,
+                rng=RandomNumberGenerator(),
+            )
+        else:
+            limit = float(convergence.rhat_limit)
+
+        df_check = pl.DataFrame(rows).with_columns(
+            pl.lit(n_iterations).alias("iteration"),
+            pl.lit(limit).alias("limit"),
+            #   NaN (e.g. a statistic constant across every draw) can't fail
+            (pl.col("rhat").is_nan() | (pl.col("rhat") < limit)).alias("passed"),
+        )
+        converged = bool(df_check["passed"].all())
+
+        logger.info(
+            f"Convergence check at iteration {n_iterations}: R-hat over the last "
+            f"{n_draws} iterations of {n_chains} implicates, limit {limit:.3f}"
+            + (
+                f" (calibrated, alpha={convergence.alpha}, {len(rows)} statistics)"
+                if convergence.rhat_limit == "calibrated"
+                else ""
+            )
+        )
+        print_longer_table(
+            df_check.select("variable", "statistic", "rhat", "passed").with_columns(
+                pl.col("rhat").round(3)
+            ),
+            logging=logger,
+        )
+
+        previous = getattr(self, "df_convergence_checks", None)
+        self.df_convergence_checks = (
+            df_check
+            if previous is None or safe_height(previous) == 0
+            else pl.concat([nw.from_native(previous).lazy().collect().to_native(), df_check], how="diagonal")
+        )
+        return converged, df_check
 
     def _initialize_implicates(self) -> None:
         if self.is_continuing_srmi:

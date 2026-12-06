@@ -283,14 +283,19 @@ per_state = unseen.group_by("state").agg(
 assert (per_state["n_values"] == 1).all(), per_state
 corr_unseen = np.corrcoef(per_state["___group_intercept_y___"], per_state["u_state"])[0, 1]
 assert corr_unseen > 0.8, corr_unseen
-#   ...and their imputed values still vary with the county effect only
-#       through the prior draw (spread ~ sd_county, not 0)
+#   ...and their imputed values get the county effect only through the
+#       prior draw. Net of the true state effect, the spread is about
+#       sqrt(1 (county draw) + 1 (noise) + ~0.25 (the state's estimate comes
+#       from its other 4 counties, so it carries their average county
+#       effect)) = ~1.5, and with 20 such counties it varies by ~0.11 from
+#       run to run (measured over 8 seeds: 1.38-1.72, mean 1.53). No draw
+#       (the old 0 for unseen groups) would give ~1.1.
 imp_unseen = out.filter(pl.col("no_donor"))
 assert imp_unseen.height > 0
 resid_unseen = (imp_unseen["y"] - imp_unseen["x"] - imp_unseen["u_state"]).to_numpy()
 sd_unseen = float(np.std(resid_unseen))
-logger.info(f"donor-less counties: residual sd {sd_unseen:.3f} (sqrt(1 + 1) = 1.41 expected)")
-assert 1.15 < sd_unseen < 1.7, sd_unseen
+logger.info(f"donor-less counties: residual sd {sd_unseen:.3f} (~1.5 expected)")
+assert 1.2 < sd_unseen < 1.95, sd_unseen
 
 #   5) Leaf matching with group_levels: matching uses a second forest grown
 #       on x plus the group intercept, so donations carry the recipient's
