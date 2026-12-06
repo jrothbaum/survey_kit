@@ -12,7 +12,6 @@ SRMI with non-numeric (string/categorical) imputed variables:
 
 import os
 
-import narwhals as nw
 import polars as pl
 
 from survey_kit.imputation.variable import Variable
@@ -90,15 +89,9 @@ df_out = srmi.df_implicates[0].lazy().collect()
 assert df_out["cat"].null_count() == 0
 
 impi = srmi.implicates[0]
-#   cat isn't numeric, so it's not in the numeric summary (and getting the
-#       summary doesn't crash).
-#   TODO(bug #5): should be `is None` - today Impute._post_impute_statistics
-#       aliases donate_vars and appends the Variable's weight to it, so "w"
-#       gets a numeric stats table of its own. Tighten once that's fixed.
-df_numeric = impi.df_full_summary_stats()
-assert df_numeric is None or "cat" not in (
-    nw.from_native(df_numeric).lazy().collect()["Variable"].to_list()
-)
+#   cat isn't numeric, so there's no numeric summary at all - in
+#       particular the weight "w" doesn't get one of its own
+assert impi.df_full_summary_stats() is None
 
 df_cs = impi.df_full_category_stats()
 assert df_cs is not None

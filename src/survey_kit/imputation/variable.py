@@ -1359,6 +1359,19 @@ class Variable(Serializable):
             model_vars = fb.columns
         return (fb, fb_rhs, model_vars)
 
+    @property
+    def uses_weight(self) -> bool:
+        """
+        Whether this Variable's method uses the weight at all. HotDeck/
+        StatMatch donor selection is unweighted (see validate_inputs), so
+        their declared weight is ignored - in the imputation and in its
+        post-imputation statistics.
+        """
+        return self.modeltype not in (
+            Variable.ModelType.HotDeck,
+            Variable.ModelType.StatMatch,
+        )
+
     def validate_inputs(
         self,
         df: IntoFrameT,
@@ -1421,10 +1434,7 @@ class Variable(Serializable):
         #       it: efficient weighted sampling isn't trivial for
         #       StatMatch, and HotDeck's sequential donor-carry design has
         #       no natural notion of weighting at all.
-        if self.modeltype in (
-            Variable.ModelType.HotDeck,
-            Variable.ModelType.StatMatch,
-        ) and (self.weight != "" or bootstrap_enabled):
+        if not self.uses_weight and (self.weight != "" or bootstrap_enabled):
             reason = (
                 "HotDeck's sequential donor-carry design has no natural "
                 "notion of weighting"

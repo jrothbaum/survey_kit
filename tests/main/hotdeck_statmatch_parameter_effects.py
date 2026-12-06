@@ -11,6 +11,7 @@ import polars as pl
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 from survey_kit import logger, config
 
 from _imputation_test_utils import read_variable_log
@@ -395,5 +396,57 @@ assert "NO match key at all" in cascade_log_text, (
     f"(and log its warning), got:\n{cascade_log_text}"
 )
 logger.info("sequential_drop cascade reaches [] fallback - PASSED")
+
+#   A declared weight: HotDeck/StatMatch donor selection doesn't use it, so
+#       it's ignored (with the validate_inputs warning) - the run works and
+#       the post-imputation stats are unweighted, like the method. (It used
+#       to crash: the stats tried to select the weight from frames that
+#       don't carry it.)
+logger.info("=== declared weight is ignored, run works ===")
+
+def _donor_mean(srmi):
+    """Mean of y among donors in the post-imputation stats table."""
+    import narwhals as nw
+
+    df_stats = nw.from_native(srmi.implicates[0].df_full_summary_stats()).lazy().collect().to_native()
+    assert "w" not in df_stats["Variable"].to_list(), "the weight isn't an imputed variable"
+    return df_stats.filter(pl.col("Imputed") == 0)["mean"][0]
+
+
+set_seed(20261205)
+rng_w = RandomNumberGenerator()
+n_w = 600
+df_w_full = pl.DataFrame(
+    dict(
+        idx=range(n_w),
+        x1=rng_w.normal(size=n_w),
+        cell=rng_w.integers(0, 4, size=n_w),
+        w=rng_w.uniform(1, 100, size=n_w),
+        u=rng_w.uniform(size=n_w),
+    )
+).with_columns(y=pl.col("x1") + pl.col("cell"))
+df_w = df_w_full.with_columns(
+    pl.when(pl.col("u") < 0.3).then(None).otherwise(pl.col("y")).alias("y")
+).drop("u")
+donors_w = df_w.drop_nulls("y")
+weighted_mean = float((donors_w["y"] * donors_w["w"]).sum() / donors_w["w"].sum())
+unweighted_mean = float(donors_w["y"].mean())
+
+for name, params in (
+    ("HotDeck", Parameters.HotDeck(model_list=["cell"])),
+    ("StatMatch", Parameters.StatMatch(model_list=["cell"])),
+):
+    v_w = Variable(
+        impute_var="y",
+        model=["cell"],
+        modeltype=getattr(Variable.ModelType, name),
+        parameters=params,
+        weight="w",
+    )
+    srmi_w = _build_and_run(df_w, v_w, f"weight_{name}")
+    assert _collect(srmi_w)["y"].null_count() == 0
+    assert abs(_donor_mean(srmi_w) - unweighted_mean) < 1e-9, name
+    assert abs(weighted_mean - unweighted_mean) > 1e-3
+logger.info("declared weight - PASSED")
 
 logger.info("hotdeck_statmatch_parameter_effects.py: all checks passed")

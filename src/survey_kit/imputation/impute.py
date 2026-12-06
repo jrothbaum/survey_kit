@@ -895,23 +895,10 @@ class Impute:
             donate_vars=donate_vars,
         )
 
-        #   _post_impute_statistics (below) mutates its own donate_vars
-        #       argument in place to append self.original_variable.weight
-        #       (the Variable's own declared weight, untouched by
-        #       bootstrap - see regression()'s identical distinction from
-        #       self.weight, the bootstrap-or-declared column used for
-        #       sample_weight during fitting, which diverges from
-        #       original_variable.weight whenever bootstrap is enabled)
-        #       when a weight variable is set, then .select()s that same
-        #       (now-mutated) list from BOTH df_model and df_impute - so
-        #       both need the weight column already present, and
-        #       merge_list further down (which reuses this same
-        #       donate_vars list, now also carrying weight) needs
-        #       df_impute_matched to already carry a legitimate value for
-        #       it too. Carry the RECIPIENT's own weight through (not the
-        #       donor's) - _merge_imputes_to_df would otherwise overwrite
-        #       each recipient's weight with whatever ends up in
-        #       df_impute_matched for it.
+        #   _post_impute_statistics (below) weights its donors-vs-imputed
+        #       stats by the Variable's declared weight (not the bootstrap's
+        #       self.weight), so both frames need it: carry the RECIPIENT's
+        #       own weight through (not the donor's).
         impute_extra_cols = (
             [self.original_variable.weight]
             if self.original_variable.weight != ""
@@ -4867,9 +4854,16 @@ class Impute:
         if donate_vars is None:
             donate_vars = [self.variable.impute_var]
 
-        keep_list = donate_vars
-        if self.original_variable.weight != "":
-            keep_list.append(self.original_variable.weight)
+        #   Weighted by the Variable's declared weight (not the bootstrap's)
+        #       when its method uses the weight, unweighted when it doesn't
+        #       (HotDeck/StatMatch - see Variable.uses_weight). A copy of
+        #       donate_vars: callers reuse theirs as the merge list.
+        weight = (
+            self.original_variable.weight if self.original_variable.uses_weight else ""
+        )
+        keep_list = list(donate_vars)
+        if weight != "" and weight not in keep_list:
+            keep_list.append(weight)
 
         df_summary = concat_wrapper(
             [
@@ -4911,6 +4905,7 @@ class Impute:
             self._post_impute_category_stats(
                 df_summary=df_summary,
                 category_vars=category_vars,
+                weight=weight,
                 append=append,
                 show_by=show_by,
             )
@@ -4964,6 +4959,7 @@ class Impute:
         stats_post = StatCalculator(
             df=df_summary,
             statistics=statistics,
+            weight=weight,
             by=summarize_by,
             display=False,
             round_output=False,
@@ -5003,6 +4999,7 @@ class Impute:
         self,
         df_summary: IntoFrameT,
         category_vars: list[str],
+        weight: str = "",
         append: bool = True,
         show_by: bool = True,
     ):
@@ -5015,7 +5012,7 @@ class Impute:
         df_long = category_stats_long(
             df_summary=df_summary,
             variables=category_vars,
-            weight=self.original_variable.weight,
+            weight=weight,
         )
         if len(self.variable.By) and show_by:
             df_long = df_long.with_columns(pl.lit(str(self.current_by)).alias("By"))
