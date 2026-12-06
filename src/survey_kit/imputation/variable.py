@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Callable
+
 import polars as pl
 import narwhals as nw
 from narwhals.typing import IntoFrameT
@@ -1357,7 +1359,12 @@ class Variable(Serializable):
             model_vars = fb.columns
         return (fb, fb_rhs, model_vars)
 
-    def validate_inputs(self, df: IntoFrameT, bootstrap_enabled: bool = True):
+    def validate_inputs(
+        self,
+        df: IntoFrameT,
+        bootstrap_enabled: bool = True,
+        warn: Callable[[str], None] | None = None,
+    ):
         # """
         # Try to catch some variable specification errors upfront rather than
         #     finding out later that things don't work'
@@ -1437,7 +1444,7 @@ class Variable(Serializable):
                     "variance for this variable comes only from random "
                     "donor tie-breaking, not from the bootstrap."
                 )
-            logger.warning(message)
+            (warn or logger.warning)(message)
 
             #   Donate vars shouldn't be in model
             #       Remove them and note it

@@ -336,6 +336,14 @@ c_donors = set(df_small.filter(pl.col("idx").is_between(3, 5))["y"].to_list())
 c_imputed = out_small.filter(pl.col("idx") < 3)["y"].to_list()
 assert set(c_imputed) <= c_donors, (c_imputed, c_donors)
 
+#   The warning is also recorded, with where it happened, for
+#       SRMI.warnings() and the end-of-run replay - and survives a save/load
+for srmi_w in (srmi_small, SRMI.load(f"{path_scratch}/py_regression_param_effects_donate_by_small")):
+    df_w = srmi_w.warnings().filter(pl.col("message").str.contains("fewer than knearest"))
+    assert df_w.height == 1, srmi_w.warnings()
+    assert df_w.row(0, named=True) | {"message": None} == dict(
+        implicate=1, iteration=1, variable_number=1, variable="y", message=None
+    ), df_w
 
 #   Group d: recipients only
 df_empty_d = df_small_in.with_columns(

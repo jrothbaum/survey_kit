@@ -501,6 +501,9 @@ class SRMI(Serializable):
         self.defaults = defaults if defaults is not None else SRMI.Defaults()
         #   n_iterations="auto"/SRMI.Convergence: every check's R-hats
         self.df_convergence_checks = None
+        #   Run-level warnings (input checks, convergence) - see _warn and
+        #       warnings(); each implicate keeps its own variables' warnings
+        self.warning_records = []
 
         #   Error checking
         if self.replication.n_implicates < 1:
@@ -884,7 +887,11 @@ class SRMI(Serializable):
         variable.exclude_variables_from_models(df=self.df)
 
         #   Do some pre-checks to catch any errors that will stop things later
-        variable.validate_inputs(df=self.df, bootstrap_enabled=self.bootstrap.enabled)
+        variable.validate_inputs(
+            df=self.df,
+            bootstrap_enabled=self.bootstrap.enabled,
+            warn=lambda message: self._warn(message, variable=variable.impute_var),
+        )
 
         self.variables.append(variable)
 
@@ -951,7 +958,7 @@ class SRMI(Serializable):
             and not self.replication.iterations_final
             and self.replication.n_implicates < 2
         ):
-            logger.warning(
+            self._warn(
                 "n_iterations='auto'/SRMI.Convergence needs at least 2 implicates "
                 "(each is one chain) - running min_iterations="
                 f"{convergence.min_iterations} without a convergence check."
@@ -963,6 +970,8 @@ class SRMI(Serializable):
 
         if convergence is not None and not self.replication.iterations_final:
             self._run_until_converged()
+
+        self._replay_warnings()
 
         if self.complete:
             drop_flags = []
@@ -1083,7 +1092,7 @@ class SRMI(Serializable):
                     .to_series()
                     .to_list()
                 )
-                logger.warning(
+                self._warn(
                     f"Convergence: reached max_iterations={convergence.max_iterations} "
                     f"without the chains mixing for: {', '.join(not_mixed)}. "
                     "Check SRMI.convergence()/plot_convergence() - more "
@@ -1132,9 +1141,10 @@ class SRMI(Serializable):
                 )
 
         if not rows:
-            logger.warning(
+            self._warn(
                 "Convergence: no numeric imputed variable to monitor - stopping "
-                f"at iteration {n_iterations}"
+                f"at iteration {n_iterations}",
+                iteration=n_iterations,
             )
             return True, pl.DataFrame()
 
@@ -1773,6 +1783,73 @@ class SRMI(Serializable):
                 drop_flags=drop_flags, with_appended_cols=with_appended_cols
             )
         )
+
+    def _warn(
+        self, message: str, iteration: int | None = None, variable: str | None = None
+    ) -> None:
+        """Log a run-level warning and record it (see warnings())."""
+        logger.warning(message)
+        self.warning_records.append(
+            dict(
+                implicate=None,
+                iteration=iteration,
+                variable_number=None,
+                variable=variable,
+                message=message.strip(),
+            )
+        )
+
+    def warnings(self) -> pl.DataFrame:
+        """
+        Every warning recorded during the run - from setup and the
+        convergence checks, and from each implicate's variable steps - with
+        where it happened: implicate and iteration (null for run-level
+        ones), variable_number/variable, and the message. Kept with the
+        saved model, so it's there after SRMI.load() too.
+        """
+        records = list(self.warning_records)
+        for impi in self.implicates or []:
+            records.extend(getattr(impi, "warning_records", []))
+        schema = {
+            "implicate": pl.Int64,
+            "iteration": pl.Int64,
+            "variable_number": pl.Int64,
+            "variable": pl.String,
+            "message": pl.String,
+        }
+        return pl.DataFrame(records, schema=schema).sort(
+            "iteration", "variable_number", "implicate", nulls_last=False, maintain_order=True
+        )
+
+    def _replay_warnings(self) -> None:
+        """
+        Log every warning again at the end of the run, so they can be seen
+        in one place instead of searched for in the per-variable logs. The
+        same message from several implicates/iterations is listed once.
+        """
+        df = self.warnings()
+        if df.height == 0:
+            return
+        df_grouped = df.group_by(
+            "variable_number", "variable", "message", maintain_order=True
+        ).agg(
+            pl.col("implicate").drop_nulls().unique().sort(),
+            pl.col("iteration").drop_nulls().unique().sort(),
+        )
+        logger.warning(
+            f"{df.height} warning(s) during this run, listed once each below - "
+            "SRMI.warnings() returns them all, with where they happened:"
+        )
+        for row in df_grouped.iter_rows(named=True):
+            where = []
+            if row["variable"] is not None:
+                where.append(row["variable"])
+            if row["iteration"]:
+                where.append(f"iteration(s) {_ranges(row['iteration'])}")
+            if row["implicate"]:
+                where.append(f"implicate(s) {_ranges(row['implicate'])}")
+            prefix = f"[{', '.join(where)}] " if where else ""
+            logger.warning(f"  {prefix}{row['message']}")
 
     def convergence(self, diagnostic: str = "all", parameter: str = "mean") -> IntoFrameT:
         """
@@ -2590,6 +2667,20 @@ class SRMI(Serializable):
     #####################################################
 
     # return self
+
+
+def _ranges(values: list[int]) -> str:
+    """[1, 2, 3, 5] -> '1-3, 5'"""
+    out = []
+    start = prev = values[0]
+    for v in values[1:] + [None]:
+        if v is not None and v == prev + 1:
+            prev = v
+            continue
+        out.append(f"{start}" if start == prev else f"{start}-{prev}")
+        if v is not None:
+            start = prev = v
+    return ", ".join(out)
 
 
 def run_implicate_async(

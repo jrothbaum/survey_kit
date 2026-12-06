@@ -178,6 +178,11 @@ assert sorted(srmi.df_convergence_checks["iteration"].unique().to_list()) == [8,
 
 srmi = _run(df_easy, "auto", "one_implicate", n_implicates=1)
 assert srmi.replication.n_iterations == 10 and srmi.complete
+#   ...with a run-level warning in SRMI.warnings(), also after a load
+for srmi_w in (srmi, SRMI.load(f"{path_scratch}/py_srmi_convergence_one_implicate")):
+    df_w = srmi_w.warnings()
+    assert df_w.filter(pl.col("message").str.contains("needs at least 2 implicates")).height == 1
+    assert df_w["implicate"].null_count() == df_w.height, df_w
 assert _chain_lengths(srmi) == {10}
 
 srmi = _run(df_easy, 3, "fixed")

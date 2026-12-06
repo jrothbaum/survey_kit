@@ -126,6 +126,12 @@ class Implicate(Serializable):
         #       none. The categorical counterpart of df_summary_stats.
         self.df_category_stats = {}
 
+        #   Warnings from each variable step (Impute._warn), stamped with
+        #       where they happened - saved with progress, so SRMI can replay
+        #       them all at the end (and SRMI.warnings() return them) even
+        #       for a resumed or parallel run
+        self.warning_records = []
+
         #   Status variables - current iteration, variable, and variable_by
         #       subgroup models
         self.status_iteration = 0
@@ -560,6 +566,22 @@ class Implicate(Serializable):
         n_rows_before = safe_height(self.df)
         self.df = impute.run()
         n_rows_after = safe_height(self.df)
+
+        #   A step rerun after a resume replaces its earlier warnings
+        self.warning_records = [
+            r
+            for r in self.warning_records
+            if (r["iteration"], r["variable_number"]) != (iteration, variable_index)
+        ] + [
+            dict(
+                implicate=self.number,
+                iteration=iteration,
+                variable_number=variable_index,
+                variable=variable.impute_var,
+                message=message,
+            )
+            for message in impute.warning_records
+        ]
 
         #   Imputing a variable must never add or drop rows. A join gone
         #       many-to-many (e.g. on a duplicated index) otherwise compounds

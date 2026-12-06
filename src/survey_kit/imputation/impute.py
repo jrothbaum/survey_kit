@@ -139,6 +139,9 @@ class Impute:
         self.df_category_stats = None
         self._category_stats_pass = 0
         self.current_by = {}
+        #   Warnings worth seeing after the run (see _warn) - the Implicate
+        #       stamps them with iteration/variable and keeps them
+        self.warning_records = []
 
         self.variable_number = variable_number
         self.implicate_number = implicate_number
@@ -1497,6 +1500,16 @@ class Impute:
 
         return df
 
+    def _warn(self, message: str) -> None:
+        """
+        Log a warning and record it, so SRMI can replay it at the end of the
+        run and SRMI.warnings() can return it - for anything the user should
+        see without reading the per-variable logs (data problems, fallbacks,
+        non-convergence), not routine progress.
+        """
+        self.logging.warning(message)
+        self.warning_records.append(message.strip())
+
     def _leaf_match_donor_positions(
         self,
         donor_leaves: np.ndarray,
@@ -1576,7 +1589,7 @@ class Impute:
         unmatched = np.flatnonzero(matched_donor_idx == -1)
         if len(unmatched) > 0:
             knearest = self.variable.parameters.get("knearest") or 10
-            self.logging.warning(
+            self._warn(
                 f"     {len(unmatched)} recipient(s) shared no leaf with any "
                 f"donor (in their donate_by group, if set) - matched instead "
                 f"to one of the {knearest} donors (in their group) nearest on "
@@ -1923,7 +1936,7 @@ class Impute:
         df_impute: IntoFrameT,
     ):
         if lgbm_model.parameters["objective"] != "quantile":
-            self.logging.warning("RESETTING LightGBM OBJECTIVE TO QUANTILE")
+            self.logging.info("     Setting the LightGBM objective to quantile")
             lgbm_model.parameters["objective"] = "quantile"
 
         predict_impute = None
@@ -3704,7 +3717,7 @@ class Impute:
         if len(model) > 0:
             return df_donors, df_recipients, model
 
-        self.logging.warning(
+        self._warn(
             f"     Matching {self.variable.impute_var} with NO match key at "
             f"all - donor(s) will be picked fully at random, with no "
             f"similarity guarantee. This is the intended last-resort "
@@ -4379,7 +4392,7 @@ class Impute:
         for level_i, level in enumerate(group_levels):
             n_with_data = int(groups.has_data[level_i].sum())
             if n_with_data < 5:
-                self.logging.warning(
+                self._warn(
                     f"     group_levels '{level}' has only {n_with_data} group(s) "
                     "with donors - its variance component is poorly determined"
                 )
@@ -4483,12 +4496,12 @@ class Impute:
         prec = fit_sample_weight if is_logit else w
 
         if not fit.converged and step_label != "backfitting step":
-            self.logging.warning(
+            self._warn(
                 f"     group_levels: the variance components didn't converge in "
                 f"{fit.n_iter} iterations"
             )
         if is_logit and n_steps == max_steps:
-            self.logging.warning(
+            self._warn(
                 f"     group_levels: PQL didn't converge in {max_steps} steps"
             )
 
@@ -4675,7 +4688,7 @@ class Impute:
                 df_capped = df_group_keys.with_columns(
                     pl.Series("donors", n_donors), pl.Series("recipients", n_recipients)
                 ).filter(pl.Series(capped))
-                self.logging.warning(
+                self._warn(
                     f"     {df_capped.height} donate_by group(s) have fewer than "
                     f"knearest={knearest} donors - matching among all of their "
                     f"donors:\n{df_capped.sort('donors').head(10)}"
@@ -4690,7 +4703,7 @@ class Impute:
                 self.logging.error(message)
                 raise ValueError(message)
             if 0 < len(donor_values) < knearest:
-                self.logging.warning(
+                self._warn(
                     f"     Only {len(donor_values)} donors, fewer than "
                     f"knearest={knearest} - matching among all of them"
                 )
