@@ -14,6 +14,7 @@ from ..utilities.dataframe import (
     NarwhalsType,
     safe_height,
     lazy_backend,
+    apply_expr,
 )
 from ..utilities.compress import compress_df
 
@@ -199,7 +200,9 @@ class Variable(Serializable):
                 Parameters
                 ----------
                 expression:list[pl.Expr] | pl.Expr
-                    A polars with_columns expression or list of expressions
+                    A polars with_columns expression or list of expressions.
+                    Only usable when the imputation data is polars - on
+                    any other backend, use a narwhals expression.
 
                 Returns
                 -------
@@ -226,17 +229,9 @@ class Variable(Serializable):
 
                 # """
 
-                if isinstance(df, (pl.DataFrame, pl.LazyFrame)):
-                    return df.with_columns(self.expression)
-                else:
-                    nw_type = NarwhalsType(df)
-                    df = (
-                        nw_type.to_polars()
-                        .with_columns(self.expression)
-                        .lazy()
-                        .collect()
-                    )
-                    return nw_type.from_polars(df)
+                #   Runs natively on polars data; raises on any other
+                #   backend rather than converting the frame to polars.
+                return apply_expr(df, "with_columns", self.expression)
                 
 
                 return df.with_columns(self.expression)

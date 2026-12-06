@@ -4,6 +4,7 @@ import narwhals as nw
 import polars as pl
 
 from ..utilities.rounding import drb_round_table
+from ..utilities.dataframe import apply_expr
 
 
 def stat_index_columns(stat_item) -> list[str]:
@@ -106,7 +107,7 @@ def long_frame(
     stat_item,
     value_columns: list[str],
     ci_level: float | None = None,
-    filter_expr: nw.Expr | None = None,
+    filter_expr: nw.Expr | pl.Expr | None = None,
     round_output: bool = True,
     variable_name: str = "Column",
     value_name: str = "Value",
@@ -128,7 +129,7 @@ def long_frame(
     out = {}
     for key, dfi in frames.items():
         if filter_expr is not None:
-            dfi = dfi.filter(filter_expr)
+            dfi = apply_expr(dfi, "filter", filter_expr, name=f"df_{key}")
         dfi = dfi.select(index_cols + value_columns)
         if round_output:
             dfi = nw.from_native(

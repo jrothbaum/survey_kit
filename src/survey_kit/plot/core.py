@@ -36,7 +36,7 @@ def line(
     series: str | None = None,
     ci_level: float | None = None,
     ci_area: bool = False,
-    filter_expr: nw.Expr | None = None,
+    filter_expr: nw.Expr | pl.Expr | None = None,
     rename: dict[str, str] | None = None,
     order: list[str] | None = None,
     round_output: bool = True,
@@ -88,7 +88,7 @@ def line(
     ci_area : bool, optional
         Draw the CI as a shaded band around the line instead of
         per-point error bars. Only used when ci_level is given.
-    filter_expr : nw.Expr | None, optional
+    filter_expr : nw.Expr | pl.Expr | None, optional
         Applied to stat_item.df_estimates (and _df_ci, if used) before
         plotting.
     rename : dict[str, str] | None, optional
@@ -360,7 +360,7 @@ def coefplot(
     ci_level: float | None = None,
     category: str | None = None,
     series: str | None = None,
-    filter_expr: nw.Expr | None = None,
+    filter_expr: nw.Expr | pl.Expr | None = None,
     rename: dict[str, str] | None = None,
     order: list[str] | None = None,
     headers: dict[str, str] | None = None,
@@ -408,7 +408,7 @@ def coefplot(
         Which index column offsets multiple points per category row
         (e.g. "year") - each unique value becomes one color/trace. None
         (default) plots a single, unoffset point per category.
-    filter_expr : nw.Expr | None, optional
+    filter_expr : nw.Expr | pl.Expr | None, optional
         Applied to stat_item.df_estimates (and _df_ci, if used) before
         plotting.
     rename : dict[str, str] | None, optional
@@ -596,7 +596,7 @@ def stacked_bar(
     column: str,
     category: str | None = None,
     total_key: str | None = None,
-    filter_expr: nw.Expr | None = None,
+    filter_expr: nw.Expr | pl.Expr | None = None,
     rename: dict[str, str] | None = None,
     order: list[str] | None = None,
     round_output: bool = True,
@@ -646,7 +646,7 @@ def stacked_bar(
         as a text total next to each category's fully-stacked bar (its
         own value, not a re-derived sum - useful as a sanity check that
         the stack's layers add up to an independently-computed total).
-    filter_expr : nw.Expr | None, optional
+    filter_expr : nw.Expr | pl.Expr | None, optional
         Applied to every item's df_estimates before plotting.
     rename : dict[str, str] | None, optional
         {old category label: new category label} - applied uniformly to
