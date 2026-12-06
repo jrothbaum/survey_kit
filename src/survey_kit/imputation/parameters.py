@@ -409,7 +409,7 @@ class Parameters:
         model : RegressionModel, optional
             Type of regression model, by default RegressionModel.OLS
         error : ErrorDraw, optional
-            Method for drawing errors, by default ErrorDraw.Random.
+            Method for drawing errors, by default ErrorDraw.pmm.
             ErrorDraw.leaf isn't usable here (OLS/Logit have no tree
             structure to match donors on) - see RandomForest()/
             XGBoost()/CatBoost()/SklearnModel() for that.

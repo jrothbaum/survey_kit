@@ -712,21 +712,12 @@ class Impute:
                 self.current_by = modeli
                 self.logging.info(f"     Matching on: {modeli}")
 
-                if self.variable.parameters["sort_by"] is None:
-                    [df_matched, df_recipients] = self._hotdeck_random(
-                        df_donors=df_donors,
-                        df_recipients=df_recipients,
-                        donate_vars=donate_vars,
-                        model=modeli,
-                    )
-                else:
-                    self.logging.error("*********************************************")
-                    self.logging.error("*********************************************")
-                    self.logging.error("*****     DETERMINISTIC SORTED          *****")
-                    self.logging.error("*****     (ACS STYLE) HOT DECK          *****")
-                    self.logging.error("*****     NOT IMPLEMENTED (MAYBE NEVER) *****")
-                    self.logging.error("*********************************************")
-                    self.logging.error("*********************************************")
+                [df_matched, df_recipients] = self._hotdeck_random(
+                    df_donors=df_donors,
+                    df_recipients=df_recipients,
+                    donate_vars=donate_vars,
+                    model=modeli,
+                )
 
                 df = self._apply_hotdeck_statmatch_result(
                     df=df,

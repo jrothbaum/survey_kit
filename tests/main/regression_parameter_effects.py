@@ -559,4 +559,39 @@ for only_observed in (True, False):
 Impute.df_model = _df_model
 logger.info("model sample - PASSED")
 
+#   ============================================================
+#   10) The index: the caller's columns plus a row number, so merges are
+#       1:1 even when the caller's columns don't identify rows (here two
+#       rows per household) - and the caller's list isn't changed
+#   ============================================================
+logger.info("=== index: caller's columns + row number ===")
+df_hh = df_w.with_columns(hhid=pl.col("idx") // 2)
+index_hh = ["hhid"]
+srmi_hh = SRMI(
+    df=df_hh,
+    variables=[
+        Variable(
+            impute_var="y",
+            model=["x1"],
+            modeltype=Variable.ModelType.Regression,
+            parameters=Parameters.Regression(),
+        )
+    ],
+    index=index_hh,
+    replication=SRMI.Replication(n_implicates=1, n_iterations=2),
+    parallel=SRMI.Parallel(enabled=False),
+    storage=SRMI.Storage(
+        path_model=f"{path_scratch}/py_regression_param_effects_index", force_start=True
+    ),
+)
+srmi_hh.run()
+assert index_hh == ["hhid"], index_hh
+assert srmi_hh.index == ["hhid", "___rownumber"], srmi_hh.index
+out_hh = srmi_hh.df_implicates[0].lazy().collect()
+assert out_hh.height == df_hh.height and out_hh["y"].null_count() == 0
+assert out_hh.select("idx", "y").join(
+    df_hh.drop_nulls("y").select("idx", pl.col("y").alias("y0")), on="idx"
+).filter(pl.col("y") != pl.col("y0")).height == 0, "observed values unchanged"
+logger.info("index - PASSED")
+
 logger.info("regression_parameter_effects.py: all checks passed")

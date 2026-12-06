@@ -552,37 +552,21 @@ class SRMI(Serializable):
         if self.replication.seed > 0:
             set_seed(self.replication.seed)
 
-        # Add an index, if there isn't one
-        #   We need one to be able to put the file back together again
+        #   The index: the caller's columns (if any), which identify rows in
+        #       logs (e.g. donors), plus a row number, which makes every
+        #       merge back onto the data 1:1 whatever the caller's columns
+        #       are. A copy - the caller's list isn't changed. self.df is
+        #       already polars by this point (see above) - NOT self.nw_type's
+        #       backend, which records the caller's original one for the
+        #       final convert-back in df_implicates/etc.
         if type(index) is str:
             index = [index]
-
-        if len(index) == 0:
-            self.index = ["___rownumber"]
-
-            #   self.df is already polars by this point (see above) -
-            #   NOT self.nw_type's backend, which still records the
-            #   caller's ORIGINAL one for the final convert-back in
-            #   df_implicates/etc. Do not route this through
-            #   lazy_backend(..., self.nw_type) - that would convert
-            #   straight back to the original backend here instead.
-            self.df = (
-                nw.from_native(self.df)
-                .lazy()
-                .collect()
-                .with_row_index(name=self.index[0])
-                .to_native()
-            )
-        else:
-            #   Needs to be unique
-            if safe_height(
-                nw.from_native(self.df).select(index).unique().to_native()
-            ) != safe_height(self.df):
-                logger.info("Adding row number to the index as it is not unique")
-                self.df = self.df.with_row_index(name="___rownumber")
-                index.append("___rownumber")
-
-            self.index = index
+        self.index = [c for c in index if c != "___rownumber"] + ["___rownumber"]
+        if self.df is not None:
+            df_pl = nw.from_native(self.df).lazy().collect().to_native()
+            if "___rownumber" in df_pl.columns:
+                df_pl = df_pl.drop("___rownumber")
+            self.df = df_pl.with_row_index(name="___rownumber")
 
         if self.parallel.enabled and self.parallel.call_inputs is None:
             n_available_cpus = Config().cpus
@@ -744,10 +728,10 @@ class SRMI(Serializable):
         df : IntoFrameT
             The data to impute.
         index : list[str] | str | None, optional
-            Same columns you'd pass to SRMI(index=...) directly (a row
-            identifier is auto-generated if you don't give one, same as
-            SRMI's own default) - also auto-excluded from every
-            variable's predictor list here. By default None.
+            Same columns you'd pass to SRMI(index=...) directly (SRMI
+            always adds a row number to them, so they needn't identify
+            rows) - also auto-excluded from every variable's predictor
+            list here. By default None.
         variables_to_impute : list[str] | None, optional
             Exactly which columns to impute - if given, no auto-
             discovery happens beyond this list (nothing else is scanned
@@ -1703,7 +1687,7 @@ class SRMI(Serializable):
         var_index = 0
         for vari in self.variables:
             var_index += 1
-            if vari not in keep_vars:
+            if vari.impute_var not in keep_vars:
                 keep_vars[vari.impute_var] = var_index
 
                 if "donate_list" in vari.parameters.keys():

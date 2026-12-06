@@ -1672,7 +1672,7 @@ srmi_simple_multi_index = SRMI.simple_model(
         path_model=f"{path_scratch}/py_srmi_test_simple_model9", force_start=True
     ),
 )
-assert srmi_simple_multi_index.index == ["idx_simple", "idx2_simple"]
+assert srmi_simple_multi_index.index == ["idx_simple", "idx2_simple", "___rownumber"]
 v_multi_index = srmi_simple_multi_index.variables[0]
 assert "idx_simple" not in v_multi_index.model
 assert "idx2_simple" not in v_multi_index.model
