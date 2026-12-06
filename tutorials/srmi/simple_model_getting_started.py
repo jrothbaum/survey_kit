@@ -69,8 +69,11 @@ srmi = SRMI.simple_model(
 
 # %%
 logger.info("Inspect what it decided before running anything")
-for v in srmi.variables:
-    logger.info(f"  {v.impute_var}: modeltype={v.modeltype.name}, predictors={v.model}")
+logger.info(
+    srmi.simple_model_summary().select(
+        "variable", "class", "class_from", "modeltype", "predictors"
+    )
+)
 
 # %%
 logger.info("Now actually run the imputation")

@@ -509,6 +509,9 @@ class SRMI(Serializable):
         #   Run-level warnings (input checks, convergence) - see _warn and
         #       warnings(); each implicate keeps its own variables' warnings
         self.warning_records = []
+        #   What simple_model() chose for each variable - see
+        #       simple_model_summary()
+        self.simple_model_records = []
 
         #   Error checking
         if self.replication.n_implicates < 1:
@@ -805,7 +808,7 @@ class SRMI(Serializable):
         """
         from .utilities.auto_detect import build_simple_model_variables
 
-        df, variables = build_simple_model_variables(
+        df, variables, decisions = build_simple_model_variables(
             df=df,
             index=index,
             variables_to_impute=variables_to_impute,
@@ -820,7 +823,7 @@ class SRMI(Serializable):
             group_levels=group_levels,
         )
 
-        return cls(
+        srmi = cls(
             df=df,
             variables=variables,
             index=index,
@@ -829,6 +832,8 @@ class SRMI(Serializable):
             storage=storage,
             bootstrap=bootstrap,
         )
+        srmi.simple_model_records = decisions
+        return srmi
 
     def AddVariable(self, variable: Variable) -> None:
         """
@@ -1805,6 +1810,61 @@ class SRMI(Serializable):
             )
         )
 
+    def simple_model_summary(self) -> pl.DataFrame:
+        """
+        Each variable's model, one row per variable, in imputation order:
+          variable
+          modeltype
+          predictors, categorical_predictors (the ones treated as
+              categories), group_levels
+        and, for variables built by SRMI.simple_model(), what it chose and
+        why (null for variables you built yourself):
+          class: binary, continuous, ordered_categorical or
+              unordered_categorical
+          class_from: "given" (in classes=), "detected" (from the data),
+              "default" (continuous, with auto_binary=False) or "two-part"
+          model_from: "default" or "override" (model=)
+          two_part: for a yn_pairs variable, its role - "y/n for <var>" or
+              "value, when <yn var>"
+        """
+        choices = {
+            record["variable"]: record
+            for record in getattr(self, "simple_model_records", [])
+        }
+        rows = []
+        for variable in self.variables:
+            predictors, categorical = _model_predictors(variable)
+            choice = choices.get(variable.impute_var, {})
+            rows.append(
+                {
+                    "variable": variable.impute_var,
+                    "modeltype": variable.modeltype.name
+                    if variable.modeltype is not None
+                    else None,
+                    "predictors": predictors,
+                    "categorical_predictors": categorical,
+                    "group_levels": list(
+                        (variable.parameters or {}).get("group_levels") or []
+                    ),
+                    "class": choice.get("class"),
+                    "class_from": choice.get("class_from"),
+                    "model_from": choice.get("model_from"),
+                    "two_part": choice.get("two_part"),
+                }
+            )
+        schema = {
+            "variable": pl.String,
+            "modeltype": pl.String,
+            "predictors": pl.List(pl.String),
+            "categorical_predictors": pl.List(pl.String),
+            "group_levels": pl.List(pl.String),
+            "class": pl.String,
+            "class_from": pl.String,
+            "model_from": pl.String,
+            "two_part": pl.String,
+        }
+        return pl.DataFrame(rows, schema=schema)
+
     def warnings(self) -> pl.DataFrame:
         """
         Every warning recorded during the run - from setup and the
@@ -2673,6 +2733,36 @@ class SRMI(Serializable):
     #####################################################
 
     # return self
+
+
+def _model_predictors(variable: Variable) -> tuple[list[str], list[str]]:
+    """
+    A variable's predictors, and which of them are treated as categories:
+    a formula's C(...) terms, or a predictor list's categorical_feature
+    (LightGBM's nested in its own parameters).
+    """
+    model = variable.model
+    if isinstance(model, list):
+        predictors = [str(p) for p in model]
+        parameters = variable.parameters or {}
+        declared = parameters.get("categorical_feature") or (
+            (parameters.get("parameters") or {}).get("categorical_feature")
+            if isinstance(parameters.get("parameters"), dict)
+            else None
+        )
+        declared = set(declared or [])
+        return predictors, [p for p in predictors if p in declared]
+
+    terms = [t.strip() for t in str(model or "").split("~")[-1].split("+")]
+    predictors, categorical = [], []
+    for term in terms:
+        if term in ("", "1", "0", "-1"):
+            continue
+        if term.startswith("C(") and term.endswith(")"):
+            term = term[2:-1].strip()
+            categorical.append(term)
+        predictors.append(term)
+    return predictors, categorical
 
 
 def _ranges(values: list[int]) -> str:

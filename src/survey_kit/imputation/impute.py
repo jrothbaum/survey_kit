@@ -5064,8 +5064,6 @@ class Impute:
                     else float("nan")
                 )
 
-        #   TODO? Hot dec/stat match stats on samples weighted by
-        #       share of recipients in each cell?
         if donate_vars is None:
             donate_vars = [self.variable.impute_var]
 

@@ -224,6 +224,23 @@ def _resolve_modeltype_and_parameters(
     return modeltype, parameters
 
 
+def _decision_record(
+    variable: Variable,
+    var_class: Variable.Class | None,
+    class_from: str,
+    model_from: str,
+    two_part: str | None,
+) -> dict:
+    """What was chosen for one built variable (see SRMI.simple_model_summary)."""
+    return {
+        "variable": variable.impute_var,
+        "class": var_class.name if var_class is not None else None,
+        "class_from": class_from,
+        "model_from": model_from,
+        "two_part": two_part,
+    }
+
+
 def build_simple_model_variables(
     df: IntoFrameT,
     index: list[str] | str | None = None,
@@ -237,7 +254,7 @@ def build_simple_model_variables(
     exclude_global: list[str] | None = None,
     categorical_predictors: list[str] | None = None,
     group_levels: list[str] | str | None = None,
-) -> tuple[IntoFrameT, list[Variable]]:
+) -> tuple[IntoFrameT, list[Variable], list[dict]]:
     """
     See this module's own docstring for the overall design. Parameters
     mirror SRMI.simple_model()'s own - that's a thin wrapper around this
@@ -245,12 +262,14 @@ def build_simple_model_variables(
 
     Returns
     -------
-    tuple[IntoFrameT, list[Variable]]
+    tuple[IntoFrameT, list[Variable], list[dict]]
         The (possibly Variable.two_part()-updated, for any yn_pairs)
-        df, and the built variable list, in the order: yn/value pairs
+        df, the built variable list, in the order: yn/value pairs
         first (as [yn_variable, value_variable] each, matching
         Variable.two_part()'s own ordering), then every other
-        auto-detected/explicitly-listed variable.
+        auto-detected/explicitly-listed variable - and one record per
+        built variable of what was chosen for it and why (see
+        SRMI.simple_model_summary()).
     """
     index = _as_list(index)
     classes = dict(classes) if classes else {}
@@ -311,20 +330,24 @@ def build_simple_model_variables(
             if c != var and c not in always_exclude and c not in var_exclude
         ]
 
-    def _resolve_class(var: str) -> Variable.Class:
+    def _resolve_class(var: str) -> tuple[Variable.Class, str]:
         if var in classes:
-            return classes[var]
+            return classes[var], "given"
         if auto_binary and _is_effectively_binary(df_native, schema, var):
-            return Variable.Class.binary
-        return Variable.Class.continuous
+            return Variable.Class.binary, "detected"
+        return Variable.Class.continuous, "detected" if auto_binary else "default"
+
+    def _model_from(var_class: Variable.Class) -> str:
+        return "override" if model_overrides.get(var_class) is not None else "default"
 
     result_variables: list[Variable] = []
+    decisions: list[dict] = []
 
     #   yn/value pairs first - explicit, so processed regardless of
     #       whether variables_to_impute would otherwise have included
     #       value_var/yn_var.
     for value_var, yn_var in yn_pairs.items():
-        var_class = _resolve_class(value_var)
+        var_class, class_from = _resolve_class(value_var)
         modeltype, parameters = _resolve_modeltype_and_parameters(
             value_var, var_class, model_overrides, ordered_categories, group_levels
         )
@@ -350,13 +373,34 @@ def build_simple_model_variables(
             yn_var=yn_var,
         )
         result_variables.extend(new_vars)
+        for new_var in new_vars:
+            if new_var.impute_var == yn_var:
+                decisions.append(
+                    _decision_record(
+                        new_var,
+                        Variable.Class.binary,
+                        "two-part",
+                        "two-part",
+                        f"y/n for {value_var}"
+                    )
+                )
+            else:
+                decisions.append(
+                    _decision_record(
+                        new_var,
+                        var_class,
+                        class_from,
+                        _model_from(var_class),
+                        f"value, when {yn_var}"
+                    )
+                )
 
     #   Everything else.
     for var in variables_to_impute:
         if var in value_var_names or var in yn_var_names:
             continue
 
-        var_class = _resolve_class(var)
+        var_class, class_from = _resolve_class(var)
         modeltype, parameters = _resolve_modeltype_and_parameters(
             var, var_class, model_overrides, ordered_categories, group_levels
         )
@@ -372,13 +416,21 @@ def build_simple_model_variables(
             f"modeltype={modeltype.name}, predictors={predictors}"
         )
 
-        result_variables.append(
-            Variable(
-                impute_var=var,
-                model=model_spec,
-                modeltype=modeltype,
-                parameters=parameters,
+        new_var = Variable(
+            impute_var=var,
+            model=model_spec,
+            modeltype=modeltype,
+            parameters=parameters,
+        )
+        result_variables.append(new_var)
+        decisions.append(
+            _decision_record(
+                new_var,
+                var_class,
+                class_from,
+                _model_from(var_class),
+                None,
             )
         )
 
-    return df_native, result_variables
+    return df_native, result_variables, decisions

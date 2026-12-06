@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=abe8eb24">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=9621ce16">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7529,7 +7529,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=6591c3fb">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=5e7aadb4">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7601,7 +7601,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=249ad68c">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4f6226bc">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7664,9 +7664,16 @@ a.anchor-link {
 </pre>
 </div>
 </div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Removing existing directory /home/jrothbaum/Coding/claude_code/survey_kit/.scratch/temp_files/tutorial_simple_model_getting_started.srmi
+</pre>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=b6b14bdb">
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1db909a5">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7675,8 +7682,11 @@ a.anchor-link {
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Inspect what it decided before running anything"</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">srmi</span><span class="o">.</span><span class="n">variables</span><span class="p">:</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">v</span><span class="o">.</span><span class="n">impute_var</span><span class="si">}</span><span class="s2">: modeltype=</span><span class="si">{</span><span class="n">v</span><span class="o">.</span><span class="n">modeltype</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">, predictors=</span><span class="si">{</span><span class="n">v</span><span class="o">.</span><span class="n">model</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+    <span class="n">srmi</span><span class="o">.</span><span class="n">simple_model_summary</span><span class="p">()</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
+        <span class="s2">"variable"</span><span class="p">,</span> <span class="s2">"class"</span><span class="p">,</span> <span class="s2">"class_from"</span><span class="p">,</span> <span class="s2">"modeltype"</span><span class="p">,</span> <span class="s2">"predictors"</span>
+    <span class="p">)</span>
+<span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -7696,20 +7706,21 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  income: modeltype=LightGBM, predictors=['age', 'education_years', 'has_disability']
+<pre>shape: (2, 5)
+┌────────────────┬────────────┬────────────┬───────────┬─────────────────────────────────┐
+│ variable       ┆ class      ┆ class_from ┆ modeltype ┆ predictors                      │
+│ ---            ┆ ---        ┆ ---        ┆ ---       ┆ ---                             │
+│ str            ┆ str        ┆ str        ┆ str       ┆ list[str]                       │
+╞════════════════╪════════════╪════════════╪═══════════╪═════════════════════════════════╡
+│ income         ┆ continuous ┆ detected   ┆ LightGBM  ┆ ["age", "education_years", "ha… │
+│ has_disability ┆ binary     ┆ detected   ┆ LightGBM  ┆ ["age", "education_years", "in… │
+└────────────────┴────────────┴────────────┴───────────┴─────────────────────────────────┘
 </pre>
 </div>
 </div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  has_disability: modeltype=LightGBM, predictors=['age', 'education_years', 'income']
-</pre>
 </div>
 </div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=76fac239">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0e1a2548">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -13750,7 +13761,7 @@ Final Estimates by Iteration
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=b39f4deb">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=f2c73fcc">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
