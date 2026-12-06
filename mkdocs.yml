@@ -15,6 +15,7 @@ nav:
       - Controlling Predictors: user-guide/srmi/controlling-predictors.md
       - Convergence Diagnostics: user-guide/srmi/diagnostics-convergence.md
       - Imputation Quality & Propensity: user-guide/srmi/diagnostics-quality-propensity.md
+      - Weights, Saving & Warnings: user-guide/srmi/running-and-reviewing.md
       - Advanced/Manual Construction: user-guide/srmi/advanced-manual-construction.md
     - Statistics/Standard Errors: user-guide/statistics.md
     - Regression Adapters: user-guide/adapters.md

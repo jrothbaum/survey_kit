@@ -1,16 +1,17 @@
-import numpy as np
 import polars as pl
 
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.utilities.dataframe import summary
 from survey_kit import logger, config
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 
 
 # %%
 # Draw some random data with a few variables missing
 
 n_rows = 5_000
-rng = np.random.default_rng(20260913)
+set_seed(20260913)
+rng = RandomNumberGenerator()
 
 x1 = rng.normal(size=n_rows)
 x2 = rng.normal(size=n_rows)

@@ -3,7 +3,7 @@ import polars as pl
 import polars.selectors as cs
 import numpy as np
 
-from survey_kit.utilities.random import RandomData
+from survey_kit.utilities.random import RandomData, RandomNumberGenerator, set_seed
 from survey_kit.utilities.dataframe import summary
 
 from survey_kit.imputation.variable import Variable
@@ -54,7 +54,8 @@ logger.info(
     "different effect - shared by the XGBoost and CatBoost variables "
     "below to demonstrate categorical_feature."
 )
-rng = np.random.default_rng(8675309)
+set_seed(8675309)
+rng = RandomNumberGenerator()
 cat_levels = {"a": 0.0, "b": 3.0, "c": -2.0}
 df = df.with_columns(pl.Series("cat1", rng.choice(list(cat_levels.keys()), size=n_rows)))
 cat_effect = pl.col("cat1").replace_strict(cat_levels, return_dtype=pl.Float64)
@@ -428,22 +429,12 @@ for i, dfi in enumerate(df_list):
 
 # %%
 logger.info(
-    "group_levels - a cheap shrinkage-heuristic stand-in for a "
-    "random-intercept term, for nested clustered data (state/county/hhid- "
-    "style). Not a real mixed model - no joint variance-component "
-    "estimation, just an empirical-Bayes-style shrunk group mean, applied "
-    "one nested level at a time. Available on Regression()/RandomForest()/ "
-    "XGBoost()/CatBoost()/SklearnModel() (anything routing through "
-    "_run_regression) - not on LightGBM() or the donor-matching methods "
-    "(HotDeck/StatMatch/NearestNeighbor/Multinomial), which don't have a "
-    "residual to decompose the same way."
-)
-logger.info(
-    "   It re-estimates fresh from each SRMI iteration's fit residuals and "
-    "persists the result into the working data as a plain column - "
-    "'___group_intercept_<var>___' - the same way donate_list values ride "
-    "along, so there's no separate inner convergence loop: it improves "
-    "alongside everything else SRMI already refits iteration to iteration."
+    "group_levels - random intercepts for nested groups (state, county, "
+    "household). People in the same group tend to be more alike; each group "
+    "gets its own effect, small groups borrow strength from the overall "
+    "average, and each implicate draws the group effects so their "
+    "uncertainty carries into the imputations. Available for LightGBM(), "
+    "Regression(), RandomForest(), XGBoost(), CatBoost() and SklearnModel()."
 )
 
 n_states = 4
@@ -451,7 +442,8 @@ counties_per_state = 3
 hh_per_county = 15
 members_per_hh_choices = [1, 2, 3, 4]
 
-rng_hier = np.random.default_rng(20260909)
+set_seed(20260909)
+rng_hier = RandomNumberGenerator()
 state_ids = np.arange(n_states)
 county_ids = np.arange(n_states * counties_per_state)
 county_state = np.repeat(state_ids, counties_per_state)
@@ -537,8 +529,8 @@ rmse_with = run_hier("with_group_levels", group_levels=["state", "county", "hhid
 
 logger.info(
     f"RMSE without group_levels = {rmse_without:.2f}, with = {rmse_with:.2f} - "
-    f"the shrinkage-heuristic random intercepts pick up the state/county/"
-    f"household structure that x1_h alone can't."
+    f"the group effects pick up the state/county/household structure that "
+    f"x1_h alone can't."
 )
 
 

@@ -41,6 +41,14 @@ from .tuning import Tuner, Objective as Objective
 from ... import logger
 
 
+
+#   Objectives whose prediction is a probability, with a logit raw score
+BINARY_OBJECTIVES = ("binary", "cross_entropy", "xentropy")
+
+
+def is_binary_objective(parameters: dict | None) -> bool:
+    return (parameters or {}).get("objective") in BINARY_OBJECTIVES
+
 class Survey_kit_Lightgbm:
     def __init__(
         self,
@@ -54,7 +62,14 @@ class Survey_kit_Lightgbm:
         formula_exclude_interactions: bool = True,
         formula_remove_factor: bool = True,
         formula_remove_scale: bool = True,
+        init_score: np.ndarray | None = None,
     ):
+        """
+        init_score: an optional fixed offset per row of df (on the raw score
+        scale - the logit for a binary objective), added to the model's own
+        prediction during training. predict() returns the model's part only,
+        without it.
+        """
         if parameters is None:
             parameters = {}
         else:
@@ -66,6 +81,7 @@ class Survey_kit_Lightgbm:
             x = [x]
 
         self.df = df
+        self.init_score = init_score
         self.nw_type = NarwhalsType(df)
         self.y = y
         self.x = x
@@ -478,6 +494,10 @@ class Survey_kit_Lightgbm:
         if len(self.categorical_feature) > 0:
             extra_data["categorical_feature"] = self.categorical_feature
 
+        init_score = (
+            None if self.init_score is None else np.asarray(self.init_score, dtype=float)
+        )
+
         if self.test_size > 0:
             #   Split on row indices rather than handing sklearn the arrow
             #   tables directly - train_test_split's array-like indexing of
@@ -501,6 +521,9 @@ class Survey_kit_Lightgbm:
                 y_train_arrow.take(idx_test),
             )
             extra_test = {}
+            if init_score is not None:
+                extra_test["init_score"] = init_score[idx_test]
+                init_score = init_score[idx_train]
 
             if self.weight != "":
                 weight_test = nw.from_native(x_test).select(self.weight).to_native()
@@ -524,6 +547,8 @@ class Survey_kit_Lightgbm:
             self.extra_eval["valid_sets"] = [self.test_data]
 
         extra_train = {}
+        if init_score is not None:
+            extra_train["init_score"] = init_score
         if self.weight != "":
             weight_train = nw.from_native(x_train).select(self.weight)
             x_train = nw.from_native(x_train).drop(self.weight).to_native()
@@ -695,6 +720,7 @@ class Survey_kit_Lightgbm:
         df_predict_processed: IntoFrameT | None = None,
         name: str = "___prediction",
         merged_to_input: bool = False,
+        raw_score: bool = False,
     ) -> IntoFrameT:
         if df_predict is not None or df_predict_processed is not None:
             if df_predict_processed is not None and merged_to_input and df_predict is None:
@@ -727,7 +753,7 @@ class Survey_kit_Lightgbm:
                             .collect()
                             .to_arrow()
                         ),
-                        # predict_disable_shape_check=True,
+                        raw_score=raw_score,
                     ),
                     backend="polars",
                 ).to_frame(),
@@ -753,7 +779,8 @@ class Survey_kit_Lightgbm:
                             .lazy()
                             .collect()
                             .to_arrow()
-                        )
+                        ),
+                        raw_score=raw_score,
                     ),
                     #   schema={name:nw.Float64},
                     backend="polars",

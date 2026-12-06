@@ -41,10 +41,27 @@ badly when the clusters are small (households).
 
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
 import polars as pl
+from threadpoolctl import threadpool_limits
+
+#   Gibbs chain lengths for the binary (logit) group effects, per SRMI
+#       iteration: burn-in from scratch, or warm-started from the last
+#       iteration's intercepts; sweeps kept for the donors' posterior mean
+#       intercepts; and the posterior draws a Monte Carlo EM step averages
+GIBBS_BURN_COLD = 150
+GIBBS_BURN_WARM = 30
+GIBBS_KEEP = 40
+GIBBS_MCEM_DRAWS = 10
+
+
+def gibbs_burn_in(warm: bool) -> int:
+    return GIBBS_BURN_WARM if warm else GIBBS_BURN_COLD
+
 
 #   EM at the zero boundary (see _snap_near_zero): a level's
 #       variance under this share of the total variance is "near zero"...
@@ -91,6 +108,18 @@ class NestedGroups:
                 shape=(self.n_nodes[level_i - 1], n),
             )
         return cache[level_i]
+
+    def finest_ancestors(self) -> list[np.ndarray]:
+        """For each level, every finest node's ancestor at that level, cached."""
+        cache = self.__dict__.setdefault("_finest_ancestors", [])
+        if not cache:
+            last = self.n_levels - 1
+            anc = [None] * self.n_levels
+            anc[last] = np.arange(self.n_nodes[last])
+            for level_i in range(last, 0, -1):
+                anc[level_i - 1] = self.parent[level_i][anc[level_i]]
+            cache.extend(anc)
+        return cache
 
     def finest_matrix(self):
         """Sparse (finest nodes x donor rows) indicator, cached."""
@@ -351,7 +380,9 @@ def fit_random_intercepts(
     n_levels = groups.n_levels
     estimate_e = sigma2_e is None
 
-    var_r = float(np.average((resid - np.average(resid, weights=weight)) ** 2, weights=weight))
+    var_r = float(
+        np.average((resid - np.average(resid, weights=weight)) ** 2, weights=weight)
+    )
     var_r = max(var_r, 1e-12)
     floor = 1e-10 * var_r
 
@@ -426,7 +457,6 @@ def fit_random_intercepts(
         n_iter=iteration,
         converged=converged,
     )
-
 
 
 def _posterior_mean_finest(
@@ -516,7 +546,9 @@ def fit_linear_mixed(
             max_iter=1,
         )
         change = max(
-            np.max(np.abs(fit_new.sigma2 - fit.sigma2) / np.maximum(fit.sigma2, 1e-300)),
+            np.max(
+                np.abs(fit_new.sigma2 - fit.sigma2) / np.maximum(fit.sigma2, 1e-300)
+            ),
             abs(fit_new.sigma2_e - fit.sigma2_e) / max(fit.sigma2_e, 1e-300),
         )
         fit = fit_new
@@ -554,6 +586,7 @@ def _posterior_at(
         converged=fit.converged,
     )
 
+
 def _draw_v(
     groups: NestedGroups,
     resid: np.ndarray,
@@ -563,7 +596,40 @@ def _draw_v(
 ) -> list[np.ndarray]:
     """One exact joint draw of every node's v_l from its posterior."""
     P, h = _upward(groups, resid, prec_row, sigma2)
+    return _draw_v_from(groups, P, h, sigma2, rng)
+
+
+def _finest_sums(
+    groups: NestedGroups, prec_row: np.ndarray, resid: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Each finest node's sum of prec_row and of prec_row * resid."""
+    codes, n = groups.codes_model[-1], groups.n_nodes[-1]
+    return (
+        np.bincount(codes, weights=prec_row, minlength=n),
+        np.bincount(codes, weights=prec_row * resid, minlength=n),
+    )
+
+
+def _draw_v_from(
+    groups: NestedGroups,
+    P: list[np.ndarray],
+    h: list[np.ndarray],
+    sigma2: np.ndarray,
+    rng: np.random.Generator,
+) -> list[np.ndarray]:
+    """_draw_v from the upward pass's (P, h)."""
     K, a, c = _conditionals(P, h, sigma2)
+    return _draw_v_downward(groups, K, a, c, rng)
+
+
+def _draw_v_downward(
+    groups: NestedGroups,
+    K: list[np.ndarray],
+    a: list[np.ndarray],
+    c: list[np.ndarray],
+    rng: np.random.Generator,
+) -> list[np.ndarray]:
+    """_draw_v from the conditionals (K, a, c)."""
     v = []
     for level_i in range(groups.n_levels):
         z = rng.standard_normal(groups.n_nodes[level_i])
@@ -600,28 +666,119 @@ def _interweave_scales(
     Returns (v rescaled to the new scales, the new variances). Unchanged if
     the regression is singular.
     """
+    P_f, h_f = _finest_sums(groups, prec_row, resid)
+    return _interweave_scales_from(groups, v, P_f, h_f, sigma2, rng)
+
+
+def _interweave_scales_from(
+    groups: NestedGroups,
+    v: list[np.ndarray],
+    P_f: np.ndarray,
+    h_f: np.ndarray,
+    sigma2: np.ndarray,
+    rng: np.random.Generator,
+) -> tuple[list[np.ndarray], np.ndarray]:
+    """
+    _interweave_scales from the finest nodes' sums of prec_row (P_f) and
+    prec_row * resid (h_f): every row of a finest node has the same
+    regressors, so the regression's cross-products are sums over nodes.
+    """
     n_levels = groups.n_levels
     sd = np.sqrt(sigma2)
-    u = [
-        v[i] if i == 0 else v[i] - v[i - 1][groups.parent[i]]
-        for i in range(n_levels)
-    ]
+    u = [v[i] if i == 0 else v[i] - v[i - 1][groups.parent[i]] for i in range(n_levels)]
     std = [u[i] / sd[i] for i in range(n_levels)]
-    Z = np.column_stack([std[i][groups.codes_model[i]] for i in range(n_levels)])
-    WZ = Z * prec_row[:, None]
-    A = Z.T @ WZ
+    anc = groups.finest_ancestors()
+    Z = [std[i][anc[i]] for i in range(n_levels)]
+    WZ = [Z_i * P_f for Z_i in Z]
+    A = np.array([[WZ[i] @ Z[j] for j in range(n_levels)] for i in range(n_levels)])
+    b = np.array([Z_i @ h_f for Z_i in Z])
     try:
         chol = np.linalg.cholesky(A)
     except np.linalg.LinAlgError:
         return v, sigma2
-    a = np.linalg.solve(A, WZ.T @ resid) + np.linalg.solve(
-        chol.T, rng.standard_normal(n_levels)
-    )
+    a = np.linalg.solve(A, b) + np.linalg.solve(chol.T, rng.standard_normal(n_levels))
     v_new = []
     for i in range(n_levels):
         u_i = a[i] * std[i]
         v_new.append(u_i if i == 0 else v_new[i - 1][groups.parent[i]] + u_i)
     return v_new, np.maximum(a**2, 1e-10)
+
+
+def _beta_gls_solve(XWX, XWz, G_x, m, rng) -> np.ndarray:
+    """The GLS beta draw, given the BLUP m of [X, z] (finest nodes x p+1)."""
+    p = XWX.shape[0]
+    A = XWX - G_x.T @ m[:, :p]
+    b = XWz - G_x.T @ m[:, p]
+    chol = np.linalg.cholesky(A)
+    return np.linalg.solve(A, b) + np.linalg.solve(chol.T, rng.standard_normal(p))
+
+
+def _draw_beta_and_v(
+    groups: NestedGroups,
+    XWX: np.ndarray,
+    XWz: np.ndarray,
+    G_x: np.ndarray,
+    P_f: np.ndarray,
+    h_z: np.ndarray,
+    sigma2: np.ndarray,
+    rng: np.random.Generator,
+) -> tuple[np.ndarray, list[np.ndarray]]:
+    """
+    beta (intercepts integrated out), then the intercepts | beta, from one
+    upward pass: it is linear in h, so the pass over each column of
+    [W X, W z] gives the one over W (z - X beta) too, and P doesn't depend
+    on h at all. (Column by column: gathers of 1-D arrays are much faster.)
+    """
+    n_levels = groups.n_levels
+    p = XWX.shape[0]
+    cols = [G_x[:, j] for j in range(p)] + [h_z]
+    P = [None] * n_levels
+    H = [None] * n_levels
+    P[-1], H[-1] = P_f, cols
+    for level_i in range(n_levels - 1, 0, -1):
+        scale = 1.0 / (1.0 + P[level_i] * sigma2[level_i])
+        to_parent = groups.parent_matrix(level_i)
+        P[level_i - 1] = to_parent @ (P[level_i] * scale)
+        H[level_i - 1] = [to_parent @ (h * scale) for h in H[level_i]]
+    c = [1.0 / (P[i] + 1.0 / sigma2[i]) for i in range(n_levels)]
+    K = [c[i] / sigma2[i] for i in range(n_levels)]
+    A = [[h * c[i] for h in H[i]] for i in range(n_levels)]
+    #   BLUP of each column at the finest nodes
+    m = list(A[0])
+    for level_i in range(1, n_levels):
+        parent = groups.parent[level_i]
+        m = [K[level_i] * m_j[parent] + a_j for m_j, a_j in zip(m, A[level_i])]
+    beta = _beta_gls_solve(XWX, XWz, G_x, np.column_stack(m), rng)
+    a = []
+    for A_l in A:
+        a_l = A_l[p].copy()
+        for j in range(p):
+            a_l -= beta[j] * A_l[j]
+        a.append(a_l)
+    return beta, _draw_v_downward(groups, K, a, c, rng)
+
+
+def _level_variance_draw(
+    groups: NestedGroups,
+    v: list[np.ndarray],
+    sigma2: np.ndarray,
+    rng: np.random.Generator,
+    floor: float,
+) -> np.ndarray:
+    """Each level's variance | intercepts: scaled inverse chi-square, with a
+    uniform prior on its sd (unchanged where fewer than 2 groups have data)."""
+    sigma2 = sigma2.copy()
+    for level_i in range(groups.n_levels):
+        u = (
+            v[level_i]
+            if level_i == 0
+            else (v[level_i] - v[level_i - 1][groups.parent[level_i]])
+        )
+        u = u[groups.has_data[level_i]]
+        df = len(u) - 1
+        if df >= 1:
+            sigma2[level_i] = max(np.sum(u**2) / rng.chisquare(df), floor)
+    return sigma2
 
 
 def draw_random_intercepts(
@@ -666,23 +823,57 @@ def draw_random_intercepts(
             if variance_ratio_k is not None:
                 sigma2 = np.full(groups.n_levels, s2e / variance_ratio_k)
                 continue
-            for level_i in range(groups.n_levels):
-                u = v[level_i] if level_i == 0 else (
-                    v[level_i] - v[level_i - 1][groups.parent[level_i]]
-                )
-                u = u[groups.has_data[level_i]]
-                df = len(u) - 1
-                if df >= 1:
-                    sigma2[level_i] = max(np.sum(u**2) / rng.chisquare(df), floor)
+            sigma2 = _level_variance_draw(groups, v, sigma2, rng, floor)
             #   ...and again non-centered, so a variance at or near 0 (e.g.
             #       an ML estimate on the boundary) can't hold the chain there
-            _, sigma2 = _interweave_scales(
-                groups, v, resid, weight / s2e, sigma2, rng
-            )
+            _, sigma2 = _interweave_scales(groups, v, resid, weight / s2e, sigma2, rng)
             sigma2 = np.maximum(sigma2, floor)
 
     v = _draw_v(groups, resid, weight / s2e, sigma2, rng)
     return v, sigma2, s2e
+
+
+class _PolyaGammaSampler:
+    """
+    PG(h, z) draws for a fixed set of shapes h, split over threads for many
+    rows (polyagamma's samplers release the GIL), each thread with its own
+    generator spawned from rng - so a seed still gives the same draws.
+    """
+
+    _MIN_ROWS_PER_THREAD = 25_000
+    _MAX_THREADS = 8
+
+    def __init__(self, h: np.ndarray, rng: np.random.Generator):
+        from polyagamma import random_polyagamma
+
+        self._random_polyagamma = random_polyagamma
+        self.h = h
+        n_threads = min(
+            self._MAX_THREADS,
+            os.cpu_count() or 1,
+            max(len(h) // self._MIN_ROWS_PER_THREAD, 1),
+        )
+        self.chunks = np.array_split(np.arange(len(h)), n_threads)
+        self.rngs = rng.spawn(n_threads)
+        self.pool = ThreadPoolExecutor(n_threads) if n_threads > 1 else None
+
+    def draw(self, z: np.ndarray) -> np.ndarray:
+        if self.pool is None:
+            return _draw_polyagamma(self.h, z, self.rngs[0], self._random_polyagamma)
+        out = np.empty(len(z))
+
+        def one(i):
+            idx = self.chunks[i]
+            out[idx] = _draw_polyagamma(
+                self.h[idx], z[idx], self.rngs[i], self._random_polyagamma
+            )
+
+        list(self.pool.map(one, range(len(self.chunks))))
+        return out
+
+    def close(self):
+        if self.pool is not None:
+            self.pool.shutdown()
 
 
 #   polyagamma's samplers reject a shape below about 1e-3
@@ -724,14 +915,129 @@ class LogitMixedDraws:
     beta : posterior mean of the fixed part
     fit : posterior means/variances of the intercepts (mean_v/var_v), and
         the posterior mean of each level's variance (sigma2); sigma2_e is 1
-    v_draw / sigma2_draw : the chain's last draw of every node's cumulative
-        intercept, and the level variances it was drawn with
+    v_draw / sigma2_draw / beta_draw : the chain's last draw of every node's
+        cumulative intercept, the level variances it was drawn with, and beta
+    row_draws : rows x n_row_draws draws of x_i beta + intercept, if asked
     """
 
     beta: np.ndarray
     fit: RandomInterceptFit
     v_draw: list[np.ndarray]
     sigma2_draw: np.ndarray
+    beta_draw: np.ndarray
+    row_draws: np.ndarray | None = None
+
+
+def logit_with_offset(
+    X: np.ndarray,
+    y: np.ndarray,
+    weight: np.ndarray,
+    offset: np.ndarray,
+    beta_start: np.ndarray | None = None,
+    max_iter: int = 50,
+    tol: float = 1e-10,
+) -> np.ndarray:
+    """
+    Weighted maximum likelihood logit with a fixed offset (Newton/IRLS,
+    unpenalized): logit P(y_i = 1) = offset_i + x_i beta.
+    offset may be rows x K (e.g. K posterior draws): the likelihood is then
+    averaged over its columns - the same as stacking K copies of the data,
+    each with weight / K, without building them.
+    """
+    X = np.asarray(X, dtype=float)
+    offset = np.asarray(offset, dtype=float)
+    beta = (
+        np.zeros(X.shape[1])
+        if beta_start is None
+        else np.asarray(beta_start, float).copy()
+    )
+    for _ in range(max_iter):
+        xb = X @ beta
+        if offset.ndim == 2:
+            p = 1.0 / (1.0 + np.exp(-(offset + xb[:, None])))
+            resid = y - p.mean(axis=1)
+            curv = (p * (1 - p)).mean(axis=1)
+        else:
+            p = 1.0 / (1.0 + np.exp(-(offset + xb)))
+            resid = y - p
+            curv = p * (1 - p)
+        grad = X.T @ (weight * resid)
+        H = X.T @ (X * (weight * curv)[:, None])
+        step = np.linalg.lstsq(H, grad, rcond=None)[0]
+        beta = beta + step
+        if np.max(np.abs(step)) < tol:
+            break
+    return beta
+
+
+def logit_offset_group_effects(
+    groups: NestedGroups,
+    X: np.ndarray,
+    y: np.ndarray,
+    weight: np.ndarray,
+    rng: np.random.Generator,
+    u_start: np.ndarray | None = None,
+    variance_ratio_k: float | None = None,
+    n_draws_mcem: int | None = None,
+) -> tuple[np.ndarray, LogitMixedDraws]:
+    """
+    Logit with nested random intercepts, the fixed part WEIGHTED and the
+    intercepts unweighted:
+      1. beta: weighted logit with the starting intercepts as an offset
+         (u_start - each donor row's intercept, e.g. from the last SRMI
+         iteration; 0 if None)
+      2. the intercepts (and level variances): Polya-Gamma Gibbs,
+         unweighted, with x beta as the offset and a free constant
+      3. beta again - a Monte Carlo EM step: the weighted logit over
+         n_draws_mcem posterior draws of the intercepts (stacked, each
+         with weight / n_draws_mcem), not their posterior mean, which
+         would attenuate beta (a logit isn't linear in the intercept)
+      4. the intercepts again, with the updated x beta as the offset
+    At unit weights the fixed point is the GLMM's maximum likelihood beta.
+    A chain started from u_start needs a shorter burn-in.
+
+    Returns (beta, the last chain's draws) - its constant (draws.beta[0])
+    belongs with the intercepts.
+    """
+    n_rows = len(y)
+    ones_w = np.ones(n_rows)
+    ones_x = np.ones((n_rows, 1))
+    offset0 = np.zeros(n_rows) if u_start is None else np.asarray(u_start, float)
+    beta = logit_with_offset(X, y, weight, offset=offset0)
+    warm = u_start is not None
+    v_start = None
+    if warm:
+        v_start = np.zeros(groups.n_nodes[-1])
+        v_start[groups.codes_model[-1]] = offset0
+    draws = logit_mixed_gibbs(
+        groups,
+        ones_x,
+        y,
+        ones_w,
+        rng,
+        variance_ratio_k=variance_ratio_k,
+        init_v_finest=v_start,
+        offset=X @ beta,
+        n_burn=gibbs_burn_in(warm),
+        n_keep=GIBBS_KEEP,
+        n_row_draws=GIBBS_MCEM_DRAWS if n_draws_mcem is None else n_draws_mcem,
+    )
+    beta = logit_with_offset(X, y, weight, offset=draws.row_draws, beta_start=beta)
+    draws = logit_mixed_gibbs(
+        groups,
+        ones_x,
+        y,
+        ones_w,
+        rng,
+        variance_ratio_k=variance_ratio_k,
+        init_v_finest=draws.v_draw[-1],
+        init_sigma2=draws.sigma2_draw,
+        offset=X @ beta,
+        #   Continues the chain above, after the small change in beta
+        n_burn=10,
+        n_keep=GIBBS_KEEP,
+    )
+    return beta, draws
 
 
 def logit_mixed_gibbs(
@@ -746,6 +1052,8 @@ def logit_mixed_gibbs(
     init_sigma2: np.ndarray | None = None,
     n_burn: int = 300,
     n_keep: int = 300,
+    offset: np.ndarray | None = None,
+    n_row_draws: int = 0,
 ) -> LogitMixedDraws:
     """
     Logit with nested random intercepts, by Gibbs sampling with Polya-Gamma
@@ -781,34 +1089,25 @@ def logit_mixed_gibbs(
     as given (rescale it - e.g. to average 1 - before calling).
     init_v_finest (finest nodes' cumulative intercepts) and init_sigma2
     (level variances), e.g. from an earlier SRMI iteration, start the chain;
-    otherwise it starts at 0 and 1.
+    otherwise it starts at 0 and 1. offset: a fixed part of each row's
+    linear predictor, added to x_i beta (e.g. another model's logit score).
+    n_row_draws: also keep that many draws (evenly spaced over the kept
+    sweeps) of each row's x_i beta + intercept - row_draws, rows x draws -
+    e.g. for a Monte Carlo EM step on a fixed part outside the chain.
 
     Needs the optional polyagamma package (survey-kit[polyagamma]).
     """
-    from polyagamma import random_polyagamma
-
     X = np.asarray(X, dtype=float)
     y = np.asarray(y, dtype=float)
     weight = np.asarray(weight, dtype=float)
     p = X.shape[1]
     n_levels = groups.n_levels
     last_codes = groups.codes_model[-1]
-    to_finest = groups.finest_matrix()
+    x_constant = p == 1 and bool(np.all(X[:, 0] == 1.0))
+    to_finest = None if x_constant else groups.finest_matrix()
     kappa = weight * (y - 0.5)
     positive = weight > 0
-
-    def _variances_given(v):
-        sigma2_new = np.empty(n_levels)
-        for level_i in range(n_levels):
-            u = v[level_i] if level_i == 0 else (
-                v[level_i] - v[level_i - 1][groups.parent[level_i]]
-            )
-            u = u[groups.has_data[level_i]]
-            df = len(u) - 1
-            sigma2_new[level_i] = (
-                max(np.sum(u**2) / rng.chisquare(df), 1e-10) if df >= 1 else sigma2[level_i]
-            )
-        return sigma2_new
+    offset = np.zeros(len(y)) if offset is None else np.asarray(offset, dtype=float)
 
     if variance_ratio_k is not None:
         sigma2 = np.full(n_levels, 1.0 / variance_ratio_k)
@@ -817,7 +1116,9 @@ def logit_mixed_gibbs(
     else:
         sigma2 = np.full(n_levels, 1.0)
     v_finest = (
-        np.zeros(groups.n_nodes[-1]) if init_v_finest is None else np.asarray(init_v_finest)
+        np.zeros(groups.n_nodes[-1])
+        if init_v_finest is None
+        else np.asarray(init_v_finest)
     )
     beta = np.zeros(p)
     sum_v = [np.zeros(groups.n_nodes[i]) for i in range(n_levels)]
@@ -825,49 +1126,87 @@ def logit_mixed_gibbs(
     sum_beta = np.zeros(p)
     sum_sigma2 = np.zeros(n_levels)
     burn_sigma2 = np.zeros(n_levels)
+    keep_at = (
+        set(n_burn + np.linspace(0, n_keep - 1, n_row_draws).round().astype(int))
+        if n_row_draws > 0
+        else set()
+    )
+    row_draws = []
     v = None
-    for sweep in range(n_burn + n_keep):
-        eta = X @ beta + v_finest[last_codes]
-        #   A zero-weight row (e.g. left out of a bootstrap resample) has no
-        #       likelihood: omega 0, so it adds nothing below
-        omega = np.zeros(len(y))
-        omega[positive] = np.maximum(
-            _draw_polyagamma(weight[positive], eta[positive], rng, random_polyagamma),
-            1e-12,
-        )
-        z = np.divide(kappa, omega, out=np.zeros(len(y)), where=positive)
+    #   A zero-weight row (e.g. left out of a bootstrap resample) has no
+    #       likelihood: omega 0, so it adds nothing below
+    all_positive = bool(positive.all())
+    pg = _PolyaGammaSampler(weight if all_positive else weight[positive], rng)
+    xb = np.zeros(len(y))
+    #   The sweep's matrix products are small: BLAS's own threads, idling
+    #       hot between them, would only slow the threaded PG draws
+    blas_limit = threadpool_limits(limits=1, user_api="blas")
+    try:
+        for sweep in range(n_burn + n_keep):
+            if x_constant:
+                #   One gather: the constant added at the group level
+                eta = offset + (v_finest + beta[0])[last_codes]
+            else:
+                eta = offset + xb + v_finest[last_codes]
+            if all_positive:
+                omega = np.maximum(pg.draw(eta), 1e-12)
+                z = kappa / omega - offset
+            else:
+                omega = np.zeros(len(y))
+                omega[positive] = np.maximum(pg.draw(eta[positive]), 1e-12)
+                z = (
+                    np.divide(kappa, omega, out=np.zeros(len(y)), where=positive)
+                    - offset
+                )
 
-        #   beta | omega, variances - intercepts integrated out
-        WX = X * omega[:, None]
-        G = np.asarray(to_finest @ np.column_stack([WX, omega * z]))
-        P_base = np.bincount(last_codes, weights=omega, minlength=groups.n_nodes[-1])
-        m = _posterior_mean_finest(groups, P_base, G, sigma2)
-        A = X.T @ WX - G[:, :p].T @ m[:, :p]
-        b = WX.T @ z - G[:, :p].T @ m[:, p]
-        chol = np.linalg.cholesky(A)
-        mean_beta = np.linalg.solve(A, b)
-        beta = mean_beta + np.linalg.solve(chol.T, rng.standard_normal(p))
+            #   Everything below needs the rows only through sums over each
+            #       finest group (and X'WX, X'Wz)
+            P_f, h_z = _finest_sums(groups, omega, z)
+            if x_constant:
+                #   X a column of ones: W X's sums are P_f
+                G_x = P_f[:, None]
+                XWX = np.array([[P_f.sum()]])
+                XWz = np.array([h_z.sum()])
+            else:
+                WX = X * omega[:, None]
+                G_x = np.asarray(to_finest @ WX)
+                XWX = X.T @ WX
+                XWz = WX.T @ z
 
-        #   intercepts | beta, omega, variances
-        v = _draw_v(groups, z - X @ beta, omega, sigma2, rng)
-        v_finest = v[-1]
-
-        #   variances | intercepts
-        if variance_ratio_k is None and (draw_variances or sweep < n_burn):
-            sigma2 = _variances_given(v)
-            v, sigma2 = _interweave_scales(groups, v, z - X @ beta, omega, sigma2, rng)
+            #   beta | omega, variances - intercepts integrated out
+            #   then intercepts | beta, omega, variances
+            beta, v = _draw_beta_and_v(groups, XWX, XWz, G_x, P_f, h_z, sigma2, rng)
+            if x_constant:
+                h_f = h_z - P_f * beta[0]
+            else:
+                xb = X @ beta
+                h_f = h_z - G_x @ beta
             v_finest = v[-1]
-            if sweep >= n_burn // 2 and sweep < n_burn:
-                burn_sigma2 += sigma2
-            if not draw_variances and sweep == n_burn - 1:
-                sigma2 = burn_sigma2 / (n_burn - n_burn // 2)
 
-        if sweep >= n_burn:
-            for level_i in range(n_levels):
-                sum_v[level_i] += v[level_i]
-                sum_v2[level_i] += v[level_i] ** 2
-            sum_beta += beta
-            sum_sigma2 += sigma2
+            #   variances | intercepts
+            if variance_ratio_k is None and (draw_variances or sweep < n_burn):
+                sigma2 = _level_variance_draw(groups, v, sigma2, rng, 1e-10)
+                v, sigma2 = _interweave_scales_from(groups, v, P_f, h_f, sigma2, rng)
+                v_finest = v[-1]
+                if sweep >= n_burn // 2 and sweep < n_burn:
+                    burn_sigma2 += sigma2
+                if not draw_variances and sweep == n_burn - 1:
+                    sigma2 = burn_sigma2 / (n_burn - n_burn // 2)
+
+            if sweep in keep_at:
+                if x_constant:
+                    row_draws.append((v_finest + beta[0])[last_codes])
+                else:
+                    row_draws.append(X @ beta + v_finest[last_codes])
+            if sweep >= n_burn:
+                for level_i in range(n_levels):
+                    sum_v[level_i] += v[level_i]
+                    sum_v2[level_i] += v[level_i] ** 2
+                sum_beta += beta
+                sum_sigma2 += sigma2
+    finally:
+        pg.close()
+        blas_limit.restore_original_limits()
 
     mean_v = [s / n_keep for s in sum_v]
     var_v = [np.maximum(s2 / n_keep - m**2, 0.0) for s2, m in zip(sum_v2, mean_v)]
@@ -880,7 +1219,12 @@ def logit_mixed_gibbs(
         converged=True,
     )
     return LogitMixedDraws(
-        beta=sum_beta / n_keep, fit=fit, v_draw=v, sigma2_draw=sigma2.copy()
+        beta=sum_beta / n_keep,
+        fit=fit,
+        v_draw=v,
+        sigma2_draw=sigma2.copy(),
+        beta_draw=beta.copy(),
+        row_draws=np.column_stack(row_draws) if row_draws else None,
     )
 
 

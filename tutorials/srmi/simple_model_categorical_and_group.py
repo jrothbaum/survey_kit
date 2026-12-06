@@ -1,9 +1,9 @@
 import numpy as np
 import polars as pl
 
-from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.srmi import SRMI
 from survey_kit import logger, config
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 
 
 # %%
@@ -12,7 +12,8 @@ from survey_kit import logger, config
 # it as a plain dummy-coded predictor
 
 n_rows = 4_000
-rng = np.random.default_rng(20260913)
+set_seed(20260913)
+rng = RandomNumberGenerator()
 
 x1 = rng.normal(size=n_rows)
 
@@ -63,10 +64,6 @@ srmi = SRMI.simple_model(
     index="person_id",
     categorical_predictors=["industry"],
     group_levels="state",
-    #   group_levels only actually applies to models that support it -
-    #       the continuous default (LightGBM) doesn't, so switch to
-    #       RandomForest here to see it take effect
-    model={Variable.Class.continuous: Variable.ModelType.RandomForest},
     replication=SRMI.Replication(n_implicates=2, n_iterations=1),
     parallel=SRMI.Parallel(enabled=False),
     storage=SRMI.Storage(

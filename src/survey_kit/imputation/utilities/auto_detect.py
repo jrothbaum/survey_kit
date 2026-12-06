@@ -51,12 +51,10 @@ _NATIVE_CATEGORICAL_MODELTYPES = {
     Variable.ModelType.CatBoost,
 }
 
-#   Modeltypes whose Parameters accept group_levels/group_shrinkage_k
-#       (the ones routing through Parameters._sklearn_model_params) -
-#       LightGBM/Multinomial/OrderedCategorical do NOT (see
-#       _sklearn_model_params's own docstring for LightGBM's case;
-#       Multinomial()/OrderedCategorical() simply have no such params).
+#   Modeltypes whose Parameters accept group_levels/group_shrinkage_k -
+#       Multinomial()/OrderedCategorical() have no such params.
 _GROUP_LEVELS_SUPPORTED_MODELTYPES = {
+    Variable.ModelType.LightGBM,
     Variable.ModelType.Regression,
     Variable.ModelType.RandomForest,
     Variable.ModelType.XGBoost,
@@ -105,7 +103,9 @@ def _default_parameters(
     var: str,
 ) -> dict:
     if modeltype == Variable.ModelType.LightGBM:
-        parameters = Parameters.LightGBM(error=Parameters.ErrorDraw.pmm)
+        parameters = Parameters.LightGBM(
+            error=Parameters.ErrorDraw.pmm, group_levels=group_levels or None
+        )
     elif modeltype == Variable.ModelType.RandomForest:
         parameters = Parameters.RandomForest(
             error=Parameters.ErrorDraw.pmm, group_levels=group_levels or None
@@ -151,9 +151,9 @@ def _default_parameters(
         logger.info(
             f"auto_detect: group_levels was given but {modeltype!r} "
             f"(chosen for {var!r}) doesn't support it - ignored for this "
-            f"variable. Override model={{class: ModelType.RandomForest}} "
-            f"(or Regression/XGBoost/CatBoost/SklearnModel) for {var!r} if "
-            f"you want group shrinkage to apply here."
+            f"variable. Override its model (LightGBM/Regression/RandomForest/"
+            f"XGBoost/CatBoost/SklearnModel) for {var!r} if you want group "
+            f"effects to apply here."
         )
 
     return parameters

@@ -1,5 +1,6 @@
 from __future__ import annotations
 import os
+import re
 import numpy as np
 import polars as pl
 import narwhals as nw
@@ -787,11 +788,10 @@ class SRMI(Serializable):
             handling). By default None.
         group_levels : list[str] | str | None, optional
             Passed as group_levels=[...] to every built variable whose
-            modeltype supports it (Regression/RandomForest/XGBoost/
-            CatBoost/SklearnModel - NOT the binary/continuous default
-            of LightGBM, nor Multinomial/OrderedCategorical - a variable
-            using one of those logs that group_levels was ignored for
-            it). Also auto-folded into exclude_global, so it's never
+            modeltype supports it (LightGBM/Regression/RandomForest/
+            XGBoost/CatBoost/SklearnModel - not Multinomial/
+            OrderedCategorical; a variable using one of those logs that
+            group_levels was ignored for it). Also auto-folded into exclude_global, so it's never
             also used as an ordinary predictor. By default None.
         replication, parallel, storage, bootstrap : SRMI.Replication | SRMI.Parallel | SRMI.Storage | SRMI.Bootstrap, optional
             Same as passing these directly to SRMI(...) - unrelated to
@@ -872,6 +872,19 @@ class SRMI(Serializable):
 
         if len(variable.parameters) == 0:
             variable.parameters = self.defaults.parameters
+
+        #   With group_levels the survey weight is also a predictor, as in
+        #       mice: the group effects are fit unweighted (a weight inside a
+        #       group would overstate how alike its members are - see
+        #       Impute._fit_group_intercepts)
+        weight = variable.weight
+        if weight != "" and (variable.parameters or {}).get("group_levels"):
+            if isinstance(variable.model, list):
+                if weight not in variable.model:
+                    variable.model = variable.model + [weight]
+            elif isinstance(variable.model, str) and variable.model.strip() != "":
+                if weight not in re.findall(r"[A-Za-z_][A-Za-z0-9_.]*", variable.model):
+                    variable.model = f"{variable.model} + {weight}"
 
         #   Remove the variable itself from its own model
         #       and any variables in variable.predictors_exclude

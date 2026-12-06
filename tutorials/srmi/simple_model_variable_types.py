@@ -5,6 +5,7 @@ from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
 from survey_kit import logger, config
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 
 
 # %%
@@ -14,7 +15,8 @@ from survey_kit import logger, config
 # text is really a fixed set of categories, just by looking at the data)
 
 n_rows = 4_000
-rng = np.random.default_rng(20260913)
+set_seed(20260913)
+rng = RandomNumberGenerator()
 
 x1 = rng.normal(size=n_rows)
 x2 = rng.normal(size=n_rows)
