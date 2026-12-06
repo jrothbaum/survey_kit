@@ -1284,12 +1284,6 @@ class SRMI(Serializable):
 
         [fb, _, _] = variable.process_model(df=self.df, NoConstant=True)
 
-        if variable.selection is not None:
-            if variable.preselection.method == Selection.Method.LASSO:
-                prior_optimal_lambda = variable.preselection.parameters[
-                    "optimal_lambda"
-                ] = None
-
         selected_model = variable.preselection.run(
             df=self.df,
             y=variable.impute_var,
@@ -1299,18 +1293,26 @@ class SRMI(Serializable):
         if selected_model != "":
             variable.model = variable.union_required_predictors(selected_model)
 
-            if variable.selection is not None:
-                if variable.preselection.method == Selection.Method.LASSO:
-                    if variable.selection.method == Selection.Method.LASSO:
-                        if variable.preselection.parameters["optimal_lambda_from_pre"]:
-                            variable.selection.parameters["optimal_lambda"] = (
-                                variable.preselection.parameters["optimal_lambda"]
-                            )
-
-                    #   Reset the optimal lambda
-                    variable.preselection.parameters["optimal_lambda"] = (
-                        prior_optimal_lambda
-                    )
+        #   LASSO preselection then LASSO selection: with the selection's
+        #       optimal_lambda_from_pre (the default), it reuses the lambda
+        #       the preselection used (given or cross-validated) instead of
+        #       cross-validating again at every imputation - unless the
+        #       selection was given a lambda of its own.
+        if (
+            variable.selection is not None
+            and variable.preselection.method == Selection.Method.LASSO
+            and variable.selection.method == Selection.Method.LASSO
+            and variable.selection.parameters.get("optimal_lambda_from_pre", True)
+            and variable.selection.parameters.get("optimal_lambda") is None
+            and variable.preselection.optimal_lambda_used is not None
+        ):
+            variable.selection.parameters["optimal_lambda"] = (
+                variable.preselection.optimal_lambda_used
+            )
+            logger.info(
+                f"     {variable.impute_var}: selection uses the preselection's "
+                f"lambda ({variable.preselection.optimal_lambda_used:.6g})"
+            )
 
     def _preprocess_tune(self, variable: Variable):
         #   Tunable models
