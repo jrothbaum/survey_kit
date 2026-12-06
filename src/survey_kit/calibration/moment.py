@@ -266,7 +266,14 @@ class Moment(Serializable):
         keepvars.extend(self.byvars)
 
         #   Restrict to the relevant observations and variables, as needed
-        self.df = nw.from_native(self.df).select(keepvars).to_native()
+        df_nw = nw.from_native(self.df).select(keepvars)
+        if isinstance(df_nw, nw.LazyFrame):
+            #   Collect the narrowed data once - the by-groups, model
+            #   matrix, targets and sub-moments below each pass over it,
+            #   and would otherwise each re-run the input's plan (and
+            #   fill_missing's pass over every column).
+            df_nw = NarwhalsType.lazy(df_nw.collect(), self.nw_type)
+        self.df = df_nw.to_native()
 
         #   Do we need to calculate targets?
         if target_moment:

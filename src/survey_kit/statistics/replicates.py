@@ -1082,8 +1082,8 @@ def ses_from_replicates(
 
     df_estimates = df_replicates.filter(c_replicate == 0).drop(replicate_name)
 
-    df_estimates = fill_missing(df_estimates, None)
-    df_ses = fill_missing(df_ses, None)
+    df_estimates = fill_missing(df_estimates, value=None)
+    df_ses = fill_missing(df_ses, value=None)
     return df_estimates, df_ses
 
 

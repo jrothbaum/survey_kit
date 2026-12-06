@@ -41,6 +41,7 @@ from ..utilities.dataframe import (
     safe_upcast_list,
     upcast_uint_to_int,
     drop_if_exists,
+    columns_from_list,
 )
 from ..utilities.inputs import list_input
 from ..utilities.rounding import drb_round_table
@@ -279,6 +280,8 @@ class StatCalculator(Serializable):
         if replicates is not None:
             self.replicate_stats.bootstrap = replicates.bootstrap
 
+        if calculate:
+            self._materialize_if_lazy()
         self.scale_weights()
 
         if calculate:
@@ -369,6 +372,42 @@ class StatCalculator(Serializable):
     def bootstrap(self):
         return self.replicate_stats.bootstrap
 
+    def _materialize_if_lazy(self) -> None:
+        """
+        Collect a lazy input once, up front. The calculation passes over
+        the data many times (once or more per replicate weight), and a
+        lazy plan would be re-run - re-reading files, re-doing joins - on
+        every pass. Only the columns the calculation uses are collected,
+        when they can be determined (not for a formula, or a Statistics
+        with no columns, which use any column). The data stays a lazy
+        frame on its original backend, now over in-memory data.
+        """
+        if self.df is None:
+            return
+        df_nw = nw.from_native(self.df)
+        if not isinstance(df_nw, nw.LazyFrame):
+            return
+
+        nw_type = NarwhalsType(self.df)
+        needed = self._needed_columns(df_nw)
+        if needed is not None:
+            df_nw = df_nw.select(needed)
+        self.df = NarwhalsType.lazy(df_nw.collect(), nw_type).to_native()
+
+    def _needed_columns(self, df_nw: nw.LazyFrame) -> list[str] | None:
+        """The columns the calculation reads, or None if any may be used."""
+        cols = []
+        for statsi in self.statistics:
+            if statsi.formula != "" or not len(statsi.columns):
+                return None
+            cols.extend(columns_from_list(df=df_nw, columns=statsi.columns))
+        cols.extend(self.summarize_vars)
+        if self.weight != "":
+            cols.append(self.weight)
+        if self.replicates is not None:
+            cols.extend(self.replicates.rep_list)
+        return list(dict.fromkeys(cols))
+
     def _by_vars(self=None, by: dict | None = None) -> list[str]:
         """
         Just get a list of the variables to be used as indexes for
@@ -434,6 +473,13 @@ class StatCalculator(Serializable):
             if df_collected is None:
                 df_collected = dfi
             else:
+                #   Merge as collected narwhals frames - calculate() returns
+                #   native frames, and these result tables are small.
+                result_lazy = isinstance(nw.from_native(df_collected), nw.LazyFrame)
+                nw_type_out = NarwhalsType(df_collected)
+                df_collected = nw.from_native(df_collected).lazy().collect()
+                dfi = nw.from_native(dfi).lazy().collect()
+
                 cols_prior = df_collected.drop(
                     self.variable_ids + self.summarize_vars
                 ).columns
@@ -444,11 +490,13 @@ class StatCalculator(Serializable):
                 #   across runs even with a fixed seed.
                 cols_match = [c for c in cols_prior if c in cols_now]
 
-                n_rows = df_collected.select(nw.len()).collect().item()
+                n_rows = len(df_collected)
                 df_collected = (
                     join_wrapper(
                         df=df_collected.with_row_index("__summary_index__"),
-                        df_to=dfi.with_row_index("__summary_index2__", offset=n_rows),
+                        df_to=dfi.with_row_index("__summary_index2__").with_columns(
+                            nw.col("__summary_index2__") + n_rows
+                        ),
                         on=self.variable_ids + self.summarize_vars,
                         how="full",
                     )
@@ -488,6 +536,10 @@ class StatCalculator(Serializable):
                     df_collected = df_collected.with_columns(with_coalesce).select(
                         self.variable_ids + self.summarize_vars + cols_select
                     )
+
+                if result_lazy:
+                    df_collected = NarwhalsType.lazy(df_collected, nw_type_out)
+                df_collected = df_collected.to_native()
 
         self.df_estimates = df_collected
 
