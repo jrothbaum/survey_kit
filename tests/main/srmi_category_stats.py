@@ -13,6 +13,7 @@ SRMI with non-numeric (string/categorical) imputed variables:
 import os
 
 import polars as pl
+from polars.testing import assert_frame_equal
 
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
@@ -138,7 +139,12 @@ assert os.path.isfile(f"{srmi.storage.path_model}/1.category_stats.csv")
 #   save()/load() round trip - iteration keys come back as strings
 srmi_loaded = SRMI.load(f"{path_scratch}/py_srmi_category_stats_multinomial")
 df_cs_loaded = srmi_loaded.implicates[0].df_full_category_stats()
-assert df_cs_loaded.sort(df_cs_loaded.columns).equals(df_cs.sort(df_cs.columns))
+#   Equal up to float summation order: df_full_category_stats() pools with
+#       polars' parallel group_by sums, which can differ in the last bit
+#       from one call to the next
+assert_frame_equal(
+    df_cs_loaded.sort(df_cs_loaded.columns), df_cs.sort(df_cs.columns), rel_tol=1e-12
+)
 
 #   2) Nothing to impute - runs, both summaries are None
 logger.info("=== nothing to impute ===")
