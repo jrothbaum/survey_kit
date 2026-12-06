@@ -36,7 +36,7 @@ class Variable(Serializable):
     Construction groups related settings into sub-objects - see __init__
     for the full parameter list:
 
-    impute_var, header, model, weight, modelfunction, modeltype, parameters,
+    impute_var, header, model, modelfunction, modeltype, parameters,
     selection, preselection, By : flat, core settings
     sample : Variable.Sample - which rows this variable's imputation applies to
         (Where / Where_impute / Where_predict / Where_predict_only_when_not_imputed /
@@ -519,7 +519,6 @@ class Variable(Serializable):
         impute_var: str = "",
         header: str = "",
         model: str = "",
-        weight: str = "",
         modelfunction=None,
         modeltype: ModelType = None,
         parameters: dict = None,
@@ -539,8 +538,6 @@ class Variable(Serializable):
             Just a header to write to the log when this variable comes up. The default is "".
         model : str, optional
             R string formula, Override the "parent" SRMI model?. The default is "" (no).
-        weight : str, optional
-            Weight for the imputation modeling. The default is "".
         modelfunction : function delegate, optional
             Override modeltype completely and just run a custom imputation function, optional
             The function arguments are
@@ -585,7 +582,9 @@ class Variable(Serializable):
         self.transforms = transforms if transforms is not None else Variable.Transforms()
         self.predictors = predictors if predictors is not None else Variable.Predictors()
 
-        self.weight = weight
+        #   The survey weight - one per SRMI, not a Variable option: set from
+        #       SRMI.Defaults(weight=...) by SRMI.AddVariable
+        self.weight = ""
         self.model = model
 
         self.selection = selection
@@ -643,7 +642,6 @@ class Variable(Serializable):
         predictors_exclude: list = None,
         predictors_exclude_first_iteration: list = None,
         predictors_require: list = None,
-        weight: str = "",
         joint: dict = None,
         header: str = "",
         model: str = "",
@@ -664,7 +662,6 @@ class Variable(Serializable):
             impute_var=impute_var,
             header=header,
             model=model,
-            weight=weight,
             modelfunction=modelfunction,
             modeltype=modeltype,
             parameters=parameters,
@@ -705,7 +702,6 @@ class Variable(Serializable):
         yn_var: str | None = None,
         yn_missing: nw.Expr | None = None,
         value_if_no: float | None = 0,
-        weight: str = "",
         By: list[str] | str | None = None,
     ) -> tuple[IntoFrameT, list[Variable]]:
         """
@@ -839,8 +835,6 @@ class Variable(Serializable):
         value_if_no : float | None, optional
             What value becomes on yn==False rows, every iteration. By
             default 0 (pass None to leave it null instead).
-        weight : str, optional
-            Applied identically to both variables. By default "".
         By : list[str] | str | None, optional
             Applied identically to both variables. By default None.
 
@@ -912,8 +906,7 @@ class Variable(Serializable):
                     Variable(
                         impute_var=impute_var,
                         model=model,
-                        weight=weight,
-                        By=By,
+                                    By=By,
                         modeltype=modeltype,
                         parameters=parameters,
                     )
@@ -954,7 +947,6 @@ class Variable(Serializable):
         value_variable = Variable(
             impute_var=impute_var,
             model=model,
-            weight=weight,
             By=By,
             modeltype=modeltype,
             parameters=parameters,
@@ -1104,7 +1096,6 @@ class Variable(Serializable):
         yn_variable = Variable(
             impute_var=yn_col,
             model=yn_predictors,
-            weight=weight,
             By=By,
             modeltype=yn_modeltype,
             parameters=yn_parameters,
@@ -1373,8 +1364,8 @@ class Variable(Serializable):
         """
         Whether this Variable's method uses the weight at all. HotDeck/
         StatMatch donor selection is unweighted (see validate_inputs), so
-        their declared weight is ignored - in the imputation and in its
-        post-imputation statistics.
+        the SRMI's weight is ignored for them - in the imputation and in
+        its post-imputation statistics.
         """
         return self.modeltype not in (
             Variable.ModelType.HotDeck,
@@ -1455,7 +1446,7 @@ class Variable(Serializable):
                 f"is unweighted - {reason}. "
             )
             if self.weight != "":
-                message += f"The declared weight ({self.weight!r}) is ignored here. "
+                message += f"The SRMI weight ({self.weight!r}) is ignored here. "
             if bootstrap_enabled:
                 message += (
                     "The Bayesian bootstrap's per-implicate weight "

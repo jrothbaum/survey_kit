@@ -483,11 +483,11 @@ class Impute:
             model_vars.append(self.weight)
 
         #   self.weight (used for sample_weight, above) and
-        #       self.original_variable.weight (the Variable's own declared
+        #       self.original_variable.weight (the SRMI's survey
         #       weight, read only by _post_impute_statistics's descriptive
         #       display below) are DIFFERENT columns whenever bootstrap is
         #       enabled - self.weight becomes the bootstrap replicate
-        #       weight then, overriding whatever the Variable declared.
+        #       weight then (a perturbation of the survey weight).
         #       Both need to already be present in df_model/df_impute, or
         #       _post_impute_statistics fails looking for a column that
         #       was never fetched.
@@ -809,8 +809,8 @@ class Impute:
             keep_vars.append(self.weight)
 
         #   self.weight (used for sample_weight, above) and
-        #       self.original_variable.weight (the Variable's own
-        #       declared weight, read only by _post_impute_statistics's
+        #       self.original_variable.weight (the SRMI's survey
+        #       weight, read only by _post_impute_statistics's
         #       descriptive display below) are DIFFERENT columns whenever
         #       bootstrap is enabled - see regression()'s identical
         #       distinction. Both need to already be present, or
@@ -896,7 +896,7 @@ class Impute:
         )
 
         #   _post_impute_statistics (below) weights its donors-vs-imputed
-        #       stats by the Variable's declared weight (not the bootstrap's
+        #       stats by the SRMI's survey weight (not the bootstrap's
         #       self.weight), so both frames need it: carry the RECIPIENT's
         #       own weight through (not the donor's).
         impute_extra_cols = (
@@ -990,8 +990,8 @@ class Impute:
             keep_vars.append(self.weight)
 
         #   self.weight (used for sample_weight, below) and
-        #       self.original_variable.weight (the Variable's own
-        #       declared weight, read only by _post_impute_statistics's
+        #       self.original_variable.weight (the SRMI's survey
+        #       weight, read only by _post_impute_statistics's
         #       descriptive display) are DIFFERENT columns whenever
         #       bootstrap is enabled - see regression()'s identical
         #       distinction.
@@ -4727,7 +4727,7 @@ class Impute:
         #   donate_by rides along so downstream rank-alignment can stay
         #       within-group.
         keep_vars = self.index + [vari for vari in donate_by if vari not in self.index]
-        #   self.original_variable.weight (the Variable's own declared
+        #   self.original_variable.weight (the SRMI's survey
         #       weight - _post_impute_statistics reads it, not self.weight,
         #       for its descriptive display) needs to survive this narrowing
         #       too - only if the caller already fetched it.
@@ -4854,7 +4854,7 @@ class Impute:
         if donate_vars is None:
             donate_vars = [self.variable.impute_var]
 
-        #   Weighted by the Variable's declared weight (not the bootstrap's)
+        #   Weighted by the SRMI's survey weight (not the bootstrap's)
         #       when its method uses the weight, unweighted when it doesn't
         #       (HotDeck/StatMatch - see Variable.uses_weight). A copy of
         #       donate_vars: callers reuse theirs as the merge list.

@@ -75,7 +75,8 @@ class SRMI(Serializable):
     bootstrap : SRMI.Bootstrap - enabled / index / where
     defaults : SRMI.Defaults - weight / model / joint / selection / preselection /
         modeltype / parameters / ordered_categorical (fallback values applied to each
-        Variable added via AddVariable() when that Variable doesn't specify its own)
+        Variable added via AddVariable() when that Variable doesn't specify its own;
+        weight is the survey weight for every Variable)
 
     Raises
     ------
@@ -413,7 +414,10 @@ class SRMI(Serializable):
             Parameters
             ----------
             weight : str, optional
-                Weight variable name for imputation modeling, by default "".
+                The survey weight, by default "" (unweighted). There's one
+                for the whole SRMI - every Variable is fit with it (or with
+                the Bayesian bootstrap's perturbation of it); it isn't a
+                per-Variable option.
             model : str | list, optional
                 R string formula that is the default for the imputation.
             joint : dict, optional
@@ -862,7 +866,10 @@ class SRMI(Serializable):
         - Variables are processed in the order they are added
         """
 
-        str_override = ["weight", "model"]
+        #   The survey weight is the SRMI's - one for every Variable
+        variable.weight = self.defaults.weight
+
+        str_override = ["model"]
         none_override = [
             "joint",
             "selection",

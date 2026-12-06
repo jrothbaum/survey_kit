@@ -24,10 +24,11 @@ from _imputation_test_utils import read_variable_log
 path_scratch = config.path_temp_files
 
 
-def _build_and_run(df, variable, path_suffix, index="idx", n_iterations=1):
+def _build_and_run(df, variable, path_suffix, index="idx", n_iterations=1, weight=""):
     srmi = SRMI(
         df=df,
         variables=[variable],
+        defaults=SRMI.Defaults(weight=weight),
         index=[index],
         replication=SRMI.Replication(n_implicates=1, n_iterations=n_iterations),
         parallel=SRMI.Parallel(enabled=False),
@@ -475,7 +476,7 @@ except TypeError as e:
     logger.info(f"Correctly rejected: {e}")
 
 #   ============================================================
-#   8) A declared weight: Regression() fits with it, so the donors-vs-
+#   8) The survey weight: Regression() fits with it, so the donors-vs-
 #      imputed stats are weighted by it too (and the weight itself isn't
 #      summarized as if it were imputed)
 #   ============================================================
@@ -514,9 +515,8 @@ v_w = Variable(
     model=["x1"],
     modeltype=Variable.ModelType.Regression,
     parameters=Parameters.Regression(error=Parameters.ErrorDraw.pmm),
-    weight="w",
 )
-srmi_w = _build_and_run(df_w, v_w, "weighted_stats")
+srmi_w = _build_and_run(df_w, v_w, "weighted_stats", weight="w")
 assert abs(_donor_mean(srmi_w) - weighted_mean) < 1e-9
 assert abs(weighted_mean - unweighted_mean) > 1e-3
 logger.info("weighted post-imputation stats - PASSED")

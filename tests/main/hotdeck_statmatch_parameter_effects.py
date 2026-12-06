@@ -19,10 +19,11 @@ from _imputation_test_utils import read_variable_log
 path_scratch = config.path_temp_files
 
 
-def _build_and_run(df, variable, path_suffix, index="idx"):
+def _build_and_run(df, variable, path_suffix, index="idx", weight=""):
     srmi = SRMI(
         df=df,
         variables=[variable],
+        defaults=SRMI.Defaults(weight=weight),
         index=[index],
         replication=SRMI.Replication(n_implicates=1, n_iterations=1),
         parallel=SRMI.Parallel(enabled=False),
@@ -397,7 +398,7 @@ assert "NO match key at all" in cascade_log_text, (
 )
 logger.info("sequential_drop cascade reaches [] fallback - PASSED")
 
-#   A declared weight: HotDeck/StatMatch donor selection doesn't use it, so
+#   A survey weight: HotDeck/StatMatch donor selection doesn't use it, so
 #       it's ignored (with the validate_inputs warning) - the run works and
 #       the post-imputation stats are unweighted, like the method. (It used
 #       to crash: the stats tried to select the weight from frames that
@@ -441,9 +442,8 @@ for name, params in (
         model=["cell"],
         modeltype=getattr(Variable.ModelType, name),
         parameters=params,
-        weight="w",
     )
-    srmi_w = _build_and_run(df_w, v_w, f"weight_{name}")
+    srmi_w = _build_and_run(df_w, v_w, f"weight_{name}", weight="w")
     assert _collect(srmi_w)["y"].null_count() == 0
     assert abs(_donor_mean(srmi_w) - unweighted_mean) < 1e-9, name
     assert abs(weighted_mean - unweighted_mean) > 1e-3

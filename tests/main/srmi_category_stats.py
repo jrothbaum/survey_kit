@@ -23,10 +23,11 @@ from survey_kit import config, logger
 path_scratch = config.path_temp_files
 
 
-def _run(df, variables, name, n_iterations=3, n_implicates=1):
+def _run(df, variables, name, n_iterations=3, n_implicates=1, weight=""):
     srmi = SRMI(
         df=df,
         variables=variables,
+        defaults=SRMI.Defaults(weight=weight),
         replication=SRMI.Replication(
             n_implicates=n_implicates, n_iterations=n_iterations, seed=11
         ),
@@ -79,10 +80,10 @@ srmi = _run(
             model=["x"],
             modeltype=Variable.ModelType.Multinomial,
             parameters=Parameters.Multinomial(),
-            weight="w",
         )
     ],
     "multinomial",
+    weight="w",
 )
 assert srmi.complete
 df_out = srmi.df_implicates[0].lazy().collect()

@@ -221,7 +221,6 @@ def run_multinomial_case(
     var = Variable(
         impute_var="var_multi",
         model=model if model is not None else ["x1", "x2"],
-        weight=weight,
         modeltype=Variable.ModelType.Multinomial,
         parameters=parameters if parameters is not None else Parameters.Multinomial(
             parameters={"n_estimators": 100, "max_depth": 8}
@@ -233,6 +232,7 @@ def run_multinomial_case(
         replication=SRMI.Replication(n_implicates=1, n_iterations=n_iterations),
         parallel=SRMI.Parallel(enabled=False),
         bootstrap=SRMI.Bootstrap(enabled=bootstrap_enabled),
+        defaults=SRMI.Defaults(weight=weight),
         storage=SRMI.Storage(
             path_model=f"{path_scratch}/py_tabular_ml_{path_suffix}", force_start=True
         ),
@@ -260,21 +260,12 @@ n_null = run_multinomial_case(
 )
 assert n_null == 0
 
-#   weight= needs its own SRMI setup, not run_multinomial_case: the
-#       weight actually used for sample_weight during fitting
-#       (Impute.weight) is the bootstrap weight when bootstrap is on
-#       (bbweight__1, overriding whatever the Variable's own weight= says)
-#       - it's original_variable.weight (the Variable's own declared
-#       weight, untouched by bootstrap) that _post_impute_statistics's
-#       descriptive display reads instead. Disabling bootstrap AND
-#       setting SRMI.Defaults(weight=...) here makes both resolve to the
-#       same column, so this exercises the weight column actually being
-#       read and present, rather than the two diverging.
-logger.info("Multinomial: weight=")
+#   The survey weight (SRMI.Defaults(weight=...)), bootstrap off: the fit's
+#       sample_weight and the post-imputation stats both read "wgt"
+logger.info("Multinomial: survey weight")
 var_weight = Variable(
     impute_var="var_multi",
     model=["x1", "x2"],
-    weight="wgt",
     modeltype=Variable.ModelType.Multinomial,
     parameters=Parameters.Multinomial(parameters={"n_estimators": 100, "max_depth": 8}),
 )
@@ -295,20 +286,14 @@ n_null = df_out_weight["var_multi"].null_count()
 logger.info(f"Multinomial_weight: n_null_after={n_null}")
 assert n_null == 0
 
-#   Same weight=, but with bootstrap ENABLED this time - self.weight
-#       (bbweight__1, used for sample_weight) and
-#       self.original_variable.weight ("wgt", read only by
-#       _post_impute_statistics's display) now genuinely diverge. This
-#       is the scenario that used to raise ColumnNotFoundError before
-#       multinomial()'s keep_vars/impute_extra_cols/stats_model_cols were
-#       fixed to read self.original_variable.weight, not self.weight, for
-#       the stats-display column - the disabled-bootstrap test above
-#       happens to sidestep the bug since the two columns coincide there.
-logger.info("Multinomial: weight= with bootstrap enabled (weight columns diverge)")
+#   Same survey weight, bootstrap ENABLED: the fit uses bbweight__1 (a
+#       perturbation of "wgt") while the post-imputation stats read "wgt"
+#       itself, so both columns must be present (this used to raise
+#       ColumnNotFoundError)
+logger.info("Multinomial: survey weight with bootstrap enabled (weight columns diverge)")
 var_weight_boot = Variable(
     impute_var="var_multi",
     model=["x1", "x2"],
-    weight="wgt",
     modeltype=Variable.ModelType.Multinomial,
     parameters=Parameters.Multinomial(parameters={"n_estimators": 100, "max_depth": 8}),
 )
@@ -318,6 +303,7 @@ srmi_weight_boot = SRMI(
     replication=SRMI.Replication(n_implicates=1, n_iterations=1),
     parallel=SRMI.Parallel(enabled=False),
     bootstrap=SRMI.Bootstrap(enabled=True),
+    defaults=SRMI.Defaults(weight="wgt"),
     storage=SRMI.Storage(
         path_model=f"{path_scratch}/py_tabular_ml_multi_weight_boot", force_start=True
     ),
@@ -634,18 +620,10 @@ assert n_intercept_present_heads == df_head_out.filter(pl.col("is_head")).height
 logger.info("group_levels: Where-restricted-to-heads scenario passed")
 
 
-logger.info(
-    "group_levels: weight= combined with group_levels - weight actually "
-    "used for the shrinkage (self.weight) is the bootstrap weight when "
-    "bootstrap is on, overriding a declared weight= regardless, so this "
-    "needs bootstrap disabled + SRMI.Defaults(weight=...) to make "
-    "self.weight resolve to the declared column at all (same distinction "
-    "found earlier for Multinomial's weight test)."
-)
+logger.info("group_levels: survey weight combined with group_levels")
 var_wgt = Variable(
     impute_var="y",
     model=["x1"],
-    weight="wgt_g",
     modeltype=Variable.ModelType.RandomForest,
     parameters=Parameters.RandomForest(
         parameters={"n_estimators": 100, "max_depth": 6}, group_levels=["state", "hhid"]
@@ -977,11 +955,10 @@ assert set(df_oc_leaf_out["var_ordered"].to_list()).issubset(set(oc_categories))
 logger.info("OrderedCategorical: error=leaf passed")
 
 
-logger.info("OrderedCategorical: weight= with bootstrap enabled (weight columns diverge)")
+logger.info("OrderedCategorical: survey weight with bootstrap enabled (weight columns diverge)")
 v_oc_wgt = Variable(
     impute_var="var_ordered",
     model=["x1", "x2"],
-    weight="wgt",
     modeltype=Variable.ModelType.OrderedCategorical,
     parameters=Parameters.OrderedCategorical(
         categories=oc_categories, parameters={"n_estimators": 100, "max_depth": 6}
@@ -993,6 +970,7 @@ srmi_oc_wgt = SRMI(
     replication=SRMI.Replication(n_implicates=1, n_iterations=1),
     parallel=SRMI.Parallel(enabled=False),
     bootstrap=SRMI.Bootstrap(enabled=True),
+    defaults=SRMI.Defaults(weight="wgt"),
     storage=SRMI.Storage(
         path_model=f"{path_scratch}/py_tabular_ml_oc_weight", force_start=True
     ),
