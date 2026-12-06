@@ -1,12 +1,8 @@
-import os
-import sys
-from pathlib import Path
 
-from survey_kit.orchestration.config import Config
 from survey_kit.orchestration.from_decorator import as_function
 from survey_kit.orchestration.callers import run_function_list
 from survey_kit.orchestration.utilities import CallInputs, CallTypes
-from survey_kit import logger, config
+from survey_kit import logger
 
 
 @as_function(inputs_as_dictionary=False)

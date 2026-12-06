@@ -54,7 +54,8 @@ class Executor:
     def _multiprocess_function(
         shm_memory_items: list[dict], logpath: str = "", code: str = ""
     ):
-        df_memory_items = SharedMemoryUtility.arrow_shm_list_to_dict_df(
+        #   Read by the exec()'d code below, through this frame's locals
+        df_memory_items = SharedMemoryUtility.arrow_shm_list_to_dict_df(  # noqa: F841
             shm_memory_items
         )
         del shm_memory_items
@@ -100,7 +101,7 @@ class Executor:
                                 df=valuei, smm=smm, name=keyi
                             ).to_dict()
                         )
-            except:
+            except Exception:
                 smm.shutdown()
 
             with open(call_status.callfile, "r", encoding="utf-8") as f:

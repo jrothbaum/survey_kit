@@ -261,20 +261,20 @@ def check_types_and_shapes(mean_population_moments, x_sample, weights0):
     """
     agg_population_moments = mean_population_moments * np.sum(weights0)
     try:
-        if type(agg_population_moments) != np.ndarray:
+        if type(agg_population_moments) is not np.ndarray:
             raise TypeError("agg_population_moments must be ndarray")
         agg_population_moments = np.squeeze(np.array(agg_population_moments))
     except IndexError:
         logger.info("\nPopulation_moments not usable as ndarray vector\n")
         raise
     try:
-        if type(x_sample) != np.ndarray:
+        if type(x_sample) is not np.ndarray:
             raise TypeError("x_sample must be ndarray")
         x_sample = np.array(x_sample)
     except IndexError:
         logger.info("x_sample not usable as 2-d array")
         raise
-    if type(weights0) != np.ndarray:
+    if type(weights0) is not np.ndarray:
         raise TypeError
     weights0 = np.squeeze(np.array(weights0))
     if agg_population_moments.ndim > 1:

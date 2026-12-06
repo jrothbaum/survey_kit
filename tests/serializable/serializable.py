@@ -1,6 +1,3 @@
-import sys
-import os
-from pathlib import Path
 import polars as pl
 import pandas as pd
 
@@ -25,7 +22,7 @@ df = (
 )
 
 
-l = SerializableList(["a", 1, 2, df])
+sl = SerializableList(["a", 1, 2, df])
 
 
 # Save to the scratch directory
@@ -36,26 +33,26 @@ print(path_save)
 nw_type = NarwhalsType(df)
 nw_type.save(path_save)
 
-l.save(path_save)
+sl.save(path_save)
 l_replaced = SerializableList.load(path_save)
 
-for i in range(len(l)):
-    if isinstance(l[i], pl.LazyFrame):
-        l[i] = l[i].collect()
+for i in range(len(sl)):
+    if isinstance(sl[i], pl.LazyFrame):
+        sl[i] = sl[i].collect()
     if isinstance(l_replaced[i], pl.LazyFrame):
         l_replaced[i] = l_replaced[i].collect()
 
-    if isinstance(l[i], pl.DataFrame):
-        assert l[i].equals(l_replaced[i])
+    if isinstance(sl[i], pl.DataFrame):
+        assert sl[i].equals(l_replaced[i])
     else:
-        assert l[i] == l_replaced[i]
+        assert sl[i] == l_replaced[i]
 
 l_delete = SerializableList.load(path_save, delete=True)
-for i in range(len(l)):
-    if isinstance(l[i], pl.DataFrame):
-        assert l[i].equals(l_replaced[i])
+for i in range(len(sl)):
+    if isinstance(sl[i], pl.DataFrame):
+        assert sl[i].equals(l_replaced[i])
     else:
-        assert l[i] == l_replaced[i]
+        assert sl[i] == l_replaced[i]
 
 
 l_pandas = SerializableList(["a", 1, 2, df.collect().to_pandas()])

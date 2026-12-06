@@ -24,6 +24,8 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
+from survey_kit.utilities.random import RandomNumberGenerator
+
 
 def observed_vs_imputed_long_table(
     data: dict[str, dict[str, list]],
@@ -51,14 +53,16 @@ def observed_vs_imputed_long_table(
         box plot's five-number summary should too) - only apply this
         for a "strip" (every-point) plot. By default None (no sampling).
     seed : int | None, optional
-        Seed for the random sample. By default None.
+        Seed for the random sample. By default None (survey_kit's random
+        stream, which set_seed() makes reproducible).
 
     Returns
     -------
     pl.DataFrame
         Columns: "group", "vrb", "value".
     """
-    rng = np.random.default_rng(seed)
+    #   No seed: draw from survey_kit's stream, so set_seed() governs it
+    rng = np.random.default_rng(seed) if seed is not None else RandomNumberGenerator()
 
     def _maybe_sample(values: list) -> list:
         if sample_k is None or len(values) <= sample_k:

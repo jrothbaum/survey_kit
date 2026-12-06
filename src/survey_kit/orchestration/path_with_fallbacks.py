@@ -1,8 +1,7 @@
 from __future__ import annotations
-from typing import Optional, TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 import os
-import psutil
 from copy import deepcopy
 
 from .config import Config
@@ -50,7 +49,8 @@ class CheckInputs(Serializable):
         f = Function()
         f.inputs = inputs
         f.outputs = [path]
-        fdo = FunctionDependencyOrder([f], update=self.update)
+        #   Constructed for its effect: it sets f.run
+        FunctionDependencyOrder([f], update=self.update)
 
         return not f.run
 

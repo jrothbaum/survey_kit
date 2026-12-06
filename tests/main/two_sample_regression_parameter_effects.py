@@ -15,6 +15,7 @@ from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
 from survey_kit import logger, config
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 
 from _imputation_test_utils import read_variable_log
 
@@ -53,7 +54,8 @@ logger.info("=== fit+save vs. load_from_save on a disjoint sample ===")
 path_save_1 = f"{path_scratch}/two_sample_param_effects_save_1"
 shutil.rmtree(path_save_1, ignore_errors=True)
 
-rng1 = np.random.default_rng(20260916)
+set_seed(20260916)
+rng1 = RandomNumberGenerator()
 n1 = 3000
 x1_a = rng1.normal(size=n1)
 x2_a = rng1.normal(size=n1)
@@ -116,7 +118,8 @@ logger.info("fit+save vs. load_from_save: PASSED")
 #   ============================================================
 logger.info("=== is_boolean ===")
 
-rng2 = np.random.default_rng(20260916)
+set_seed(20260916)
+rng2 = RandomNumberGenerator()
 n3 = 3000
 x1_c = rng2.normal(size=n3)
 p_true = 1 / (1 + np.exp(-1.5 * x1_c))
@@ -152,7 +155,8 @@ logger.info("is_boolean: PASSED")
 #   ============================================================
 logger.info("=== draw_error True vs False ===")
 
-rng3 = np.random.default_rng(20260916)
+set_seed(20260916)
+rng3 = RandomNumberGenerator()
 n4 = 2500
 x1_d = rng3.normal(size=n4)
 y_d = 4.0 * x1_d + rng3.normal(scale=2.0, size=n4)

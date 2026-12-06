@@ -1,7 +1,6 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
-from copy import deepcopy
 
 
 from ..utilities.logging import set_logging

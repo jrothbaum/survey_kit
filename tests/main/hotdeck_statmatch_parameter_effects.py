@@ -47,7 +47,8 @@ def _collect(srmi):
 #   ============================================================
 logger.info("=== model_list ===")
 
-rng1 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng1 = RandomNumberGenerator()
 n1 = 3000
 cell = rng1.choice(["c1", "c2", "c3", "c4"], size=n1)
 cell_value = {"c1": 10.0, "c2": 20.0, "c3": 30.0, "c4": 40.0}
@@ -101,7 +102,8 @@ logger.info(
 #   ============================================================
 logger.info("=== donate_list ===")
 
-rng2 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng2 = RandomNumberGenerator()
 n2 = 1500
 cell2 = rng2.choice(["c1", "c2", "c3"], size=n2)
 primary = rng2.normal(size=n2) + (
@@ -163,7 +165,8 @@ logger.info("sequential_drop: dict-shape checks PASSED")
 #   End-to-end: an impossible full-match cell (unique combination that has
 #       no donor) - sequential_drop=True should still find SOME donor via a
 #       shorter fallback match; sequential_drop=False should leave it unmatched
-rng3 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng3 = RandomNumberGenerator()
 n3 = 500
 #   (a2, b2) appears EXACTLY ONCE in the whole dataset (donors included) -
 #       its full-match cell genuinely has zero possible donors
@@ -242,7 +245,8 @@ logger.info("sequential_drop: end-to-end fallback checks PASSED")
 #   ============================================================
 logger.info("=== n_hotdeck_array ===")
 
-rng4 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng4 = RandomNumberGenerator()
 n4 = 2000
 #   One single cell for everyone (a constant match key - functionally
 #       equivalent to a genuinely empty match key (see section 6 below),
@@ -293,7 +297,8 @@ logger.info(
 #   ============================================================
 logger.info("=== HotDeck/StatMatch only donate real observed values ===")
 
-rng5 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng5 = RandomNumberGenerator()
 n5 = 1500
 y5 = rng5.normal(size=n5)
 df5 = pl.DataFrame(dict(idx=range(n5), const=["c"] * n5, y=y5))
@@ -329,7 +334,8 @@ for modeltype, label in [
 #   ============================================================
 logger.info("=== empty match key ===")
 
-rng6 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng6 = RandomNumberGenerator()
 n6 = 300
 y6 = rng6.normal(size=n6)
 df6 = pl.DataFrame(dict(idx=range(n6), y=y6))
@@ -366,7 +372,8 @@ for modeltype, param_fn, label in [
 
 #   sequential_drop=True must actually reach the [] fallback level when
 #       even the shortest single-variable match fails for some recipient
-rng6b = np.random.default_rng(20260910)
+set_seed(20260910)
+rng6b = RandomNumberGenerator()
 n6b = 300
 #   'a' has only ONE value among donors, but the lonely recipient's row
 #       is forced to a value that appears NOWHERE among the donors - so

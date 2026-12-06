@@ -1,7 +1,6 @@
 from __future__ import annotations
 from typing import Callable
 
-from enum import Enum
 import os
 import tempfile
 from pathlib import Path
@@ -313,7 +312,7 @@ class Function(Serializable):
                     try:
                         if getattr(self, itemi) != getattr(other, itemi):
                             return False
-                    except:
+                    except Exception:
                         #   Can't be compared, assume they're different
                         return False
 
@@ -433,8 +432,6 @@ class Function(Serializable):
             function_call += 'if __name__ == "__main__":' + LINEBREAK
 
         if self.load_parameters:
-            CodeRoot = Config().code_root
-
             parameter_files = Config().parameter_files
             if str(self.language) in parameter_files:
                 param_file = parameter_files[str(self.language)]

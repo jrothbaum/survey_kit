@@ -959,8 +959,6 @@ def _append_to_sc(
     vertical_drop_var_name: bool,
     separator: str = ":",
 ):
-    from .replicates import ReplicateStats
-    from .calculator import StatCalculator
 
     variable_ids = _join_variables(stat_item)
 

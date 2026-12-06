@@ -53,7 +53,8 @@ def _collect(srmi):
 #   ============================================================
 logger.info("=== error=Random vs error=pmm (OLS) ===")
 
-rng1 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng1 = RandomNumberGenerator()
 n1 = 1500
 x1_e = rng1.normal(size=n1)
 y_e = 2.0 * x1_e + rng1.normal(scale=1.0, size=n1)
@@ -99,7 +100,8 @@ logger.info("error=Random vs error=pmm (OLS): PASSED")
 #   ============================================================
 logger.info("=== model=Logit ===")
 
-rng2 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng2 = RandomNumberGenerator()
 n2 = 3000
 x1_l = rng2.normal(size=n2)
 p_true = 1 / (1 + np.exp(-2.0 * x1_l))
@@ -133,7 +135,8 @@ logger.info("model=Logit: PASSED")
 #   ============================================================
 logger.info("=== group_levels ===")
 
-rng3 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng3 = RandomNumberGenerator()
 n3 = 2000
 group = rng3.choice(["a", "b"], size=n3)
 group_offset = np.where(group == "a", 50.0, -50.0)
@@ -232,7 +235,8 @@ logger.info("row-count guard: PASSED")
 #   ============================================================
 logger.info("=== donate_list ===")
 
-rng4 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng4 = RandomNumberGenerator()
 n4 = 1500
 x1_d = rng4.normal(size=n4)
 primary = 2.0 * x1_d + rng4.normal(scale=1.0, size=n4)
@@ -269,7 +273,8 @@ logger.info("donate_list: PASSED")
 #   ============================================================
 logger.info("=== donate_by ===")
 
-rng5 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng5 = RandomNumberGenerator()
 n5 = 2000
 group_b = rng5.choice(["a", "b"], size=n5)
 group_offset_b = np.where(group_b == "a", 1000.0, -1000.0)
@@ -426,7 +431,8 @@ logger.info("match_nearest: PASSED")
 #   ============================================================
 logger.info("=== random_share ===")
 
-rng6 = np.random.default_rng(20260910)
+set_seed(20260910)
+rng6 = RandomNumberGenerator()
 n6 = 1500
 x1_r = rng6.normal(size=n6)
 y_r = 2.0 * x1_r + rng6.normal(scale=1.0, size=n6)

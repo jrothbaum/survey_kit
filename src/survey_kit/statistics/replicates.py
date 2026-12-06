@@ -260,7 +260,6 @@ class ReplicateStats(Serializable):
     def _df_ci(self, join_on: list[str], ci_level: float = 0.95):
         ci_multiple = norm.ppf(1 - (1 - ci_level) / 2, loc=0, scale=1)
 
-        nw_type = NarwhalsType(self.df_estimates)
         cols_stats = (
             nw.from_native(self.df_estimates)
             .lazy()
@@ -1009,7 +1008,6 @@ def ses_from_replicates(
         df_replicates.drop(join_on).drop(replicate_name).collect_schema().names()
     )
 
-    sort_index = "__replicate_calc_sort_index___"
     df_replicates = fill_missing(df_replicates, value=float("nan"))
     df_replicates = nw.from_native(df_replicates)
 

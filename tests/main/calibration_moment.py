@@ -1,7 +1,4 @@
-import os
-import sys
 import narwhals as nw
-from pathlib import Path
 
 from survey_kit.utilities.random import RandomData
 from survey_kit.utilities.formula_builder import FormulaBuilder

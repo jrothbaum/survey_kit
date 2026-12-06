@@ -12,7 +12,6 @@ import narwhals as nw
 from narwhals.typing import IntoFrameT
 import numpy as np
 from typing import Tuple
-from scipy.optimize import minimize
 from numba import jit, prange
 
 from ...utilities.dataframe import NarwhalsType, lazy_backend
@@ -635,14 +634,14 @@ class DrawFromQuantileVectors:
 
         try:
             self.tail_lower = TAIL_TYPES[tail_lower]
-        except:
+        except KeyError:
             message = f"{tail_lower} is not an acceptable tail value.  Acceptable tails are {list(TAIL_TYPES.keys())}"
             logger.error(message)
             raise Exception(message)
 
         try:
             self.tail_upper = TAIL_TYPES[tail_upper]
-        except:
+        except KeyError:
             message = f"{tail_upper} is not an acceptable tail value.  Acceptable tails are {list(TAIL_TYPES.keys())}"
             logger.error(message)
             raise Exception(message)

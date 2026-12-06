@@ -8,7 +8,6 @@ from ...utilities.dataframe import (
     safe_sum_cast,
     columns_from_list,
     concat_wrapper,
-    NarwhalsType,
 )
 from ...utilities.formula_builder import FormulaBuilder, get_model_frame
 from ...statistics.basic_calculations import _mean, _std
@@ -101,8 +100,6 @@ class Lasso:
         if b_need_mm:
             #       Get analysis dataset (the model matrix)
             fb.remove_constant()
-            nw_type = NarwhalsType(self.df)
-
             df_mm = get_model_frame(
                 fb.formula, nw.from_native(self.df).lazy().collect().to_native()
             )

@@ -1,5 +1,4 @@
 from __future__ import annotations
-from typing import Optional
 import logging
 import narwhals as nw
 from narwhals.typing import IntoFrameT
@@ -9,7 +8,7 @@ from enum import Enum
 from ..utilities.formula_builder import FormulaBuilder, get_model_frame
 
 from .utilities.lasso import Lasso as rep_lasso
-from ..utilities.dataframe import safe_height, winsorize_by_percentiles
+from ..utilities.dataframe import winsorize_by_percentiles
 from ..serializable import Serializable
 
 from .. import logger
@@ -283,10 +282,7 @@ class Selection(Serializable):
 
         #   Assign the parameter values
         nfolds = self.parameters["nfolds"]
-        type_measure = self.parameters["type_measure"]
         winsorize = self.parameters["winsorize"]
-        continuous = self.parameters["continuous"]
-        binomial = self.parameters["binomial"]
         missing_dummies = self.parameters["missing_dummies"]
         optimal_lambda = self.parameters["optimal_lambda"]
         scale_lambda = self.parameters["scale_lambda"]

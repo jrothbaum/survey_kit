@@ -24,7 +24,6 @@ from ..utilities.dataframe import (
     join_wrapper,
     NarwhalsType,
     fill_missing,
-    columns_from_list,
     _columns_original_order,
     safe_columns,
     print_longer_table

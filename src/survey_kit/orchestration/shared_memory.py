@@ -1,5 +1,4 @@
 from __future__ import annotations
-from typing import Optional
 
 import narwhals as nw
 from narwhals.typing import IntoFrameT

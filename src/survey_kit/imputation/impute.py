@@ -1054,7 +1054,7 @@ class Impute:
         if self.weight != "":
             fit_kwargs["sample_weight"] = df_model_pl[self.weight]
 
-        model.fit(X=df_model_mm, y=df_model_pl.select(rank_col), **fit_kwargs)
+        model.fit(X=df_model_mm, y=df_model_pl[rank_col], **fit_kwargs)
 
         predict_rank_model = model.predict(df_model_mm)
         predict_rank_impute = model.predict(df_impute_mm)
@@ -2944,7 +2944,9 @@ class Impute:
             fit_sample_weight = group_fit["fit_sample_weight"]
         else:
             fit_factory = model_factory
-            y_for_fit = df_model.select(self.variable.impute_var)
+            #   A 1-D target: a one-column frame is a column vector to sklearn,
+            #       which warns (DataConversionWarning) for most estimators
+            y_for_fit = df_model[self.variable.impute_var]
             fit_sample_weight = (
                 df_model[self.weight].to_numpy() if self.weight != "" else None
             )
@@ -4438,7 +4440,7 @@ class Impute:
                 model = fit_factory()
                 model.fit(
                     X=df_model_mm,
-                    y=pl.DataFrame({impute_var: y - u}),
+                    y=pl.Series(impute_var, y - u),
                     **(
                         {}
                         if self.weight == ""
@@ -4463,7 +4465,7 @@ class Impute:
             model = fit_factory()
             model.fit(
                 X=df_model_mm,
-                y=pl.DataFrame({impute_var: target - u}),
+                y=pl.Series(impute_var, target - u),
                 **(
                     {}
                     if fit_sample_weight is None
@@ -4523,7 +4525,7 @@ class Impute:
         return dict(
             model=model,
             fit_factory=fit_factory,
-            y_for_fit=pl.DataFrame({impute_var: y_fit}),
+            y_for_fit=pl.Series(impute_var, y_fit),
             fit_sample_weight=fit_sample_weight,
             u_model=fit.total_model(groups),
             u_impute=v_draw[-1][groups.codes_impute[-1]],

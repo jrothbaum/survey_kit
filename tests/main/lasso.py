@@ -7,6 +7,8 @@ from survey_kit.utilities.dataframe import summary
 from survey_kit.utilities.formula_builder import FormulaBuilder
 from survey_kit.imputation.utilities.lasso import Lasso
 from sklearn.linear_model import LinearRegression
+import polars_ds as pds
+from survey_kit.utilities.inputs import list_input
 
 n_rows = 10_000
 df = (
@@ -54,11 +56,6 @@ model = LinearRegression()
 model.fit(X=lasso.df.select(vars_lasso), y=lasso.df.select(lasso.y))
 print(model.coef_)
 print(model.intercept_)
-
-import polars_ds as pds
-
-
-from survey_kit.utilities.inputs import list_input
 
 
 def regression(df: pl.DataFrame, x: list[str] | str, y: str, weight: str = ""):

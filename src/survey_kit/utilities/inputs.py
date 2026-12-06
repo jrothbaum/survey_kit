@@ -6,12 +6,11 @@ import narwhals as nw
 from .. import logger
 
 
-def list_input(l: list | object | None = None) -> list:
+def list_input(l: list | object | None = None) -> list:  # noqa: E741 - public keyword
     if l is None:
-        l = []
-    elif type(l) is not list:
-        l = [l]
-
+        return []
+    if type(l) is not list:
+        return [l]
     return l
 
 
