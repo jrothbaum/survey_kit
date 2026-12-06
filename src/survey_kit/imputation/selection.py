@@ -45,11 +45,8 @@ class Selection(Serializable):
     class Parameters:
         def lasso(
             nfolds: int = 5,
-            type_measure: str = "default",
             include_base_with_interaction: bool = True,
             winsorize: tuple[float, float] | None = None,
-            continuous: bool = False,
-            binomial: bool = False,
             missing_dummies: bool = True,
             optimal_lambda: float = None,
             optimal_lambda_from_pre: bool = True,
@@ -63,10 +60,6 @@ class Selection(Serializable):
             nfolds : int, default=5
                 Number of folds for cross-validation during LASSO regression. Used to
                 determine optimal lambda value through k-fold cross-validation.
-            type_measure : str, default="default"
-                Type of measure to use for cross-validation error. Determines how model
-                performance is evaluated during lambda selection. Options are "default",
-                "mse", "deviance", "class", "auc", "mae".
             include_base_with_interaction : bool, default=True
                 Whether to include base variables when interaction terms are selected.
                 If True, base variables are automatically included when their interactions
@@ -75,12 +68,6 @@ class Selection(Serializable):
                 Percentile bounds for winsorizing the dependent variable. Tuple of
                 (low_percentile, high_percentile) to cap extreme values. None means
                 no winsorization.
-            continuous : bool, default=False
-                Force treatment of dependent variable as continuous, overriding
-                automatic detection.
-            binomial : bool, default=False
-                Force treatment of dependent variable as binomial, overriding
-                automatic detection.
             missing_dummies : bool, default=True
                 Whether to create dummy variables for missing values in predictor variables.
             optimal_lambda : float or None, default=None
@@ -97,30 +84,9 @@ class Selection(Serializable):
             -------
             dict
                 Dictionary containing all parameter values for LASSO selection.
-
-            Raises
-            ------
-            Exception
-                When type_measure is not one of the acceptable values.
             """
 
-            arguments = deepcopy(locals())
-
-            type_measure_acceptable = [
-                "default",
-                "mse",
-                "deviance",
-                "class",
-                "auc",
-                "mae",
-            ]
-            #   Error checking
-            if type_measure not in type_measure_acceptable:
-                message = f"type_measure options are {type_measure_acceptable} (passed {type_measure})"
-                logger.error(message)
-                raise Exception(message)
-
-            return arguments
+            return deepcopy(locals())
 
         def lightgbm():
             return {}

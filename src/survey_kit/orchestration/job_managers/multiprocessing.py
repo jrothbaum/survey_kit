@@ -73,10 +73,9 @@ class Executor:
             #   Get the shared memory items and pass them to the subprocess
             memory_items = []
 
+            smm = SharedMemoryManager()
+            smm.start()
             try:
-                smm = SharedMemoryManager()
-                smm.start()
-
                 if len(function.shared_memory_items):
                     for keyi, valuei in function.shared_memory_items.items():
                         #   We're only passing polars Lazy/DataFrames and paths to load them
@@ -101,8 +100,11 @@ class Executor:
                                 df=valuei, smm=smm, name=keyi
                             ).to_dict()
                         )
-            except Exception:
+            except BaseException:
+                #   Don't start the job without its data: free the shared
+                #       memory and pass the error on
                 smm.shutdown()
+                raise
 
             with open(call_status.callfile, "r", encoding="utf-8") as f:
                 code = f.read()
