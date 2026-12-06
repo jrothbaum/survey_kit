@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Callable
+
 import polars as pl
 import narwhals as nw
 from narwhals.typing import IntoFrameT
@@ -34,7 +36,7 @@ class Variable(Serializable):
     Construction groups related settings into sub-objects - see __init__
     for the full parameter list:
 
-    impute_var, header, model, weight, modelfunction, modeltype, parameters,
+    impute_var, header, model, modelfunction, modeltype, parameters,
     selection, preselection, By : flat, core settings
     sample : Variable.Sample - which rows this variable's imputation applies to
         (Where / Where_impute / Where_predict / Where_predict_only_when_not_imputed /
@@ -313,7 +315,7 @@ class Variable(Serializable):
             Where: nw.Expr | None = None,
             Where_impute: nw.Expr | None = None,
             Where_predict: nw.Expr | None = None,
-            Where_predict_only_when_not_imputed: bool = False,
+            Where_predict_only_when_not_imputed: bool = True,
             bimpute_if_missing: bool = True,
         ):
             """
@@ -327,7 +329,16 @@ class Variable(Serializable):
             Where_predict : nw.Expr, optional
                 Define the set of observations for the prediction | Where. The default is None.
             Where_predict_only_when_not_imputed : bool, optional
-                Predict only if not imputed.  The default is False.
+                Fit the model and draw donors only from rows whose value was
+                observed, not imputed in an earlier iteration. The default
+                is True, as in mice (its ry) and SRMI: each variable's model
+                uses the other variables' current imputations as predictors,
+                but never its own imputations as the outcome. False also
+                fits to and donates from this variable's previous
+                imputations (non-standard - recipients then partly copy
+                each other and the chain mixes more slowly). Rows count as
+                imputed through the bimpute_if_missing flag; rows added by
+                Where_impute alone aren't flagged.
             bimpute_if_missing : bool, optional
                 Make an imputation condition that the variable is initially missing.
                 The default is True.
@@ -508,7 +519,6 @@ class Variable(Serializable):
         impute_var: str = "",
         header: str = "",
         model: str = "",
-        weight: str = "",
         modelfunction=None,
         modeltype: ModelType = None,
         parameters: dict = None,
@@ -528,8 +538,6 @@ class Variable(Serializable):
             Just a header to write to the log when this variable comes up. The default is "".
         model : str, optional
             R string formula, Override the "parent" SRMI model?. The default is "" (no).
-        weight : str, optional
-            Weight for the imputation modeling. The default is "".
         modelfunction : function delegate, optional
             Override modeltype completely and just run a custom imputation function, optional
             The function arguments are
@@ -574,7 +582,9 @@ class Variable(Serializable):
         self.transforms = transforms if transforms is not None else Variable.Transforms()
         self.predictors = predictors if predictors is not None else Variable.Predictors()
 
-        self.weight = weight
+        #   The survey weight - one per SRMI, not a Variable option: set from
+        #       SRMI.Defaults(weight=...) by SRMI.AddVariable
+        self.weight = ""
         self.model = model
 
         self.selection = selection
@@ -624,7 +634,7 @@ class Variable(Serializable):
         Where: nw.Expr | None = None,
         Where_impute: nw.Expr | None = None,
         Where_predict: nw.Expr | None = None,
-        Where_predict_only_when_not_imputed: bool = False,
+        Where_predict_only_when_not_imputed: bool = True,
         bimpute_if_missing: bool = True,
         preFunctions=None,
         postFunctions=None,
@@ -632,7 +642,6 @@ class Variable(Serializable):
         predictors_exclude: list = None,
         predictors_exclude_first_iteration: list = None,
         predictors_require: list = None,
-        weight: str = "",
         joint: dict = None,
         header: str = "",
         model: str = "",
@@ -653,7 +662,6 @@ class Variable(Serializable):
             impute_var=impute_var,
             header=header,
             model=model,
-            weight=weight,
             modelfunction=modelfunction,
             modeltype=modeltype,
             parameters=parameters,
@@ -694,7 +702,6 @@ class Variable(Serializable):
         yn_var: str | None = None,
         yn_missing: nw.Expr | None = None,
         value_if_no: float | None = 0,
-        weight: str = "",
         By: list[str] | str | None = None,
     ) -> tuple[IntoFrameT, list[Variable]]:
         """
@@ -828,8 +835,6 @@ class Variable(Serializable):
         value_if_no : float | None, optional
             What value becomes on yn==False rows, every iteration. By
             default 0 (pass None to leave it null instead).
-        weight : str, optional
-            Applied identically to both variables. By default "".
         By : list[str] | str | None, optional
             Applied identically to both variables. By default None.
 
@@ -901,8 +906,7 @@ class Variable(Serializable):
                     Variable(
                         impute_var=impute_var,
                         model=model,
-                        weight=weight,
-                        By=By,
+                                    By=By,
                         modeltype=modeltype,
                         parameters=parameters,
                     )
@@ -943,7 +947,6 @@ class Variable(Serializable):
         value_variable = Variable(
             impute_var=impute_var,
             model=model,
-            weight=weight,
             By=By,
             modeltype=modeltype,
             parameters=parameters,
@@ -1093,7 +1096,6 @@ class Variable(Serializable):
         yn_variable = Variable(
             impute_var=yn_col,
             model=yn_predictors,
-            weight=weight,
             By=By,
             modeltype=yn_modeltype,
             parameters=yn_parameters,
@@ -1357,7 +1359,25 @@ class Variable(Serializable):
             model_vars = fb.columns
         return (fb, fb_rhs, model_vars)
 
-    def validate_inputs(self, df: IntoFrameT, bootstrap_enabled: bool = True):
+    @property
+    def uses_weight(self) -> bool:
+        """
+        Whether this Variable's method uses the weight at all. HotDeck/
+        StatMatch donor selection is unweighted (see validate_inputs), so
+        the SRMI's weight is ignored for them - in the imputation and in
+        its post-imputation statistics.
+        """
+        return self.modeltype not in (
+            Variable.ModelType.HotDeck,
+            Variable.ModelType.StatMatch,
+        )
+
+    def validate_inputs(
+        self,
+        df: IntoFrameT,
+        bootstrap_enabled: bool = True,
+        warn: Callable[[str], None] | None = None,
+    ):
         # """
         # Try to catch some variable specification errors upfront rather than
         #     finding out later that things don't work'
@@ -1372,6 +1392,25 @@ class Variable(Serializable):
         # None.  Throws errors if there are issues.
 
         # """
+
+        #   Logit with group_levels samples its random intercepts with
+        #       Polya-Gamma augmentation - an optional dependency, so check
+        #       for it now rather than when the variable comes up
+        if (
+            self.parameters is not None
+            and self.parameters.get("group_levels")
+            and self.parameters.get("model") == Parameters.RegressionModel.Logit
+        ):
+            try:
+                import polyagamma  # noqa: F401
+            except ImportError as e:
+                message = (
+                    f"{self.impute_var}: Logit with group_levels needs the "
+                    "optional polyagamma package - install survey-kit"
+                    "[polyagamma] (e.g. uv add 'survey-kit[polyagamma]')."
+                )
+                logger.error(message)
+                raise ImportError(message) from e
 
         #   Check for reserved variable names that will cause an error
         #       down the line and throw an error now to save time
@@ -1414,10 +1453,7 @@ class Variable(Serializable):
         #       it: efficient weighted sampling isn't trivial for
         #       StatMatch, and HotDeck's sequential donor-carry design has
         #       no natural notion of weighting at all.
-        if self.modeltype in (
-            Variable.ModelType.HotDeck,
-            Variable.ModelType.StatMatch,
-        ) and (self.weight != "" or bootstrap_enabled):
+        if not self.uses_weight and (self.weight != "" or bootstrap_enabled):
             reason = (
                 "HotDeck's sequential donor-carry design has no natural "
                 "notion of weighting"
@@ -1429,7 +1465,7 @@ class Variable(Serializable):
                 f"is unweighted - {reason}. "
             )
             if self.weight != "":
-                message += f"The declared weight ({self.weight!r}) is ignored here. "
+                message += f"The SRMI weight ({self.weight!r}) is ignored here. "
             if bootstrap_enabled:
                 message += (
                     "The Bayesian bootstrap's per-implicate weight "
@@ -1437,7 +1473,7 @@ class Variable(Serializable):
                     "variance for this variable comes only from random "
                     "donor tie-breaking, not from the bootstrap."
                 )
-            logger.warning(message)
+            (warn or logger.warning)(message)
 
             #   Donate vars shouldn't be in model
             #       Remove them and note it

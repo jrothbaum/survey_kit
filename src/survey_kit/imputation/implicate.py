@@ -1,11 +1,13 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
+import logging
 import os
 import narwhals as nw
 import narwhals.selectors as cs
 from narwhals.typing import IntoFrameT
 import numpy as np
+import polars as pl
 from copy import deepcopy
 from glob import glob
 
@@ -20,6 +22,7 @@ from ..utilities.dataframe import (
     asterisk_matched_substring,
     columns_from_list,
     safe_columns,
+    print_longer_table,
 )
 
 from ..statistics.bootstrap import bayes_bootstrap_weights
@@ -31,6 +34,11 @@ from ..statistics.calculator import StatCalculator
 #   SRMI modules
 from .variable import Variable
 from .impute import Impute
+from .utilities.category_stats import (
+    pool_category_stats,
+    category_stats_wide,
+    category_shares_by_iteration,
+)
 
 from ..serializable import Serializable
 from .. import logger
@@ -60,7 +68,12 @@ class Implicate(Serializable):
     """
 
     _save_suffix = "srmi.implicate"
-    _save_exclude_items = ["parent"]
+    #   logging: run() replaces the shared "SRMI_Implicate" logger for each
+    #       implicate it runs, which leaves earlier implicates holding a
+    #       logger no longer registered under that name - and the logging
+    #       module refuses to pickle those, so SRMI.save() (all implicates
+    #       at once) failed after a run. run() sets it fresh anyway.
+    _save_exclude_items = ["parent", "logging"]
 
     def __init__(
         self,
@@ -88,6 +101,8 @@ class Implicate(Serializable):
         self.parent = parent
         self.number = number
         self.seed = seed
+        #   Replaced by run() with the implicate's own log
+        self.logging = logger
 
         #   Dataframe for only the imputed variables (and linkage keys)
         self.df = None
@@ -104,6 +119,18 @@ class Implicate(Serializable):
         #       doesn't reliably support that).
         self.chain_mean = {}
         self.chain_std = {}
+
+        #   Tabulate-style donors-vs-imputed stats for non-numeric imputed
+        #       variables, keyed [iteration] -> long polars frame (see
+        #       utilities/category_stats.py), or None for an iteration with
+        #       none. The categorical counterpart of df_summary_stats.
+        self.df_category_stats = {}
+
+        #   Warnings from each variable step (Impute._warn), stamped with
+        #       where they happened - saved with progress, so SRMI can replay
+        #       them all at the end (and SRMI.warnings() return them) even
+        #       for a resumed or parallel run
+        self.warning_records = []
 
         #   Status variables - current iteration, variable, and variable_by
         #       subgroup models
@@ -190,6 +217,12 @@ class Implicate(Serializable):
             path_log=os.path.normpath(f"{self.path_logs}/000.parent.log"),
             to_console=True,
             name="SRMI_Implicate",
+            #   Explicit level, as Impute's per-variable logger already sets -
+            #       a named logger left at NOTSET inherits the root logger's
+            #       effective level (WARNING by default) even with
+            #       propagate=False, which silently dropped every info()
+            #       this logger emits (iteration headers, per-iteration stats).
+            level=logging.INFO,
         )
 
         set_seed(self.seed)
@@ -236,12 +269,17 @@ class Implicate(Serializable):
 
                     did_anything = did_anything or did_something
 
+                    #   Not while n_iterations="auto"/SRMI.Convergence is
+                    #       still deciding how many iterations to run -
+                    #       n_iterations is only the current target then
                     if (
                         iterationi == self.parent.replication.n_iterations
                         and self.status_iteration_complete
                         and self.status_iteration == self.parent.replication.n_iterations
+                        and getattr(self.parent.replication, "iterations_final", True)
                     ):
                         self.complete = True
+                        did_anything = True
 
             if self.complete:
                 #   post_finalize - the mirror image of
@@ -294,6 +332,7 @@ class Implicate(Serializable):
 
             #   Statistics for each iteration
             self.df_summary_stats[iterationi] = None
+            self.df_category_stats[iterationi] = None
 
         did_something = False
 
@@ -334,7 +373,6 @@ class Implicate(Serializable):
                     )
                     self.logging.info("\n\n")
 
-                self.seed = generate_seed()
                 np.random.seed(generate_seed())
 
                 self.logging.info(
@@ -390,6 +428,16 @@ class Implicate(Serializable):
                 )
                 self.logging.info("\n\n\n\n\n\n\n\n\n\n")
 
+                #   The seed the run continues from, set now and kept with this
+                #   step's progress - every save (whenever one happens) holds it,
+                #   and run() sets it again on re-entry, so a run that stops and
+                #   resumes (an extension, a parallel job, a crash) continues the
+                #   same random stream as one that never stopped. Done after
+                #   every variable, saved or not, so the save settings can't
+                #   change the stream.
+                self.seed = generate_seed()
+                set_seed(self.seed)
+
                 #   Skip the per-variable save at the last variable of an
                 #   iteration when save_every_iteration is on - the
                 #   iteration-boundary save below (or run()'s final save, for
@@ -412,9 +460,14 @@ class Implicate(Serializable):
                 did_something = True
 
         if did_something:
-            if (
+            #   None when no variable this iteration produced a numeric
+            #       stats table (all category labels, or nothing to impute).
+            if self.df_summary_stats.get(iterationi) is not None and (
                 "By"
-                in self.df_summary_stats[iterationi].lazy().collect_schema().names()
+                in nw.from_native(self.df_summary_stats[iterationi])
+                .lazy()
+                .collect_schema()
+                .names()
             ):
                 col_reorder = (
                     nw.from_native(self.df_summary_stats[iterationi])
@@ -510,13 +563,60 @@ class Implicate(Serializable):
             path_diagnostics=path_diagnostics,
         )
 
+        n_rows_before = safe_height(self.df)
         self.df = impute.run()
+        n_rows_after = safe_height(self.df)
+
+        #   A step rerun after a resume replaces its earlier warnings
+        self.warning_records = [
+            r
+            for r in self.warning_records
+            if (r["iteration"], r["variable_number"]) != (iteration, variable_index)
+        ] + [
+            dict(
+                implicate=self.number,
+                iteration=iteration,
+                variable_number=variable_index,
+                variable=variable.impute_var,
+                message=message,
+            )
+            for message in impute.warning_records
+        ]
+
+        #   Imputing a variable must never add or drop rows. A join gone
+        #       many-to-many (e.g. on a duplicated index) otherwise compounds
+        #       silently, iteration after iteration, until it exhausts
+        #       memory - fail fast, naming the variable, instead.
+        if n_rows_after != n_rows_before:
+            message = (
+                f"Imputing {variable.impute_var} (variable #{variable_index}, "
+                f"iteration {iteration}, implicate {self.number}) changed the "
+                f"number of rows from {n_rows_before:,} to {n_rows_after:,} - "
+                f"this is a bug in the imputation code (usually a join on "
+                f"duplicated keys), not in the data."
+            )
+            self.logging.error(message)
+            raise RuntimeError(message)
 
         if variable.impute_var not in self.chain_mean:
             self.chain_mean[variable.impute_var] = {}
             self.chain_std[variable.impute_var] = {}
         self.chain_mean[variable.impute_var][iteration] = impute.chain_mean
         self.chain_std[variable.impute_var][iteration] = impute.chain_std
+
+        if impute.df_category_stats is not None:
+            df_category = impute.df_category_stats.with_columns(
+                pl.lit(variable_index).alias("variable_number")
+            )
+            if self.df_category_stats.get(iteration) is None:
+                self.df_category_stats[iteration] = df_category
+            else:
+                #   .lazy().collect(): a resumed run's prior entry comes back
+                #       from Serializable.load() as a LazyFrame.
+                self.df_category_stats[iteration] = pl.concat(
+                    [self.df_category_stats[iteration].lazy().collect(), df_category],
+                    how="diagonal",
+                )
 
         df_post_impute_statistics = impute.df_post_impute_statistics
 
@@ -779,6 +879,25 @@ class Implicate(Serializable):
         return out_list
 
     def _iteration_summary_stats(self, iterationi: int):
+        if self.df_summary_stats.get(iterationi) is not None:
+            self._iteration_numeric_summary_stats(iterationi)
+        else:
+            self.logging.info(
+                f"No numeric/boolean imputation statistics for iteration #{iterationi}"
+            )
+
+        df_category = self.df_category_stats.get(iterationi)
+        if df_category is not None:
+            self.logging.info(f"Imputation tabulations after iteration #{iterationi}")
+            df_pooled = pool_category_stats(df_category.lazy().collect())
+            for vari in df_pooled["Variable"].unique(maintain_order=True).to_list():
+                self.logging.info(f"{vari}")
+                print_longer_table(
+                    category_stats_wide(df_pooled.filter(pl.col("Variable") == vari)),
+                    logging=self.logging,
+                )
+
+    def _iteration_numeric_summary_stats(self, iterationi: int):
         #   Get the final summary stats for each variable
         #
         #   Two DIFFERENT Variables can legitimately report stats for
@@ -969,20 +1088,85 @@ class Implicate(Serializable):
     def df_full_summary_stats(
         self, print_table: bool = False, print_by_variable: bool = True
     ):
+        """
+        Every iteration's numeric imputation statistics combined (printed
+        and written to {number}.final_summary_stats.csv), followed by the
+        categorical tabulations' per-iteration trace (printed and written
+        to {number}.category_stats.csv - see df_full_category_stats).
+        Returns the numeric table, or None if no iteration had any numeric/
+        boolean variable to summarize.
+        """
+        df_out = self._full_numeric_summary_stats(
+            print_table=print_table, print_by_variable=print_by_variable
+        )
+        self._full_category_stats(print_table=print_table)
+        return df_out
+
+    def df_full_category_stats(self) -> pl.DataFrame | None:
+        """
+        Every iteration's donors-vs-imputed tabulation for non-numeric
+        imputed variables, pooled across by-groups/matching passes (see
+        utilities/category_stats.pool_category_stats), long format with an
+        "Iteration" column. None if there were no non-numeric variables.
+        """
+        df_list = [
+            #   int(): keys come back as strings after a save()/load()
+            #   .lazy().collect(): LazyFrame after a load()
+            valuei.lazy()
+            .collect()
+            .with_columns(pl.lit(int(keyi), dtype=pl.Int64).alias("Iteration"))
+            for keyi, valuei in self.df_category_stats.items()
+            if valuei is not None
+        ]
+        if not df_list:
+            return None
+        return pool_category_stats(pl.concat(df_list, how="diagonal"))
+
+    def _full_category_stats(self, print_table: bool = False):
+        df_all = self.df_full_category_stats()
+        if df_all is None:
+            return
+
+        if print_table:
+            logger.info("\n\nImputed category shares by iteration")
+            for vari in df_all["Variable"].unique(maintain_order=True).to_list():
+                df_trace = category_shares_by_iteration(df_all, vari)
+                if df_trace is not None:
+                    print_longer_table(df_trace, logging=self.logging)
+
+        df_all.select(
+            "Iteration", "Variable", "Imputed", "Value", "n", "count", "share", "weighted"
+        ).write_csv(
+            f"{self.parent.storage.path_model}/{self.number}.category_stats.csv"
+        )
+
+    def _full_numeric_summary_stats(
+        self, print_table: bool = False, print_by_variable: bool = True
+    ):
         df_processed = []
 
         for keyi, valuei in self.df_summary_stats.items():
+            #   None: no numeric/boolean stats that iteration
+            if valuei is None:
+                continue
             df_processed.append(
                 (
                     nw.from_native(valuei)
                     .with_columns(cs.boolean().cast(nw.Int8))
-                    .with_columns(nw.lit(keyi).alias("ignore_Iteration"))
+                    #   int(): keys come back as strings after a
+                    #       save()/load() round trip - as strings, iteration
+                    #       10 would sort before iteration 2 below.
+                    .with_columns(nw.lit(int(keyi)).alias("ignore_Iteration"))
                     .lazy()
                     .collect()
                     .with_row_index(name="row_number")
                     .to_native()
                 )
             )
+
+        if not df_processed:
+            self.logging.info("No numeric/boolean imputation statistics to summarize")
+            return None
 
         df_out = (
             nw.from_native(concat_wrapper(df_processed, how="diagonal"))

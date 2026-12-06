@@ -5,12 +5,18 @@ overall rationale. Not part of the fast day-to-day regression loop - run
 when imputation code changes.
 """
 
+from copy import deepcopy
+
 import numpy as np
+import narwhals as nw
 import polars as pl
 
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
+from survey_kit.imputation.impute import Impute
+from survey_kit.imputation.utilities.pmm_matching import match_nearest, match_nearest_brute
+from survey_kit.utilities.random import RandomNumberGenerator, generate_seed, set_seed
 from survey_kit import logger, config
 
 from _imputation_test_utils import read_variable_log
@@ -18,12 +24,13 @@ from _imputation_test_utils import read_variable_log
 path_scratch = config.path_temp_files
 
 
-def _build_and_run(df, variable, path_suffix, index="idx"):
+def _build_and_run(df, variable, path_suffix, index="idx", n_iterations=1, weight=""):
     srmi = SRMI(
         df=df,
         variables=[variable],
+        defaults=SRMI.Defaults(weight=weight),
         index=[index],
-        replication=SRMI.Replication(n_implicates=1, n_iterations=1),
+        replication=SRMI.Replication(n_implicates=1, n_iterations=n_iterations),
         parallel=SRMI.Parallel(enabled=False),
         bootstrap=SRMI.Bootstrap(enabled=False),
         storage=SRMI.Storage(
@@ -173,6 +180,53 @@ assert mae_group < mae_no_group * 0.5, (
 logger.info(f"group_levels: MAE {mae_no_group:.2f} -> {mae_group:.2f} - PASSED")
 
 
+#   3b) group_levels over several iterations must not duplicate rows.
+#       From iteration 2 on (with Where_predict_only_when_not_imputed=False,
+#       the default until 2026-12), previously imputed
+#       recipients are in both df_model and df_impute; the group intercept
+#       used to be handed back as a per-row table stacked from both, so the
+#       join duplicated them and the duplication compounded each iteration
+#       (2,000 rows -> 4.6 million by iteration 4). The section above only
+#       ever ran 1 iteration, which is why it never showed up.
+logger.info("=== group_levels, 4 iterations ===")
+v_group_4 = deepcopy(v_group)
+v_group_4.Where_predict_only_when_not_imputed = False
+srmi_group_4 = _build_and_run(df_g, v_group_4, "group_levels_4it", n_iterations=4)
+result_group_4 = _collect(srmi_group_4)
+assert result_group_4.height == n3, (
+    f"group_levels duplicated rows over 4 iterations: {result_group_4.height} != {n3}"
+)
+assert result_group_4["idx"].n_unique() == n3
+assert result_group_4["y"].null_count() == 0
+logger.info("group_levels, 4 iterations: row count stable - PASSED")
+
+
+#   3c) Implicate's row-count guard: an imputation step that changes the
+#       number of rows fails immediately, naming the variable, instead of
+#       compounding silently until memory runs out.
+logger.info("=== row-count guard ===")
+import survey_kit.imputation.implicate as _implicate_module  # noqa: E402
+
+_original_impute_run = _implicate_module.Impute.run
+
+
+def _run_adding_a_row(self):
+    df_out = _original_impute_run(self)
+    return pl.concat([df_out, df_out.head(1)], how="vertical")
+
+
+_implicate_module.Impute.run = _run_adding_a_row
+try:
+    _build_and_run(df_g, v_no_group, "row_guard")
+except RuntimeError as e:
+    assert "changed the number of rows" in str(e) and "Imputing y" in str(e), str(e)
+else:
+    raise AssertionError("row-count guard didn't fire on a row-adding imputation step")
+finally:
+    _implicate_module.Impute.run = _original_impute_run
+logger.info("row-count guard: PASSED")
+
+
 #   ============================================================
 #   4) donate_list (via parameters_pmm)
 #   ============================================================
@@ -249,6 +303,124 @@ assert n_wrong_side == 0, (
 logger.info("donate_by: PASSED")
 
 
+#   5b) donate_by groups too small for knearest, and with no donors at all.
+#       A group with fewer donors than knearest matches among all of them
+#       (k capped for that group only, with a warning); a group with
+#       recipients but no donors is an error naming the group.
+logger.info("=== donate_by: small and empty groups ===")
+set_seed(20261205)
+rng5b = RandomNumberGenerator()
+n5b = 2000
+df_small = pl.DataFrame(
+    dict(
+        idx=range(n5b),
+        x1=rng5b.normal(size=n5b),
+        group=rng5b.choice(["a", "b"], size=n5b),
+        e=rng5b.normal(size=n5b),
+    )
+).with_columns(
+    #   group c: 6 rows, 3 observed (donors) and 3 missing (recipients)
+    group=pl.when(pl.col("idx") < 6).then(pl.lit("c")).otherwise(pl.col("group"))
+)
+df_small = df_small.with_columns(
+    y=pl.when(pl.col("group") == "a")
+    .then(1000.0)
+    .when(pl.col("group") == "b")
+    .then(-1000.0)
+    .otherwise(0.0)
+    + pl.col("e")
+)
+miss_small = (pl.col("idx") < 3) | ((pl.col("idx") >= 6) & (pl.col("e") > 1.0))
+df_small_in = df_small.with_columns(
+    pl.when(miss_small).then(None).otherwise(pl.col("y")).alias("y")
+).drop("e")
+srmi_small = _build_and_run(df_small_in, v_donate_by, "donate_by_small")
+log_small = read_variable_log(srmi_small, "y")
+assert "fewer than knearest=10 donors" in log_small, "expected a capped-group warning"
+out_small = _collect(srmi_small)
+assert out_small["y"].null_count() == 0
+c_donors = set(df_small.filter(pl.col("idx").is_between(3, 5))["y"].to_list())
+c_imputed = out_small.filter(pl.col("idx") < 3)["y"].to_list()
+assert set(c_imputed) <= c_donors, (c_imputed, c_donors)
+
+#   The warning is also recorded, with where it happened, for
+#       SRMI.warnings() and the end-of-run replay - and survives a save/load
+for srmi_w in (srmi_small, SRMI.load(f"{path_scratch}/py_regression_param_effects_donate_by_small")):
+    df_w = srmi_w.warnings().filter(pl.col("message").str.contains("fewer than knearest"))
+    assert df_w.height == 1, srmi_w.warnings()
+    assert df_w.row(0, named=True) | {"message": None} == dict(
+        implicate=1, iteration=1, variable_number=1, variable="y", message=None
+    ), df_w
+
+#   Group d: recipients only
+df_empty_d = df_small_in.with_columns(
+    group=pl.when(pl.col("idx") < 3).then(pl.lit("d")).otherwise(pl.col("group"))
+)
+try:
+    _build_and_run(df_empty_d, v_donate_by, "donate_by_empty")
+    raise AssertionError("a donate_by group with no donors should raise")
+except ValueError as e:
+    assert "no donors" in str(e) and "│ d " in str(e), str(e)
+logger.info("donate_by small/empty groups: PASSED")
+
+
+#   5c) match_nearest directly: every pick is one of the k nearest donors in
+#       the recipient's group (brute force), picks are uniform over them,
+#       and chunking doesn't change the result
+logger.info("=== match_nearest vs brute force ===")
+rng5c = RandomNumberGenerator()
+n_d, n_r, k5c = 3000, 2000, 10
+d_vals = rng5c.normal(size=n_d)
+r_vals = rng5c.normal(size=n_r)
+#   group sizes from 1 to hundreds, incl. groups smaller than k
+d_grp = np.minimum(rng5c.geometric(0.05, size=n_d) - 1, 40)
+r_grp = rng5c.choice(np.unique(d_grp), size=n_r)
+seed5c = generate_seed()
+set_seed(seed5c)
+idx_5c, k_used = match_nearest(d_vals, r_vals, k5c, RandomNumberGenerator(), d_grp, r_grp)
+for i in range(n_r):
+    in_group = np.flatnonzero(d_grp == r_grp[i])
+    k_i = min(k5c, len(in_group))
+    assert k_used[i] == k_i
+    nearest = in_group[np.argsort(np.abs(d_vals[in_group] - r_vals[i]))[:k_i]]
+    assert idx_5c[i] in nearest, i
+for chunk in (1, 7, 500):
+    set_seed(seed5c)
+    again, _ = match_nearest(
+        d_vals, r_vals, k5c, RandomNumberGenerator(), d_grp, r_grp, chunk_size=chunk
+    )
+    assert np.array_equal(again, idx_5c), chunk
+#   uniform: one recipient matched many times picks each of its 10 nearest
+#       about 10% of the time
+reps = 20000
+idx_rep, _ = match_nearest(d_vals, np.full(reps, 0.1), k5c, RandomNumberGenerator())
+share = np.unique(idx_rep, return_counts=True)[1] / reps
+assert len(share) == k5c and np.all(np.abs(share - 0.1) < 0.015), share
+try:
+    match_nearest(d_vals, r_vals, k5c, rng5c, d_grp, r_grp + 1000)
+    raise AssertionError("recipients in a donor-less group should raise")
+except ValueError:
+    pass
+#   match_nearest_brute (leaf matching's fallback; any dimension): same
+#       k-nearest-in-group guarantee, on 1-D and 3-D match values
+for dim in (1, 3):
+    d_v = rng5c.normal(size=(n_d, dim))
+    r_v = rng5c.normal(size=(300, dim))
+    r_g = r_grp[:300]
+    idx_b = match_nearest_brute(d_v, r_v, k5c, RandomNumberGenerator(), d_grp, r_g, max_cells=5000)
+    for i in range(300):
+        in_group = np.flatnonzero(d_grp == r_g[i])
+        k_i = min(k5c, len(in_group))
+        dist = ((d_v[in_group] - r_v[i]) ** 2).sum(axis=1)
+        assert idx_b[i] in in_group[np.argsort(dist)[:k_i]], (dim, i)
+idx_b_rep = match_nearest_brute(
+    d_vals, np.full(reps, 0.1), k5c, RandomNumberGenerator()
+)
+share_b = np.unique(idx_b_rep, return_counts=True)[1] / reps
+assert len(share_b) == k5c and np.all(np.abs(share_b - 0.1) < 0.015), share_b
+logger.info("match_nearest: PASSED")
+
+
 #   ============================================================
 #   6) random_share
 #   ============================================================
@@ -302,5 +474,124 @@ except AssertionError:
     raise
 except TypeError as e:
     logger.info(f"Correctly rejected: {e}")
+
+#   ============================================================
+#   8) The survey weight: Regression() fits with it, so the donors-vs-
+#      imputed stats are weighted by it too (and the weight itself isn't
+#      summarized as if it were imputed)
+#   ============================================================
+logger.info("=== weighted post-imputation stats ===")
+
+def _donor_mean(srmi):
+    """Mean of y among donors in the post-imputation stats table."""
+    import narwhals as nw
+
+    df_stats = nw.from_native(srmi.implicates[0].df_full_summary_stats()).lazy().collect().to_native()
+    assert "w" not in df_stats["Variable"].to_list(), "the weight isn't an imputed variable"
+    return df_stats.filter(pl.col("Imputed") == 0)["mean"][0]
+
+
+set_seed(20261205)
+rng_w = RandomNumberGenerator()
+n_w = 600
+df_w_full = pl.DataFrame(
+    dict(
+        idx=range(n_w),
+        x1=rng_w.normal(size=n_w),
+        cell=rng_w.integers(0, 4, size=n_w),
+        w=rng_w.uniform(1, 100, size=n_w),
+        u=rng_w.uniform(size=n_w),
+    )
+).with_columns(y=pl.col("x1") + pl.col("cell"))
+df_w = df_w_full.with_columns(
+    pl.when(pl.col("u") < 0.3).then(None).otherwise(pl.col("y")).alias("y")
+).drop("u")
+donors_w = df_w.drop_nulls("y")
+weighted_mean = float((donors_w["y"] * donors_w["w"]).sum() / donors_w["w"].sum())
+unweighted_mean = float(donors_w["y"].mean())
+
+v_w = Variable(
+    impute_var="y",
+    model=["x1"],
+    modeltype=Variable.ModelType.Regression,
+    parameters=Parameters.Regression(error=Parameters.ErrorDraw.pmm),
+)
+srmi_w = _build_and_run(df_w, v_w, "weighted_stats", weight="w")
+assert abs(_donor_mean(srmi_w) - weighted_mean) < 1e-9
+assert abs(weighted_mean - unweighted_mean) > 1e-3
+logger.info("weighted post-imputation stats - PASSED")
+
+#   ============================================================
+#   9) Fitting/donor sample: by default (as in mice's ry), only rows whose
+#      value was observed - never this variable's own earlier imputations,
+#      from iteration 2 on too. Where_predict_only_when_not_imputed=False
+#      adds them back.
+#   ============================================================
+logger.info("=== model sample excludes earlier imputations ===")
+
+model_sizes = []
+_df_model = Impute.df_model
+
+
+def _recording_df_model(self, df, keep_vars=None, drop_imputed=False):
+    out = _df_model(self, df, keep_vars=keep_vars, drop_imputed=drop_imputed)
+    model_sizes.append(nw.from_native(out).lazy().collect().shape[0])
+    return out
+
+
+Impute.df_model = _recording_df_model
+n_observed = df_w.drop_nulls("y").height
+for only_observed in (True, False):
+    model_sizes.clear()
+    v_sample = Variable(
+        impute_var="y",
+        model=["x1"],
+        modeltype=Variable.ModelType.Regression,
+        parameters=Parameters.Regression(error=Parameters.ErrorDraw.pmm),
+    )
+    if not only_observed:
+        v_sample.Where_predict_only_when_not_imputed = False
+    _build_and_run(df_w, v_sample, f"model_sample_{only_observed}", n_iterations=2)
+    expected_2 = n_observed if only_observed else n_w
+    assert model_sizes[0] == n_observed and model_sizes[-1] == expected_2, (
+        only_observed, model_sizes, n_observed
+    )
+Impute.df_model = _df_model
+logger.info("model sample - PASSED")
+
+#   ============================================================
+#   10) The index: the caller's columns plus a row number, so merges are
+#       1:1 even when the caller's columns don't identify rows (here two
+#       rows per household) - and the caller's list isn't changed
+#   ============================================================
+logger.info("=== index: caller's columns + row number ===")
+df_hh = df_w.with_columns(hhid=pl.col("idx") // 2)
+index_hh = ["hhid"]
+srmi_hh = SRMI(
+    df=df_hh,
+    variables=[
+        Variable(
+            impute_var="y",
+            model=["x1"],
+            modeltype=Variable.ModelType.Regression,
+            parameters=Parameters.Regression(),
+        )
+    ],
+    index=index_hh,
+    replication=SRMI.Replication(n_implicates=1, n_iterations=2),
+    parallel=SRMI.Parallel(enabled=False),
+    storage=SRMI.Storage(
+        path_model=f"{path_scratch}/py_regression_param_effects_index", force_start=True
+    ),
+)
+srmi_hh.run()
+assert index_hh == ["hhid"], index_hh
+assert srmi_hh.index == ["hhid", "___rownumber"], srmi_hh.index
+out_hh = srmi_hh.df_implicates[0].lazy().collect()
+assert out_hh.height == df_hh.height and out_hh["y"].null_count() == 0
+assert out_hh.select("idx", "y").join(
+    df_hh.drop_nulls("y").select("idx", pl.col("y").alias("y0")), on="idx"
+).filter(pl.col("y") != pl.col("y0")).height == 0, "observed values unchanged"
+logger.info("index - PASSED")
 
 logger.info("regression_parameter_effects.py: all checks passed")

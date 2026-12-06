@@ -212,8 +212,7 @@ except Exception as e:
 
 #   Multinomial-specific coverage - paths the shared SRMI run above
 #       doesn't exercise: formula-form model=, donate_by (including a
-#       group with zero donors, which leaf_cooccurrence_match leaves
-#       unmatched), weight=, random_share<1, and n_iterations>1.
+#       group with zero donors, which is an error), weight=, random_share<1, and n_iterations>1.
 
 def run_multinomial_case(
     name, path_suffix, model=None, parameters=None, n_iterations=1, weight="",
@@ -222,7 +221,6 @@ def run_multinomial_case(
     var = Variable(
         impute_var="var_multi",
         model=model if model is not None else ["x1", "x2"],
-        weight=weight,
         modeltype=Variable.ModelType.Multinomial,
         parameters=parameters if parameters is not None else Parameters.Multinomial(
             parameters={"n_estimators": 100, "max_depth": 8}
@@ -234,6 +232,7 @@ def run_multinomial_case(
         replication=SRMI.Replication(n_implicates=1, n_iterations=n_iterations),
         parallel=SRMI.Parallel(enabled=False),
         bootstrap=SRMI.Bootstrap(enabled=bootstrap_enabled),
+        defaults=SRMI.Defaults(weight=weight),
         storage=SRMI.Storage(
             path_model=f"{path_scratch}/py_tabular_ml_{path_suffix}", force_start=True
         ),
@@ -261,21 +260,12 @@ n_null = run_multinomial_case(
 )
 assert n_null == 0
 
-#   weight= needs its own SRMI setup, not run_multinomial_case: the
-#       weight actually used for sample_weight during fitting
-#       (Impute.weight) is the bootstrap weight when bootstrap is on
-#       (bbweight__1, overriding whatever the Variable's own weight= says)
-#       - it's original_variable.weight (the Variable's own declared
-#       weight, untouched by bootstrap) that _post_impute_statistics's
-#       descriptive display reads instead. Disabling bootstrap AND
-#       setting SRMI.Defaults(weight=...) here makes both resolve to the
-#       same column, so this exercises the weight column actually being
-#       read and present, rather than the two diverging.
-logger.info("Multinomial: weight=")
+#   The survey weight (SRMI.Defaults(weight=...)), bootstrap off: the fit's
+#       sample_weight and the post-imputation stats both read "wgt"
+logger.info("Multinomial: survey weight")
 var_weight = Variable(
     impute_var="var_multi",
     model=["x1", "x2"],
-    weight="wgt",
     modeltype=Variable.ModelType.Multinomial,
     parameters=Parameters.Multinomial(parameters={"n_estimators": 100, "max_depth": 8}),
 )
@@ -296,20 +286,14 @@ n_null = df_out_weight["var_multi"].null_count()
 logger.info(f"Multinomial_weight: n_null_after={n_null}")
 assert n_null == 0
 
-#   Same weight=, but with bootstrap ENABLED this time - self.weight
-#       (bbweight__1, used for sample_weight) and
-#       self.original_variable.weight ("wgt", read only by
-#       _post_impute_statistics's display) now genuinely diverge. This
-#       is the scenario that used to raise ColumnNotFoundError before
-#       multinomial()'s keep_vars/impute_extra_cols/stats_model_cols were
-#       fixed to read self.original_variable.weight, not self.weight, for
-#       the stats-display column - the disabled-bootstrap test above
-#       happens to sidestep the bug since the two columns coincide there.
-logger.info("Multinomial: weight= with bootstrap enabled (weight columns diverge)")
+#   Same survey weight, bootstrap ENABLED: the fit uses bbweight__1 (a
+#       perturbation of "wgt") while the post-imputation stats read "wgt"
+#       itself, so both columns must be present (this used to raise
+#       ColumnNotFoundError)
+logger.info("Multinomial: survey weight with bootstrap enabled (weight columns diverge)")
 var_weight_boot = Variable(
     impute_var="var_multi",
     model=["x1", "x2"],
-    weight="wgt",
     modeltype=Variable.ModelType.Multinomial,
     parameters=Parameters.Multinomial(parameters={"n_estimators": 100, "max_depth": 8}),
 )
@@ -319,6 +303,7 @@ srmi_weight_boot = SRMI(
     replication=SRMI.Replication(n_implicates=1, n_iterations=1),
     parallel=SRMI.Parallel(enabled=False),
     bootstrap=SRMI.Bootstrap(enabled=True),
+    defaults=SRMI.Defaults(weight="wgt"),
     storage=SRMI.Storage(
         path_model=f"{path_scratch}/py_tabular_ml_multi_weight_boot", force_start=True
     ),
@@ -345,22 +330,15 @@ n_null = run_multinomial_case(
 assert n_null == 0
 
 
-#   donate_by group with NO donors at all - leaf_cooccurrence_match
-#       leaves those recipients unmatched (-1); confirm that survives the
-#       full Impute.multinomial() -> _merge_imputes_to_df path as a null
-#       rather than crashing or silently mismatching.
-logger.info("Multinomial: donate_by group with zero donors stays null, doesn't crash")
-df_empty_group = df.clone()
-df_empty_group = df_empty_group.with_columns(
+#   donate_by group with NO donors at all: an error naming the group, not
+#       silently-null recipients
+logger.info("Multinomial: donate_by group with zero donors raises")
+df_empty_group = df.clone().with_columns(
     pl.when(pl.col("group") == "south")
     .then(pl.lit(None))
     .otherwise(pl.col("var_multi"))
     .alias("var_multi")
 )
-assert df_empty_group.filter(pl.col("group") == "south")["var_multi"].null_count() == (
-    df_empty_group.filter(pl.col("group") == "south").height
-)
-
 var_empty_group = Variable(
     impute_var="var_multi",
     model=["x1", "x2"],
@@ -379,13 +357,11 @@ srmi_empty_group = SRMI(
         path_model=f"{path_scratch}/py_tabular_ml_empty_group", force_start=True
     ),
 )
-srmi_empty_group.run()
-df_out_empty_group = srmi_empty_group.df_implicates[0].select("var_multi", "group").collect()
-n_null_south = df_out_empty_group.filter(pl.col("group") == "south")["var_multi"].null_count()
-n_null_north = df_out_empty_group.filter(pl.col("group") == "north")["var_multi"].null_count()
-logger.info(f"south (no donors) still null: {n_null_south}, north (has donors) still null: {n_null_north}")
-assert n_null_south > 0, "expected south group (no donors) to stay null - nothing to donate from"
-assert n_null_north == 0, "north group has donors and should have imputed fully"
+try:
+    srmi_empty_group.run()
+    raise AssertionError("a donate_by group with no donors should raise")
+except ValueError as e:
+    assert "south" in str(e), str(e)
 
 
 logger.info("tabular_ml.py: multinomial checks passed")
@@ -644,18 +620,10 @@ assert n_intercept_present_heads == df_head_out.filter(pl.col("is_head")).height
 logger.info("group_levels: Where-restricted-to-heads scenario passed")
 
 
-logger.info(
-    "group_levels: weight= combined with group_levels - weight actually "
-    "used for the shrinkage (self.weight) is the bootstrap weight when "
-    "bootstrap is on, overriding a declared weight= regardless, so this "
-    "needs bootstrap disabled + SRMI.Defaults(weight=...) to make "
-    "self.weight resolve to the declared column at all (same distinction "
-    "found earlier for Multinomial's weight test)."
-)
+logger.info("group_levels: survey weight combined with group_levels")
 var_wgt = Variable(
     impute_var="y",
     model=["x1"],
-    weight="wgt_g",
     modeltype=Variable.ModelType.RandomForest,
     parameters=Parameters.RandomForest(
         parameters={"n_estimators": 100, "max_depth": 6}, group_levels=["state", "hhid"]
@@ -781,9 +749,8 @@ assert df_cb_leaf_out["var_cb"].null_count() == 0
 logger.info("error=ErrorDraw.leaf: CatBoost passed")
 
 
-#   donate_by group with NO donors at all - same zero-donor convention as
-#       Multinomial's: those recipients stay null rather than crashing.
-logger.info("error=ErrorDraw.leaf: donate_by group with zero donors stays null")
+#   donate_by group with NO donors at all: an error, as for Multinomial
+logger.info("error=ErrorDraw.leaf: donate_by group with zero donors raises")
 df_leaf_empty_group = df.clone().with_columns(
     pl.when(pl.col("group") == "south")
     .then(pl.lit(None))
@@ -810,20 +777,20 @@ srmi_leaf_empty = SRMI(
         path_model=f"{path_scratch}/py_tabular_ml_leaf_empty_group", force_start=True
     ),
 )
-srmi_leaf_empty.run()
-df_leaf_empty_out = srmi_leaf_empty.df_implicates[0].select("var_rf", "group").collect()
-n_null_south_leaf = df_leaf_empty_out.filter(pl.col("group") == "south")["var_rf"].null_count()
-n_null_north_leaf = df_leaf_empty_out.filter(pl.col("group") == "north")["var_rf"].null_count()
-assert n_null_south_leaf > 0, "expected south group (no donors) to stay null"
-assert n_null_north_leaf == 0, "north group has donors and should have imputed fully"
+try:
+    srmi_leaf_empty.run()
+    raise AssertionError("a donate_by group with no donors should raise")
+except ValueError as e:
+    assert "south" in str(e), str(e)
 logger.info("error=ErrorDraw.leaf: zero-donor donate_by group passed")
 
 
-#   group_levels + error=leaf composed together - orthogonal features
-#       (group_levels affects the fit target/prediction center; leaf
-#       matching only cares about the fitted tree structure) - reuse
-#       df_g's real 3-level nested data from the group_levels section
-#       above.
+#   group_levels + error=leaf composed together - the model's forest is
+#       fit net of the group intercepts, so matching uses a second forest
+#       grown on the model's variables plus the group intercept (see
+#       _run_regression; group_levels_mixed.py checks the group effect is
+#       carried) - reuse df_g's real 3-level nested data from the
+#       group_levels section above.
 logger.info("error=ErrorDraw.leaf: combined with group_levels")
 v_leaf_group = Variable(
     impute_var="y",
@@ -854,8 +821,8 @@ assert "___group_intercept_y___" in df_leaf_group_out.columns
 
 #   Donor-matching invariant again, restricted to the previously-missing
 #       rows (was_missing_g - the robust, order-independent filter used
-#       throughout this section) - group_levels is orthogonal, donation
-#       still only ever returns a real observed y.
+#       throughout this section) - donation still only ever returns a
+#       real observed y.
 observed_y_g = set(df_g.drop_nulls("y")["y"].to_list())
 df_leaf_group_check = df_leaf_group_out.join(
     df_g.select("idx", "was_missing_g"), on="idx"
@@ -988,11 +955,10 @@ assert set(df_oc_leaf_out["var_ordered"].to_list()).issubset(set(oc_categories))
 logger.info("OrderedCategorical: error=leaf passed")
 
 
-logger.info("OrderedCategorical: weight= with bootstrap enabled (weight columns diverge)")
+logger.info("OrderedCategorical: survey weight with bootstrap enabled (weight columns diverge)")
 v_oc_wgt = Variable(
     impute_var="var_ordered",
     model=["x1", "x2"],
-    weight="wgt",
     modeltype=Variable.ModelType.OrderedCategorical,
     parameters=Parameters.OrderedCategorical(
         categories=oc_categories, parameters={"n_estimators": 100, "max_depth": 6}
@@ -1004,6 +970,7 @@ srmi_oc_wgt = SRMI(
     replication=SRMI.Replication(n_implicates=1, n_iterations=1),
     parallel=SRMI.Parallel(enabled=False),
     bootstrap=SRMI.Bootstrap(enabled=True),
+    defaults=SRMI.Defaults(weight="wgt"),
     storage=SRMI.Storage(
         path_model=f"{path_scratch}/py_tabular_ml_oc_weight", force_start=True
     ),

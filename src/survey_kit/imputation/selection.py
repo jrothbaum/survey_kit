@@ -232,6 +232,12 @@ class Selection(Serializable):
         #   even when this instance is used as the main selection instead.
         self.preselection = False
 
+        #   LASSO: the lambda the last run() used - the given optimal_lambda,
+        #       or the cross-validated one - before scale_lambda. SRMI hands a
+        #       preselection's to the Variable's selection (see
+        #       optimal_lambda_from_pre).
+        self.optimal_lambda_used = None
+
     def run(
         self,
         df: IntoFrameT,
@@ -349,6 +355,7 @@ class Selection(Serializable):
         if optimal_lambda is None:
             lm.find_optimal_lambda()
             optimal_lambda = lm.optimal_lambda
+        self.optimal_lambda_used = optimal_lambda
 
         if scale_lambda != 1:
             sub_log.info(f"         Scaling lambda by {scale_lambda}")
