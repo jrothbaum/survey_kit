@@ -1482,6 +1482,9 @@ class Calibration(Serializable):
                 ],
                 how="horizontal",
             )
+            #   Collect: the next moment reads these weights, and left
+            #   lazy, each sequential merge would stack another join onto
+            #   the plan for every later read to re-run.
             self.df = lazy_backend(
                 nw.from_native(
                     join_wrapper(self.df, weights, on=self.index, how="left")
@@ -1492,7 +1495,9 @@ class Calibration(Serializable):
                     .otherwise(nw.col(self.final_weight))
                     .alias(self.final_weight)
                 )
-                .drop(temp_name),
+                .drop(temp_name)
+                .lazy()
+                .collect(),
                 self.nw_type,
             ).to_native()
         else:
