@@ -819,11 +819,12 @@ assert n_null_north_leaf == 0, "north group has donors and should have imputed f
 logger.info("error=ErrorDraw.leaf: zero-donor donate_by group passed")
 
 
-#   group_levels + error=leaf composed together - orthogonal features
-#       (group_levels affects the fit target/prediction center; leaf
-#       matching only cares about the fitted tree structure) - reuse
-#       df_g's real 3-level nested data from the group_levels section
-#       above.
+#   group_levels + error=leaf composed together - the model's forest is
+#       fit net of the group intercepts, so matching uses a second forest
+#       grown on the model's variables plus the group intercept (see
+#       _run_regression; group_levels_mixed.py checks the group effect is
+#       carried) - reuse df_g's real 3-level nested data from the
+#       group_levels section above.
 logger.info("error=ErrorDraw.leaf: combined with group_levels")
 v_leaf_group = Variable(
     impute_var="y",
@@ -854,8 +855,8 @@ assert "___group_intercept_y___" in df_leaf_group_out.columns
 
 #   Donor-matching invariant again, restricted to the previously-missing
 #       rows (was_missing_g - the robust, order-independent filter used
-#       throughout this section) - group_levels is orthogonal, donation
-#       still only ever returns a real observed y.
+#       throughout this section) - donation still only ever returns a
+#       real observed y.
 observed_y_g = set(df_g.drop_nulls("y")["y"].to_list())
 df_leaf_group_check = df_leaf_group_out.join(
     df_g.select("idx", "was_missing_g"), on="idx"

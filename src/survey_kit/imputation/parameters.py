@@ -48,6 +48,10 @@ class Parameters:
         #       "leaf" handling. Same mechanism Multinomial() already
         #       uses for its RandomForestClassifier donor pool, just
         #       generalized to any tree-ensemble mean-regression model.
+        #       With group_levels, matching uses a second forest grown on
+        #       the model's variables plus the group intercept (the
+        #       model's own forest is fit net of the intercepts, so its
+        #       leaves can't see the groups) - see _run_regression.
         leaf = 2
         #   rif_binned = 1
         #   rif_pmm = 2
@@ -394,7 +398,7 @@ class Parameters:
         error: ErrorDraw = ErrorDraw.pmm,
         random_share: float = 1.0,
         group_levels: list[str] | None = None,
-        group_shrinkage_k: float = 10.0,
+        group_shrinkage_k: float | None = None,
         parameters_pmm: dict = None,
     ) -> dict:
         """
@@ -416,19 +420,27 @@ class Parameters:
             Use less memory by running the regression on a random subset?
         group_levels : list[str] | None, optional
             Nested grouping columns, COARSEST to FINEST (e.g.
-            ["state", "county", "hhid"]), for a cheap shrinkage-heuristic
-            stand-in for a random-intercept term - not a real mixed
-            model, see Impute._nested_group_shrinkage's docstring for the
-            exact mechanism and its limits. Re-estimated fresh from each
-            SRMI iteration's fit residuals and persisted into the working
-            data (as a plain column, the same way donate_list values ride
-            along) for the next iteration to build on - no separate inner
-            convergence loop. By default None (off).
-        group_shrinkage_k : float, optional
-            Shrinkage constant for group_levels - a group needs roughly
-            this many observations before its own mean starts to
-            dominate over being pulled toward 0. Only meaningful when
-            group_levels is set. By default 10.0.
+            ["state", "county", "hhid"]), each getting a random intercept:
+            a linear mixed model for a continuous target, a logistic GLMM
+            (fit by PQL) for Logit, a mixed-effects-forest-style fit for
+            the tree/ensemble estimators. A finer level's groups are
+            nested in the coarser ones (a county id only needs to be unique
+            within its state). The variance of each level's intercepts is
+            estimated by maximum likelihood, so how far a group's intercept
+            is shrunk toward 0 depends on its size and on how large the
+            group effects are relative to the residual noise. Recipients'
+            intercepts are drawn from their posterior (with the variance
+            components drawn too when the bootstrap is off), so the
+            imputations carry the uncertainty in the group effects; a
+            recipient in a group with no donors gets a draw from the group
+            effect distribution. See Impute._fit_group_intercepts. The
+            group columns can't have missing values. By default None (off).
+        group_shrinkage_k : float | None, optional
+            None (default): estimate each level's intercept variance.
+            A number k: hold each level's variance at residual variance / k
+            instead (an unweighted group of n rows is then shrunk by
+            n / (n + k)) - for when there are too few groups to estimate
+            it. Only meaningful when group_levels is set.
         parameters_pmm : dict, optional
             PMM parameters if using PMM error drawing, by default None
 
@@ -638,7 +650,7 @@ class Parameters:
         parameters_pmm: dict | None,
         prepare_data: Callable[[object, object], tuple[object, object]] | None = None,
         group_levels: list[str] | None = None,
-        group_shrinkage_k: float = 10.0,
+        group_shrinkage_k: float | None = None,
         tune: bool = False,
         tuner=None,
     ) -> dict:
@@ -701,7 +713,7 @@ class Parameters:
         random_share: float = 1.0,
         cv_folds: int = 0,
         group_levels: list[str] | None = None,
-        group_shrinkage_k: float = 10.0,
+        group_shrinkage_k: float | None = None,
         parameters_pmm: dict = None,
         tune: bool = False,
         tuner=None,
@@ -736,7 +748,7 @@ class Parameters:
         group_levels : list[str] | None, optional
             See Regression()'s group_levels docstring, by default None (off).
         group_shrinkage_k : float, optional
-            See Regression()'s group_shrinkage_k docstring, by default 10.0.
+            See Regression()'s group_shrinkage_k docstring, by default None.
         parameters_pmm : dict, optional
             PMM parameters if using PMM error drawing, by default None.
         tune : bool, optional
@@ -786,7 +798,7 @@ class Parameters:
         cv_folds: int = 0,
         categorical_feature: list[str] | str | None = None,
         group_levels: list[str] | None = None,
-        group_shrinkage_k: float = 10.0,
+        group_shrinkage_k: float | None = None,
         parameters_pmm: dict = None,
         tune: bool = False,
         tuner=None,
@@ -831,7 +843,7 @@ class Parameters:
         group_levels : list[str] | None, optional
             See Regression()'s group_levels docstring, by default None (off).
         group_shrinkage_k : float, optional
-            See Regression()'s group_shrinkage_k docstring, by default 10.0.
+            See Regression()'s group_shrinkage_k docstring, by default None.
         parameters_pmm : dict, optional
             PMM parameters if using PMM error drawing, by default None.
         tune : bool, optional
@@ -895,7 +907,7 @@ class Parameters:
         cv_folds: int = 0,
         categorical_feature: list[str] | str | None = None,
         group_levels: list[str] | None = None,
-        group_shrinkage_k: float = 10.0,
+        group_shrinkage_k: float | None = None,
         parameters_pmm: dict = None,
         tune: bool = False,
         tuner=None,
@@ -932,7 +944,7 @@ class Parameters:
         group_levels : list[str] | None, optional
             See Regression()'s group_levels docstring, by default None (off).
         group_shrinkage_k : float, optional
-            See Regression()'s group_shrinkage_k docstring, by default 10.0.
+            See Regression()'s group_shrinkage_k docstring, by default None.
         parameters_pmm : dict, optional
             PMM parameters if using PMM error drawing, by default None.
         tune : bool, optional
@@ -999,7 +1011,7 @@ class Parameters:
         categorical_feature: list[str] | str | None = None,
         prepare_data: Callable[[object, object], tuple[object, object]] | None = None,
         group_levels: list[str] | None = None,
-        group_shrinkage_k: float = 10.0,
+        group_shrinkage_k: float | None = None,
         parameters_pmm: dict = None,
         tune: bool = False,
         tuner=None,
@@ -1050,7 +1062,7 @@ class Parameters:
         group_levels : list[str] | None, optional
             See Regression()'s group_levels docstring, by default None (off).
         group_shrinkage_k : float, optional
-            See Regression()'s group_shrinkage_k docstring, by default 10.0.
+            See Regression()'s group_shrinkage_k docstring, by default None.
         parameters_pmm : dict, optional
             PMM parameters if using PMM error drawing, by default None.
         tune : bool, optional

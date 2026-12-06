@@ -18,12 +18,12 @@ from _imputation_test_utils import read_variable_log
 path_scratch = config.path_temp_files
 
 
-def _build_and_run(df, variable, path_suffix, index="idx"):
+def _build_and_run(df, variable, path_suffix, index="idx", n_iterations=1):
     srmi = SRMI(
         df=df,
         variables=[variable],
         index=[index],
-        replication=SRMI.Replication(n_implicates=1, n_iterations=1),
+        replication=SRMI.Replication(n_implicates=1, n_iterations=n_iterations),
         parallel=SRMI.Parallel(enabled=False),
         bootstrap=SRMI.Bootstrap(enabled=False),
         storage=SRMI.Storage(
@@ -171,6 +171,51 @@ assert mae_group < mae_no_group * 0.5, (
     f"({mae_no_group:.2f})"
 )
 logger.info(f"group_levels: MAE {mae_no_group:.2f} -> {mae_group:.2f} - PASSED")
+
+
+#   3b) group_levels over several iterations must not duplicate rows.
+#       From iteration 2 on (with the default
+#       Where_predict_only_when_not_imputed=False), previously imputed
+#       recipients are in both df_model and df_impute; the group intercept
+#       used to be handed back as a per-row table stacked from both, so the
+#       join duplicated them and the duplication compounded each iteration
+#       (2,000 rows -> 4.6 million by iteration 4). The section above only
+#       ever ran 1 iteration, which is why it never showed up.
+logger.info("=== group_levels, 4 iterations ===")
+srmi_group_4 = _build_and_run(df_g, v_group, "group_levels_4it", n_iterations=4)
+result_group_4 = _collect(srmi_group_4)
+assert result_group_4.height == n3, (
+    f"group_levels duplicated rows over 4 iterations: {result_group_4.height} != {n3}"
+)
+assert result_group_4["idx"].n_unique() == n3
+assert result_group_4["y"].null_count() == 0
+logger.info("group_levels, 4 iterations: row count stable - PASSED")
+
+
+#   3c) Implicate's row-count guard: an imputation step that changes the
+#       number of rows fails immediately, naming the variable, instead of
+#       compounding silently until memory runs out.
+logger.info("=== row-count guard ===")
+import survey_kit.imputation.implicate as _implicate_module  # noqa: E402
+
+_original_impute_run = _implicate_module.Impute.run
+
+
+def _run_adding_a_row(self):
+    df_out = _original_impute_run(self)
+    return pl.concat([df_out, df_out.head(1)], how="vertical")
+
+
+_implicate_module.Impute.run = _run_adding_a_row
+try:
+    _build_and_run(df_g, v_no_group, "row_guard")
+except RuntimeError as e:
+    assert "changed the number of rows" in str(e) and "Imputing y" in str(e), str(e)
+else:
+    raise AssertionError("row-count guard didn't fire on a row-adding imputation step")
+finally:
+    _implicate_module.Impute.run = _original_impute_run
+logger.info("row-count guard: PASSED")
 
 
 #   ============================================================

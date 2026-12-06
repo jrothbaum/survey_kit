@@ -1,0 +1,363 @@
+"""
+group_levels as nested random intercepts (Impute._fit_group_intercepts,
+imputation/utilities/random_intercepts.py):
+  1. the estimator itself, on data with known variance components:
+     maximum likelihood recovered (and identical to statsmodels' MixedLM,
+     when statsmodels is installed), posterior draws with the posterior's
+     spread, a fixed group_shrinkage_k honoured
+  2. in SRMI, OLS: the intercepts track the true group effects in every
+     iteration (they used to swing between ~0.15 and ~0.75 of it), and the
+     imputed values carry the full group effect
+  3. in SRMI, Logit (PQL): runs past iteration 1 (it used to crash) and the
+     imputations reproduce the group pattern
+  4. two nested levels whose finer ids repeat across the coarser groups,
+     and recipients in groups with no donors (drawn from the prior)
+  5. leaf matching with group_levels: the matching forest sees the group
+     intercept, so donations carry the recipient's group effect (plain
+     leaf matching doesn't)
+  6. input errors: missing group values
+"""
+
+import numpy as np
+import polars as pl
+
+from survey_kit.imputation.variable import Variable
+from survey_kit.imputation.parameters import Parameters
+from survey_kit.imputation.srmi import SRMI
+from survey_kit.imputation.impute import Impute
+from survey_kit.imputation.utilities.random_intercepts import (
+    encode_nested_groups,
+    fit_random_intercepts,
+    fit_linear_mixed,
+    _draw_v,
+)
+from survey_kit.utilities.random import RandomData, RandomNumberGenerator, set_seed
+from survey_kit import config, logger
+
+path_scratch = config.path_temp_files
+set_seed(20261205)
+
+
+def _nested_data(n_rows, n_states, n_counties, sd_state, sd_county, seed):
+    """state -> county (county ids 0..n_counties-1 repeat in every state)."""
+    df_state = (
+        RandomData(n_rows=n_states, seed=seed)
+        .np_distribution("u_state", "normal")
+        .to_df(compress=False)
+        .with_row_index("state")
+        .with_columns(pl.col("state").cast(pl.Int64), pl.col("u_state") * sd_state)
+    )
+    df_county = (
+        RandomData(n_rows=n_states * n_counties, seed=seed + 1)
+        .np_distribution("u_county", "normal")
+        .to_df(compress=False)
+        .with_row_index("node")
+        .with_columns(
+            (pl.col("node") // n_counties).cast(pl.Int64).alias("state"),
+            (pl.col("node") % n_counties).cast(pl.Int64).alias("county"),
+            pl.col("node").cast(pl.Int64),
+            pl.col("u_county") * sd_county,
+        )
+    )
+    return (
+        RandomData(n_rows=n_rows, seed=seed + 2)
+        .integer("node", 0, n_states * n_counties - 1)
+        .np_distribution("x", "normal")
+        .np_distribution("e", "normal")
+        .float("u_miss", 0, 1)
+        .float("u_logistic", 0.0001, 0.9999)
+        .to_df(compress=False)
+        .with_columns(pl.col("node").cast(pl.Int64))
+        .join(df_county, on="node", how="left")
+        .join(df_state, on="state", how="left")
+        .drop("node")
+    )
+
+
+#   1) The estimator on known variance components
+logger.info("=== 1) estimator ===")
+df = _nested_data(6000, 60, 8, sd_state=1.5, sd_county=0.7, seed=11)
+#   x correlated with the state effect, so the fixed part and the
+#       intercepts genuinely compete
+x = df["x"].to_numpy() + 0.5 * df["u_state"].to_numpy()
+y = 1.0 + 2.0 * x + (df["u_state"] + df["u_county"] + df["e"]).to_numpy()
+groups = encode_nested_groups(
+    df.select("state", "county"), df.head(0).select("state", "county"), ["state", "county"]
+)
+assert groups.n_nodes == [60, 480], groups.n_nodes
+w = np.ones(df.height)
+X = np.column_stack([np.ones(df.height), x])
+beta, fit = fit_linear_mixed(groups, X, y, w)
+assert fit.converged
+logger.info(f"beta {beta}, sigma2 {fit.sigma2}, sigma2_e {fit.sigma2_e}")
+assert np.allclose(beta, [1.0, 2.0], atol=0.25), beta
+assert abs(fit.sigma2[0] - 1.5**2) < 0.8 and abs(fit.sigma2[1] - 0.49) < 0.12, fit.sigma2
+assert abs(fit.sigma2_e - 1.0) < 0.06, fit.sigma2_e
+
+try:
+    import statsmodels.formula.api as smf
+except ImportError:
+    smf = None
+if smf is not None:
+    pdf = (
+        df.select("state", "county")
+        .with_columns(sc=pl.format("{}_{}", "state", "county"))
+        .with_columns(pl.Series("x", x), pl.Series("y", y))
+        .to_pandas()
+    )
+    ref = smf.mixedlm(
+        "y ~ x", pdf, groups="state", re_formula="1", vc_formula={"sc": "0 + C(sc)"}
+    ).fit(reml=False)
+    assert np.allclose(beta, np.asarray(ref.fe_params), atol=1e-3), (beta, ref.fe_params)
+    assert abs(fit.sigma2[0] - float(ref.cov_re.iloc[0, 0])) < 1e-2
+    assert abs(fit.sigma2[1] - float(ref.vcomp[0])) < 1e-2
+    assert abs(fit.sigma2_e - ref.scale) < 1e-3
+    logger.info("matches statsmodels MixedLM (ML)")
+
+#   Posterior draws: mean = posterior mean, variance = posterior variance
+rng = RandomNumberGenerator()
+r = y - X @ beta
+draws = np.array(
+    [_draw_v(groups, r, w / fit.sigma2_e, fit.sigma2, rng)[1] for _ in range(2000)]
+)
+assert np.max(np.abs(draws.mean(0) - fit.mean_v[1]) / np.sqrt(fit.var_v[1])) < 0.15
+ratio = np.median(draws.var(0) / fit.var_v[1])
+assert abs(ratio - 1) < 0.05, ratio
+
+#   A fixed group_shrinkage_k holds every level's variance at sigma2_e / k
+fit_k = fit_random_intercepts(groups, r, w, variance_ratio_k=4.0)
+assert np.allclose(fit_k.sigma2, fit_k.sigma2_e / 4.0), (fit_k.sigma2, fit_k.sigma2_e)
+
+
+#   SRMI helpers - record each fit's intercepts by group
+recorded = []
+_original_fit = Impute._fit_group_intercepts
+
+
+def _recording_fit(self, *args, **kwargs):
+    out = _original_fit(self, *args, **kwargs)
+    recorded.append(out["df_group_intercepts"])
+    return out
+
+
+Impute._fit_group_intercepts = _recording_fit
+
+
+def _run(df_in, variable, name, n_iterations=4, bootstrap=False):
+    recorded.clear()
+    srmi = SRMI(
+        df=df_in,
+        variables=[variable],
+        replication=SRMI.Replication(
+            n_implicates=1, n_iterations=n_iterations, seed=3
+        ),
+        parallel=SRMI.Parallel(enabled=False),
+        storage=SRMI.Storage(
+            path_model=f"{path_scratch}/py_group_levels_{name}", force_start=True
+        ),
+        bootstrap=SRMI.Bootstrap(enabled=bootstrap),
+    )
+    srmi.run()
+    return srmi.df_implicates[0].lazy().collect()
+
+
+def _slope(a, b):
+    return float(np.polyfit(np.asarray(b, float), np.asarray(a, float), 1)[0])
+
+
+#   2) SRMI, OLS - one level, large group effects
+logger.info("=== 2) SRMI OLS ===")
+df_one = _nested_data(2400, 50, 1, sd_state=2.0, sd_county=0.0, seed=21)
+df_one = df_one.with_columns(
+    y_true=pl.col("x") + pl.col("u_state") + pl.col("e"),
+    miss=pl.col("u_miss") < 0.3,
+).with_columns(y=pl.when(pl.col("miss")).then(None).otherwise(pl.col("y_true")))
+df_truth = df_one.select("state", "u_state").unique()
+
+for errordraw in (Parameters.ErrorDraw.Random, Parameters.ErrorDraw.pmm):
+    for bootstrap in (False, True):
+        out = _run(
+            df_one.select("state", "x", "y", "miss", "u_state"),
+            Variable(
+                impute_var="y",
+                model=["x"],
+                modeltype=Variable.ModelType.Regression,
+                parameters=Parameters.Regression(error=errordraw, group_levels=["state"]),
+            ),
+            f"ols_{errordraw.name}_{bootstrap}",
+            bootstrap=bootstrap,
+        )
+        assert len(recorded) == 4
+        for it, t in enumerate(recorded, 1):
+            t = t.join(df_truth, on="state")
+            s = _slope(t["___group_intercept_y___"], t["u_state"])
+            assert 0.9 < s < 1.1, (errordraw, bootstrap, it, s)
+        imp = out.filter(pl.col("miss"))
+        s_imp = _slope(imp["y"] - imp["x"], imp["u_state"])
+        logger.info(f"{errordraw.name}, bootstrap={bootstrap}: imputed slope on group effect {s_imp:.3f}")
+        assert 0.9 < s_imp < 1.1, (errordraw, bootstrap, s_imp)
+        assert out["y"].null_count() == 0
+
+#   3) SRMI, Logit (PQL) - used to crash in iteration 2
+logger.info("=== 3) SRMI Logit ===")
+df_bin = df_one.with_columns(
+    b_true=(
+        pl.col("x")
+        + pl.col("u_state")
+        + (pl.col("u_logistic") / (1 - pl.col("u_logistic"))).log()
+    )
+    > 0
+).with_columns(b=pl.when(pl.col("miss")).then(None).otherwise(pl.col("b_true")))
+out = _run(
+    df_bin.select("state", "x", "b", "miss", "u_state", "b_true"),
+    Variable(
+        impute_var="b",
+        model=["x"],
+        modeltype=Variable.ModelType.Regression,
+        parameters=Parameters.Regression(
+            model=Parameters.RegressionModel.Logit,
+            error=Parameters.ErrorDraw.Random,
+            group_levels=["state"],
+        ),
+    ),
+    "logit",
+)
+assert out["b"].null_count() == 0
+assert len(recorded) == 4
+for it, t in enumerate(recorded, 1):
+    t = t.join(df_truth, on="state")
+    assert np.corrcoef(t["___group_intercept_b___"], t["u_state"])[0, 1] > 0.85, it
+imp = out.filter(pl.col("miss"))
+corr_imp = np.corrcoef(imp["b"].cast(float), imp["u_state"])[0, 1]
+corr_true = np.corrcoef(imp["b_true"].cast(float), imp["u_state"])[0, 1]
+logger.info(f"Logit: corr(imputed, group effect) {corr_imp:.3f} vs true {corr_true:.3f}")
+assert abs(corr_imp - corr_true) < 0.1
+assert abs(imp["b"].cast(float).mean() - imp["b_true"].cast(float).mean()) < 0.05
+
+#   4) Two nested levels (county ids repeat across states), and recipients
+#       in counties with no donors
+logger.info("=== 4) nested levels, donor-less groups ===")
+df_two = _nested_data(4000, 40, 6, sd_state=1.5, sd_county=1.0, seed=31)
+#   Every row of counties 0 and 1 in states 0-9 is missing: no donors there
+no_donor = (pl.col("state") < 10) & (pl.col("county") < 2)
+df_two = df_two.with_columns(
+    y_true=pl.col("x") + pl.col("u_state") + pl.col("u_county") + pl.col("e"),
+    miss=(pl.col("u_miss") < 0.25) | no_donor,
+    no_donor=no_donor,
+).with_columns(y=pl.when(pl.col("miss")).then(None).otherwise(pl.col("y_true")))
+out = _run(
+    df_two.select("state", "county", "x", "y", "miss", "no_donor", "u_state", "u_county"),
+    Variable(
+        impute_var="y",
+        model=["x"],
+        modeltype=Variable.ModelType.Regression,
+        parameters=Parameters.Regression(
+            error=Parameters.ErrorDraw.Random, group_levels=["state", "county"]
+        ),
+    ),
+    "nested",
+    #   One iteration: from iteration 2, with the default
+    #       Where_predict_only_when_not_imputed=False, the rows imputed in
+    #       iteration 1 are donors too, so a "donor-less" county would be
+    #       fit to its own earlier imputations
+    n_iterations=1,
+)
+last = recorded[-1].join(
+    df_two.select("state", "county", "u_state", "u_county").unique(),
+    on=["state", "county"],
+)
+#   One intercept per (state, county), not per county id
+assert last.height == 40 * 6, last.height
+seen = last.filter(~((pl.col("state") < 10) & (pl.col("county") < 2)))
+s = _slope(seen["___group_intercept_y___"], seen["u_state"] + seen["u_county"])
+assert 0.8 < s < 1.1, s
+#   Donor-less counties: no data on the county, so its posterior mean is
+#       exactly its state's - both donor-less counties in a state share it,
+#       and it follows the state effect
+unseen = last.filter((pl.col("state") < 10) & (pl.col("county") < 2))
+per_state = unseen.group_by("state").agg(
+    pl.col("___group_intercept_y___").n_unique().alias("n_values"),
+    pl.col("___group_intercept_y___").first(),
+    pl.col("u_state").first(),
+)
+assert (per_state["n_values"] == 1).all(), per_state
+corr_unseen = np.corrcoef(per_state["___group_intercept_y___"], per_state["u_state"])[0, 1]
+assert corr_unseen > 0.8, corr_unseen
+#   ...and their imputed values still vary with the county effect only
+#       through the prior draw (spread ~ sd_county, not 0)
+imp_unseen = out.filter(pl.col("no_donor"))
+assert imp_unseen.height > 0
+resid_unseen = (imp_unseen["y"] - imp_unseen["x"] - imp_unseen["u_state"]).to_numpy()
+sd_unseen = float(np.std(resid_unseen))
+logger.info(f"donor-less counties: residual sd {sd_unseen:.3f} (sqrt(1 + 1) = 1.41 expected)")
+assert 1.15 < sd_unseen < 1.7, sd_unseen
+
+#   5) Leaf matching with group_levels: matching uses a second forest grown
+#       on x plus the group intercept, so donations carry the recipient's
+#       group effect (the model's own forest is fit net of the intercepts,
+#       and its leaves can't see the groups). Donations are still observed
+#       values.
+logger.info("=== 5) leaf + group_levels ===")
+df_leaf = df_one.select("state", "x", "y", "miss", "u_state")
+
+
+def _leaf_variable(group_levels):
+    return Variable(
+        impute_var="y",
+        model=["x"],
+        modeltype=Variable.ModelType.RandomForest,
+        parameters=Parameters.RandomForest(
+            parameters={"n_estimators": 50, "min_samples_leaf": 10},
+            error=Parameters.ErrorDraw.leaf,
+            group_levels=group_levels,
+        ),
+    )
+
+
+observed_y = set(df_leaf.drop_nulls("y")["y"].to_list())
+out = _run(df_leaf, _leaf_variable(["state"]), "leaf")
+imp = out.filter(pl.col("miss"))
+assert imp["y"].null_count() == 0
+assert set(imp["y"].to_list()) <= observed_y
+s_leaf = _slope(imp["y"] - imp["x"], imp["u_state"])
+s_leaf_x = _slope(imp["y"] - imp["u_state"], imp["x"])
+sd_leaf = float((imp["y"] - imp["x"] - imp["u_state"]).std())
+logger.info(
+    f"leaf + group_levels: group effect carried {s_leaf:.3f}, x slope "
+    f"{s_leaf_x:.3f}, residual sd {sd_leaf:.3f} (noise sd 1)"
+)
+assert 0.85 < s_leaf < 1.1, s_leaf
+assert 0.85 < s_leaf_x < 1.15, s_leaf_x
+assert sd_leaf < 1.4, sd_leaf
+
+#   Plain leaf matching (no group_levels) can't see the groups at all
+out = _run(df_leaf, _leaf_variable(None), "leaf_no_groups")
+imp = out.filter(pl.col("miss"))
+s_plain = _slope(imp["y"] - imp["x"], imp["u_state"])
+logger.info(f"leaf without group_levels: group effect carried {s_plain:.3f}")
+assert abs(s_plain) < 0.2, s_plain
+
+#   6) Input errors
+logger.info("=== 6) input errors ===")
+df_null = df_one.select("state", "x", "y").with_columns(
+    state=pl.when(pl.col("x") > 2).then(None).otherwise(pl.col("state"))
+)
+try:
+    _run(
+        df_null,
+        Variable(
+            impute_var="y",
+            model=["x"],
+            modeltype=Variable.ModelType.Regression,
+            parameters=Parameters.Regression(group_levels=["state"]),
+        ),
+        "null_group",
+        n_iterations=1,
+    )
+    raise AssertionError("missing group values should raise")
+except ValueError as e:
+    assert "missing value" in str(e), e
+
+
+Impute._fit_group_intercepts = _original_fit
+logger.info("group_levels_mixed tests passed")

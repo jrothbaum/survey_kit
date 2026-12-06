@@ -107,12 +107,13 @@ class SRMI(Serializable):
 
         _save_suffix = "srmi.replication"
 
-        def __init__(self, n_implicates: int = 0, n_iterations: int = 0, seed: int = 0):
+        def __init__(self, n_implicates: int = 5, n_iterations: int = 0, seed: int = 0):
             """
             Parameters
             ----------
-            n_implicates : int
-                Number of separate implicates to impute.
+            n_implicates : int, optional
+                Number of separate implicates to impute, by default 5
+                (mice's own default m=5).
             n_iterations : int
                 Number of iterations in each implicate.
             seed : int, optional
@@ -509,7 +510,7 @@ class SRMI(Serializable):
         ordered_categorical: list[str] = None,
         seed: int = 0,
         weight: str = "",
-        n_implicates: int = 0,
+        n_implicates: int = 5,
         n_iterations: int = 0,
         bayesian_bootstrap: bool = True,
         bootstrap_index: list[str] = None,
@@ -917,6 +918,7 @@ class SRMI(Serializable):
                 impi.complete = False
                 impi.in_progress = False
                 impi.df_summary_stats = {}
+                impi.df_category_stats = {}
 
                 impi.save()
         else:
