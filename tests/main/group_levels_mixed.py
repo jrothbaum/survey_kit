@@ -8,14 +8,17 @@ imputation/utilities/random_intercepts.py):
   2. in SRMI, OLS: the intercepts track the true group effects in every
      iteration (they used to swing between ~0.15 and ~0.75 of it), and the
      imputed values carry the full group effect
-  3. in SRMI, Logit (PQL): runs past iteration 1 (it used to crash) and the
-     imputations reproduce the group pattern
+  3. in SRMI, Logit: runs past iteration 1 (it used to crash) and the
+     imputations reproduce the group pattern; and the Logit estimator
+     (Polya-Gamma Gibbs) recovers a household-sized random intercept and
+     slope, where PQL lost ~40% of the sd and a quarter of the slope
   4. two nested levels whose finer ids repeat across the coarser groups,
      and recipients in groups with no donors (drawn from the prior)
   5. leaf matching with group_levels: the matching forest sees the group
      intercept, so donations carry the recipient's group effect (plain
      leaf matching doesn't)
-  6. input errors: missing group values
+  6. input errors: missing group values; Logit with group_levels and no
+     polyagamma installed
 """
 
 import numpy as np
@@ -29,6 +32,7 @@ from survey_kit.imputation.utilities.random_intercepts import (
     encode_nested_groups,
     fit_random_intercepts,
     fit_linear_mixed,
+    logit_mixed_gibbs,
     _draw_v,
 )
 from survey_kit.utilities.random import RandomData, RandomNumberGenerator, set_seed
@@ -198,7 +202,7 @@ for errordraw in (Parameters.ErrorDraw.Random, Parameters.ErrorDraw.pmm):
         assert 0.9 < s_imp < 1.1, (errordraw, bootstrap, s_imp)
         assert out["y"].null_count() == 0
 
-#   3) SRMI, Logit (PQL) - used to crash in iteration 2
+#   3) SRMI, Logit - used to crash in iteration 2
 logger.info("=== 3) SRMI Logit ===")
 df_bin = df_one.with_columns(
     b_true=(
@@ -208,31 +212,57 @@ df_bin = df_one.with_columns(
     )
     > 0
 ).with_columns(b=pl.when(pl.col("miss")).then(None).otherwise(pl.col("b_true")))
-out = _run(
-    df_bin.select("state", "x", "b", "miss", "u_state", "b_true"),
-    Variable(
-        impute_var="b",
-        model=["x"],
-        modeltype=Variable.ModelType.Regression,
-        parameters=Parameters.Regression(
-            model=Parameters.RegressionModel.Logit,
-            error=Parameters.ErrorDraw.Random,
-            group_levels=["state"],
+for bootstrap in (False, True):
+    out = _run(
+        df_bin.select("state", "x", "b", "miss", "u_state", "b_true"),
+        Variable(
+            impute_var="b",
+            model=["x"],
+            modeltype=Variable.ModelType.Regression,
+            parameters=Parameters.Regression(
+                model=Parameters.RegressionModel.Logit,
+                error=Parameters.ErrorDraw.Random,
+                group_levels=["state"],
+            ),
         ),
-    ),
-    "logit",
+        f"logit_{bootstrap}",
+        bootstrap=bootstrap,
+    )
+    assert out["b"].null_count() == 0
+    assert len(recorded) == 4
+    for it, t in enumerate(recorded, 1):
+        t = t.join(df_truth, on="state")
+        assert np.corrcoef(t["___group_intercept_b___"], t["u_state"])[0, 1] > 0.85, it
+    imp = out.filter(pl.col("miss"))
+    corr_imp = np.corrcoef(imp["b"].cast(float), imp["u_state"])[0, 1]
+    corr_true = np.corrcoef(imp["b_true"].cast(float), imp["u_state"])[0, 1]
+    logger.info(f"Logit, bootstrap={bootstrap}: corr(imputed, group effect) {corr_imp:.3f} vs true {corr_true:.3f}")
+    assert abs(corr_imp - corr_true) < 0.1
+    assert abs(imp["b"].cast(float).mean() - imp["b_true"].cast(float).mean()) < 0.05
+
+#   3b) The Logit estimator on households of 2-4 with a household sd of 2
+#       and slope 1 - PQL gave about 1.2 and 0.74 here
+logger.info("=== 3b) Logit estimator, small clusters ===")
+rng_hh = RandomNumberGenerator()
+n_hh = 1500
+sizes = rng_hh.integers(2, 5, size=n_hh)
+hh = np.repeat(np.arange(n_hh), sizes)
+x_hh = rng_hh.normal(size=len(hh))
+eta_hh = -0.5 + x_hh + rng_hh.normal(scale=2.0, size=n_hh)[hh]
+y_hh = (rng_hh.uniform(size=len(hh)) < 1 / (1 + np.exp(-eta_hh))).astype(float)
+df_hh = pl.DataFrame({"hh": hh})
+groups_hh = encode_nested_groups(df_hh, df_hh.head(0), ["hh"])
+X_hh = np.column_stack([np.ones(len(hh)), x_hh])
+draws = logit_mixed_gibbs(groups_hh, X_hh, y_hh, np.ones(len(hh)), rng_hh)
+sd_hh = float(np.sqrt(draws.fit.sigma2[0]))
+logger.info(f"household sd {sd_hh:.3f} (true 2), slope {draws.beta[1]:.3f} (true 1)")
+assert 1.6 < sd_hh < 2.4, sd_hh
+assert 0.85 < draws.beta[1] < 1.15, draws.beta
+#   ...and from a start stuck near 0 (the interweaving step's job)
+draws = logit_mixed_gibbs(
+    groups_hh, X_hh, y_hh, np.ones(len(hh)), rng_hh, init_sigma2=np.array([0.05**2])
 )
-assert out["b"].null_count() == 0
-assert len(recorded) == 4
-for it, t in enumerate(recorded, 1):
-    t = t.join(df_truth, on="state")
-    assert np.corrcoef(t["___group_intercept_b___"], t["u_state"])[0, 1] > 0.85, it
-imp = out.filter(pl.col("miss"))
-corr_imp = np.corrcoef(imp["b"].cast(float), imp["u_state"])[0, 1]
-corr_true = np.corrcoef(imp["b_true"].cast(float), imp["u_state"])[0, 1]
-logger.info(f"Logit: corr(imputed, group effect) {corr_imp:.3f} vs true {corr_true:.3f}")
-assert abs(corr_imp - corr_true) < 0.1
-assert abs(imp["b"].cast(float).mean() - imp["b_true"].cast(float).mean()) < 0.05
+assert 1.6 < float(np.sqrt(draws.fit.sigma2[0])) < 2.4, draws.fit.sigma2
 
 #   4) Two nested levels (county ids repeat across states), and recipients
 #       in counties with no donors
@@ -363,6 +393,35 @@ try:
 except ValueError as e:
     assert "missing value" in str(e), e
 
+
+#   Logit with group_levels needs polyagamma - an error when the variable
+#       is added, not when it comes up
+import sys  # noqa: E402
+
+_polyagamma = sys.modules.get("polyagamma")
+sys.modules["polyagamma"] = None
+try:
+    _run(
+        df_bin.select("state", "x", "b"),
+        Variable(
+            impute_var="b",
+            model=["x"],
+            modeltype=Variable.ModelType.Regression,
+            parameters=Parameters.Regression(
+                model=Parameters.RegressionModel.Logit, group_levels=["state"]
+            ),
+        ),
+        "no_polyagamma",
+        n_iterations=1,
+    )
+    raise AssertionError("Logit + group_levels without polyagamma should raise")
+except ImportError as e:
+    assert "survey-kit[polyagamma]" in str(e), e
+finally:
+    if _polyagamma is None:
+        del sys.modules["polyagamma"]
+    else:
+        sys.modules["polyagamma"] = _polyagamma
 
 Impute._fit_group_intercepts = _original_fit
 logger.info("group_levels_mixed tests passed")

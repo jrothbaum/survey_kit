@@ -50,6 +50,7 @@ from .utilities.random_intercepts import (
     fit_random_intercepts,
     draw_random_intercepts,
     intercepts_by_group,
+    logit_mixed_gibbs,
 )
 from .variable import Variable
 from .parameters import Parameters
@@ -3024,8 +3025,8 @@ class Impute:
                 train_mask = ~is_holdout
                 #   fit_factory/y_for_fit/fit_sample_weight are whatever
                 #       the main fit above used (with group_levels: the
-                #       target net of the group intercepts and, for Logit,
-                #       the PQL working response and weights), so
+                #       target net of the group intercepts; for Logit,
+                #       the posterior-mean linear predictor), so
                 #       cv_folds and group_levels combine consistently.
                 fold_model = fit_factory()
                 fold_extra_args = {}
@@ -4313,15 +4314,14 @@ class Impute:
              the SRMI iterations continue the backfitting, starting each
              time from the intercepts persisted by the last one.
 
-        Logit - PQL (Breslow & Clayton 1993): each step forms the working
-        response z = eta + (y - mu) / (mu (1 - mu)) and working weights
-        w mu (1 - mu), then fits the same linear mixed model to z (a
-        weighted linear fixed part plus the random intercepts, with the
-        residual variance fixed at 1), to convergence. The fixed part is
-        then a linear model on the logit scale, not
-        sklearn's LogisticRegression (which can't take the intercepts as an
-        offset) - unpenalized, where LogisticRegression's default is a mild
-        L2 penalty.
+        Logit - the logistic GLMM by Gibbs sampling with Polya-Gamma
+        augmentation (random_intercepts.logit_mixed_gibbs; needs the
+        optional polyagamma package), warm-started from the intercepts the
+        last SRMI iteration persisted. Exact, where PQL underestimated the
+        group variances badly for small clusters such as households. The
+        fixed part is a linear model on the logit scale with a flat prior
+        (unpenalized), refit as a sklearn LinearRegression to its
+        posterior-mean linear predictor for prediction and df_betas.
 
         Imputation draws: donors use the posterior mean intercepts and
         recipients a draw from the posterior. With the bootstrap on, each
@@ -4330,6 +4330,8 @@ class Impute:
         drawn too (a short Gibbs chain), so the imputations reflect the
         uncertainty in how big the group effects are, not just where each
         group's effect sits.
+        (For Logit both come from its chain: with the bootstrap on, the
+        variances are held at their posterior mean for the kept draws.)
 
         Parameters.Regression()'s group_shrinkage_k, if set, holds every
         level's variance at sigma2_e / k instead of estimating it.
@@ -4341,7 +4343,6 @@ class Impute:
         df_group_intercepts (posterior means, one row per group
         combination, column prior_intercept_col).
         """
-        from scipy.special import expit, logit
 
         impute_var = self.variable.impute_var
         is_logit = regmodel == Parameters.RegressionModel.Logit
@@ -4376,6 +4377,11 @@ class Impute:
                 )
 
         fit = None
+        bootstrap_on = (
+            self.parent is not None
+            and getattr(self.parent, "bootstrap", None) is not None
+            and self.parent.bootstrap.enabled
+        )
         if is_logit:
             from sklearn.linear_model import LinearRegression
 
@@ -4384,31 +4390,30 @@ class Impute:
             X = np.column_stack(
                 [np.ones(n_rows), df_model_mm.to_numpy().astype(float)]
             )
-            eps = 1e-8
-            #   Standard GLM start, with any persisted intercepts as offset
-            eta = logit((y + 0.5) / 2) + u
-            max_steps = 100
-            for step in range(1, max_steps + 1):
-                mu = np.clip(expit(eta), eps, 1 - eps)
-                var_mu = mu * (1 - mu)
-                fit_sample_weight = w * var_mu
-                z = eta + (y - mu) / var_mu
-                beta, fit = fit_linear_mixed(
-                    groups,
-                    X,
-                    z,
-                    fit_sample_weight,
-                    sigma2_e=1.0,
-                    variance_ratio_k=k,
-                    init=fit,
-                )
-                eta_new = X @ beta + fit.total_model(groups)
-                change = np.max(np.abs(eta_new - eta)) / (1 + np.max(np.abs(eta)))
-                eta = eta_new
-                if change < 1e-8:
-                    break
-            n_steps, step_label = step, "PQL steps"
-            target = z
+            #   Start from the intercepts persisted by the last SRMI
+            #       iteration, if any
+            v_start = None
+            if prior_intercept_col in df_model.columns:
+                v_start = np.zeros(groups.n_nodes[-1])
+                v_start[groups.codes_model[-1]] = u
+            draws = logit_mixed_gibbs(
+                groups,
+                X,
+                y,
+                w,
+                rng=RandomNumberGenerator(),
+                draw_variances=not bootstrap_on,
+                variance_ratio_k=k,
+                init_v_finest=v_start,
+            )
+            fit = draws.fit
+            n_steps, step_label = fit.n_iter, "Gibbs sweeps"
+            #   The fixed part as an ordinary sklearn model, for prediction
+            #       and df_betas: fit to its own posterior-mean linear
+            #       predictor, which reproduces the posterior-mean beta
+            #       exactly
+            target = X @ draws.beta + fit.total_model(groups)
+            fit_sample_weight = w_original if self.weight != "" else None
         else:
             fit_factory = model_factory
             linear = (
@@ -4471,33 +4476,28 @@ class Impute:
         #   fit's posterior is already the one for this residual (the
         #       refit above reproduces beta), so draws can use it as is
         resid = target - np.asarray(model.predict(df_model_mm)).ravel()
-        prec = fit_sample_weight if is_logit else w
+        prec = w
 
         if not fit.converged and step_label != "backfitting step":
             self._warn(
                 f"     group_levels: the variance components didn't converge in "
                 f"{fit.n_iter} iterations"
             )
-        if is_logit and n_steps == max_steps:
-            self._warn(
-                f"     group_levels: PQL didn't converge in {max_steps} steps"
+        if is_logit:
+            #   The chain's last draw (variances held at their posterior mean
+            #       with the bootstrap on - see logit_mixed_gibbs)
+            v_draw, sigma2_draw = draws.v_draw, draws.sigma2_draw
+        else:
+            v_draw, sigma2_draw, _ = draw_random_intercepts(
+                groups,
+                resid,
+                prec,
+                fit,
+                rng=RandomNumberGenerator(),
+                draw_variances=not bootstrap_on,
+                fixed_sigma2_e=False,
+                variance_ratio_k=k,
             )
-
-        bootstrap_on = (
-            self.parent is not None
-            and getattr(self.parent, "bootstrap", None) is not None
-            and self.parent.bootstrap.enabled
-        )
-        v_draw, sigma2_draw, sigma2_e_draw = draw_random_intercepts(
-            groups,
-            resid,
-            prec,
-            fit,
-            rng=RandomNumberGenerator(),
-            draw_variances=not bootstrap_on,
-            fixed_sigma2_e=is_logit,
-            variance_ratio_k=k,
-        )
 
         scale = "logit scale, " if is_logit else ""
         self.logging.info(

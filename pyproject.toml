@@ -73,6 +73,9 @@ old-linux = [
     "numexpr<2.10.1",
 ]
 all-stats = ["survey-kit[statsmodels,linearmodels,polars-ds,pyfixest,r,stata]"]
+polyagamma = [
+    "polyagamma>=2.0.0",
+]
 
 [dependency-groups]
 dev = [

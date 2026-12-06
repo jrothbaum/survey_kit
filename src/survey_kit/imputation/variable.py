@@ -1393,6 +1393,25 @@ class Variable(Serializable):
 
         # """
 
+        #   Logit with group_levels samples its random intercepts with
+        #       Polya-Gamma augmentation - an optional dependency, so check
+        #       for it now rather than when the variable comes up
+        if (
+            self.parameters is not None
+            and self.parameters.get("group_levels")
+            and self.parameters.get("model") == Parameters.RegressionModel.Logit
+        ):
+            try:
+                import polyagamma  # noqa: F401
+            except ImportError as e:
+                message = (
+                    f"{self.impute_var}: Logit with group_levels needs the "
+                    "optional polyagamma package - install survey-kit"
+                    "[polyagamma] (e.g. uv add 'survey-kit[polyagamma]')."
+                )
+                logger.error(message)
+                raise ImportError(message) from e
+
         #   Check for reserved variable names that will cause an error
         #       down the line and throw an error now to save time
         self._validate_reserved_names()

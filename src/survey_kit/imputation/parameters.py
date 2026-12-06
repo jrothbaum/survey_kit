@@ -422,7 +422,9 @@ class Parameters:
             Nested grouping columns, COARSEST to FINEST (e.g.
             ["state", "county", "hhid"]), each getting a random intercept:
             a linear mixed model for a continuous target, a logistic GLMM
-            (fit by PQL) for Logit, a mixed-effects-forest-style fit for
+            for Logit (Gibbs sampling with Polya-Gamma augmentation - needs
+            the optional polyagamma package, survey-kit[polyagamma]), a
+            mixed-effects-forest-style fit for
             the tree/ensemble estimators. A finer level's groups are
             nested in the coarser ones (a county id only needs to be unique
             within its state). The variance of each level's intercepts is

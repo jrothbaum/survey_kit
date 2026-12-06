@@ -32,9 +32,11 @@ That gives:
     and variances | intercepts (scaled inverse chi-square, uniform prior on
     each standard deviation - Gelman 2006), started at the EM estimate.
 
-For a binary outcome, Impute._run_regression calls these inside a PQL loop
-(Breslow & Clayton 1993) on the logit-scale working response, with the
-working weights as precision weights and sigma2_e fixed at 1.
+For a binary outcome (Logit), logit_mixed_gibbs samples the logistic model
+with the same tree machinery: Polya-Gamma data augmentation makes it
+Gaussian given the augmentation draws (needs the optional polyagamma
+package). PQL, which this replaced, underestimates the group variances
+badly when the clusters are small (households).
 """
 
 from __future__ import annotations
@@ -104,7 +106,7 @@ class NestedGroups:
 class RandomInterceptFit:
     """
     sigma2 : per-level variance components
-    sigma2_e : residual variance (fixed at 1 for a PQL/logit fit)
+    sigma2_e : residual variance (1 for a logit fit, which has none)
     mean_v / var_v : posterior mean/variance of each node's CUMULATIVE
         effect v_l (sum of its own and all coarser levels' intercepts)
     """
@@ -310,16 +312,15 @@ def fit_random_intercepts(
         Donor rows' target for the random part (the fixed-part residual).
     weight : np.ndarray
         Donor rows' precision weights. For a continuous fit, the row weight
-        rescaled to average 1 (so sigma2_e is a per-observation variance);
-        for a PQL fit, the working weights.
+        rescaled to average 1 (so sigma2_e is a per-observation variance).
     sigma2_e : float | None
-        None: estimate it. A number: hold it fixed (1 for PQL/logit).
+        None: estimate it. A number: hold it fixed.
     variance_ratio_k : float | None
         None (default): estimate each level's variance. A number: hold
         every level's variance at sigma2_e / k instead - the old fixed-k
         shrinkage, n / (n + k) for an unweighted group of n rows.
     init : RandomInterceptFit | None
-        Warm start (e.g. the previous PQL step's fit).
+        Warm start (e.g. the previous ECM step's fit).
     """
     resid = np.asarray(resid, dtype=float)
     weight = np.asarray(weight, dtype=float)
@@ -603,6 +604,241 @@ def draw_random_intercepts(
 
     v = _draw_v(groups, resid, weight / s2e, sigma2, rng)
     return v, sigma2, s2e
+
+
+#   polyagamma's samplers reject a shape below about 1e-3
+_PG_MIN_SHAPE = 1e-3
+_PG_SERIES_TERMS = 200
+
+
+def _draw_polyagamma(h, z, rng, random_polyagamma):
+    """
+    PG(h, z) draws. polyagamma's own samplers for h >= 1e-3; below that
+    (e.g. a tiny bootstrap weight), the distribution's defining series
+        PG(h, z) = 1 / (2 pi^2) sum_k g_k / ((k - 1/2)^2 + z^2 / (4 pi^2)),
+        g_k ~ Gamma(h, 1),
+    truncated at 200 terms plus the remainder's expectation. Rows with so
+    little weight barely enter the likelihood, and the truncation error is
+    a tiny fraction of an already tiny draw.
+    """
+    out = np.empty(len(h))
+    small = h < _PG_MIN_SHAPE
+    if (~small).any():
+        out[~small] = random_polyagamma(h[~small], z[~small], random_state=rng)
+    if small.any():
+        h_s, c = h[small], (z[small] / (2 * np.pi)) ** 2
+        k_half = (np.arange(1, _PG_SERIES_TERMS + 1) - 0.5) ** 2
+        denom = k_half[None, :] + c[:, None]
+        g = rng.gamma(h_s[:, None], size=denom.shape)
+        #   Remainder (k > K): E[g_k] = h, and sum_{k>K} 1 / ((k-1/2)^2 + c)
+        #       ~ 1 / (K + sqrt(c)) for large K - its expectation added
+        tail = h_s / (_PG_SERIES_TERMS + np.sqrt(c))
+        out[small] = ((g / denom).sum(axis=1) + tail) / (2 * np.pi**2)
+    return out
+
+
+@dataclass
+class LogitMixedDraws:
+    """
+    logit_mixed_gibbs's result.
+
+    beta : posterior mean of the fixed part
+    fit : posterior means/variances of the intercepts (mean_v/var_v), and
+        the posterior mean of each level's variance (sigma2); sigma2_e is 1
+    v_draw / sigma2_draw : the chain's last draw of every node's cumulative
+        intercept, and the level variances it was drawn with
+    """
+
+    beta: np.ndarray
+    fit: RandomInterceptFit
+    v_draw: list[np.ndarray]
+    sigma2_draw: np.ndarray
+
+
+def logit_mixed_gibbs(
+    groups: NestedGroups,
+    X: np.ndarray,
+    y: np.ndarray,
+    weight: np.ndarray,
+    rng: np.random.Generator,
+    draw_variances: bool = True,
+    variance_ratio_k: float | None = None,
+    init_v_finest: np.ndarray | None = None,
+    init_sigma2: np.ndarray | None = None,
+    n_burn: int = 300,
+    n_keep: int = 300,
+) -> LogitMixedDraws:
+    """
+    Logit with nested random intercepts, by Gibbs sampling with Polya-Gamma
+    data augmentation (Polson, Scott & Windle 2013) - exact, so unlike PQL
+    it doesn't underestimate the group variances when the clusters are
+    small (e.g. households):
+
+        logit P(y_i = 1) = x_i beta + v_L[g_L(i)]   (v: as in the module
+                                                     docstring)
+
+    Given omega_i ~ PG(w_i, eta_i), the likelihood is Gaussian in eta:
+    z_i = kappa_i / omega_i ~ N(eta_i, 1 / omega_i), kappa_i = w_i (y_i - 1/2),
+    so each sweep is
+      1. omega | eta (Polya-Gamma; w is the precision weight, so a survey
+         or bootstrap weight enters as the PG shape, a pseudo-likelihood)
+      2. beta | omega, variances, with the intercepts integrated out
+         (Gaussian, the GLS of fit_linear_mixed) - better mixing than
+         beta | intercepts, as the fixed intercept and the group intercepts
+         trade off
+      3. intercepts | beta, omega, variances (the exact tree draw)
+      4. each level's variance | intercepts (scaled inverse chi-square,
+         uniform prior on its sd - as draw_random_intercepts), then again
+         in the non-centered parameterization (interweaving, see
+         _interweave) so it can't stick near 0; or held at sigma2_e / k with
+         variance_ratio_k (sigma2_e is 1 here)
+
+    draw_variances=False (the bootstrap supplies parameter uncertainty):
+    the variances are sampled through the burn-in, then held at their
+    burn-in posterior mean while the intercepts are kept. True: sampled
+    throughout, so the last draw integrates over them.
+
+    beta has a flat prior. X must include a constant column. weight is used
+    as given (rescale it - e.g. to average 1 - before calling).
+    init_v_finest (finest nodes' cumulative intercepts) and init_sigma2
+    (level variances), e.g. from an earlier SRMI iteration, start the chain;
+    otherwise it starts at 0 and 1.
+
+    Needs the optional polyagamma package (survey-kit[polyagamma]).
+    """
+    from polyagamma import random_polyagamma
+
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float)
+    weight = np.asarray(weight, dtype=float)
+    p = X.shape[1]
+    n_levels = groups.n_levels
+    last_codes = groups.codes_model[-1]
+    to_finest = groups.finest_matrix()
+    kappa = weight * (y - 0.5)
+    positive = weight > 0
+
+    def _variances_given(v):
+        sigma2_new = np.empty(n_levels)
+        for level_i in range(n_levels):
+            u = v[level_i] if level_i == 0 else (
+                v[level_i] - v[level_i - 1][groups.parent[level_i]]
+            )
+            u = u[groups.has_data[level_i]]
+            df = len(u) - 1
+            sigma2_new[level_i] = (
+                max(np.sum(u**2) / rng.chisquare(df), 1e-10) if df >= 1 else sigma2[level_i]
+            )
+        return sigma2_new
+
+    def _interweave(v, resid, omega):
+        """
+        ASIS (Yu & Meng 2011): redraw the variances in the non-centered
+        form u_l = a_l * std_l (std_l = u_l / sd_l held fixed). Given omega,
+        resid ~ N(sum_l a_l std_l[g_l(i)], 1 / omega) - a weighted
+        regression on one column per level, with a flat prior on a_l (the
+        uniform prior on sd_l = |a_l|). Without it the chain sticks near 0
+        when a variance gets small (centered Gibbs alone: a small variance
+        gives small intercepts, which give a small variance).
+        """
+        nonlocal sigma2
+        sd = np.sqrt(sigma2)
+        u = [
+            v[i] if i == 0 else v[i] - v[i - 1][groups.parent[i]]
+            for i in range(n_levels)
+        ]
+        std = [u[i] / sd[i] for i in range(n_levels)]
+        Z = np.column_stack(
+            [std[i][groups.codes_model[i]] for i in range(n_levels)]
+        )
+        WZ = Z * omega[:, None]
+        A = Z.T @ WZ
+        try:
+            chol = np.linalg.cholesky(A)
+        except np.linalg.LinAlgError:
+            return v
+        a = np.linalg.solve(A, WZ.T @ resid) + np.linalg.solve(
+            chol.T, rng.standard_normal(n_levels)
+        )
+        sigma2 = np.maximum(a**2, 1e-10)
+        v_new = []
+        for i in range(n_levels):
+            u_i = a[i] * std[i]
+            v_new.append(u_i if i == 0 else v_new[i - 1][groups.parent[i]] + u_i)
+        return v_new
+
+    if variance_ratio_k is not None:
+        sigma2 = np.full(n_levels, 1.0 / variance_ratio_k)
+    elif init_sigma2 is not None:
+        sigma2 = np.asarray(init_sigma2, dtype=float).copy()
+    else:
+        sigma2 = np.full(n_levels, 1.0)
+    v_finest = (
+        np.zeros(groups.n_nodes[-1]) if init_v_finest is None else np.asarray(init_v_finest)
+    )
+    beta = np.zeros(p)
+    sum_v = [np.zeros(groups.n_nodes[i]) for i in range(n_levels)]
+    sum_v2 = [np.zeros(groups.n_nodes[i]) for i in range(n_levels)]
+    sum_beta = np.zeros(p)
+    sum_sigma2 = np.zeros(n_levels)
+    burn_sigma2 = np.zeros(n_levels)
+    v = None
+    for sweep in range(n_burn + n_keep):
+        eta = X @ beta + v_finest[last_codes]
+        #   A zero-weight row (e.g. left out of a bootstrap resample) has no
+        #       likelihood: omega 0, so it adds nothing below
+        omega = np.zeros(len(y))
+        omega[positive] = np.maximum(
+            _draw_polyagamma(weight[positive], eta[positive], rng, random_polyagamma),
+            1e-12,
+        )
+        z = np.divide(kappa, omega, out=np.zeros(len(y)), where=positive)
+
+        #   beta | omega, variances - intercepts integrated out
+        WX = X * omega[:, None]
+        G = np.asarray(to_finest @ np.column_stack([WX, omega * z]))
+        P_base = np.bincount(last_codes, weights=omega, minlength=groups.n_nodes[-1])
+        m = _posterior_mean_finest(groups, P_base, G, sigma2)
+        A = X.T @ WX - G[:, :p].T @ m[:, :p]
+        b = WX.T @ z - G[:, :p].T @ m[:, p]
+        chol = np.linalg.cholesky(A)
+        mean_beta = np.linalg.solve(A, b)
+        beta = mean_beta + np.linalg.solve(chol.T, rng.standard_normal(p))
+
+        #   intercepts | beta, omega, variances
+        v = _draw_v(groups, z - X @ beta, omega, sigma2, rng)
+        v_finest = v[-1]
+
+        #   variances | intercepts
+        if variance_ratio_k is None and (draw_variances or sweep < n_burn):
+            sigma2 = _variances_given(v)
+            v = _interweave(v, z - X @ beta, omega)
+            v_finest = v[-1]
+            if sweep >= n_burn // 2 and sweep < n_burn:
+                burn_sigma2 += sigma2
+            if not draw_variances and sweep == n_burn - 1:
+                sigma2 = burn_sigma2 / (n_burn - n_burn // 2)
+
+        if sweep >= n_burn:
+            for level_i in range(n_levels):
+                sum_v[level_i] += v[level_i]
+                sum_v2[level_i] += v[level_i] ** 2
+            sum_beta += beta
+            sum_sigma2 += sigma2
+
+    mean_v = [s / n_keep for s in sum_v]
+    var_v = [np.maximum(s2 / n_keep - m**2, 0.0) for s2, m in zip(sum_v2, mean_v)]
+    fit = RandomInterceptFit(
+        sigma2=sum_sigma2 / n_keep,
+        sigma2_e=1.0,
+        mean_v=mean_v,
+        var_v=var_v,
+        n_iter=n_burn + n_keep,
+        converged=True,
+    )
+    return LogitMixedDraws(
+        beta=sum_beta / n_keep, fit=fit, v_draw=v, sigma2_draw=sigma2.copy()
+    )
 
 
 def intercepts_by_group(
