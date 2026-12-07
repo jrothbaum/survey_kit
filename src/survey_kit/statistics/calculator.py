@@ -49,6 +49,46 @@ from ..serializable import Serializable
 from .. import logger
 
 
+def _delegate_attribute(delegate: Callable, name: str, default=None):
+    """
+    A marker attribute on from_function's delegate (tabulate sets
+    `missing_cells_are_zero`), looking through
+    functools.partial and functools.wraps wrappers.
+    """
+    seen = set()
+    while delegate is not None and id(delegate) not in seen:
+        seen.add(id(delegate))
+        value = getattr(delegate, name, None)
+        if value is not None:
+            return value
+        delegate = getattr(delegate, "func", None) or getattr(
+            delegate, "__wrapped__", None
+        )
+    return default
+
+
+def _delegate_ses_missing_label(delegate: Callable) -> str | None:
+    """
+    tabulate's ses_missing_label, if the delegate is tabulate itself or a
+    functools.partial of it that doesn't already bind missing_label. Not
+    through a functools.wraps wrapper (wraps copies the attribute, but the
+    wrapper may not accept a missing_label argument).
+    """
+    seen = set()
+    while delegate is not None and id(delegate) not in seen:
+        seen.add(id(delegate))
+        if "missing_label" in (getattr(delegate, "keywords", None) or {}):
+            return None
+        inner = getattr(delegate, "func", None)
+        if inner is None:
+            break
+        delegate = inner
+
+    if delegate is None or getattr(delegate, "__wrapped__", None) is not None:
+        return None
+    return getattr(delegate, "ses_missing_label", None)
+
+
 def _restrict_vcov_to_terms(
     df_vcov: pl.DataFrame, index_cols: list[str], surviving_terms: pl.DataFrame
 ) -> tuple[pl.DataFrame, str]:
@@ -275,6 +315,10 @@ class StatCalculator(Serializable):
         self.scale_wgts_to = scale_wgts_to
 
         self.allow_slow_pandas = allow_slow_pandas
+
+        #   See ReplicateStats.missing_cells_are_zero - set by from_function
+        #       for count-type delegates like tabulate
+        self.missing_cells_are_zero = False
 
         self.replicate_stats = ReplicateStats()
         if replicates is not None:
@@ -1510,6 +1554,7 @@ class StatCalculator(Serializable):
         display_all_vars: bool = True,
         display_max_vars: int = 20,
         round_output: bool | int = True,
+        missing_cells_are_zero: bool | None = None,
     ) -> StatCalculator:
         """
         Create a StatCalculator from a custom function that returns estimates.
@@ -1549,6 +1594,24 @@ class StatCalculator(Serializable):
             Maximum variables to print if display_all_vars=False. Default is 20.
         round_output : bool|int, optional
             Round the output. Default is True.
+        missing_cells_are_zero : bool | None, optional
+            Whether an estimate row the delegate doesn't return means 0
+            (counts/sums/shares) rather than undefined (means, quantiles,
+            coefficients). When True,
+            [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function]
+            fills a row missing from some implicates (e.g. an imputed
+            category that only some implicates produced) with a 0
+            estimate and SE before applying Rubin's rules. None (default)
+            detects it from the delegate: True for
+            [`tabulate`][survey_kit.statistics.tabulate.tabulate] (or a
+            functools.partial of it, or any function with a truthy
+            `missing_cells_are_zero` attribute), False otherwise - so pass
+            True explicitly when wrapping tabulate in your own function.
+            For tabulate (or a partial of it), from_function also passes
+            missing_label="(missing)" unless you set missing_label
+            yourself, so a null category has a real key across replicates
+            and implicates; in your own wrapper, pass missing_label to
+            tabulate yourself.
 
         Returns
         -------
@@ -1556,10 +1619,20 @@ class StatCalculator(Serializable):
             StatCalculator object containing the function results with
             estimates, SEs, and replicates as applicable.
         """
+        if missing_cells_are_zero is None:
+            missing_cells_are_zero = bool(
+                _delegate_attribute(delegate, "missing_cells_are_zero", False)
+            )
 
-        #   Input parsing
-        if arguments is None:
-            arguments = {}
+        #   Input parsing - a copy, since df/weight get set in it below and
+        #       the caller may reuse their dict (e.g. across MI implicates)
+        arguments = {} if arguments is None else dict(arguments)
+
+        #   tabulate: label null cells so they have a real key in the
+        #       replicate/MI joins (see tabulate's missing_label)
+        ses_missing_label = _delegate_ses_missing_label(delegate)
+        if ses_missing_label is not None and "missing_label" not in arguments:
+            arguments["missing_label"] = ses_missing_label
 
         if type(estimate_ids) is str:
             estimate_ids = [estimate_ids]
@@ -1593,11 +1666,17 @@ class StatCalculator(Serializable):
         by_vars = StatCalculator._by_vars(by=by)
 
         nw_type = NarwhalsType(df)
+        #   functools.partial (and other callables) have no __name__
+        delegate_name = getattr(
+            delegate,
+            "__name__",
+            getattr(getattr(delegate, "func", None), "__name__", repr(delegate)),
+        )
         for keyi, valuei in by.items():
             if keyi == "All":
-                logger.info(f"Running {delegate.__name__}")
+                logger.info(f"Running {delegate_name}")
             else:
-                logger.info(f"Running {delegate.__name__} for {keyi}")
+                logger.info(f"Running {delegate_name} for {keyi}")
 
             df_list = []
             if df is not None:
@@ -1653,6 +1732,8 @@ class StatCalculator(Serializable):
                         weight_argument_name=weight_argument_name,
                         weights=replicates.rep_list,
                         replicate_name=replicate_name,
+                        bootstrap=replicates.bootstrap,
+                        missing_cells_are_zero=missing_cells_are_zero,
                     )
 
                     df_esti = rep_return.df_estimates
@@ -1691,6 +1772,7 @@ class StatCalculator(Serializable):
         )
 
         ss_out.variable_ids = estimate_ids
+        ss_out.missing_cells_are_zero = missing_cells_are_zero
 
         if len(df_estimates):
             df_estimates = concat_wrapper(df_estimates, how="diagonal")
