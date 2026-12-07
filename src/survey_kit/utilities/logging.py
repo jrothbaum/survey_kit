@@ -16,6 +16,16 @@ def set_logging(
 ):
     if name == "":
         globals()["_survey_kit_log_params"] = deepcopy(locals())
+    else:
+        #   A named logger is reconfigured, not added to: close whatever
+        #       handlers it has first - before the file below is deleted,
+        #       which fails on Windows while a handler still holds it open
+        #       (e.g. a prior SRMI implicate's log, on a rerun in the
+        #       same process)
+        existing = logging.Logger.manager.loggerDict.get(name)
+        if isinstance(existing, logging.Logger):
+            close_logger(existing)
+
     handlers = []
     Format = "%(levelname)10s:\t\t%(message)s"
 
@@ -36,12 +46,11 @@ def set_logging(
 
     if name != "":
         log_out = logging.getLogger(name)
-        if not log_out.handlers:
-            for handi in handlers:
-                log_out.addHandler(handi)
-    
-            log_out.setLevel(level)
-            log_out.propagate = False
+        for handi in handlers:
+            log_out.addHandler(handi)
+
+        log_out.setLevel(level)
+        log_out.propagate = False
 
         return log_out
     else:
@@ -51,6 +60,19 @@ def set_logging(
             handlers=handlers,
             level=level,
         )
+
+
+def close_logger(log: logging.Logger) -> None:
+    """
+    Remove and close every handler on log (releasing any log file it has
+    open). Console handlers' close() leaves sys.stdout/stderr open.
+    """
+    for handi in list(log.handlers):
+        log.removeHandler(handi)
+        try:
+            handi.close()
+        except Exception:
+            pass
 
 
 class SurveyKitLoggingFileHandler(logging.FileHandler):

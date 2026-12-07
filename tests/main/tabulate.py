@@ -115,4 +115,25 @@ except ValueError as e:
 else:
     raise AssertionError("expected ValueError for output-name clash")
 
+#   missing_label: every key cast to String, nulls labeled, still sorted last;
+#       values identical to the unlabeled table
+logger.info("=== missing_label ===")
+df_int = df.with_columns(gi=pl.Series([1, 1, 1, 2, 2, None], dtype=pl.Int64))
+t_plain = tabulate(df_int, "x", weight="w", by="gi")
+t_lab = tabulate(df_int, "x", weight="w", by="gi", missing_label="(missing)")
+assert t_lab.schema["gi"] == pl.String and t_lab.schema["x"] == pl.String
+assert t_lab["gi"].null_count() == 0 and t_lab["x"].null_count() == 0
+assert t_lab["gi"].to_list() == [
+    "(missing)" if v is None else str(v) for v in t_plain["gi"].to_list()
+]
+assert t_lab["x"].to_list() == [
+    "(missing)" if v is None else v for v in t_plain["x"].to_list()
+]
+for col in ["n", "count (weighted)", "share"]:
+    assert t_lab[col].to_list() == t_plain[col].to_list(), col
+
+#   include_missing=False: nothing to label, keys keep their dtypes
+t_drop = tabulate(df_int, "x", by="gi", include_missing=False, missing_label="(missing)")
+assert t_drop.schema["gi"] == pl.Int64
+
 logger.info("tabulate tests passed")

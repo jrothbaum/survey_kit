@@ -211,10 +211,20 @@ class ReplicateStats(Serializable):
         bootstrap: bool = False,
         df_vcov: IntoFrameT | None = None,
         df_tidy: IntoFrameT | None = None,
+        missing_cells_are_zero: bool = False,
     ):
         """
         Parameters
         ----------
+        missing_cells_are_zero : bool, optional
+            Whether an estimate row that's absent here means the value is
+            0 rather than undefined - true of counts/sums/shares (e.g.
+            [`tabulate`][survey_kit.statistics.tabulate.tabulate]: a
+            category no row has is a 0 count), not of means/quantiles/
+            coefficients. [`MultipleImputation`][survey_kit.statistics.multiple_imputation.MultipleImputation]
+            uses it to fill a cell missing from some implicates with 0
+            (estimate and SE) before combining, rather than averaging over
+            only the implicates that have it. Default is False.
         df_vcov : IntoFrameT | None, optional
             Variance-covariance matrix of df_estimates, in long/pairwise form:
             for each join_on column, two copies suffixed "_1" and "_2" (row
@@ -248,6 +258,7 @@ class ReplicateStats(Serializable):
         self.bootstrap = bootstrap
         self.df_vcov = df_vcov
         self.df_tidy = df_tidy
+        self.missing_cells_are_zero = missing_cells_are_zero
 
     def copy(self) -> ReplicateStats:
         return ReplicateStats(
@@ -257,6 +268,8 @@ class ReplicateStats(Serializable):
             bootstrap=self.bootstrap,
             df_vcov=self.df_vcov,
             df_tidy=self.df_tidy,
+            #   getattr: objects saved before this attribute existed
+            missing_cells_are_zero=getattr(self, "missing_cells_are_zero", False),
         )
 
     def _df_ci(self, join_on: list[str], ci_level: float = 0.95):
@@ -667,6 +680,54 @@ class _ReplicateSEReturn:
         self.bootstrap = bootstrap
 
 
+def complete_cells_with_zero(
+    df: IntoFrameT,
+    join_on: list[str],
+    df_keys: pl.DataFrame,
+    group: str | None = None,
+) -> IntoFrameT:
+    """
+    For count-type results (missing_cells_are_zero - e.g. tabulate): give
+    df a row for every join_on combination in df_keys, with 0 for every
+    numeric statistic where it had none. With `group` (e.g. the replicate
+    number column), every cell is completed within each value of group.
+    Done in polars with nulls_equal=True, since a key may be null.
+    """
+    nw_type = NarwhalsType(df)
+    df_pl = nw_type.to_polars().lazy().collect()
+
+    keys = join_on + ([group] if group else [])
+    df_keysi = df_keys.select(join_on).with_columns(
+        [pl.col(c).cast(df_pl.schema[c]) for c in join_on]
+    )
+    if group:
+        df_keysi = df_keysi.join(df_pl.select(group).unique(), how="cross")
+    if df_pl.height == df_keysi.height:
+        return df
+
+    cols_fill = [
+        c for c in df_pl.columns if c not in keys and df_pl.schema[c].is_numeric()
+    ]
+    df_pl = df_keysi.join(
+        df_pl, on=keys, how="left", nulls_equal=True, maintain_order="left"
+    ).with_columns([pl.col(c).fill_null(0) for c in cols_fill])
+    return nw_type.from_polars(df_pl)
+
+
+def unique_cells(dfs: list[IntoFrameT], join_on: list[str]) -> pl.DataFrame:
+    """The join_on combinations in any of dfs, in order of first appearance"""
+    return (
+        pl.concat(
+            [
+                NarwhalsType(dfi).to_polars().lazy().select(join_on).collect()
+                for dfi in dfs
+            ],
+            how="vertical_relaxed",
+        )
+        .unique(subset=join_on, keep="first", maintain_order=True)
+    )
+
+
 def replicates_ses_from_function(
     delegate: Callable,
     join_on: list[str],
@@ -679,6 +740,7 @@ def replicates_ses_from_function(
     df: pl.LazyFrame | pl.DataFrame | None = None,
     df_argument_name: str = "df",
     bootstrap: bool = False,
+    missing_cells_are_zero: bool = False,
 ) -> _ReplicateSEReturn:
     """
     Take an arbitrary estimation function (delegate)
@@ -712,6 +774,11 @@ def replicates_ses_from_function(
     bootstrap : bool, optional
         Is this a bootstrap calculation rather than replicate factors. The default is False.
         This affects the SE calculation
+    missing_cells_are_zero : bool, optional
+        For count-type delegates (e.g. tabulate): a cell (join_on
+        combination) that some replicate doesn't return is 0 in that
+        replicate - estimate and replicate values - rather than left out
+        of its SE. The default is False.
     Returns
     -------
     tuple of 3 polars DataFrames and a boolean
@@ -732,7 +799,16 @@ def replicates_ses_from_function(
     arguments = locals().copy()
     del arguments["bootstrap"]
     del arguments["n_replicates"]
+    del arguments["missing_cells_are_zero"]
     df_replicates = _replicates_ses_from_function_sequential(**arguments)
+
+    if missing_cells_are_zero:
+        df_replicates = complete_cells_with_zero(
+            df_replicates,
+            join_on=join_on,
+            df_keys=unique_cells([df_replicates], join_on),
+            group=replicate_name,
+        )
 
     (df_estimates, df_ses) = ses_from_replicates(
         df_replicates=df_replicates,

@@ -34,6 +34,8 @@ from .rounding import Rounding
 from .calculator import StatCalculator, print_se_table
 from .replicates import (
     ReplicateStats,
+    complete_cells_with_zero,
+    unique_cells,
     apply_as_attribute,
     _invalidate_extras,
     match_eagerness,
@@ -164,6 +166,45 @@ def _combine_vcov(
         )
 
     return nw_type.from_polars(df_T)
+
+
+def _fill_missing_cells_with_zero(
+    implicate_stats: list[ReplicateStats], join_on: list[str]
+) -> list[ReplicateStats]:
+    """
+    For count-type results (ReplicateStats.missing_cells_are_zero - e.g.
+    tabulate), give every implicate every cell (join_on combination) any
+    implicate has, with a 0 estimate and SE where it had none. Without
+    this, a cell only some implicates produce (an imputed category that's
+    rare enough to not be drawn every time) is averaged over just those
+    implicates - overstating it - and its between-implicate variance
+    ignores the implicates where it was 0.
+
+    Returns implicate_stats unchanged unless every implicate is flagged.
+    The keys may be null (tabulate's include_missing), so the join is done
+    in polars with nulls_equal=True rather than through join_list.
+    """
+    if not len(implicate_stats) or not all(
+        getattr(impi, "missing_cells_are_zero", False) for impi in implicate_stats
+    ):
+        return implicate_stats
+
+    #   Union of cells, in order of first appearance (implicate 0's order
+    #       first, so the final sort is unchanged when nothing is missing)
+    df_keys = unique_cells([impi.df_estimates for impi in implicate_stats], join_on)
+
+    out = []
+    for impi in implicate_stats:
+        impi = impi.copy()
+        impi.df_estimates = complete_cells_with_zero(
+            impi.df_estimates, join_on=join_on, df_keys=df_keys
+        )
+        if impi.df_ses is not None:
+            impi.df_ses = complete_cells_with_zero(
+                impi.df_ses, join_on=join_on, df_keys=df_keys
+            )
+        out.append(impi)
+    return out
 
 
 def _combine_vcov_terms(
@@ -418,6 +459,10 @@ class MultipleImputation(Serializable):
 
         where m is the number of implicates.
         """
+
+        self.implicate_stats = _fill_missing_cells_with_zero(
+            implicate_stats=self.implicate_stats, join_on=self.join_on
+        )
 
         df_estimates_stacked = []
         df_ses_stacked = []
@@ -2010,6 +2055,7 @@ def _mi_ses_from_function_one_implicate(
         #   for that case.
         df_vcov=out.replicate_stats.df_vcov,
         df_tidy=out.replicate_stats.df_tidy,
+        missing_cells_are_zero=getattr(out, "missing_cells_are_zero", False),
     )
 
     if path_save != "":
