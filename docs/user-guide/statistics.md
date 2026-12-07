@@ -68,6 +68,7 @@ Implements Rubin's (1987) combining rules:
 | Use Case | Tool | Why |
 |----------|------|-----|
 | Quick exploration | `summary()` | Fast, no SEs needed |
+| Frequency tables (counts/shares) | `tabulate()`, with `StatCalculator.from_function()` for SEs | Weighted n-way tables; missing cells count as 0 across replicates/implicates |
 | Survey data with replicate weights | `StatCalculator` + `Replicates` | Proper complex survey variance |
 | Imputed data | `mi_ses_from_function()` | Accounts for imputation uncertainty |
 | Imputed survey data | Both combined | Full uncertainty (sampling + imputation) |
@@ -95,6 +96,20 @@ How to get standard errors (SEs) using replicate weights or the bootstrap + mult
     === "Log"
         [View in separate window](../tutorials/statistics/basic.html){:target="_blank"}
         <iframe src="../../tutorials/statistics/basic.html" 
+            style="width: 100%; height: 800px; border: none;">
+        </iframe>
+
+=== "Tabulations"
+    `tabulate()` gives (weighted) one- and n-way frequency tables - counts, sums, and shares, with shares within `by` groups.  Pass it to `StatCalculator.from_function` for replicate/bootstrap SEs and to `mi_ses_from_function` for multiple imputation, where a category an implicate doesn't produce counts as 0.
+
+    === "Code"
+        ```python
+        --8<-- "tutorials/statistics/tabulate.py"
+        ```
+
+    === "Log"
+        [View in separate window](../tutorials/statistics/tabulate.html){:target="_blank"}
+        <iframe src="../../tutorials/statistics/tabulate.html" 
             style="width: 100%; height: 800px; border: none;">
         </iframe>
 
