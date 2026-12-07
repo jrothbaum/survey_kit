@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=9dbd1ed9">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=81d04ee0">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7539,7 +7539,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=7a98bf0c">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=2ce8af9d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7550,12 +7550,14 @@ a.anchor-link {
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"survey_kit.statistics.adapters has four pure-Python regression"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"adapters, one per package - no R/Stata/rpy2/pystata needed. Every"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"adapter (these four, plus the R/Stata ones) returns the same"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"normalized shape:"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"    (df_estimates, df_ses, df_vcov, df_tidy)"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"and each has a matching mi_ses_from_&lt;package&gt;(...) - same shape as"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"mi_ses_from_r_fixest/mi_ses_from_stata - that runs it across"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"implicates, combined via Rubin's rules, taking the adapter's own"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"arguments directly instead of an arguments=</span><span class="si">{}</span><span class="s2"> dict."</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"normalized type: an AdapterStats (a StatCalculator subclass) with"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"df_estimates/df_ses/df_vcov/df_tidy populated - so it already works"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"everywhere a StatCalculator does (.print(), .compare(), survey_kit.plot,"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"save/load) with no extra step. Each package also has a matching"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"mi_ses_from_&lt;package&gt;(...) - same shape as mi_ses_from_r_fixest/"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"mi_ses_from_stata - that runs it across implicates, combined via"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Rubin's rules, taking the adapter's own arguments directly instead of"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"an arguments=</span><span class="si">{}</span><span class="s2"> dict."</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -7589,48 +7591,62 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>normalized shape:
+<pre>normalized type: an AdapterStats (a StatCalculator subclass) with
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>    (df_estimates, df_ses, df_vcov, df_tidy)
+<pre>df_estimates/df_ses/df_vcov/df_tidy populated - so it already works
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>and each has a matching mi_ses_from_&lt;package&gt;(...) - same shape as
+<pre>everywhere a StatCalculator does (.print(), .compare(), survey_kit.plot,
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>mi_ses_from_r_fixest/mi_ses_from_stata - that runs it across
+<pre>save/load) with no extra step. Each package also has a matching
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>implicates, combined via Rubin's rules, taking the adapter's own
+<pre>mi_ses_from_&lt;package&gt;(...) - same shape as mi_ses_from_r_fixest/
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>arguments directly instead of an arguments={} dict.
+<pre>mi_ses_from_stata - that runs it across implicates, combined via
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Rubin's rules, taking the adapter's own arguments directly instead of
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>an arguments={} dict.
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=435e732b">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=ed535572">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7678,12 +7694,12 @@ Sample data (y = 1 + 2*x1 - 1.5*x2 + noise) - see sample_data.py:
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <i>naive plan: (run <b>LazyFrame.explain(optimized=True)</b> to see the optimized plan)</i>
 <p></p>
-<div>SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>  UNION<p></p>    PLAN 0:<p></p>      SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>         WITH_COLUMNS:<p></p>         ["x1".alias("Variable")] <p></p>          SELECT [col("n (missing)"), col("max"), col("std"), col("n"), col("mean"), col("min")]<p></p>            SELECT [col("___index___"), col("x1_rawn_missing").alias("n (missing)"), col("x1_max").alias("max"), col("x1_std").alias("std"), col("x1_rawn").alias("n"), col("x1_mean").alias("mean"), col("x1_min").alias("min")]<p></p>              SELECT [col("___index___"), col("x1_rawn_missing"), col("x1_max"), col("x1_std"), col("x1_rawn"), col("x1_mean"), col("x1_min")]<p></p>                DF ["___index___", "x1_rawn", "x1_mean", "x1_std", ...]; PROJECT */19 COLUMNS<p></p>    PLAN 1:<p></p>      SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>         WITH_COLUMNS:<p></p>         ["x2".alias("Variable")] <p></p>          SELECT [col("n (missing)"), col("max"), col("std"), col("n"), col("mean"), col("min")]<p></p>            SELECT [col("___index___"), col("x2_rawn_missing").alias("n (missing)"), col("x2_max").alias("max"), col("x2_std").alias("std"), col("x2_rawn").alias("n"), col("x2_mean").alias("mean"), col("x2_min").alias("min")]<p></p>              SELECT [col("___index___"), col("x2_rawn_missing"), col("x2_max"), col("x2_std"), col("x2_rawn"), col("x2_mean"), col("x2_min")]<p></p>                DF ["___index___", "x1_rawn", "x1_mean", "x1_std", ...]; PROJECT */19 COLUMNS<p></p>    PLAN 2:<p></p>      SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>         WITH_COLUMNS:<p></p>         ["y".alias("Variable")] <p></p>          SELECT [col("n (missing)"), col("max"), col("std"), col("n"), col("mean"), col("min")]<p></p>            SELECT [col("___index___"), col("y_rawn_missing").alias("n (missing)"), col("y_max").alias("max"), col("y_std").alias("std"), col("y_rawn").alias("n"), col("y_mean").alias("mean"), col("y_min").alias("min")]<p></p>              SELECT [col("___index___"), col("y_rawn_missing"), col("y_max"), col("y_std"), col("y_rawn"), col("y_mean"), col("y_min")]<p></p>                DF ["___index___", "x1_rawn", "x1_mean", "x1_std", ...]; PROJECT */19 COLUMNS<p></p>  END UNION</div>
+<div>SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>  UNION<p></p>    PLAN 0:<p></p>      SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>         WITH_COLUMNS:<p></p>         ["x1".alias("Variable")] <p></p>          SELECT [col("n (missing)"), col("std"), col("max"), col("mean"), col("min"), col("n")]<p></p>            SELECT [col("___index___"), col("x1_rawn_missing").alias("n (missing)"), col("x1_std").alias("std"), col("x1_max").alias("max"), col("x1_mean").alias("mean"), col("x1_min").alias("min"), col("x1_rawn").alias("n")]<p></p>              SELECT [col("___index___"), col("x1_rawn_missing"), col("x1_std"), col("x1_max"), col("x1_mean"), col("x1_min"), col("x1_rawn")]<p></p>                DF ["___index___", "x1_rawn", "x1_mean", "x1_std", ...]; PROJECT */19 COLUMNS<p></p>    PLAN 1:<p></p>      SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>         WITH_COLUMNS:<p></p>         ["x2".alias("Variable")] <p></p>          SELECT [col("n (missing)"), col("std"), col("max"), col("mean"), col("min"), col("n")]<p></p>            SELECT [col("___index___"), col("x2_rawn_missing").alias("n (missing)"), col("x2_std").alias("std"), col("x2_max").alias("max"), col("x2_mean").alias("mean"), col("x2_min").alias("min"), col("x2_rawn").alias("n")]<p></p>              SELECT [col("___index___"), col("x2_rawn_missing"), col("x2_std"), col("x2_max"), col("x2_mean"), col("x2_min"), col("x2_rawn")]<p></p>                DF ["___index___", "x1_rawn", "x1_mean", "x1_std", ...]; PROJECT */19 COLUMNS<p></p>    PLAN 2:<p></p>      SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>         WITH_COLUMNS:<p></p>         ["y".alias("Variable")] <p></p>          SELECT [col("n (missing)"), col("std"), col("max"), col("mean"), col("min"), col("n")]<p></p>            SELECT [col("___index___"), col("y_rawn_missing").alias("n (missing)"), col("y_std").alias("std"), col("y_max").alias("max"), col("y_mean").alias("mean"), col("y_min").alias("min"), col("y_rawn").alias("n")]<p></p>              SELECT [col("___index___"), col("y_rawn_missing"), col("y_std"), col("y_max"), col("y_mean"), col("y_min"), col("y_rawn")]<p></p>                DF ["___index___", "x1_rawn", "x1_mean", "x1_std", ...]; PROJECT */19 COLUMNS<p></p>  END UNION</div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0c955a88">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=6d7af3c0">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7693,9 +7709,9 @@ Sample data (y = 1 + 2*x1 - 1.5*x2 + noise) - see sample_data.py:
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">statsmodels - y/x column lists rather than a formula, HC3"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"(heteroskedasticity-robust) SEs by default:"</span><span class="p">)</span>
-<span class="p">(</span><span class="n">df_estimates</span><span class="p">,</span> <span class="n">df_ses</span><span class="p">,</span> <span class="n">df_vcov</span><span class="p">,</span> <span class="n">df_tidy</span><span class="p">)</span> <span class="o">=</span> <span class="n">statsmodels_adapter</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="p">[</span><span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">])</span>
+<span class="n">sm_result</span> <span class="o">=</span> <span class="n">statsmodels_adapter</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="p">[</span><span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">])</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">   Single df"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df_estimates</span><span class="p">)</span>
+<span class="n">sm_result</span><span class="o">.</span><span class="n">print</span><span class="p">()</span>
 
 <span class="n">mi_sm</span> <span class="o">=</span> <span class="n">mi_ses_from_statsmodels</span><span class="p">(</span><span class="n">df_implicates</span><span class="o">=</span><span class="n">df_implicates</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="p">[</span><span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">])</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">   Multiple imputation"</span><span class="p">)</span>
@@ -7736,15 +7752,15 @@ statsmodels - y/x column lists rather than a formula, HC3
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (3, 2)
-┌──────────┬───────────┐
-│ Variable ┆ estimate  │
-│ ---      ┆ ---       │
-│ str      ┆ f64       │
+<pre>┌──────────┬───────────┐
+│ Variable ┆  estimate │
 ╞══════════╪═══════════╡
-│ const    ┆ 0.990009  │
-│ x1       ┆ 2.016691  │
-│ x2       ┆ -1.478573 │
+│    const ┆  0.990009 │
+│          ┆   0.02156 │
+│       x1 ┆  2.016691 │
+│          ┆  0.019662 │
+│       x2 ┆ -1.478573 │
+│          ┆  0.025412 │
 └──────────┴───────────┘
 </pre>
 </div>
@@ -7810,7 +7826,7 @@ statsmodels - y/x column lists rather than a formula, HC3
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=7d8f48e3">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=04d7c93b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7820,11 +7836,9 @@ statsmodels - y/x column lists rather than a formula, HC3
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">linearmodels - formula syntax, IV/panel-capable (plain OLS via"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"IV2SLS with no instruments, as here):"</span><span class="p">)</span>
-<span class="p">(</span><span class="n">df_estimates</span><span class="p">,</span> <span class="n">df_ses</span><span class="p">,</span> <span class="n">df_vcov</span><span class="p">,</span> <span class="n">df_tidy</span><span class="p">)</span> <span class="o">=</span> <span class="n">linearmodels_adapter</span><span class="p">(</span>
-    <span class="n">df</span><span class="p">,</span> <span class="n">formula</span><span class="o">=</span><span class="s2">"y ~ 1 + x1 + x2"</span>
-<span class="p">)</span>
+<span class="n">lm_result</span> <span class="o">=</span> <span class="n">linearmodels_adapter</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">formula</span><span class="o">=</span><span class="s2">"y ~ 1 + x1 + x2"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">   Single df"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df_estimates</span><span class="p">)</span>
+<span class="n">lm_result</span><span class="o">.</span><span class="n">print</span><span class="p">()</span>
 
 <span class="n">mi_lm</span> <span class="o">=</span> <span class="n">mi_ses_from_linearmodels</span><span class="p">(</span><span class="n">df_implicates</span><span class="o">=</span><span class="n">df_implicates</span><span class="p">,</span> <span class="n">formula</span><span class="o">=</span><span class="s2">"y ~ 1 + x1 + x2"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">   Multiple imputation"</span><span class="p">)</span>
@@ -7865,15 +7879,15 @@ linearmodels - formula syntax, IV/panel-capable (plain OLS via
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (3, 2)
-┌───────────┬───────────┐
-│ Variable  ┆ estimate  │
-│ ---       ┆ ---       │
-│ str       ┆ f64       │
+<pre>┌───────────┬───────────┐
+│  Variable ┆  estimate │
 ╞═══════════╪═══════════╡
-│ Intercept ┆ 0.990009  │
-│ x1        ┆ 2.016691  │
-│ x2        ┆ -1.478573 │
+│ Intercept ┆  0.990009 │
+│           ┆  0.021333 │
+│        x1 ┆  2.016691 │
+│           ┆   0.01935 │
+│        x2 ┆ -1.478573 │
+│           ┆   0.02473 │
 └───────────┴───────────┘
 </pre>
 </div>
@@ -7939,7 +7953,7 @@ linearmodels - formula syntax, IV/panel-capable (plain OLS via
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=c001962c">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=43bfe01d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7951,9 +7965,9 @@ linearmodels - formula syntax, IV/panel-capable (plain OLS via
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"directly (e.g. 'y ~ x1 + x2 | firm') - generally the best default"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"of the four unless you specifically need something it doesn't"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"cover (see its docstring):"</span><span class="p">)</span>
-<span class="p">(</span><span class="n">df_estimates</span><span class="p">,</span> <span class="n">df_ses</span><span class="p">,</span> <span class="n">df_vcov</span><span class="p">,</span> <span class="n">df_tidy</span><span class="p">)</span> <span class="o">=</span> <span class="n">pyfixest_adapter</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">formula</span><span class="o">=</span><span class="s2">"y ~ x1 + x2"</span><span class="p">)</span>
+<span class="n">pf_result</span> <span class="o">=</span> <span class="n">pyfixest_adapter</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">formula</span><span class="o">=</span><span class="s2">"y ~ x1 + x2"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">   Single df"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df_estimates</span><span class="p">)</span>
+<span class="n">pf_result</span><span class="o">.</span><span class="n">print</span><span class="p">()</span>
 
 <span class="n">mi_pf</span> <span class="o">=</span> <span class="n">mi_ses_from_pyfixest</span><span class="o">.</span><span class="n">feols</span><span class="p">(</span><span class="n">df_implicates</span><span class="o">=</span><span class="n">df_implicates</span><span class="p">,</span> <span class="n">fml</span><span class="o">=</span><span class="s2">"y ~ x1 + x2"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">   Multiple imputation"</span><span class="p">)</span>
@@ -8008,15 +8022,15 @@ pyfixest - fixest-syntax formula, fixed effects supported
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (3, 2)
-┌───────────┬───────────┐
-│ Variable  ┆ estimate  │
-│ ---       ┆ ---       │
-│ str       ┆ f64       │
+<pre>┌───────────┬───────────┐
+│  Variable ┆  estimate │
 ╞═══════════╪═══════════╡
-│ Intercept ┆ 0.990009  │
-│ x1        ┆ 2.016691  │
-│ x2        ┆ -1.478573 │
+│ Intercept ┆  0.990009 │
+│           ┆   0.02144 │
+│        x1 ┆  2.016691 │
+│           ┆  0.019448 │
+│        x2 ┆ -1.478573 │
+│           ┆  0.024854 │
 └───────────┴───────────┘
 </pre>
 </div>
@@ -8082,7 +8096,7 @@ pyfixest - fixest-syntax formula, fixed effects supported
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=e0be4be0">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=49447940">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8092,7 +8106,7 @@ pyfixest - fixest-syntax formula, fixed effects supported
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">Replicate-weight bootstrapping instead of pyfixest's own vcov: pass"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"replicates=, and pyfixest_adapter runs once per replicate weight column"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"(point estimates only, vcov forced to </span><span class="se">\"</span><span class="s2">iid</span><span class="se">\"</span><span class="s2"> since it's discarded"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">'(point estimates only, vcov forced to "iid" since it</span><span class="se">\'</span><span class="s1">s discarded'</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"anyway) - the spread of estimates across replicates IS the SE, computed"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"by survey_kit's own Replicates/StatCalculator machinery, the same"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"approach mi_ses_from_stata/mi_ses_from_r_fixest's replicates= use. Every"</span><span class="p">)</span>
@@ -8104,7 +8118,9 @@ pyfixest - fixest-syntax formula, fixed effects supported
 <span class="n">mi_pf_boot</span> <span class="o">=</span> <span class="n">mi_ses_from_pyfixest</span><span class="o">.</span><span class="n">feols</span><span class="p">(</span>
     <span class="n">df_implicates</span><span class="o">=</span><span class="n">with_bootstrap_weights</span><span class="p">(</span><span class="n">df_implicates</span><span class="p">,</span> <span class="n">n_replicates</span><span class="o">=</span><span class="n">N_REPLICATES</span><span class="p">),</span>
     <span class="n">fml</span><span class="o">=</span><span class="s2">"y ~ x1 + x2"</span><span class="p">,</span>
-    <span class="n">replicates</span><span class="o">=</span><span class="n">Replicates</span><span class="p">(</span><span class="n">weight_stub</span><span class="o">=</span><span class="s2">"replicate_"</span><span class="p">,</span> <span class="n">n_replicates</span><span class="o">=</span><span class="n">N_REPLICATES</span><span class="p">,</span> <span class="n">bootstrap</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+    <span class="n">replicates</span><span class="o">=</span><span class="n">Replicates</span><span class="p">(</span>
+        <span class="n">weight_stub</span><span class="o">=</span><span class="s2">"replicate_"</span><span class="p">,</span> <span class="n">n_replicates</span><span class="o">=</span><span class="n">N_REPLICATES</span><span class="p">,</span> <span class="n">bootstrap</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">),</span>
 <span class="p">)</span>
 <span class="n">mi_pf_boot</span><span class="o">.</span><span class="n">print</span><span class="p">()</span>
 </pre></div>
@@ -8218,7 +8234,8 @@ Replicate-weight bootstrapping instead of pyfixest's own vcov: pass
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>0....5....10....15....20</pre>
+<pre>0....5....10...
+.15....20</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8238,21 +8255,8 @@ Replicate-weight bootstrapping instead of pyfixest's own vcov: pass
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>0</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>....5....10....15....20</pre>
+<pre>0....5....10...
+.15....20</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8272,7 +8276,8 @@ Replicate-weight bootstrapping instead of pyfixest's own vcov: pass
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>0....5....10....15....20</pre>
+<pre>0....5....10...
+.15....20</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8292,21 +8297,8 @@ Replicate-weight bootstrapping instead of pyfixest's own vcov: pass
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>0</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>....5....10....15....20</pre>
+<pre>0....5....10...
+.15....20</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8316,11 +8308,11 @@ Replicate-weight bootstrapping instead of pyfixest's own vcov: pass
 │  Variable ┆  estimate │
 ╞═══════════╪═══════════╡
 │ Intercept ┆  0.983256 │
-│           ┆  0.041516 │
+│           ┆  0.026328 │
 │        x1 ┆  1.996435 │
-│           ┆  0.059038 │
+│           ┆  0.047425 │
 │        x2 ┆ -1.488951 │
-│           ┆  0.049244 │
+│           ┆  0.030842 │
 └───────────┴───────────┘
 </pre>
 </div>
@@ -8334,7 +8326,7 @@ Replicate-weight bootstrapping instead of pyfixest's own vcov: pass
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=8881d220">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3157421c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8345,9 +8337,9 @@ Replicate-weight bootstrapping instead of pyfixest's own vcov: pass
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">polars_ds - stays entirely in polars/narwhals, no pandas"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"conversion at all; doesn't compute a covariance matrix, so df_vcov"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"is always None here:"</span><span class="p">)</span>
-<span class="p">(</span><span class="n">df_estimates</span><span class="p">,</span> <span class="n">df_ses</span><span class="p">,</span> <span class="n">df_vcov</span><span class="p">,</span> <span class="n">df_tidy</span><span class="p">)</span> <span class="o">=</span> <span class="n">polars_ds_adapter</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="p">[</span><span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">])</span>
+<span class="n">pds_result</span> <span class="o">=</span> <span class="n">polars_ds_adapter</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="p">[</span><span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">])</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">   Single df"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df_estimates</span><span class="p">)</span>
+<span class="n">pds_result</span><span class="o">.</span><span class="n">print</span><span class="p">()</span>
 
 <span class="n">mi_pds</span> <span class="o">=</span> <span class="n">mi_ses_from_polars_ds</span><span class="p">(</span><span class="n">df_implicates</span><span class="o">=</span><span class="n">df_implicates</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="s2">"y"</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="p">[</span><span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">])</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">   Multiple imputation"</span><span class="p">)</span>
@@ -8395,15 +8387,15 @@ polars_ds - stays entirely in polars/narwhals, no pandas
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (3, 2)
-┌──────────┬───────────┐
-│ Variable ┆ estimate  │
-│ ---      ┆ ---       │
-│ str      ┆ f64       │
+<pre>┌──────────┬───────────┐
+│ Variable ┆  estimate │
 ╞══════════╪═══════════╡
-│ x1       ┆ 2.016691  │
-│ x2       ┆ -1.478573 │
-│ __bias__ ┆ 0.990009  │
+│       x1 ┆  2.016691 │
+│          ┆  0.019662 │
+│       x2 ┆ -1.478573 │
+│          ┆  0.025412 │
+│ __bias__ ┆  0.990009 │
+│          ┆   0.02156 │
 └──────────┴───────────┘
 </pre>
 </div>
@@ -8469,7 +8461,7 @@ polars_ds - stays entirely in polars/narwhals, no pandas
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=a116b0da">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4f6b356b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
