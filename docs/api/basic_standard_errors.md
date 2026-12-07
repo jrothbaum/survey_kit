@@ -6,6 +6,12 @@
         show_root_full_path: false
         heading_level: 2
 
+::: survey_kit.statistics.tabulate.tabulate
+    options:
+        show_root_heading: true
+        show_root_full_path: false
+        heading_level: 2
+
 ::: survey_kit.statistics.calculator.StatCalculator
     options:
         show_root_heading: true
