@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 import narwhals as nw
+import narwhals.selectors as cs
 from narwhals.typing import IntoFrameT
 from ..utilities.inputs import list_input
 from ..utilities.formula_builder import FormulaBuilder, get_model_frame
@@ -373,6 +374,8 @@ class Moment(Serializable):
 
         fb.remove_constant()
 
+        #   The model frame comes back with 0/1 columns as Boolean; weighting
+        #       needs numbers, so make them Int8
         model_matrix = nw.from_native(
             get_model_frame(
                 fb.formula,
@@ -380,7 +383,7 @@ class Moment(Serializable):
                 .collect()
                 .to_native(),
             )
-        )
+        ).with_columns(cs.boolean().cast(nw.Int8))
 
         #   The dataframe only needs the weights and the index, now
         keep_df = [self.weight]
@@ -509,7 +512,9 @@ class Moment(Serializable):
                 self._create_sub_moments_batched(
                     df_by=df_by,
                     total_weight=total_weight,
-                    total_obs=total_obs if (self.equalize_by and self.equalize_by_obs_share) else None,
+                    total_obs=total_obs
+                    if (self.equalize_by and self.equalize_by_obs_share)
+                    else None,
                     targets_equalize=targets_equalize if self.equalize_by else None,
                     n_groups=n_groups,
                 )
@@ -525,7 +530,9 @@ class Moment(Serializable):
                 self._create_sub_moments_looped(
                     df_by=df_by,
                     total_weight=total_weight,
-                    total_obs=total_obs if (self.equalize_by and self.equalize_by_obs_share) else None,
+                    total_obs=total_obs
+                    if (self.equalize_by and self.equalize_by_obs_share)
+                    else None,
                     targets_equalize=targets_equalize if self.equalize_by else None,
                     n_groups=n_groups,
                 )

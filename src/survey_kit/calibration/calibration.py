@@ -30,7 +30,11 @@ from ..utilities.dataframe import (
 from ..utilities.compress import compress_df
 from ..utilities.deepcopy_with_copy_fallback import deepcopy_with_fallback
 
-from ..entropy_balance_weighting import ebw_routines
+from ..entropy_balance_weighting.ebw_routines import translate_options
+from ..entropy_balance_weighting.weighting_routines import (
+    DEFAULT_OPTIMALITY_CRITERION,
+    weight as aebw_weight,
+)
 from ..entropy_balance_weighting.legacy import survey_calibration as legacy_calibration
 
 from .trim import Trim
@@ -42,6 +46,10 @@ from ..statistics.statistics import (
 from ..statistics.basic_calculations import calculate_by
 
 from .. import logger
+
+
+#   Calibration distance -> weighting_routines.weight() method
+_AEBW_DISTANCE_METHODS = {"entropy": "eb", "quadratic": "greg"}
 
 
 class Calibration(Serializable):
@@ -80,10 +88,27 @@ class Calibration(Serializable):
         Maximum number of iterations for calibration algorithm. If -1, uses
         method-specific defaults (50 for aebw, 250 for legacy_ebw). Default is -1.
     iterations_loop : int, optional
-        Maximum number of loops for sequential/trimmed calibration. Default is 20.
+        Maximum number of loops for sequential or trimmed calibration (trimmed
+        calibration alternates calibrating and trimming). Default is 20.
     tolerance : float, optional
         Convergence tolerance for maximum difference between targets and estimates.
         Default is 0.00001.
+    distance : str, optional
+        Distance between base and calibrated weights that calibration minimizes:
+        "entropy" (raking / entropy balancing, sum w0 * (r log r - r + 1)) or
+        "quadratic" (linear / GREG calibration, 0.5 * sum (w - a)**2 / w0),
+        where r is the ratio of calibrated to base weight w0 and a is the
+        weight at the start of each pass. Quadratic distance is always measured
+        in the metric of the original base weights, so sequential passes
+        converge to the combined solution. Entropy keeps every weight positive;
+        quadratic can return zero or negative weights unless bounds or
+        trimming are used. Default is "entropy".
+    weight_total : float | None, optional
+        What the calibrated weights sum to. None (the default) keeps the total
+        of the base weights; pass a positive number to scale to another total
+        (for example a population count). Applied at the end of each run();
+        during a run weights sum to the number of rows, the scale Trim limits
+        are applied on. Default is None.
 
     Attributes
     ----------
@@ -139,8 +164,9 @@ class Calibration(Serializable):
 
     Notes
     -----
-    - The calibration preserves the total sum of weights while adjusting individual
-    weight values to match target moments.
+    - The calibrated weights sum to the total of the base weights (or to
+    weight_total, if passed) while adjusting individual weight values to match
+    target moments.
     - Sequential aggregation calibrates to each moment one at a time, while combined
     aggregation solves for all moments simultaneously.
     - The "Both" aggregation tries sequential first and falls back to combined if
@@ -165,8 +191,22 @@ class Calibration(Serializable):
         iterations: int = -1,
         iterations_loop: int = 20,
         tolerance: float = 0.00001,
+        distance: str = "entropy",
+        weight_total: float | None = None,
     ):
         self.nw_type = NarwhalsType(df)
+
+        if weight_total is not None and not weight_total > 0:
+            message = f"weight_total must be positive or None - passed({weight_total})"
+            logger.error(message)
+            raise ValueError(message)
+        self.weight_total = weight_total
+
+        if distance not in _AEBW_DISTANCE_METHODS:
+            message = f"distance must be one of {', '.join(_AEBW_DISTANCE_METHODS)} - passed({distance})"
+            logger.error(message)
+            raise ValueError(message)
+        self.distance = distance
 
         moments = list_input(moments)
         index = list_input(index)
@@ -672,8 +712,10 @@ class Calibration(Serializable):
             you really shouldn't skip this.
             The default is False.
         trim : Trim | None, optional
-            Pass a Trim object with bounds on the weights.
-            The default is None.
+            Limits on each weight relative to the mean weight (see Trim).
+            Calibration and trimming alternate for up to iterations_loop
+            loops; the last loop doesn't trim, so the returned weights meet
+            the targets. The default is None.
         **additional_params : dict
             Any additional params that are specific to a
             calibration algorithm.
@@ -723,9 +765,15 @@ class Calibration(Serializable):
         if min_obs > 0:
             self.censor_to_min_obs(min_obs=min_obs)
 
-        #   Need to loop if trimmed
-        #   bLoopNeeded = self.Trimmed
-        bLoopNeeded = False
+        #   Within a run, weights sum to the number of rows (what the moment
+        #       merges produce and what Trim limits are set against)
+        self._rescale_final_weight(total=None)
+
+        #   Need to loop if trimmed: calibrate, trim, recalibrate, ...
+        trimming = trim is not None and trim.trim
+        bLoopNeeded = trimming
+        if trimming:
+            logger.info(f"Trimming weights (relative to the mean weight):\n{trim}")
 
         if self.aggregation == "Sequential":
             #   Sequential - need loop
@@ -742,6 +790,16 @@ class Calibration(Serializable):
                 #   self.c_combined.Trimmed = False
 
                 self.c_combined.combine_moments(all=True, sub_moments=True)
+
+        if not any(self._moment_has_columns(m) for m in self.moments):
+            message = "Nothing to calibrate: no moment has any columns left" + (
+                f" after censoring to min_obs = {min_obs}"
+                " (each column needs at least min_obs non-zero observations)."
+                if min_obs > 0
+                else "."
+            )
+            logger.error(message)
+            raise ValueError(message)
 
         logger.info("Calibrating weights using " + self.method)
         if min_obs > 0:
@@ -772,13 +830,9 @@ class Calibration(Serializable):
 
             #   Default to complete unless set to False below
             b_complete = True
-            if trim is not None:
-                #   Need trimming?
-                #       Don't trim if aebw without separately passed bounds
-                if trim.trim and (
-                    self.method != "aebw" or "bounds" in additional_params.keys()
-                ):
-                    b_complete = trim.trim_in_loop(c=self, iLoop=iLoop, nLoops=n_loops)
+            if trimming:
+                #   False if any weights were trimmed (so recalibrate)
+                b_complete = trim.trim_in_loop(c=self, iLoop=iLoop, nLoops=n_loops)
 
             if self.aggregation == "Sequential":
                 # Check the max deviation against the tolerance
@@ -786,9 +840,25 @@ class Calibration(Serializable):
                 max_diff = diagnostics["max_diff"]
 
                 converged = max_diff <= self.tolerance
-                b_complete = converged
+                b_complete = b_complete and converged
+            elif not b_complete:
+                #   Trimmed: these diagnostics are from before trimming
+                diagnostics = None
 
             iLoop += 1
+
+        strict_clamped = False
+        if trimming:
+            #   Trims saved before strict existed load without it
+            if getattr(trim, "strict", False):
+                strict_clamped = trim.strict_clamp(c=self)
+                if strict_clamped:
+                    #   Weights changed after the last calibration pass
+                    diagnostics = None
+            else:
+                trim.final_limit_check(c=self, iLoop=iLoop - 1)
+
+        self._rescale_final_weight(total=self._final_weight_total())
 
         if not skip_diagnostics:
             if diagnostics is None:
@@ -798,6 +868,14 @@ class Calibration(Serializable):
                 b_complete = diagnostics["max_diff"] <= self.tolerance
             else:
                 b_complete = diagnostics["max_diff"] <= self.tolerance
+
+            if strict_clamped and not b_complete:
+                logger.warning(
+                    "Strict trimming: the weights are within the trim limits, but "
+                    f"miss the targets by up to {diagnostics['max_diff']} "
+                    f"(tolerance {self.tolerance})"
+                )
+                converged = False
 
             if not (b_complete or converged) and (min_obs_remaining is not None):
                 #   Recursively call this again, if needed
@@ -815,6 +893,7 @@ class Calibration(Serializable):
                     skip_setup=True,
                     print_diagnostics=print_diagnostics,
                     skip_diagnostics=skip_diagnostics,
+                    trim=trim,
                     **additional_params,
                 )
 
@@ -856,6 +935,13 @@ class Calibration(Serializable):
 
         if self.c_combined is not None:
             self.c_combined.censor_to_min_obs(min_obs=min_obs)
+
+    @classmethod
+    def _moment_has_columns(cls, m: Moment) -> bool:
+        """Does the moment, or any of its by-group sub-moments, have columns?"""
+        return len(m.columns) > 0 or any(
+            cls._moment_has_columns(sub) for sub in m.sub_moments
+        )
 
     def _censor_to_min_obs_by_moment(self, min_obs: int, m: Moment) -> None:
         """
@@ -921,15 +1007,6 @@ class Calibration(Serializable):
             additional_list.append("fallback_bounded")
             additional_list.append("fallback_iterations")
 
-            if trim is not None:
-                if "bounds" in additional_params.keys():
-                    logger.info("Bounds passed directly, ignoring trim parameters: ")
-                    logger.info(trim)
-                else:
-                    logger.info("Do I want to pass trim bounds to the calibration?")
-                    # additional_params["bounds"] = (trim.min_val,
-                    #                                trim.max_val)
-
         #   Keep only relevant parameters
         additional_params = {
             keyi: valuei
@@ -982,6 +1059,8 @@ class Calibration(Serializable):
                     on=self.index,
                     how="left",
                 )
+                #   The combined run returned them at the final total
+                self._rescale_final_weight(total=None)
             else:
                 logger.info(
                     "     Converged for sequential, skipping combined calibration"
@@ -1158,6 +1237,9 @@ class Calibration(Serializable):
         """
         epsilon_weight_lower_bound = 10e-5
 
+        #   Calibrations saved before distance existed load without it
+        aebw_method = _AEBW_DISTANCE_METHODS[getattr(self, "distance", "entropy")]
+
         if not hasattr(np, "concat"):
             np.concat = np.concatenate
 
@@ -1236,6 +1318,13 @@ class Calibration(Serializable):
             if initial_guess is not None:
                 initial_guess = initial_guess * adjustment
 
+        #   Quadratic distance is measured in the metric of the original
+        #       base weights, whatever the current (anchor) weights are
+        metric_weight = None
+        if aebw_method == "greg":
+            metric_weight = self._base_weight_metric(m)
+            metric_weight = metric_weight * (base_weight.sum() / metric_weight.sum())
+
         b_converged = False
 
         results = None
@@ -1243,12 +1332,21 @@ class Calibration(Serializable):
 
         try:
             aebw_options["max_steps"] = self.iterations
-            aebw_options["optimality_violation"] = self.tolerance * tol_adj
+            #   weight() scales its criterion by sum(weights0) and each column's
+            #       spread, so self.tolerance (on target means) maps to a much
+            #       looser stop -- loose enough to stall sequential passes.
+            #       Use its own default unless the calibration tolerance is tighter;
+            #       max_diff <= self.tolerance is still checked after the run.
+            aebw_options["optimality_criterion"] = min(
+                self.tolerance * tol_adj, DEFAULT_OPTIMALITY_CRITERION
+            )
 
-            results = ebw_routines.entropy_balance(
-                mean_population_moments=targetsi,
-                x_sample=xi,
-                weights0=base_weight,
+            results = self._aebw_solve(
+                method=aebw_method,
+                targets=targetsi,
+                x=xi,
+                anchor=base_weight,
+                metric=metric_weight,
                 options=aebw_options,
             )
 
@@ -1331,10 +1429,12 @@ class Calibration(Serializable):
             if fallback_iterations > 0:
                 aebw_options["max_steps"] = fallback_iterations
 
-            results = ebw_routines.entropy_balance_elastic(
-                mean_population_moments=targetsi,
-                x_sample=xi,
-                weights0=base_weight,
+            results = self._aebw_solve(
+                method=aebw_method,
+                targets=targetsi,
+                x=xi,
+                anchor=base_weight,
+                metric=metric_weight,
                 options=aebw_options,
             )
 
@@ -1355,6 +1455,115 @@ class Calibration(Serializable):
             self._merge_on_weights(m=m, weights=w_out, sequential=sequential)
 
         return b_converged
+
+    def _final_weight_total(self) -> float:
+        """The total calibrated weights are scaled to at the end of run()."""
+        #   Calibrations saved before weight_total existed load without it
+        total = getattr(self, "weight_total", None)
+        if total is not None:
+            return float(total)
+        return float(
+            nw.from_native(self.df)
+            .select(nw.col(self.weight).sum())
+            .lazy()
+            .collect()
+            .item(0, 0)
+        )
+
+    def _rescale_final_weight(self, total: float | None) -> None:
+        """Scale final_weight to sum to total (None: the number of rows)."""
+        if total is None:
+            total = float(safe_height(self.df))
+        c_weight = nw.col(self.final_weight)
+        current = (
+            nw.from_native(self.df).select(c_weight.sum()).lazy().collect().item(0, 0)
+        )
+        self.df = lazy_backend(
+            nw.from_native(self.df)
+            .with_columns((c_weight * (total / current)).alias(self.final_weight))
+            .lazy()
+            .collect(),
+            self.nw_type,
+        ).to_native()
+
+    def _base_weight_metric(self, m: Moment) -> np.ndarray:
+        """Original base weights for the moment's rows, in the solver's row order."""
+        return (
+            nw.from_native(
+                join_wrapper(
+                    nw.from_native(m.model_matrix).select(m.index).to_native(),
+                    nw.from_native(self.df)
+                    .select(self.index + [self.weight])
+                    .to_native(),
+                    on=self.index,
+                    how="left",
+                )
+            )
+            .sort(m.index)
+            .select(self.weight)
+            .lazy()
+            .collect()
+            .to_numpy()
+            .ravel()
+            .astype(np.float64)
+        )
+
+    @staticmethod
+    def _aebw_solve(
+        method: str,
+        targets: np.ndarray,
+        x,
+        anchor: np.ndarray,
+        metric: np.ndarray | None,
+        options: dict,
+    ):
+        """
+        Call weighting_routines.weight, separating anchor and metric for GREG.
+
+        weight() measures distance from weights0 in the metric of weights0:
+        0.5 * sum((w - w0)**2 / w0). Calibration wants the distance from the
+        current (anchor) weights a, which can be any sign after earlier
+        quadratic passes, in the metric of the original base weights c > 0:
+        0.5 * sum((w - a)**2 / c). With w = (a - c) + c * r that is
+        0.5 * sum(c * (r - 1)**2), which weight() solves with weights0 = c
+        and the targets shifted by x'(a - c) / sum(c).
+
+        Bounded runs keep anchor = metric = current weights: weight() takes
+        only scalar ratio bounds, which would become per-row bounds under
+        the shift. That needs positive current weights.
+
+        metric and anchor must already be on the same scale (same total).
+        """
+        options = translate_options(options)
+        bounded = bool(options.get("bounds"))
+        if metric is None or bounded or np.array_equal(anchor, metric):
+            if np.any(anchor <= 0):
+                raise ValueError(
+                    "Bounded quadratic calibration needs positive current weights, "
+                    f"but the weights entering this pass include {int(np.sum(anchor <= 0))} "
+                    "non-positive value(s) from an earlier unbounded quadratic pass. "
+                    "Pass bounds with a positive lower bound on every pass, or none."
+                )
+            return aebw_weight(
+                method=method,
+                mean_population_moments=targets,
+                x_sample=x,
+                weights0=anchor,
+                options=options,
+            )
+
+        shift = anchor - metric
+        results = aebw_weight(
+            method=method,
+            mean_population_moments=targets - (x.T @ shift) / metric.sum(),
+            x_sample=x,
+            weights0=metric,
+            options=options,
+        )
+        results.new_weights = shift + results.new_weights
+        if results.failure_weights is not None:
+            results.failure_weights = shift + results.failure_weights
+        return results
 
     def _moment_inputs(self, m: Moment = None, sequential=False, add_intercept=True):
         #   Initial weights
@@ -1467,7 +1676,9 @@ class Calibration(Serializable):
         if sequential:
             weights = (
                 nw.from_native(weights)
-                .with_columns(nw.all() * m.by_share / n_obs / safe_height(self.df))
+                #   This group's share of a total that sums to the sample n,
+                #       the same scale as the combined (non-sequential) merge
+                .with_columns(nw.all() * m.by_share * safe_height(self.df) / n_obs)
                 .to_native()
             )
 
