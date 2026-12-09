@@ -482,10 +482,17 @@ class MultipleImputation(Serializable):
             df_estimates_stacked.append(imp_statsi.df_estimates)
             df_ses_stacked.append(imp_statsi.df_ses)
 
+        df_estimates_stacked = concat_wrapper(df_estimates_stacked, how="diagonal")
         df_estimates_stacked = (
             nw.from_native(
                 fill_missing(
-                    concat_wrapper(df_estimates_stacked, how="diagonal"),
+                    df_estimates_stacked,
+                    #   Not the keys: a null by column is the total row
+                    columns=[
+                        coli
+                        for coli in safe_columns(df_estimates_stacked)
+                        if coli not in self.join_on
+                    ],
                     value=float("nan"),
                 )
             )
@@ -540,6 +547,7 @@ class MultipleImputation(Serializable):
                         ),
                     ],
                     on=self.join_on,
+                    nulls_equal=True,
                     how="left",
                 )
             )
@@ -598,6 +606,7 @@ class MultipleImputation(Serializable):
                 ),
             ],
             on=self.join_on,
+            nulls_equal=True,
             how="left",
         )
 
@@ -637,6 +646,7 @@ class MultipleImputation(Serializable):
                     ],
                     how="left",
                     on=self.join_on,
+                    nulls_equal=True,
                 )
             )
             .with_columns(with_r)
@@ -663,6 +673,7 @@ class MultipleImputation(Serializable):
                         ),
                     ],
                     on=self.join_on,
+                    nulls_equal=True,
                     how="left",
                 )
             )
@@ -685,6 +696,7 @@ class MultipleImputation(Serializable):
             ],
             how="left",
             on=self.join_on,
+            nulls_equal=True,
         )
 
         def p_value(t, df):
@@ -720,7 +732,9 @@ class MultipleImputation(Serializable):
 
         def _sort_and_fill_null(df: IntoFrameT) -> IntoFrameT:
             nw_type = NarwhalsType(
-                join_list([df, df_sort], how="left", on=self.join_on)
+                join_list(
+                    [df, df_sort], how="left", on=self.join_on, nulls_equal=True
+                )
             )
             return nw_type.from_polars(
                 nw_type.to_polars()
@@ -1656,6 +1670,21 @@ class MultipleImputation(Serializable):
         return mi_out
 
 
+def _join_on_with_by(join_on: list, arguments: dict | None) -> list:
+    """
+    join_on plus the delegate's by columns: a result by group is keyed by
+    them too (null in the total row), whether or not join_on names them
+    """
+    by = (arguments or {}).get("by")
+    if not by:
+        return join_on
+    if isinstance(by, str):
+        by = [by]
+    return list(join_on) + [
+        vari for vari in StatCalculator._by_vars(by=by) if vari not in join_on
+    ]
+
+
 def mi_ses_from_function(
     delegate: Callable,
     join_on: list,
@@ -1833,6 +1862,9 @@ def mi_ses_from_function(
 
     #   Don't edit the arguments dictionary
     arguments = copy(arguments)
+
+    join_on = _join_on_with_by(join_on, arguments)
+
     if parallel:
         if path_srmi != "":
             n_implicates = SRMI.load(path_srmi).replication.n_implicates

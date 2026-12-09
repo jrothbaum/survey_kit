@@ -547,13 +547,22 @@ def _compare_one_implicate_generic(
         merged = (
             df1_est.rename({value_col1: "___est1___"})
             .join(
-                df2_est.rename({value_col2: "___est2___"}), on=join_on, how="inner"
+                df2_est.rename({value_col2: "___est2___"}),
+                on=join_on,
+                how="inner",
+                nulls_equal=True,
             )
             .join(
-                df1_ses.rename({value_col1: "___se1___"}), on=join_on, how="inner"
+                df1_ses.rename({value_col1: "___se1___"}),
+                on=join_on,
+                how="inner",
+                nulls_equal=True,
             )
             .join(
-                df2_ses.rename({value_col2: "___se2___"}), on=join_on, how="inner"
+                df2_ses.rename({value_col2: "___se2___"}),
+                on=join_on,
+                how="inner",
+                nulls_equal=True,
             )
             .with_columns(pl.lit(0.0).alias("___cov___"))
         )
@@ -740,6 +749,7 @@ def replicate_comparison(
             [df_replicates1, df_replicates2],
             how="inner",
             on=[join_on1 + [replicate_name1], join_on2 + [replicate_name2]],
+            nulls_equal=True,
         )
     )
 
@@ -1032,6 +1042,7 @@ def _add_to_df_list(stats, dfs_to_add: dict, vertical: bool, variable_ids: list[
                         [df_add_to, dfi],
                         how="outer",
                         on=variable_ids + join_on_replicates,
+                        nulls_equal=True,
                     ),
                 )
     return stats
