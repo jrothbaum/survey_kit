@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=6429c6c2">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=b1fb927f">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7538,7 +7538,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3aa2e543">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=035c578c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7694,12 +7694,12 @@ a.anchor-link {
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <i>naive plan: (run <b>LazyFrame.explain(optimized=True)</b> to see the optimized plan)</i>
 <p></p>
-<div>SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>  UNION<p></p>    PLAN 0:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["_row_index_".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("_row_index__min").alias("min"), col("_row_index__rawn_missing").alias("n (missing)"), col("_row_index__rawn").alias("n"), col("_row_index__mean").alias("mean"), col("_row_index__std").alias("std"), col("_row_index__max").alias("max")]<p></p>                SELECT [col("___index___"), col("_row_index__min"), col("_row_index__rawn_missing"), col("_row_index__rawn"), col("_row_index__mean"), col("_row_index__std"), col("_row_index__max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 1:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["index".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("index_min").alias("min"), col("index_rawn_missing").alias("n (missing)"), col("index_rawn").alias("n"), col("index_mean").alias("mean"), col("index_std").alias("std"), col("index_max").alias("max")]<p></p>                SELECT [col("___index___"), col("index_min"), col("index_rawn_missing"), col("index_rawn"), col("index_mean"), col("index_std"), col("index_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 2:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["year".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("year_min").alias("min"), col("year_rawn_missing").alias("n (missing)"), col("year_rawn").alias("n"), col("year_mean").alias("mean"), col("year_std").alias("std"), col("year_max").alias("max")]<p></p>                SELECT [col("___index___"), col("year_min"), col("year_rawn_missing"), col("year_rawn"), col("year_mean"), col("year_std"), col("year_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 3:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["month".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("month_min").alias("min"), col("month_rawn_missing").alias("n (missing)"), col("month_rawn").alias("n"), col("month_mean").alias("mean"), col("month_std").alias("std"), col("month_max").alias("max")]<p></p>                SELECT [col("___index___"), col("month_min"), col("month_rawn_missing"), col("month_rawn"), col("month_mean"), col("month_std"), col("month_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 4:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["var2".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("var2_min").alias("min"), col("var2_rawn_missing").alias("n (missing)"), col("var2_rawn").alias("n"), col("var2_mean").alias("mean"), col("var2_std").alias("std"), col("var2_max").alias("max")]<p></p>                SELECT [col("___index___"), col("var2_min"), col("var2_rawn_missing"), col("var2_rawn"), col("var2_mean"), col("var2_std"), col("var2_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 5:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["var3".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("var3_min").alias("min"), col("var3_rawn_missing").alias("n (missing)"), col("var3_rawn").alias("n"), col("var3_mean").alias("mean"), col("var3_std").alias("std"), col("var3_max").alias("max")]<p></p>                SELECT [col("___index___"), col("var3_min"), col("var3_rawn_missing"), col("var3_rawn"), col("var3_mean"), col("var3_std"), col("var3_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 6:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["var4".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("var4_min").alias("min"), col("var4_rawn_missing").alias("n (missing)"), col("var4_rawn").alias("n"), col("var4_mean").alias("mean"), col("var4_std").alias("std"), col("var4_max").alias("max")]<p></p>                SELECT [col("___index___"), col("var4_min"), col("var4_rawn_missing"), col("var4_rawn"), col("var4_mean"), col("var4_std"), col("var4_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 7:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["unrelated_1".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("unrelated_1_min").alias("min"), col("unrelated_1_rawn_missing").alias("n (missing)"), col("unrelated_1_rawn").alias("n"), col("unrelated_1_mean").alias("mean"), col("unrelated_1_std").alias("std"), col("unrelated_1_max").alias("max")]<p></p>                SELECT [col("___index___"), col("unrelated_1_min"), col("unrelated_1_rawn_missing"), col("unrelated_1_rawn"), col("unrelated_1_mean"), col("unrelated_1_std"), col("unrelated_1_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 8:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["unrelated_2".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("unrelated_2_min").alias("min"), col("unrelated_2_rawn_missing").alias("n (missing)"), col("unrelated_2_rawn").alias("n"), col("unrelated_2_mean").alias("mean"), col("unrelated_2_std").alias("std"), col("unrelated_2_max").alias("max")]<p></p>                SELECT [col("___index___"), col("unrelated_2_min"), col("unrelated_2_rawn_missing"), col("unrelated_2_rawn"), col("unrelated_2_mean"), col("unrelated_2_std"), col("unrelated_2_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 9:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["unrelated_3".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("unrelated_3_min").alias("min"), col("unrelated_3_rawn_missing").alias("n (missing)"), col("unrelated_3_rawn").alias("n"), col("unrelated_3_mean").alias("mean"), col("unrelated_3_std").alias("std"), col("unrelated_3_max").alias("max")]<p></p>                SELECT [col("___index___"), col("unrelated_3_min"), col("unrelated_3_rawn_missing"), col("unrelated_3_rawn"), col("unrelated_3_mean"), col("unrelated_3_std"), col("unrelated_3_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 10:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["unrelated_4".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("unrelated_4_min").alias("min"), col("unrelated_4_rawn_missing").alias("n (missing)"), col("unrelated_4_rawn").alias("n"), col("unrelated_4_mean").alias("mean"), col("unrelated_4_std").alias("std"), col("unrelated_4_max").alias("max")]<p></p>                SELECT [col("___index___"), col("unrelated_4_min"), col("unrelated_4_rawn_missing"), col("unrelated_4_rawn"), col("unrelated_4_mean"), col("unrelated_4_std"), col("unrelated_4_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 11:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["unrelated_5".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("unrelated_5_min").alias("min"), col("unrelated_5_rawn_missing").alias("n (missing)"), col("unrelated_5_rawn").alias("n"), col("unrelated_5_mean").alias("mean"), col("unrelated_5_std").alias("std"), col("unrelated_5_max").alias("max")]<p></p>                SELECT [col("___index___"), col("unrelated_5_min"), col("unrelated_5_rawn_missing"), col("unrelated_5_rawn"), col("unrelated_5_mean"), col("unrelated_5_std"), col("unrelated_5_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 12:<p></p>      SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>         WITH_COLUMNS:<p></p>         ["var_gbm2".alias("Variable")] <p></p>          SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>            SELECT [col("___index___"), col("var_gbm2_min").alias("min"), col("var_gbm2_rawn_missing").alias("n (missing)"), col("var_gbm2_rawn").alias("n"), col("var_gbm2_mean").alias("mean"), col("var_gbm2_std").alias("std"), col("var_gbm2_max").alias("max")]<p></p>              SELECT [col("___index___"), col("var_gbm2_min"), col("var_gbm2_rawn_missing"), col("var_gbm2_rawn"), col("var_gbm2_mean"), col("var_gbm2_std"), col("var_gbm2_max")]<p></p>                DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 13:<p></p>      SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>         WITH_COLUMNS:<p></p>         ["var_gbm3".alias("Variable")] <p></p>          SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>            SELECT [col("___index___"), col("var_gbm3_min").alias("min"), col("var_gbm3_rawn_missing").alias("n (missing)"), col("var_gbm3_rawn").alias("n"), col("var_gbm3_mean").alias("mean"), col("var_gbm3_std").alias("std"), col("var_gbm3_max").alias("max")]<p></p>              SELECT [col("___index___"), col("var_gbm3_min"), col("var_gbm3_rawn_missing"), col("var_gbm3_rawn"), col("var_gbm3_mean"), col("var_gbm3_std"), col("var_gbm3_max")]<p></p>                DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 14:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["repeat_1".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("repeat_1_min").alias("min"), col("repeat_1_rawn_missing").alias("n (missing)"), col("repeat_1_rawn").alias("n"), col("repeat_1_mean").alias("mean"), col("repeat_1_std").alias("std"), col("repeat_1_max").alias("max")]<p></p>                SELECT [col("___index___"), col("repeat_1_min"), col("repeat_1_rawn_missing"), col("repeat_1_rawn"), col("repeat_1_mean"), col("repeat_1_std"), col("repeat_1_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 15:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["var5".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("var5_min").alias("min"), col("var5_rawn_missing").alias("n (missing)"), col("var5_rawn").alias("n"), col("var5_mean").alias("mean"), col("var5_std").alias("std"), col("var5_max").alias("max")]<p></p>                SELECT [col("___index___"), col("var5_min"), col("var5_rawn_missing"), col("var5_rawn"), col("var5_mean"), col("var5_std"), col("var5_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 16:<p></p>       WITH_COLUMNS:<p></p>       [col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["var_gbm1".alias("Variable")] <p></p>            SELECT [col("min"), col("n (missing)"), col("n"), col("mean"), col("std"), col("max")]<p></p>              SELECT [col("___index___"), col("var_gbm1_min").alias("min"), col("var_gbm1_rawn_missing").alias("n (missing)"), col("var_gbm1_rawn").alias("n"), col("var_gbm1_mean").alias("mean"), col("var_gbm1_std").alias("std"), col("var_gbm1_max").alias("max")]<p></p>                SELECT [col("___index___"), col("var_gbm1_min"), col("var_gbm1_rawn_missing"), col("var_gbm1_rawn"), col("var_gbm1_mean"), col("var_gbm1_std"), col("var_gbm1_max")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>  END UNION</div>
+<div>SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>  UNION<p></p>    PLAN 0:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["_row_index_".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("_row_index__mean").alias("mean"), col("_row_index__max").alias("max"), col("_row_index__min").alias("min"), col("_row_index__std").alias("std"), col("_row_index__rawn_missing").alias("n (missing)"), col("_row_index__rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("_row_index__mean"), col("_row_index__max"), col("_row_index__min"), col("_row_index__std"), col("_row_index__rawn_missing"), col("_row_index__rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 1:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["index".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("index_mean").alias("mean"), col("index_max").alias("max"), col("index_min").alias("min"), col("index_std").alias("std"), col("index_rawn_missing").alias("n (missing)"), col("index_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("index_mean"), col("index_max"), col("index_min"), col("index_std"), col("index_rawn_missing"), col("index_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 2:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["year".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("year_mean").alias("mean"), col("year_max").alias("max"), col("year_min").alias("min"), col("year_std").alias("std"), col("year_rawn_missing").alias("n (missing)"), col("year_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("year_mean"), col("year_max"), col("year_min"), col("year_std"), col("year_rawn_missing"), col("year_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 3:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["month".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("month_mean").alias("mean"), col("month_max").alias("max"), col("month_min").alias("min"), col("month_std").alias("std"), col("month_rawn_missing").alias("n (missing)"), col("month_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("month_mean"), col("month_max"), col("month_min"), col("month_std"), col("month_rawn_missing"), col("month_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 4:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["var2".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("var2_mean").alias("mean"), col("var2_max").alias("max"), col("var2_min").alias("min"), col("var2_std").alias("std"), col("var2_rawn_missing").alias("n (missing)"), col("var2_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("var2_mean"), col("var2_max"), col("var2_min"), col("var2_std"), col("var2_rawn_missing"), col("var2_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 5:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["var3".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("var3_mean").alias("mean"), col("var3_max").alias("max"), col("var3_min").alias("min"), col("var3_std").alias("std"), col("var3_rawn_missing").alias("n (missing)"), col("var3_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("var3_mean"), col("var3_max"), col("var3_min"), col("var3_std"), col("var3_rawn_missing"), col("var3_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 6:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["var4".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("var4_mean").alias("mean"), col("var4_max").alias("max"), col("var4_min").alias("min"), col("var4_std").alias("std"), col("var4_rawn_missing").alias("n (missing)"), col("var4_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("var4_mean"), col("var4_max"), col("var4_min"), col("var4_std"), col("var4_rawn_missing"), col("var4_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 7:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["unrelated_1".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("unrelated_1_mean").alias("mean"), col("unrelated_1_max").alias("max"), col("unrelated_1_min").alias("min"), col("unrelated_1_std").alias("std"), col("unrelated_1_rawn_missing").alias("n (missing)"), col("unrelated_1_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("unrelated_1_mean"), col("unrelated_1_max"), col("unrelated_1_min"), col("unrelated_1_std"), col("unrelated_1_rawn_missing"), col("unrelated_1_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 8:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["unrelated_2".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("unrelated_2_mean").alias("mean"), col("unrelated_2_max").alias("max"), col("unrelated_2_min").alias("min"), col("unrelated_2_std").alias("std"), col("unrelated_2_rawn_missing").alias("n (missing)"), col("unrelated_2_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("unrelated_2_mean"), col("unrelated_2_max"), col("unrelated_2_min"), col("unrelated_2_std"), col("unrelated_2_rawn_missing"), col("unrelated_2_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 9:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["unrelated_3".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("unrelated_3_mean").alias("mean"), col("unrelated_3_max").alias("max"), col("unrelated_3_min").alias("min"), col("unrelated_3_std").alias("std"), col("unrelated_3_rawn_missing").alias("n (missing)"), col("unrelated_3_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("unrelated_3_mean"), col("unrelated_3_max"), col("unrelated_3_min"), col("unrelated_3_std"), col("unrelated_3_rawn_missing"), col("unrelated_3_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 10:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["unrelated_4".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("unrelated_4_mean").alias("mean"), col("unrelated_4_max").alias("max"), col("unrelated_4_min").alias("min"), col("unrelated_4_std").alias("std"), col("unrelated_4_rawn_missing").alias("n (missing)"), col("unrelated_4_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("unrelated_4_mean"), col("unrelated_4_max"), col("unrelated_4_min"), col("unrelated_4_std"), col("unrelated_4_rawn_missing"), col("unrelated_4_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 11:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["unrelated_5".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("unrelated_5_mean").alias("mean"), col("unrelated_5_max").alias("max"), col("unrelated_5_min").alias("min"), col("unrelated_5_std").alias("std"), col("unrelated_5_rawn_missing").alias("n (missing)"), col("unrelated_5_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("unrelated_5_mean"), col("unrelated_5_max"), col("unrelated_5_min"), col("unrelated_5_std"), col("unrelated_5_rawn_missing"), col("unrelated_5_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 12:<p></p>      SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>         WITH_COLUMNS:<p></p>         ["var_gbm2".alias("Variable")] <p></p>          SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>            SELECT [col("___index___"), col("var_gbm2_mean").alias("mean"), col("var_gbm2_max").alias("max"), col("var_gbm2_min").alias("min"), col("var_gbm2_std").alias("std"), col("var_gbm2_rawn_missing").alias("n (missing)"), col("var_gbm2_rawn").alias("n")]<p></p>              SELECT [col("___index___"), col("var_gbm2_mean"), col("var_gbm2_max"), col("var_gbm2_min"), col("var_gbm2_std"), col("var_gbm2_rawn_missing"), col("var_gbm2_rawn")]<p></p>                DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 13:<p></p>      SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>         WITH_COLUMNS:<p></p>         ["var_gbm3".alias("Variable")] <p></p>          SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>            SELECT [col("___index___"), col("var_gbm3_mean").alias("mean"), col("var_gbm3_max").alias("max"), col("var_gbm3_min").alias("min"), col("var_gbm3_std").alias("std"), col("var_gbm3_rawn_missing").alias("n (missing)"), col("var_gbm3_rawn").alias("n")]<p></p>              SELECT [col("___index___"), col("var_gbm3_mean"), col("var_gbm3_max"), col("var_gbm3_min"), col("var_gbm3_std"), col("var_gbm3_rawn_missing"), col("var_gbm3_rawn")]<p></p>                DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 14:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["repeat_1".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("repeat_1_mean").alias("mean"), col("repeat_1_max").alias("max"), col("repeat_1_min").alias("min"), col("repeat_1_std").alias("std"), col("repeat_1_rawn_missing").alias("n (missing)"), col("repeat_1_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("repeat_1_mean"), col("repeat_1_max"), col("repeat_1_min"), col("repeat_1_std"), col("repeat_1_rawn_missing"), col("repeat_1_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 15:<p></p>       WITH_COLUMNS:<p></p>       [col("n (missing)").cast(Int16), col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["var5".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("var5_mean").alias("mean"), col("var5_max").alias("max"), col("var5_min").alias("min"), col("var5_std").alias("std"), col("var5_rawn_missing").alias("n (missing)"), col("var5_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("var5_mean"), col("var5_max"), col("var5_min"), col("var5_std"), col("var5_rawn_missing"), col("var5_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>    PLAN 16:<p></p>       WITH_COLUMNS:<p></p>       [col("min").strict_cast(Float64), col("max").strict_cast(Float64)] <p></p>        SELECT [col("Variable"), col("n"), col("n (missing)"), col("mean"), col("std"), col("min"), col("max")]<p></p>           WITH_COLUMNS:<p></p>           ["var_gbm1".alias("Variable")] <p></p>            SELECT [col("mean"), col("max"), col("min"), col("std"), col("n (missing)"), col("n")]<p></p>              SELECT [col("___index___"), col("var_gbm1_mean").alias("mean"), col("var_gbm1_max").alias("max"), col("var_gbm1_min").alias("min"), col("var_gbm1_std").alias("std"), col("var_gbm1_rawn_missing").alias("n (missing)"), col("var_gbm1_rawn").alias("n")]<p></p>                SELECT [col("___index___"), col("var_gbm1_mean"), col("var_gbm1_max"), col("var_gbm1_min"), col("var_gbm1_std"), col("var_gbm1_rawn_missing"), col("var_gbm1_rawn")]<p></p>                  DF ["___index___", "_row_index__rawn", "_row_index__mean", "_row_index__std", ...]; PROJECT */103 COLUMNS<p></p>  END UNION</div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=350897ac">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=c73291e0">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7756,7 +7756,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3833e50f">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=28d2c7f8">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7800,7 +7800,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=770ca542">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=2f9364af">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8073,7 +8073,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=f4baf004">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=01455c19">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8119,7 +8119,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=e14370f2">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=d00848dc">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8371,7 +8371,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'binary', 'num_leaves': 235, 'min_data_in_leaf': 28, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 172, 'bagging_fraction': 0.667893687986521, 'bagging_freq': 1, 'seed': 3558724780}
+<pre>Running lightgbm model with parameters: {'objective': 'binary', 'num_leaves': 235, 'min_data_in_leaf': 28, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 172, 'bagging_fraction': 0.667893687986521, 'bagging_freq': 1, 'seed': 3558724780}
 </pre>
 </div>
 </div>
@@ -8385,7 +8385,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm1=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, bbweight__1)
+<pre>Model:     var_gbm1=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -8641,7 +8648,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 192, 'min_data_in_leaf': 33, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 62, 'bagging_fraction': 0.5535732695351729, 'bagging_freq': 1, 'seed': 980190483}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 192, 'min_data_in_leaf': 33, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 62, 'bagging_fraction': 0.5535732695351729, 'bagging_freq': 1, 'seed': 980190483}
 </pre>
 </div>
 </div>
@@ -8655,7 +8662,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm2=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, bbweight__1)
+<pre>Model:     var_gbm2=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -8943,7 +8957,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.25, 'seed': 2393158564}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.25, 'seed': 2393158564}
 </pre>
 </div>
 </div>
@@ -8957,7 +8971,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -9001,7 +9022,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.5, 'seed': 528001442}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.5, 'seed': 528001442}
 </pre>
 </div>
 </div>
@@ -9015,7 +9036,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -9059,7 +9087,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.75, 'seed': 3488076944}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.75, 'seed': 3488076944}
 </pre>
 </div>
 </div>
@@ -9073,7 +9101,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -9133,7 +9168,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'seed': 3190570216}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'seed': 3190570216}
 </pre>
 </div>
 </div>
@@ -9147,7 +9182,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -9497,7 +9539,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'binary', 'num_leaves': 235, 'min_data_in_leaf': 28, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 172, 'bagging_fraction': 0.667893687986521, 'bagging_freq': 1, 'seed': 3070535969}
+<pre>Running lightgbm model with parameters: {'objective': 'binary', 'num_leaves': 235, 'min_data_in_leaf': 28, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 172, 'bagging_fraction': 0.667893687986521, 'bagging_freq': 1, 'seed': 3070535969}
 </pre>
 </div>
 </div>
@@ -9511,7 +9553,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm1=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm2, var_gbm3, bbweight__1)
+<pre>Model:     var_gbm1=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm2, var_gbm3)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -9762,7 +9811,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 192, 'min_data_in_leaf': 33, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 62, 'bagging_fraction': 0.5535732695351729, 'bagging_freq': 1, 'seed': 2363174052}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 192, 'min_data_in_leaf': 33, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 62, 'bagging_fraction': 0.5535732695351729, 'bagging_freq': 1, 'seed': 2363174052}
 </pre>
 </div>
 </div>
@@ -9776,7 +9825,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm2=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm3, bbweight__1)
+<pre>Model:     var_gbm2=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm3)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -10058,7 +10114,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.25, 'seed': 745231575}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.25, 'seed': 745231575}
 </pre>
 </div>
 </div>
@@ -10072,7 +10128,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -10116,7 +10179,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.5, 'seed': 3983809454}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.5, 'seed': 3983809454}
 </pre>
 </div>
 </div>
@@ -10130,7 +10193,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -10174,7 +10244,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.75, 'seed': 931336908}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.75, 'seed': 931336908}
 </pre>
 </div>
 </div>
@@ -10188,7 +10258,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -10248,7 +10325,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'seed': 1591174288}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'seed': 1591174288}
 </pre>
 </div>
 </div>
@@ -10262,7 +10339,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -10726,7 +10810,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'binary', 'num_leaves': 235, 'min_data_in_leaf': 28, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 172, 'bagging_fraction': 0.667893687986521, 'bagging_freq': 1, 'seed': 2143642524}
+<pre>Running lightgbm model with parameters: {'objective': 'binary', 'num_leaves': 235, 'min_data_in_leaf': 28, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 172, 'bagging_fraction': 0.667893687986521, 'bagging_freq': 1, 'seed': 2143642524}
 </pre>
 </div>
 </div>
@@ -10740,7 +10824,14 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm1=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, bbweight__1)
+<pre>Model:     var_gbm1=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -10996,7 +11087,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 192, 'min_data_in_leaf': 33, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 62, 'bagging_fraction': 0.5535732695351729, 'bagging_freq': 1, 'seed': 3493153894}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 192, 'min_data_in_leaf': 33, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 62, 'bagging_fraction': 0.5535732695351729, 'bagging_freq': 1, 'seed': 3493153894}
 </pre>
 </div>
 </div>
@@ -11010,7 +11101,14 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm2=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, bbweight__1)
+<pre>Model:     var_gbm2=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -11298,7 +11396,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.25, 'seed': 4024590632}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.25, 'seed': 4024590632}
 </pre>
 </div>
 </div>
@@ -11312,7 +11410,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -11356,7 +11461,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.5, 'seed': 794828253}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.5, 'seed': 794828253}
 </pre>
 </div>
 </div>
@@ -11370,7 +11475,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -11414,7 +11526,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.75, 'seed': 1585521043}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.75, 'seed': 1585521043}
 </pre>
 </div>
 </div>
@@ -11428,7 +11540,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -11488,7 +11607,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'seed': 3286148874}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'seed': 3286148874}
 </pre>
 </div>
 </div>
@@ -11502,7 +11621,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -11852,7 +11978,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'binary', 'num_leaves': 235, 'min_data_in_leaf': 28, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 172, 'bagging_fraction': 0.667893687986521, 'bagging_freq': 1, 'seed': 2450871220}
+<pre>Running lightgbm model with parameters: {'objective': 'binary', 'num_leaves': 235, 'min_data_in_leaf': 28, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 172, 'bagging_fraction': 0.667893687986521, 'bagging_freq': 1, 'seed': 2450871220}
 </pre>
 </div>
 </div>
@@ -11866,7 +11992,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm1=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm2, var_gbm3, bbweight__1)
+<pre>Model:     var_gbm1=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm2, var_gbm3)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -12117,7 +12250,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 192, 'min_data_in_leaf': 33, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 62, 'bagging_fraction': 0.5535732695351729, 'bagging_freq': 1, 'seed': 357733948}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 192, 'min_data_in_leaf': 33, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 62, 'bagging_fraction': 0.5535732695351729, 'bagging_freq': 1, 'seed': 357733948}
 </pre>
 </div>
 </div>
@@ -12131,7 +12264,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm2=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm3, bbweight__1)
+<pre>Model:     var_gbm2=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm3)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -12413,7 +12553,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.25, 'seed': 3351680115}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.25, 'seed': 3351680115}
 </pre>
 </div>
 </div>
@@ -12427,7 +12567,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -12471,7 +12618,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.5, 'seed': 1560693311}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.5, 'seed': 1560693311}
 </pre>
 </div>
 </div>
@@ -12485,7 +12632,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -12529,7 +12683,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.75, 'seed': 2515776047}
+<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'alpha': 0.75, 'seed': 2515776047}
 </pre>
 </div>
 </div>
@@ -12543,7 +12697,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -12603,7 +12764,7 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 1, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'seed': 2891474566}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'num_leaves': 185, 'min_data_in_leaf': 32, 'boosting': 'gbdt', 'verbose': -1, 'metric': 'rmse', 'min_data_per_group': 25, 'num_threads': 16, 'max_depth': 31, 'bagging_fraction': 0.9124353738882424, 'bagging_freq': 5, 'seed': 2891474566}
 </pre>
 </div>
 </div>
@@ -12617,7 +12778,14 @@ Calling square_var
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2, bbweight__1)
+<pre>Model:     var_gbm3=f(var3, var4, var5, unrelated_1, unrelated_2, unrelated_3, unrelated_4, unrelated_5, repeat_1, var_gbm1, var_gbm2)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
 </pre>
 </div>
 </div>
@@ -13015,7 +13183,7 @@ Final Estimates by Iteration
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cd05f040">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=36d90985">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -13043,7 +13211,7 @@ Final Estimates by Iteration
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=da1b826d">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=63a0ba7f">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
