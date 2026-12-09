@@ -108,10 +108,15 @@ def fill_missing(
         c_numeric = None
 
     if value is not None:
-        try:
+        if columns is None:
+            #   By dtype, not try/except: a lazy frame only raises a dtype
+            #       mismatch at collect(), long after this returns
+            fills = [c_numeric.fill_null(value)]
+            if isinstance(value, (bool, int, float)) and value in (0, 1):
+                fills.append(cs.boolean().fill_null(bool(value)))
+            df = df.with_columns(fills)
+        else:
             df = df.with_columns(c_missing.fill_null(value))
-        except Exception:
-            df = df.with_columns(c_numeric.fill_null(value))
     if c_numeric is not None:
         df = df.with_columns(c_numeric.fill_nan(value))
 
