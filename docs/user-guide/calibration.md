@@ -18,7 +18,7 @@ Calibration can help:
 
 ### Implementation
 
-This package uses [Carl Sanders's](https://sites.google.com/site/carlesanders) [Accelerated Entropy Balancing package](https://github.com/uscensusbureau/entropy-balance-weighting) to implement calibration via entropy balancing. This implementation is both faster and more robust (converges reliably or can produce "best possible" weights when exact convergence isn't achievable) than other available tools (at least in my anecdotal experience).
+This package uses [Carl Sanders's](https://sites.google.com/site/carlesanders) [accelerated weighting package](https://github.com/mishpat/accelerated-weighting) (the successor to the [Accelerated Entropy Balancing package](https://github.com/uscensusbureau/entropy-balance-weighting)) to implement calibration. This implementation is both faster and more robust (converges reliably or can produce "best possible" weights when exact convergence isn't achievable) than other available tools (at least in my anecdotal experience).
 
 **Key advantages:**
 
@@ -29,6 +29,13 @@ This package uses [Carl Sanders's](https://sites.google.com/site/carlesanders) [
 Advantages 2. and 3. can be incredibly important in practice.  Many surveys weight to state x race x age x gender cells (or something like that).  Let's say we have 3 race/ethnicity groups and 5 age bins, that's 1,530 moment constraints (51 (50 states + DC) x 3 x 5 x 2).  If you start adding in other things (race x income bins, or race x county, or income x county), the number of moments can grow even larger.  
 
 Plus, if you're doing replicate weights, you have to repeat this many times (for example, [160 times in the CPS ASEC](https://www2.census.gov/programs-surveys/cps/datasets/2025/march/2025_ASEC_Replicate_Weight_Usage_Instructions.docx)).  We've found other tools to be impractically slow at scale and/or to have convergence issues (i.e. it just doesn't work and you don't get a weight at the end).
+
+### Options
+
+* **Distance** - `Calibration(..., distance="entropy")` (the default) is entropy balancing: weights stay positive and change multiplicatively (like raking).  `distance="quadratic"` is linear/GREG calibration: it minimizes squared distance from the base weights, so weight ratios are linear in the moments and weights can go negative if the targets are far from the sample.
+* **Total** - Final weights sum to the base weights' total by default.  Pass `weight_total` to sum to some other value (e.g., a population count).
+* **Trimming** - Pass `trim=Trim(trim=True, min_val=..., max_val=...)` to `run` to keep weights within limits relative to the mean weight.  Extreme weights are trimmed and the weights are recalibrated, repeating until the weights are within limits and the moments still match (the limits loosen slightly each pass, see `tolerance_step`).  With `strict=True`, the limits are enforced exactly at the end even if that means the moments are no longer matched.
+* **Fallbacks** - `min_obs` can be a list of increasing values: if calibration fails, moments with few non-zero observations are dropped and it tries again.  `bounds` sets "best possible" weights when the moments can't all be matched exactly.
 
 ## API
 

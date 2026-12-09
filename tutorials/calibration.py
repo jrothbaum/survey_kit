@@ -3,6 +3,7 @@ from survey_kit.utilities.random import RandomData
 from survey_kit.utilities.formula_builder import FormulaBuilder
 from survey_kit.calibration.moment import Moment
 from survey_kit.calibration.calibration import Calibration
+from survey_kit.calibration.trim import Trim
 from survey_kit.utilities.dataframe import summary
 import narwhals as nw
 from survey_kit import logger
@@ -96,3 +97,25 @@ _ = summary(df_treatment, weight="weight_1")
 # %%
 logger.info("\n\n'Treatment', calibrated")
 _ = summary(df_treatment, weight="weight_final")
+
+# %%
+logger.info("\n\nOther options: quadratic (GREG) distance, a set total, and trimming")
+c_greg = Calibration(
+    df=df_treatment,
+    moments=m,
+    weight="weight_1",
+    final_weight="weight_greg",
+    #   Linear/GREG calibration instead of entropy balancing
+    #       (weights can go negative if the targets are far from the sample)
+    distance="quadratic",
+    #   Final weights sum to this instead of the sum of weight_1
+    weight_total=1_000_000,
+)
+c_greg.run(
+    min_obs=5,
+    #   Keep weights between 0.2x and 3x the mean weight
+    #       (trim, recalibrate, repeat until within limits and moments match)
+    trim=Trim(trim=True, min_val=0.2, max_val=3.0),
+)
+df_treatment = c_greg.get_final_weights(df_treatment)
+_ = summary(df_treatment, weight="weight_greg")
