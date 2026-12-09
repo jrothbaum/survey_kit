@@ -11,7 +11,7 @@ import polars as pl
 from copy import deepcopy
 from glob import glob
 
-from ..utilities.logging import set_logging
+from ..utilities.logging import set_logging, close_logger
 from ..utilities.inputs import create_folders_if_needed
 
 from ..utilities.dataframe import (
@@ -210,9 +210,9 @@ class Implicate(Serializable):
         - Generates summary statistics upon completion
         """
 
-        #   Make sure the log for this variable is not also writing to prior implicates
-        if "SRMI_Implicate" in logger.root.manager.loggerDict.keys():
-            del logger.root.manager.loggerDict["SRMI_Implicate"]
+        #   set_logging closes any handlers SRMI_Implicate still has from a
+        #       prior implicate/run, so the log isn't also written to (or
+        #       held open by) an earlier one
         self.logging = set_logging(
             path_log=os.path.normpath(f"{self.path_logs}/000.parent.log"),
             to_console=True,
@@ -225,6 +225,22 @@ class Implicate(Serializable):
             level=logging.INFO,
         )
 
+        #   Release the log file when done (or on error), rather than holding
+        #       it open until the next run - on Windows an open file can't be
+        #       deleted, moved or synced
+        try:
+            return self._run(
+                iteration_number=iteration_number,
+                variable_start=variable_start,
+                variable_end=variable_end,
+            )
+        finally:
+            close_logger(self.logging)
+            self.logging = logger
+
+    def _run(
+        self, iteration_number: int = 0, variable_start: int = 0, variable_end: int = 0
+    ) -> None:
         set_seed(self.seed)
         #   self.logging.info(f"Current Random Number: {generate_seed()}")
 
@@ -568,7 +584,13 @@ class Implicate(Serializable):
         #   pending join (the data + the imputed values), and the row
         #   count, bootstrap weights, summary stats and save below would
         #   each re-run that join otherwise.
-        self.df = nw.from_native(impute.run()).lazy().collect().to_native()
+        try:
+            self.df = nw.from_native(impute.run()).lazy().collect().to_native()
+        finally:
+            #   Release this variable's diagnostics log (see run())
+            if impute.logging is not logger:
+                close_logger(impute.logging)
+                impute.logging = logger
         n_rows_after = safe_height(self.df)
 
         #   A step rerun after a resume replaces its earlier warnings

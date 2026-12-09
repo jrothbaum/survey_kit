@@ -20,6 +20,7 @@ def tabulate(
     by: str | list[str] | None = None,
     include_missing: bool = True,
     sort: bool = True,
+    missing_label: str | None = None,
 ) -> IntoFrameT:
     """
     N-way (weighted) tabulation in long form: a group-by over every
@@ -54,6 +55,17 @@ def tabulate(
         from every share's denominator too). By default True.
     sort : bool, optional
         Sort the output by `by` + `columns` (nulls last). By default True.
+    missing_label : str | None, optional
+        If set, the `by`/`columns` key columns are cast to String and a
+        null cell (include_missing) is labeled with this value instead of
+        null - so the cell has a real key that survives the joins in
+        replicate-weight SEs and multiple imputation. Every key column is
+        cast, whether or not it has a null in this data, so the output
+        schema is the same across replicates/implicates (an Int64 group
+        1/2 comes out "1"/"2"). A real value equal to the label would be
+        merged with the missing cell. StatCalculator.from_function sets
+        it to "(missing)" when tabulate is the delegate. By default None
+        (nulls stay null and key dtypes are unchanged).
 
     Returns
     -------
@@ -150,6 +162,16 @@ def tabulate(
     if sort:
         df_out = df_out.sort(group_cols, nulls_last=True)
 
+    #   After the sort, so the labeled cells stay where the nulls sorted
+    #       (last) rather than sorting as the label's text
+    if missing_label is not None and include_missing:
+        df_out = df_out.with_columns(
+            [
+                nw.col(c).cast(nw.String).fill_null(missing_label)
+                for c in group_cols
+            ]
+        )
+
     df_out = df_out.select(group_cols + output_names).collect().to_native()
 
     if nw_type_original.backend == "pandas":
@@ -159,6 +181,16 @@ def tabulate(
         df_out = converted
 
     return df_out
+
+
+#   Every output value (n, count/sum, share) of a cell that isn't in the
+#       data is 0, not undefined - StatCalculator.from_function reads this
+#       so MI fills a cell missing from some implicates with 0 instead of
+#       averaging over only the implicates that have it.
+tabulate.missing_cells_are_zero = True
+#   from_function's default missing_label for tabulate - a null cell needs
+#       a real key to line up across replicates and implicates
+tabulate.ses_missing_label = "(missing)"
 
 
 def _value_column_name(weight: str, sum: str | None) -> str:

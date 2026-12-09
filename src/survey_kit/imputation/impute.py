@@ -12,7 +12,7 @@ import numpy as np
 from copy import deepcopy
 from survey_kit_formula import ModelSpec
 
-from ..utilities.logging import set_logging
+from ..utilities.logging import set_logging, close_logger
 
 
 from ..utilities.dataframe import (
@@ -115,9 +115,9 @@ class Impute:
         self.original_variable = variable
 
         if path_diagnostics != "":
-            #   Make sure the log for this variable is not also writing to prior variables
-            if "SRMI_Impute_Variable" in logging.root.manager.loggerDict.keys():
-                del logging.root.manager.loggerDict["SRMI_Impute_Variable"]
+            #   set_logging closes any handlers SRMI_Impute_Variable still has
+            #       from a prior variable, so this log isn't also written to
+            #       (or held open by) an earlier one
             self.logging = set_logging(
                 path_log=os.path.normpath(path_diagnostics),
                 to_console=not self.parent.parallel.enabled,
