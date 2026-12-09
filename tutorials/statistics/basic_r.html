@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=5fc2a152">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=4d3fb59f">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7528,7 +7528,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=d7282070">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=175f187e">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7595,7 +7595,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=5860eec1">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=243693e0">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7604,7 +7604,9 @@ a.anchor-link {
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">df_implicates</span> <span class="o">=</span> <span class="n">make_implicates</span><span class="p">()</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">Sample data: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">df_implicates</span><span class="p">)</span><span class="si">}</span><span class="s2"> implicates, </span><span class="si">{</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">height</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+    <span class="sa">f</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">Sample data: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">df_implicates</span><span class="p">)</span><span class="si">}</span><span class="s2"> implicates, </span><span class="si">{</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">height</span><span class="si">}</span><span class="s2">"</span>
+<span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"rows each (y = 1 + 2*x1 - 1.5*x2 + noise) - see sample_data.py."</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -7633,7 +7635,7 @@ Sample data: 5 implicates, 300
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=18852741">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3fcf0ac9">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7641,10 +7643,11 @@ Sample data: 5 implicates, 300
 <div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">On one dataset, standalone - no MI at all:"</span><span class="p">)</span>
-<span class="p">(</span><span class="n">df_estimates</span><span class="p">,</span> <span class="n">df_ses</span><span class="p">,</span> <span class="n">df_vcov</span><span class="p">,</span> <span class="n">df_tidy</span><span class="p">)</span> <span class="o">=</span> <span class="n">r_feols</span><span class="p">(</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">formula</span><span class="o">=</span><span class="s2">"y ~ x1 + x2"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df_estimates</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df_ses</span><span class="p">)</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">On one dataset, standalone - no MI at all. r_feols() returns an"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"AdapterStats (a StatCalculator subclass), so it already works with"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">".print(), .compare(), survey_kit.plot, save/load - no extra step:"</span><span class="p">)</span>
+<span class="n">r_result</span> <span class="o">=</span> <span class="n">r_feols</span><span class="p">(</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">formula</span><span class="o">=</span><span class="s2">"y ~ x1 + x2"</span><span class="p">)</span>
+<span class="n">r_result</span><span class="o">.</span><span class="n">print</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
@@ -7659,45 +7662,43 @@ Sample data: 5 implicates, 300
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 
-On one dataset, standalone - no MI at all:
+On one dataset, standalone - no MI at all. r_feols() returns an
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (3, 2)
-┌─────────────┬───────────┐
-│ Variable    ┆ estimate  │
-│ ---         ┆ ---       │
-│ str         ┆ f64       │
+<pre>AdapterStats (a StatCalculator subclass), so it already works with
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>.print(), .compare(), survey_kit.plot, save/load - no extra step:
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>┌─────────────┬───────────┐
+│    Variable ┆  estimate │
 ╞═════════════╪═══════════╡
-│ (Intercept) ┆ 0.990009  │
-│ x1          ┆ 2.016691  │
-│ x2          ┆ -1.478573 │
+│ (Intercept) ┆  0.990009 │
+│             ┆   0.02144 │
+│          x1 ┆  2.016691 │
+│             ┆  0.019448 │
+│          x2 ┆ -1.478573 │
+│             ┆  0.024854 │
 └─────────────┴───────────┘
 </pre>
 </div>
 </div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (3, 2)
-┌─────────────┬──────────┐
-│ Variable    ┆ estimate │
-│ ---         ┆ ---      │
-│ str         ┆ f64      │
-╞═════════════╪══════════╡
-│ (Intercept) ┆ 0.02144  │
-│ x1          ┆ 0.019448 │
-│ x2          ┆ 0.024854 │
-└─────────────┴──────────┘
-</pre>
 </div>
 </div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=66a56222">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=2931c32c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7799,7 +7800,7 @@ Across multiple imputed datasets, combined via Rubin's rules -
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=169f59d4">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=c67d0f14">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>

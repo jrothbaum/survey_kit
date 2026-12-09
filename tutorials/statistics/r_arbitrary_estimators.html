@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=f9513fa9">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=297a8212">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7526,6 +7526,7 @@ a.anchor-link {
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.statistics.multiple_imputation</span><span class="w"> </span><span class="kn">import</span> <span class="n">mi_ses_from_function</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.statistics.adapters</span><span class="w"> </span><span class="kn">import</span> <span class="n">r_feols</span><span class="p">,</span> <span class="n">mi_ses_from_r_fixest</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.statistics.adapter_stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">AdapterStats</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.statistics</span><span class="w"> </span><span class="kn">import</span> <span class="n">_r_interop</span> <span class="k">as</span> <span class="n">_r</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.statistics.replicates</span><span class="w"> </span><span class="kn">import</span> <span class="n">Replicates</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sample_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_implicates</span><span class="p">,</span> <span class="n">with_bootstrap_weights</span>
@@ -7534,7 +7535,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=435632ce">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=313a3d19">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7543,10 +7544,13 @@ a.anchor-link {
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Every regression adapter in survey_kit.statistics.adapters is a plain"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"function returning (df_estimates, df_ses[, df_vcov[, df_tidy]])."</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"mi_ses_from_function() calls it once per implicate and combines the"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"results via Rubin's rules - there's no special-casing for which package"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"produced the estimates."</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"function returning an AdapterStats (a StatCalculator subclass built"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"directly from df_estimates/df_ses, optionally df_vcov/df_tidy too - see"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"survey_kit.statistics.adapter_stats). mi_ses_from_function() calls it"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"once per implicate and combines the results via Rubin's rules - there's"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"no special-casing for which package produced the estimates, and no"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"other return shape is accepted (build an AdapterStats even for a"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"one-off custom delegate, as Part 2 below does)."</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"This tutorial has two parts:"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"  1. A quick reminder of using a *named* R adapter (r_feols)."</span><span class="p">)</span>
@@ -7577,28 +7581,49 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>function returning (df_estimates, df_ses[, df_vcov[, df_tidy]]).
+<pre>function returning an AdapterStats (a StatCalculator subclass built
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>mi_ses_from_function() calls it once per implicate and combines the
+<pre>directly from df_estimates/df_ses, optionally df_vcov/df_tidy too - see
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>results via Rubin's rules - there's no special-casing for which package
+<pre>survey_kit.statistics.adapter_stats). mi_ses_from_function() calls it
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>produced the estimates.
+<pre>once per implicate and combines the results via Rubin's rules - there's
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>no special-casing for which package produced the estimates, and no
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>other return shape is accepted (build an AdapterStats even for a
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>one-off custom delegate, as Part 2 below does).
 </pre>
 </div>
 </div>
@@ -7681,7 +7706,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=0ebe2527">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=d5844735">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7695,7 +7720,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=c42c65b7">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=53deec75">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7798,7 +7823,7 @@ Part 1: a named adapter (r_feols), via mi_ses_from_r_fixest - nothing
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=683c88c2">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=a870cd30">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7960,8 +7985,8 @@ Replicate-weight bootstrapping instead of fixest's own vcov: pass
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>0....5....10....15..
-..20</pre>
+<pre>0....5....10....
+15....20</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -7981,8 +8006,8 @@ Replicate-weight bootstrapping instead of fixest's own vcov: pass
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>0....5....10....15..
-..20</pre>
+<pre>0....5....10....
+15....20</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8002,8 +8027,8 @@ Replicate-weight bootstrapping instead of fixest's own vcov: pass
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>0....5....10....15..
-..20</pre>
+<pre>0....5....10....
+15....20</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8023,8 +8048,8 @@ Replicate-weight bootstrapping instead of fixest's own vcov: pass
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>0....5....10....15..
-..20</pre>
+<pre>0....5....10....
+15....20</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8034,11 +8059,11 @@ Replicate-weight bootstrapping instead of fixest's own vcov: pass
 │    Variable ┆  estimate │
 ╞═════════════╪═══════════╡
 │ (Intercept) ┆  0.983256 │
-│             ┆  0.041516 │
+│             ┆  0.026328 │
 │          x1 ┆  1.996435 │
-│             ┆  0.059038 │
+│             ┆  0.047425 │
 │          x2 ┆ -1.488951 │
-│             ┆  0.049244 │
+│             ┆  0.030842 │
 └─────────────┴───────────┘
 </pre>
 </div>
@@ -8052,7 +8077,7 @@ Replicate-weight bootstrapping instead of fixest's own vcov: pass
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=81bc7173">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=a2fa688b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8082,9 +8107,10 @@ Replicate-weight bootstrapping instead of fixest's own vcov: pass
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"No R call string to build, no RRaw escaping, no scratch global-env"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"variable - `fit` below is already a plain Python reference to the"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"fitted R object. Wrap that in a plain function and it's already a valid"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"mi_ses_from_function delegate - no need to add it to adapters.py unless"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"you want to reuse it elsewhere."</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"fitted R object. Wrap that in a plain function that builds and returns"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"an AdapterStats and it's already a valid mi_ses_from_function delegate"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"- no need to add it to adapters.py unless you want to reuse it"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"elsewhere."</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">rlm_adapter</span><span class="p">(</span>
@@ -8092,7 +8118,7 @@ Replicate-weight bootstrapping instead of fixest's own vcov: pass
     <span class="n">formula</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">join_on_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"Variable"</span><span class="p">,</span>
     <span class="n">value_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"estimate"</span><span class="p">,</span>
-<span class="p">):</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AdapterStats</span><span class="p">:</span>
     <span class="n">mass</span> <span class="o">=</span> <span class="n">_r</span><span class="o">.</span><span class="n">get_library</span><span class="p">(</span><span class="s2">"MASS"</span><span class="p">)</span>
 
     <span class="n">fit</span> <span class="o">=</span> <span class="n">mass</span><span class="o">.</span><span class="n">rlm</span><span class="p">(</span><span class="n">_r</span><span class="o">.</span><span class="n">formula</span><span class="p">(</span><span class="n">formula</span><span class="p">),</span> <span class="n">data</span><span class="o">=</span><span class="n">_r</span><span class="o">.</span><span class="n">dataframe_to_r</span><span class="p">(</span><span class="n">df</span><span class="p">))</span>
@@ -8102,7 +8128,9 @@ Replicate-weight bootstrapping instead of fixest's own vcov: pass
     <span class="n">df_ses</span> <span class="o">=</span> <span class="n">_r</span><span class="o">.</span><span class="n">ses_from_vcov</span><span class="p">(</span><span class="n">vcov</span><span class="p">,</span> <span class="n">join_on_name</span><span class="p">,</span> <span class="n">value_name</span><span class="p">)</span>
     <span class="n">df_vcov</span> <span class="o">=</span> <span class="n">_r</span><span class="o">.</span><span class="n">vcov_table</span><span class="p">(</span><span class="n">vcov</span><span class="p">,</span> <span class="n">join_on_name</span><span class="p">,</span> <span class="n">value_name</span><span class="p">)</span>
 
-    <span class="k">return</span> <span class="p">(</span><span class="n">df_estimates</span><span class="p">,</span> <span class="n">df_ses</span><span class="p">,</span> <span class="n">df_vcov</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">AdapterStats</span><span class="p">(</span>
+        <span class="n">df_estimates</span><span class="p">,</span> <span class="n">df_ses</span><span class="p">,</span> <span class="n">variable_ids</span><span class="o">=</span><span class="n">join_on_name</span><span class="p">,</span> <span class="n">df_vcov</span><span class="o">=</span><span class="n">df_vcov</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -8271,27 +8299,34 @@ Part 2: calling an R function survey_kit has no named adapter for.
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>fitted R object. Wrap that in a plain function and it's already a valid
+<pre>fitted R object. Wrap that in a plain function that builds and returns
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>mi_ses_from_function delegate - no need to add it to adapters.py unless
+<pre>an AdapterStats and it's already a valid mi_ses_from_function delegate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>you want to reuse it elsewhere.
+<pre>- no need to add it to adapters.py unless you want to reuse it
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>elsewhere.
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=71da9c72">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0650cc29">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8300,9 +8335,8 @@ Part 2: calling an R function survey_kit has no named adapter for.
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">Use it exactly like any other delegate - standalone on one dataset:"</span><span class="p">)</span>
-<span class="p">(</span><span class="n">df_estimates</span><span class="p">,</span> <span class="n">df_ses</span><span class="p">,</span> <span class="n">df_vcov</span><span class="p">)</span> <span class="o">=</span> <span class="n">rlm_adapter</span><span class="p">(</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">formula</span><span class="o">=</span><span class="s2">"y ~ x1 + x2"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df_estimates</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df_ses</span><span class="p">)</span>
+<span class="n">rlm_result</span> <span class="o">=</span> <span class="n">rlm_adapter</span><span class="p">(</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">formula</span><span class="o">=</span><span class="s2">"y ~ x1 + x2"</span><span class="p">)</span>
+<span class="n">rlm_result</span><span class="o">.</span><span class="n">print</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
@@ -8324,38 +8358,22 @@ Use it exactly like any other delegate - standalone on one dataset:
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (3, 2)
-┌─────────────┬───────────┐
-│ Variable    ┆ estimate  │
-│ ---         ┆ ---       │
-│ str         ┆ f64       │
+<pre>┌─────────────┬───────────┐
+│    Variable ┆  estimate │
 ╞═════════════╪═══════════╡
-│ (Intercept) ┆ 0.98836   │
-│ x1          ┆ 2.01131   │
-│ x2          ┆ -1.480225 │
+│ (Intercept) ┆   0.98836 │
+│             ┆  0.022106 │
+│          x1 ┆   2.01131 │
+│             ┆  0.021724 │
+│          x2 ┆ -1.480225 │
+│             ┆  0.022674 │
 └─────────────┴───────────┘
 </pre>
 </div>
 </div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (3, 2)
-┌─────────────┬──────────┐
-│ Variable    ┆ estimate │
-│ ---         ┆ ---      │
-│ str         ┆ f64      │
-╞═════════════╪══════════╡
-│ (Intercept) ┆ 0.022106 │
-│ x1          ┆ 0.021724 │
-│ x2          ┆ 0.022674 │
-└─────────────┴──────────┘
-</pre>
 </div>
 </div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=2a6f7218">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=c510eacb">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8443,7 +8461,7 @@ Use it exactly like any other delegate - standalone on one dataset:
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=9c97fa23">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=9a7b86ac">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8681,7 +8699,7 @@ If you're going to fit SEVERAL models against the same implicates -
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=5a4e5b54">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3a5d56a3">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9127,21 +9145,21 @@ How much does that actually save? Time it directly: run several
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>5 formulas x 5 implicates, raw polars (re-converted every call): 0.217s
+<pre>5 formulas x 5 implicates, raw polars (re-converted every call): 0.258s
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>5 formulas x 5 implicates, pre-converted R (converted once, reused): 0.139s
+<pre>5 formulas x 5 implicates, pre-converted R (converted once, reused): 0.180s
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Speedup: 1.57x
+<pre>Speedup: 1.43x
 </pre>
 </div>
 </div>
@@ -9189,7 +9207,7 @@ How much does that actually save? Time it directly: run several
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=03a5dde8">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4cabc7a6">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9222,7 +9240,7 @@ How much does that actually save? Time it directly: run several
     <span class="n">tau</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
     <span class="n">join_on_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"Variable"</span><span class="p">,</span>
     <span class="n">value_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"estimate"</span><span class="p">,</span>
-<span class="p">):</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AdapterStats</span><span class="p">:</span>
     <span class="n">qr</span> <span class="o">=</span> <span class="n">_r</span><span class="o">.</span><span class="n">get_library</span><span class="p">(</span><span class="s2">"quantreg"</span><span class="p">)</span>
 
     <span class="n">fit</span> <span class="o">=</span> <span class="n">qr</span><span class="o">.</span><span class="n">rq</span><span class="p">(</span><span class="n">_r</span><span class="o">.</span><span class="n">formula</span><span class="p">(</span><span class="n">formula</span><span class="p">),</span> <span class="n">data</span><span class="o">=</span><span class="n">_r</span><span class="o">.</span><span class="n">dataframe_to_r</span><span class="p">(</span><span class="n">df</span><span class="p">),</span> <span class="n">tau</span><span class="o">=</span><span class="n">tau</span><span class="p">)</span>
@@ -9240,7 +9258,10 @@ How much does that actually save? Time it directly: run several
     <span class="n">df_estimates</span> <span class="o">=</span> <span class="n">df_tidy</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">join_on_name</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"Value"</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="n">value_name</span><span class="p">))</span>
     <span class="n">df_ses</span> <span class="o">=</span> <span class="n">df_tidy</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">join_on_name</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"Std. Error"</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="n">value_name</span><span class="p">))</span>
 
-    <span class="k">return</span> <span class="p">(</span><span class="n">df_estimates</span><span class="p">,</span> <span class="n">df_ses</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">df_tidy</span><span class="p">)</span>
+    <span class="c1">#   No vcov here (rq() doesn't have one - see above).</span>
+    <span class="k">return</span> <span class="n">AdapterStats</span><span class="p">(</span>
+        <span class="n">df_estimates</span><span class="p">,</span> <span class="n">df_ses</span><span class="p">,</span> <span class="n">variable_ids</span><span class="o">=</span><span class="n">join_on_name</span><span class="p">,</span> <span class="n">df_tidy</span><span class="o">=</span><span class="n">df_tidy</span><span class="p">,</span> <span class="n">display</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -9373,7 +9394,7 @@ A fancier example: quantreg::rq() for quantile regression. Needs an
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0279ec7a">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4cd809b2">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9446,7 +9467,7 @@ Only run this cell if quantreg is installed (install.packages('quantreg')
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=dd88de87">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=6f4c44e2">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9462,7 +9483,8 @@ Only run this cell if quantreg is installed (install.packages('quantreg')
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"     via formula(), data via dataframe_to_r() - everything else is a"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"     plain keyword argument, converted by rpy2 automatically), then"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"     extract_fit(fit) plus coef_table/ses_from_vcov/vcov_table/"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"     matrix_table to normalize the result."</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"     matrix_table to normalize the result, and build an AdapterStats"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"     from the pieces (that's the one shape mi_ses_from_function accepts)."</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"  3. That function is already a valid mi_ses_from_function delegate, and"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"     already usable standalone on a single dataset with no MI at all."</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
@@ -9562,7 +9584,14 @@ Summary - to wire up any R estimator survey_kit doesn't already wrap:
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     matrix_table to normalize the result.
+<pre>     matrix_table to normalize the result, and build an AdapterStats
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     from the pieces (that's the one shape mi_ses_from_function accepts).
 </pre>
 </div>
 </div>
