@@ -379,6 +379,8 @@
       
         
       
+        
+      
     
     
     
@@ -570,6 +572,29 @@
   
   <span class="md-ellipsis">
     Imputation Quality & Propensity
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/srmi/running-and-reviewing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Weights, Saving & Warnings
     
   </span>
   
@@ -1216,7 +1241,7 @@
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">series</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">ci_level</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">ci_area</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">Expr</span> <span class="o">|</span> <span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">rename</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">round_output</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
@@ -1371,7 +1396,7 @@ per-point error bars. Only used when ci_level is given.</p>
                 <code>filter_expr</code>
             </td>
             <td>
-                  <code><span title="narwhals.Expr">Expr</span> | None</code>
+                  <code><span title="narwhals.Expr">Expr</span> | <span title="polars.Expr">Expr</span> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -1987,7 +2012,7 @@ called yourself afterward - this is only a same-call convenience.</p>
 <a id="__codelineno-0-36" name="__codelineno-0-36"></a>    <span class="n">series</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-37" name="__codelineno-0-37"></a>    <span class="n">ci_level</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-38" name="__codelineno-0-38"></a>    <span class="n">ci_area</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-0-39" name="__codelineno-0-39"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">nw</span><span class="o">.</span><span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-39" name="__codelineno-0-39"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">nw</span><span class="o">.</span><span class="n">Expr</span> <span class="o">|</span> <span class="n">pl</span><span class="o">.</span><span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-40" name="__codelineno-0-40"></a>    <span class="n">rename</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-41" name="__codelineno-0-41"></a>    <span class="n">order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-42" name="__codelineno-0-42"></a>    <span class="n">round_output</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
@@ -2039,7 +2064,7 @@ called yourself afterward - this is only a same-call convenience.</p>
 <a id="__codelineno-0-88" name="__codelineno-0-88"></a><span class="sd">    ci_area : bool, optional</span>
 <a id="__codelineno-0-89" name="__codelineno-0-89"></a><span class="sd">        Draw the CI as a shaded band around the line instead of</span>
 <a id="__codelineno-0-90" name="__codelineno-0-90"></a><span class="sd">        per-point error bars. Only used when ci_level is given.</span>
-<a id="__codelineno-0-91" name="__codelineno-0-91"></a><span class="sd">    filter_expr : nw.Expr | None, optional</span>
+<a id="__codelineno-0-91" name="__codelineno-0-91"></a><span class="sd">    filter_expr : nw.Expr | pl.Expr | None, optional</span>
 <a id="__codelineno-0-92" name="__codelineno-0-92"></a><span class="sd">        Applied to stat_item.df_estimates (and _df_ci, if used) before</span>
 <a id="__codelineno-0-93" name="__codelineno-0-93"></a><span class="sd">        plotting.</span>
 <a id="__codelineno-0-94" name="__codelineno-0-94"></a><span class="sd">    rename : dict[str, str] | None, optional</span>
@@ -2527,7 +2552,7 @@ colors, ...).</p>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">ci_level</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">series</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">Expr</span> <span class="o">|</span> <span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">rename</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2663,7 +2688,7 @@ the only index column, if there's just one).</p>
                 <code>filter_expr</code>
             </td>
             <td>
-                  <code><span title="narwhals.Expr">Expr</span> | None</code>
+                  <code><span title="narwhals.Expr">Expr</span> | <span title="polars.Expr">Expr</span> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -3175,7 +3200,7 @@ fig.update_layout(**layout) - overrides any survey_kit default.</p>
 <a id="__codelineno-0-360" name="__codelineno-0-360"></a>    <span class="n">ci_level</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-361" name="__codelineno-0-361"></a>    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-362" name="__codelineno-0-362"></a>    <span class="n">series</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-363" name="__codelineno-0-363"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">nw</span><span class="o">.</span><span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-363" name="__codelineno-0-363"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">nw</span><span class="o">.</span><span class="n">Expr</span> <span class="o">|</span> <span class="n">pl</span><span class="o">.</span><span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-364" name="__codelineno-0-364"></a>    <span class="n">rename</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-365" name="__codelineno-0-365"></a>    <span class="n">order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-366" name="__codelineno-0-366"></a>    <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -3223,7 +3248,7 @@ fig.update_layout(**layout) - overrides any survey_kit default.</p>
 <a id="__codelineno-0-408" name="__codelineno-0-408"></a><span class="sd">        Which index column offsets multiple points per category row</span>
 <a id="__codelineno-0-409" name="__codelineno-0-409"></a><span class="sd">        (e.g. &quot;year&quot;) - each unique value becomes one color/trace. None</span>
 <a id="__codelineno-0-410" name="__codelineno-0-410"></a><span class="sd">        (default) plots a single, unoffset point per category.</span>
-<a id="__codelineno-0-411" name="__codelineno-0-411"></a><span class="sd">    filter_expr : nw.Expr | None, optional</span>
+<a id="__codelineno-0-411" name="__codelineno-0-411"></a><span class="sd">    filter_expr : nw.Expr | pl.Expr | None, optional</span>
 <a id="__codelineno-0-412" name="__codelineno-0-412"></a><span class="sd">        Applied to stat_item.df_estimates (and _df_ci, if used) before</span>
 <a id="__codelineno-0-413" name="__codelineno-0-413"></a><span class="sd">        plotting.</span>
 <a id="__codelineno-0-414" name="__codelineno-0-414"></a><span class="sd">    rename : dict[str, str] | None, optional</span>
@@ -3423,7 +3448,7 @@ fig.update_layout(**layout) - overrides any survey_kit default.</p>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">total_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">Expr</span> <span class="o">|</span> <span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">rename</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">round_output</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
@@ -3546,7 +3571,7 @@ the stack's layers add up to an independently-computed total).</p>
                 <code>filter_expr</code>
             </td>
             <td>
-                  <code><span title="narwhals.Expr">Expr</span> | None</code>
+                  <code><span title="narwhals.Expr">Expr</span> | <span title="polars.Expr">Expr</span> | None</code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -4062,7 +4087,7 @@ fig.update_layout(**layout) - overrides any survey_kit default.</p>
 <a id="__codelineno-0-596" name="__codelineno-0-596"></a>    <span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 <a id="__codelineno-0-597" name="__codelineno-0-597"></a>    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-598" name="__codelineno-0-598"></a>    <span class="n">total_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<a id="__codelineno-0-599" name="__codelineno-0-599"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">nw</span><span class="o">.</span><span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-599" name="__codelineno-0-599"></a>    <span class="n">filter_expr</span><span class="p">:</span> <span class="n">nw</span><span class="o">.</span><span class="n">Expr</span> <span class="o">|</span> <span class="n">pl</span><span class="o">.</span><span class="n">Expr</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-600" name="__codelineno-0-600"></a>    <span class="n">rename</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-601" name="__codelineno-0-601"></a>    <span class="n">order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <a id="__codelineno-0-602" name="__codelineno-0-602"></a>    <span class="n">round_output</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
@@ -4112,7 +4137,7 @@ fig.update_layout(**layout) - overrides any survey_kit default.</p>
 <a id="__codelineno-0-646" name="__codelineno-0-646"></a><span class="sd">        as a text total next to each category&#39;s fully-stacked bar (its</span>
 <a id="__codelineno-0-647" name="__codelineno-0-647"></a><span class="sd">        own value, not a re-derived sum - useful as a sanity check that</span>
 <a id="__codelineno-0-648" name="__codelineno-0-648"></a><span class="sd">        the stack&#39;s layers add up to an independently-computed total).</span>
-<a id="__codelineno-0-649" name="__codelineno-0-649"></a><span class="sd">    filter_expr : nw.Expr | None, optional</span>
+<a id="__codelineno-0-649" name="__codelineno-0-649"></a><span class="sd">    filter_expr : nw.Expr | pl.Expr | None, optional</span>
 <a id="__codelineno-0-650" name="__codelineno-0-650"></a><span class="sd">        Applied to every item&#39;s df_estimates before plotting.</span>
 <a id="__codelineno-0-651" name="__codelineno-0-651"></a><span class="sd">    rename : dict[str, str] | None, optional</span>
 <a id="__codelineno-0-652" name="__codelineno-0-652"></a><span class="sd">        {old category label: new category label} - applied uniformly to</span>
