@@ -19,7 +19,7 @@ def entropy_balance_penalty(
     weights0: FArr,
     penalty_parameter: Union[float, FArr],
     options: Optional[dict[str, Any]] = None,
-) -> shared.EntropyBalanceResults:
+) -> shared.WeightingResults:
     """
     Run Entropy Balancing with a penalty function instead of constraints.
 
@@ -83,7 +83,7 @@ def entropy_balance_penalty(
 
     Returns
     -------
-    shared.EntropyBalanceResults
+    shared.WeightingResults
         An object holding the results. The most useful attributes it has are
         "new_weights", a FArr of the new weights, and "converged", a boolean
         that is True if successfully converged and False otherwise.
@@ -186,7 +186,7 @@ def entropy_balance_penalty(
     backtrack = 1.0
     woodbury_solver = linalg_compat.SparseLinearSolver(k, spd=False)
     while True:
-        f_val, _, _ = shared.criterion(ratio, weights0)
+        f_val, _, _ = shared.ebw_criterion(ratio, weights0)
         Ce = constraint_gap(A_mat, ratio, agg_population_moments)
         Cd = weights0 * np.log(ratio) + shared.chain_dot(
             A_mat, sp.diags_array(penalty_parameter, format="csc"), Ce
@@ -213,7 +213,7 @@ def entropy_balance_penalty(
         }
         log_status(status)
 
-        backtrack = shared.calculate_feasibile_step_lengths(
+        backtrack = shared.calculate_feasible_step_lengths(
             ratio, candidate_primal_step
         )
 
@@ -240,7 +240,7 @@ def entropy_balance_penalty(
     logger.info(f"Optimization completed, success?: {not failure_state}")
 
     new_weights = ratio * weights0 if not failure_state else weights0
-    results = shared.EntropyBalanceResults(
+    results = shared.WeightingResults(
         new_weights=new_weights,
         failure_weights=ratio * weights0,
         converged=not failure_state,
@@ -256,7 +256,7 @@ def entropy_balance_penalty_bounded(
     weights0: FArr,
     penalty_parameter: Union[float, FArr],
     options: Optional[dict[str, Any]] = None,
-) -> shared.EntropyBalanceResults:
+) -> shared.WeightingResults:
     """Run Penalty-based EBW with bounds."""
     if not options:
         options = {}
@@ -309,7 +309,7 @@ def entropy_balance_penalty_bounded(
     woodbury_solver = linalg_compat.SparseLinearSolver(k, spd=False)
 
     while True:
-        f_val, _, _ = shared.criterion(ratio, weights0)
+        f_val, _, _ = shared.ebw_criterion(ratio, weights0)
         Ce = constraint_gap(A_mat, ratio, agg_population_moments)
         Cd = (
             weights0 * np.log(ratio)
@@ -365,10 +365,10 @@ def entropy_balance_penalty_bounded(
             penalty_parameter /= 1.2
             continue
 
-        backtrack_primal = shared.calculate_feasibile_step_lengths(
+        backtrack_primal = shared.calculate_feasible_step_lengths(
             slacks, implied_slacks_step, tau=0.995
         )
-        backtrack_dual = shared.calculate_feasibile_step_lengths(
+        backtrack_dual = shared.calculate_feasible_step_lengths(
             lambda_ineq, implied_dual_step, tau=0.995
         )
 
@@ -401,7 +401,7 @@ def entropy_balance_penalty_bounded(
     logger.info(f"Optimization completed, success?: {not failure_state}")
 
     new_weights = ratio * weights0 if not failure_state else weights0
-    results = shared.EntropyBalanceResults(
+    results = shared.WeightingResults(
         new_weights=new_weights,
         failure_weights=ratio * weights0,
         converged=not failure_state,

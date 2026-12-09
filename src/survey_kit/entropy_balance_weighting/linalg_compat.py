@@ -6,7 +6,8 @@ isn't on the loader's search path inside a venv). Rather than let that crash
 the whole subpackage on import, everything here degrades gracefully:
 
     dot products / gram matrix : sparse_dot_mkl -> scipy/numpy
-    sparse solve               : pypardiso -> scipy
+    SPD solve (weight())       : pardiso_solver.SymmetricPatternSolver -> scipy
+    general solve (penalty)    : pypardiso -> scipy
 
 (scikit-sparse/CHOLMOD isn't included as a solve tier here: it doesn't beat
 plain scipy in benchmarks at any tested problem size, and it's a
@@ -24,7 +25,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 from .. import logger
-from .typing import Any, AnyArray, FArr, Optional
+from .typing import Any, AnyArray, FArr, Optional, Union
 
 
 def _make_mkl_rt_discoverable() -> None:
@@ -248,7 +249,9 @@ class SparseLinearSolver:
                     last_reason = "non-finite solution (near-singular matrix)"
                 except (RuntimeError, ValueError, _PyPardisoError) as err:
                     last_reason = str(err)
-                current_regularizer = max(current_regularizer, 1e-10) * self._RETRY_GROWTH
+                current_regularizer = (
+                    max(current_regularizer, 1e-10) * self._RETRY_GROWTH
+                )
                 lhs = (matrix + current_regularizer * self._eye).tocsc()
             if i + 1 < len(self._backend_names):
                 self._note_fallback(name, self._backend_names[i + 1], last_reason)
@@ -273,3 +276,125 @@ class SparseLinearSolver:
             self.close()
         except Exception:
             pass
+
+
+class ScipySymmetricSolver:
+    """
+    scipy stand-in for pardiso_solver.SymmetricPatternSolver, same interface.
+
+    Solves (upper + penalty * diag(diagonal)) x = rhs, where `upper` is the
+    upper triangle (diagonal included) of a symmetric matrix. Factors with
+    SuperLU and keeps the factorization for solve_again. A singular or
+    non-finite result raises the penalty tenfold and refactors, as the
+    pardiso version does on a zero pivot.
+    """
+
+    _MAX_FACTORIZATION_ATTEMPTS = 8
+    _PENALTY_GROWTH = 10.0
+
+    def __init__(self) -> None:
+        self._factor: Any = None
+
+    def solve(
+        self, upper: AnyArray, diagonal: FArr, penalty: float, rhs: FArr
+    ) -> tuple[FArr, float]:
+        """Return the solution and the penalty that was finally used."""
+        upper = sp.csc_array(upper)
+        full = upper + sp.triu(upper, k=1, format="csc").T
+        last_reason = "unknown error"
+        for _ in range(self._MAX_FACTORIZATION_ATTEMPTS):
+            lhs = sp.csc_array(full + penalty * sp.diags_array(diagonal, format="csc"))
+            try:
+                #   SPD: symmetric fill-reducing ordering on the diagonal.
+                #   splu's default (COLAMD, partial pivoting) treats it as
+                #   unsymmetric and fills in far more -- tens of GB at ~65k
+                #   moments.
+                factor = spla.splu(
+                    lhs,
+                    permc_spec="MMD_AT_PLUS_A",
+                    diag_pivot_thresh=0.0,
+                    options={"SymmetricMode": True},
+                )
+                x = factor.solve(np.asarray(rhs, dtype=np.float64))
+                if np.all(np.isfinite(x)):
+                    self._factor = factor
+                    return x, penalty
+                last_reason = "non-finite solution (near-singular matrix)"
+            except RuntimeError as err:
+                last_reason = str(err)
+            penalty *= self._PENALTY_GROWTH
+        self.release()
+        raise np.linalg.LinAlgError(
+            f"scipy symmetric solve failed after regularization retries: {last_reason}"
+        )
+
+    def solve_again(self, rhs: FArr) -> FArr:
+        """Solve with the matrix factored by the last successful solve call."""
+        if self._factor is None:
+            raise RuntimeError("solve_again needs a successful solve call first.")
+        out: FArr = self._factor.solve(np.asarray(rhs, dtype=np.float64))
+        return out
+
+    def release(self) -> None:
+        """Drop the stored factorization; safe to call more than once."""
+        self._factor = None
+
+
+class FallbackSymmetricSolver:
+    """
+    pardiso's SPD solver, switching to scipy for good if pardiso fails.
+
+    pardiso_solver.SymmetricPatternSolver already retries zero pivots with a
+    larger penalty; any error it still raises (or a non-finite solution)
+    moves this instance to ScipySymmetricSolver, which then also handles
+    solve_again since it holds the latest factorization.
+    """
+
+    def __init__(self) -> None:
+        from .pardiso_solver import SymmetricPatternSolver
+
+        self._pardiso: Optional[Any] = SymmetricPatternSolver()
+        self._scipy = ScipySymmetricSolver()
+
+    def solve(
+        self, upper: AnyArray, diagonal: FArr, penalty: float, rhs: FArr
+    ) -> tuple[FArr, float]:
+        """Return the solution and the penalty that was finally used."""
+        if self._pardiso is not None:
+            try:
+                x, used_penalty = self._pardiso.solve(upper, diagonal, penalty, rhs)
+                if np.all(np.isfinite(x)):
+                    return x, used_penalty
+                reason = "non-finite solution (near-singular matrix)"
+            except (_PyPardisoError, RuntimeError, ValueError) as err:
+                reason = str(err)
+            logger.warning(
+                f"pardiso SPD solve failed ({reason}); using scipy for the rest "
+                "of this weighting run."
+            )
+            self._pardiso.release()
+            self._pardiso = None
+        return self._scipy.solve(upper, diagonal, penalty, rhs)
+
+    def solve_again(self, rhs: FArr) -> FArr:
+        """Solve with the matrix factored by the last successful solve call."""
+        if self._pardiso is not None:
+            out: FArr = self._pardiso.solve_again(rhs)
+            return out
+        return self._scipy.solve_again(rhs)
+
+    def release(self) -> None:
+        """Free both backends' factorizations; safe to call more than once."""
+        if self._pardiso is not None:
+            self._pardiso.release()
+        self._scipy.release()
+
+
+SymmetricSolver = Union[FallbackSymmetricSolver, ScipySymmetricSolver]
+
+
+def make_symmetric_solver() -> SymmetricSolver:
+    """The SPD solver weight() uses: pardiso when MKL is usable, else scipy."""
+    if HAS_PYPARDISO:
+        return FallbackSymmetricSolver()
+    return ScipySymmetricSolver()

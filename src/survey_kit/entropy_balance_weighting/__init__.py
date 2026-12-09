@@ -10,8 +10,9 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", ncpus)
 
 from .ebw_penalty import entropy_balance_penalty  # noqa: E402
 from .ebw_routines import entropy_balance  # noqa: E402
+from .weighting_routines import weight  # noqa: E402
 
-__all__ = ["entropy_balance", "entropy_balance_penalty", "setup_logging"]
+__all__ = ["entropy_balance", "entropy_balance_penalty", "setup_logging", "weight"]
 
 
 def setup_logging(filepath: str, mode: str = "w") -> logging.Logger:
