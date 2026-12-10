@@ -734,6 +734,11 @@ class Variable(Serializable):
             wherever that expression is true - additive, never
             narrower, since a null impute_var can never tell us whether
             y/n was really True or False), else impute_var != 0.
+          - If yn_var IS given: any null yn_var on a row where
+            impute_var is observed is filled in first (impute_var != 0
+            - determined, not missing; imputing it instead would
+            overwrite the observed value), so only rows missing both
+            remain yn-missing.
           - If yn_var IS given but still has missing values of its own:
             value_variable's Where (below) would otherwise silently
             exclude those rows from ever being touched at all (a null
@@ -836,8 +841,10 @@ class Variable(Serializable):
         Returns
         -------
         tuple[IntoFrameT, list[Variable]]
-            (df, variables) - df augmented with the y/n column (only
-            when this function created one - unchanged otherwise);
+            (df, variables) - df augmented with the y/n column when
+            this function created one; when yn_var was given, df with
+            any null yn_var filled in wherever impute_var is observed
+            (yn_var = impute_var != 0 there - determined, not missing);
             variables is [yn_variable, value_variable] normally,
             [value_variable] alone only when either (a) yn_var was given
             and is already fully observed (nothing left for a
@@ -928,14 +935,60 @@ class Variable(Serializable):
         yn_predictors = yn_model if yn_model is not None else model
 
         if not creating:
-            yn_still_missing = (
-                nw.from_native(df)
-                .lazy()
-                .select(nw.col(yn_col).is_null().sum())
+            #   Wherever impute_var is observed, y/n is determined by it
+            #       (impute_var != 0) - so a null yn_var there isn't
+            #       genuinely missing. Fill it in up front, so yn's own
+            #       missing rows are a subset of value's, exactly as in
+            #       the create-our-own case. Left null, yn would be
+            #       IMPUTED on those rows, and every outcome overwrites
+            #       the observed value: yn drawn False -> the pre hook
+            #       forces value to value_if_no; yn drawn True on an
+            #       observed 0 -> the pre hook nulls it for re-imputation;
+            #       yn drawn True on an observed nonzero -> yn's
+            #       donate_list replaces it with the donor's value.
+            nw_df = nw.from_native(df)
+            yn_dtype = nw_df.collect_schema()[yn_col]
+            yn_null = nw.col(yn_col).is_null()
+            value_obs = ~nw.col(impute_var).is_null()
+            yn_bool = nw.col(yn_col).cast(nw.Boolean)
+            value_nonzero = nw.col(impute_var) != 0
+            counts = (
+                nw_df.lazy()
+                .select(
+                    (yn_null & value_obs).sum().alias("n_fill"),
+                    (yn_null & ~value_obs).sum().alias("n_missing"),
+                    (~yn_null & value_obs & (yn_bool != value_nonzero))
+                    .sum()
+                    .alias("n_inconsistent"),
+                )
                 .collect()
-                .item(0, 0)
-                > 0
+                .rows(named=True)[0]
             )
+
+            if counts["n_fill"] > 0:
+                logger.info(
+                    f"{impute_var}: filling {counts['n_fill']} missing "
+                    f"{yn_col} value(s) from observed {impute_var} "
+                    f"({yn_col} = {impute_var} != 0)"
+                )
+                df = nw_df.with_columns(
+                    nw.when(yn_null & value_obs)
+                    .then(value_nonzero.cast(yn_dtype))
+                    .otherwise(nw.col(yn_col))
+                    .alias(yn_col)
+                ).to_native()
+
+            if counts["n_inconsistent"] > 0:
+                logger.warning(
+                    f"{impute_var}: {counts['n_inconsistent']} row(s) where "
+                    f"observed {yn_col} disagrees with observed {impute_var} "
+                    f"(yn True with {impute_var} == 0, or yn False with "
+                    f"{impute_var} != 0) - {yn_col} wins: those "
+                    f"{impute_var} values will be re-imputed or set to "
+                    f"value_if_no."
+                )
+
+            yn_still_missing = counts["n_missing"] > 0
         else:
             yn_still_missing = True
 
