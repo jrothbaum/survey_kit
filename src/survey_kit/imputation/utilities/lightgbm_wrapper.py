@@ -104,6 +104,8 @@ class Survey_kit_Lightgbm:
         self.nfold = 0
         self.test_size = 1.0
         self.categorical_feature = []
+        self.features = []
+        self.weight_is_predictor = False
         self.num_boost_round = 0
         self.categoricals_by_name = []
         #   {column: pl.Enum(categories)} - fixed at training time (see
@@ -291,8 +293,7 @@ class Survey_kit_Lightgbm:
         #   Update the categoricals in self.parameters
         #       to match the ones in the formula/df that
         #       include the passed categorical/factor variables
-        if "categorical_feature" in self.parameters:
-            categorical_feature = self.parameters["categorical_feature"]
+        categorical_feature = list(self.parameters.get("categorical_feature", []))
 
         if len(categorical_feature):
             categorical_feature = fb.interactions_with_cols_to_list(
@@ -300,80 +301,87 @@ class Survey_kit_Lightgbm:
             )
 
         #   Any factors?  Make them categorical features
-        if len(additional_categoricals):
-            categorical_feature.extend(additional_categoricals)
+        categorical_feature.extend(additional_categoricals)
 
-        if len(categorical_feature):
-            self.parameters["categorical_feature"] = categorical_feature
-
-            self.categoricals_by_name = categorical_feature
+        self._set_categoricals(categorical_feature)
 
     def _process_formula_list(self):
         self.x = columns_from_list(df=self.df, columns=self.formula)
 
-        #   Update the categoricals in parameters
-        #       to match the ones in the formula/df that
-        #       include the passed categorical variables
-        categorical_feature = []
-        if "categorical_feature" in self.parameters.keys():
-            categorical_feature = self.parameters["categorical_feature"]
+        self._set_categoricals(list(self.parameters.get("categorical_feature", [])))
 
-        if len(categorical_feature) > 0:
-            categorical_feature = [
-                coli for coli in categorical_feature if coli in self.x
-            ]
+    def _set_categoricals(self, categorical_feature: list[str]):
+        """
+        Settle the categorical features once self.x is known (either
+        formula form): the declared ones (and C() factors) that are in
+        the model, plus any string/categorical/enum predictor - lightgbm
+        only takes numbers, so those can only enter as categoricals.
+        Duplicates dropped, order kept. Then recode the non-numeric ones
+        to integer codes.
+        """
+        schema = nw.from_native(self.df).lazy().collect_schema()
+        non_numeric = [
+            coli
+            for coli in self.x
+            if coli in schema
+            and coli not in (self.y, self.weight)
+            and schema[coli] in (nw.String, nw.Categorical, nw.Enum)
+        ]
+        categorical_feature = list(
+            dict.fromkeys(
+                [coli for coli in categorical_feature if coli in self.x] + non_numeric
+            )
+        )
 
-        if len(categorical_feature):
-            self.parameters["categorical_feature"] = categorical_feature
-            self.categoricals_by_name = categorical_feature
+        if not categorical_feature:
+            self.parameters.pop("categorical_feature", None)
+            return
 
-            #   Unlike the string-formula/R-model-matrix path (which
-            #       auto one-hot-encodes), this list-form path does no
-            #       categorical recoding of its own - lightgbm's own
-            #       pyarrow ingestion rejects anything but integer/float
-            #       dtypes outright, so a raw string/categorical column
-            #       declared here would otherwise crash training. Recode
-            #       to plain integer category codes (skipping any column
-            #       that's already numeric - e.g. a pre-coded category
-            #       id - so its original encoding isn't scrambled) via a
-            #       FIXED pl.Enum built from this (training) data's own
-            #       category values and stored on self - a later
-            #       predict() call (process_predict_frame) reuses the
-            #       same Enum so the same category always gets the same
-            #       code, rather than each call assigning codes
-            #       independently (which could silently scramble which
-            #       physical group a code represents between calls).
-            #       categorical_feature above still tells lightgbm to
-            #       split on the resulting codes natively (by subset,
-            #       not by threshold) rather than as ordered numbers.
+        self.parameters["categorical_feature"] = categorical_feature
+        self.categoricals_by_name = list(categorical_feature)
+
+        #   lightgbm's pyarrow ingestion rejects anything but integer/float
+        #       dtypes, so recode string/categorical columns to plain
+        #       integer category codes (skipping any column that's
+        #       already numeric - e.g. a pre-coded category id - so its
+        #       original encoding isn't scrambled) via a FIXED pl.Enum
+        #       built from this (training) data's own category values and
+        #       stored on self - a later predict() call
+        #       (process_predict_frame) reuses the same Enum so the same
+        #       category always gets the same code, rather than each call
+        #       assigning codes independently (which could silently
+        #       scramble which physical group a code represents between
+        #       calls). categorical_feature still tells lightgbm to split
+        #       on the resulting codes natively (by subset, not by
+        #       threshold) rather than as ordered numbers.
+        recode_cols = [
+            coli
+            for coli in categorical_feature
+            if coli in schema and not schema[coli].is_numeric()
+        ]
+        if recode_cols:
             nw_type = NarwhalsType(self.df)
             df_pl = nw_type.to_polars()
             if isinstance(df_pl, pl.LazyFrame):
                 df_pl = df_pl.collect()
-            recode_cols = [
-                coli
-                for coli in categorical_feature
-                if not df_pl.schema[coli].is_numeric()
-            ]
-            if recode_cols:
-                for coli in recode_cols:
-                    if coli not in self._categorical_enum_dtypes:
-                        categories = sorted(
-                            str(vali)
-                            for vali in df_pl[coli].drop_nulls().unique().to_list()
-                        )
-                        self._categorical_enum_dtypes[coli] = pl.Enum(categories)
-                df_pl = df_pl.with_columns(
-                    [
-                        pl.col(coli)
-                        .cast(pl.String)
-                        .cast(self._categorical_enum_dtypes[coli], strict=False)
-                        .to_physical()
-                        .alias(coli)
-                        for coli in recode_cols
-                    ]
-                )
-                self.df = nw_type.from_polars(df_pl)
+            for coli in recode_cols:
+                if coli not in self._categorical_enum_dtypes:
+                    categories = sorted(
+                        str(vali)
+                        for vali in df_pl[coli].drop_nulls().unique().to_list()
+                    )
+                    self._categorical_enum_dtypes[coli] = pl.Enum(categories)
+            df_pl = df_pl.with_columns(
+                [
+                    pl.col(coli)
+                    .cast(pl.String)
+                    .cast(self._categorical_enum_dtypes[coli], strict=False)
+                    .to_physical()
+                    .alias(coli)
+                    for coli in recode_cols
+                ]
+            )
+            self.df = nw_type.from_polars(df_pl)
 
     def _rename_for_lgb(self):
         rename = {}
@@ -395,17 +403,13 @@ class Survey_kit_Lightgbm:
         if len(rename) > 0:
             self.df = nw.from_native(self.df).rename(rename).to_native()
 
-            categorical_feature = []
-            if "categorical_feature" in self.parameters.keys():
-                categorical_feature = self.parameters["categorical_feature"]
-
-            if len(categorical_feature) > 0:
-                for cati in categorical_feature:
-                    if cati in rename.keys():
-                        categorical_feature.remove(cati)
-                        categorical_feature.append(rename[cati])
-
+            if self.parameters.get("categorical_feature"):
+                categorical_feature = [
+                    rename.get(cati, cati)
+                    for cati in self.parameters["categorical_feature"]
+                ]
                 self.parameters["categorical_feature"] = categorical_feature
+                self.categoricals_by_name = list(categorical_feature)
 
             x_renamed = []
             for vari in self.x:
@@ -436,10 +440,18 @@ class Survey_kit_Lightgbm:
 
             self.x = [coli for coli in self.df.columns if coli not in drop_list]
 
-        #   Keep weight in model (I know it's dropped above, but that's what I'm doing!)
-        if self.weight != "":
-            if self.weight not in self.x:
-                self.x = self.x + [self.weight]
+        #   The weight is a predictor only when the model names it (as SRMI
+        #       does with group_levels). Either way it's kept in self.x, so
+        #       it gets selected along with the predictors, and self.features
+        #       is what lightgbm gets as features.
+        self.weight_is_predictor = self.weight != "" and self.weight in self.x
+        if self.weight != "" and not self.weight_is_predictor:
+            self.x = self.x + [self.weight]
+        self.features = [
+            vari
+            for vari in self.x
+            if vari != self.weight or self.weight_is_predictor
+        ]
 
         #   n-fold validation?
         lgbm_keys = list(self.parameters.keys())
@@ -459,9 +471,9 @@ class Survey_kit_Lightgbm:
         #   Convert categorical features to indices
         if "categorical_feature" in lgbm_keys:
             self.categorical_feature = [
-                self.x.index(vari)
+                self.features.index(vari)
                 for vari in self.parameters["categorical_feature"]
-                if not vari.startswith("name:") and vari in self.x
+                if not vari.startswith("name:") and vari in self.features
             ]
             del self.parameters["categorical_feature"]
         else:
@@ -527,8 +539,8 @@ class Survey_kit_Lightgbm:
 
             if self.weight != "":
                 weight_test = nw.from_native(x_test).select(self.weight).to_native()
-                x_test = nw.from_native(x_test).drop(self.weight).to_native()
                 extra_test["weight"] = nw.from_native(weight_test).to_numpy().ravel()
+            x_test = nw.from_native(x_test).select(self.features).to_native()
 
             self.test_y = y_test
             self.test_data = lgb.Dataset(
@@ -551,8 +563,8 @@ class Survey_kit_Lightgbm:
             extra_train["init_score"] = init_score
         if self.weight != "":
             weight_train = nw.from_native(x_train).select(self.weight)
-            x_train = nw.from_native(x_train).drop(self.weight).to_native()
             extra_train["weight"] = weight_train.to_numpy().ravel()
+        x_train = nw.from_native(x_train).select(self.features).to_native()
 
         self.train_y = y_train
 
@@ -589,7 +601,12 @@ class Survey_kit_Lightgbm:
 
         logger.info(f"Running lightgbm model with parameters: {self.parameters}")
         logger.info(f"     Iterations:                        {self.num_boost_round}")
-        logger.info(f"Model:     {self.y}=f({', '.join(self.x)})")
+        logger.info(f"Model:     {self.y}=f({', '.join(self.features)})")
+        if self.weight != "":
+            logger.info(
+                f"Weight:    {self.weight}"
+                + (" (also a predictor)" if self.weight_is_predictor else "")
+            )
         logger.info(f"Categorical features: {self.categoricals_by_name}")
 
         if "data_sample_strategy" in self.parameters.keys():
@@ -663,54 +680,31 @@ class Survey_kit_Lightgbm:
         reuse it via predict(df_predict_processed=...) instead of paying for
         formula parsing/model-matrix construction on every call.
         """
+        #   self.parameters["categorical_feature"] was consumed (converted
+        #       to indices) by _prepare_params(), so hand temp_lgbm the
+        #       categorical names again, and the SAME pl.Enum per column
+        #       training fixed (see _set_categoricals), so df_predict's
+        #       categories get the identical codes training used - not a
+        #       fresh, independently-assigned set that could scramble which
+        #       physical group a code represents.
+        parameters = dict(self.parameters)
+        if self.categoricals_by_name:
+            parameters["categorical_feature"] = list(self.categoricals_by_name)
+
         temp_lgbm = Survey_kit_Lightgbm(
             df=df_predict,
             y=self.y,
             x=self.x,
             weight=self.weight,
             formula=self.formula,
-            parameters=self.parameters,
+            parameters=parameters,
             formula_exclude_interactions=self.formula_exclude_interactions,
             formula_remove_factor=self.formula_remove_factor,
             formula_remove_scale=self.formula_remove_scale,
         )
+        temp_lgbm._categorical_enum_dtypes = self._categorical_enum_dtypes
 
         temp_lgbm.process_formula()
-
-        if self.categoricals_by_name and self._categorical_enum_dtypes:
-            #   temp_lgbm's own _process_formula_list() can't redo this
-            #       recoding itself - self.parameters["categorical_feature"]
-            #       was already consumed (converted to index form in
-            #       self.categorical_feature) and deleted by THIS
-            #       (trained) instance's own _prepare_params(), so
-            #       temp_lgbm (built from self.parameters) never sees
-            #       it. Reapply it here directly, reusing the SAME
-            #       pl.Enum training fixed per column (see
-            #       _process_formula_list) so df_predict's categories
-            #       get the identical codes training used - not a fresh,
-            #       independently-assigned set that could scramble which
-            #       physical group a code represents.
-            nw_type = NarwhalsType(temp_lgbm.df)
-            df_pl = nw_type.to_polars()
-            if isinstance(df_pl, pl.LazyFrame):
-                df_pl = df_pl.collect()
-            recode_cols = [
-                coli
-                for coli in self.categoricals_by_name
-                if coli in self._categorical_enum_dtypes and coli in df_pl.columns
-            ]
-            if recode_cols:
-                df_pl = df_pl.with_columns(
-                    [
-                        pl.col(coli)
-                        .cast(pl.String)
-                        .cast(self._categorical_enum_dtypes[coli], strict=False)
-                        .to_physical()
-                        .alias(coli)
-                        for coli in recode_cols
-                    ]
-                )
-                temp_lgbm.df = nw_type.from_polars(df_pl)
 
         return temp_lgbm.df
 
@@ -822,15 +816,13 @@ class Survey_kit_Lightgbm:
         # use_r:bool=False,
         with_rank: bool = False,
     ) -> IntoFrameT:
-        df = nw.from_native(self.df).select(self.x)
-
         importance_gain = self.model.feature_importance(importance_type="gain")
         importance_split = self.model.feature_importance(importance_type="split")
 
         df_importance = concat_wrapper(
             [
-                nw.from_dicts(
-                    {"Feature": df.lazy().collect_schema().names()}, backend="polars"
+                nw.from_dict(
+                    {"Feature": self.model.feature_name()}, backend="polars"
                 ),
                 nw.Series.from_numpy(
                     name="Gain", values=importance_gain, backend="polars"

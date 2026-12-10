@@ -278,10 +278,31 @@ def merge_progress_dot_outputs_in_file(path: str):
     with open(path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    new_content = merge_progress_dot_outputs(content)
+    new_content = mask_local_paths(merge_progress_dot_outputs(content))
     if new_content != content:
         with open(path, "w", encoding="utf-8") as f:
             f.write(new_content)
+
+
+#   Absolute paths in a rendered tutorial (logs print model and data paths)
+#       would publish the machine's directory layout and user name. The repo
+#       root (whatever machine rendered it) becomes "survey_kit", so
+#       ".../survey_kit/.scratch/x" reads "survey_kit/.scratch/x"; any other
+#       home-directory path becomes "~". Either slash, and a doubled
+#       backslash (as in JSON strings).
+_SEP = r"(?:\\\\|\\|/)"
+_HOME = (
+    r"(?:[A-Za-z]:" + _SEP + r"+Users|/home|/Users)" + _SEP + r"+[^\\/\s\"'<>]+"
+)
+_REPO_ROOT_RE = re.compile(
+    _HOME + r"(?:" + _SEP + r"+[^\\/\s\"'<>]+)*?" + _SEP + r"+survey_kit(?=" + _SEP + ")"
+)
+_HOME_RE = re.compile(_HOME)
+
+
+def mask_local_paths(content: str) -> str:
+    content = _REPO_ROOT_RE.sub("survey_kit", content)
+    return _HOME_RE.sub("~", content)
 
 
 def escape_html_code(path: str):

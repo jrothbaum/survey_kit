@@ -508,6 +508,7 @@ class ReplicateStats(Serializable):
                     left_on=join_on_self + replicate_col,
                     right_on=join_on_concat + replicate_col,
                     how="left",
+                    nulls_equal=True,
                 )
                 return match_eagerness(df, result)
             elif how == "vertical":
@@ -1009,7 +1010,9 @@ def _replicates_ses_batched(
         if len(by_cols):
             combined = by_anchor
             for part in parts:
-                combined = join_wrapper(combined, part, on=by_cols, how="full")
+                combined = join_wrapper(
+                    combined, part, on=by_cols, how="full", nulls_equal=True
+                )
         else:
             combined = parts[0]
             for part in parts[1:]:
@@ -1086,7 +1089,13 @@ def ses_from_replicates(
         df_replicates.drop(join_on).drop(replicate_name).collect_schema().names()
     )
 
-    df_replicates = fill_missing(df_replicates, value=float("nan"))
+    #   Not the keys: a null by column is the total row
+    schema = df_replicates.collect_schema()
+    df_replicates = fill_missing(
+        df_replicates,
+        columns=[c for c in stat_variables if schema[c].is_numeric()],
+        value=float("nan"),
+    )
     df_replicates = nw.from_native(df_replicates)
 
     if bootstrap:
@@ -1286,7 +1295,13 @@ def sort_order(
 def _attach_order(df, order, left_keys, right_keys, name):
     order_sub = order.select(right_keys + [_SORT_ORDER]).rename({_SORT_ORDER: name})
     return join_wrapper(
-        df, order_sub, on=None, left_on=left_keys, right_on=right_keys, how="left"
+        df,
+        order_sub,
+        on=None,
+        left_on=left_keys,
+        right_on=right_keys,
+        how="left",
+        nulls_equal=True,
     )
 
 

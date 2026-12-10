@@ -381,6 +381,8 @@
       
         
       
+        
+      
     
     
     
@@ -572,6 +574,29 @@
   
   <span class="md-ellipsis">
     Imputation Quality & Propensity
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../srmi/running-and-reviewing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Weights, Saving & Warnings
     
   </span>
   
@@ -1143,6 +1168,7 @@
 <a href="../../tutorials/plot/figures/quantiles_ci_area.html" target="_blank">with CI</a> ·
 <a href="../../tutorials/plot/figures/quantiles_grouped.html" target="_blank">grouped</a> ·
 <a href="../../tutorials/plot/figures/line_selected_quantiles.html" target="_blank">line()</a></p>
+<p><strong>Log:</strong> <a href="../../tutorials/plot/line_and_quantiles.html" target="_blank">View in separate window</a></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -1287,6 +1313,7 @@
 <p>A disclosure-review-style point-and-whisker chart, with and without <code>series=</code> for multiple offset points per row.</p>
 <p><strong>Figures:</strong> <a href="../../tutorials/plot/figures/coefplot.html" target="_blank">with series</a> ·
 <a href="../../tutorials/plot/figures/coefplot_single_series.html" target="_blank">single series</a></p>
+<p><strong>Log:</strong> <a href="../../tutorials/plot/coefplot.html" target="_blank">View in separate window</a></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
@@ -1403,6 +1430,7 @@
 <p>Layers/categories can mix positive and negative values - each bar stacks positive layers right of zero and negative ones left, with the total label landing on whichever side its net value falls on.</p>
 <p><strong>Figures:</strong> <a href="../../tutorials/plot/figures/stacked_bar.html" target="_blank">all-negative</a> ·
 <a href="../../tutorials/plot/figures/stacked_bar_mixed_sign.html" target="_blank">mixed sign</a></p>
+<p><strong>Log:</strong> <a href="../../tutorials/plot/stacked_bar.html" target="_blank">View in separate window</a></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
@@ -1560,6 +1588,7 @@
 <p>Two independent runs, each with and without a confidence band. Covers a 2-level tree (Run -&gt; CI), a 3-level one (Run -&gt; CI -&gt; Year), labeling each level, and putting a level on its own row.</p>
 <p><strong>Figures:</strong> <a href="../../tutorials/plot/figures/combine.html" target="_blank">2 levels</a> ·
 <a href="../../tutorials/plot/figures/combine_3_levels.html" target="_blank">3 levels</a></p>
+<p><strong>Log:</strong> <a href="../../tutorials/plot/combine.html" target="_blank">View in separate window</a></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
@@ -1705,6 +1734,7 @@
 <p><code>coefplot()</code>/<code>stacked_bar()</code> have no group dropdown of their own, but their legend clicks are still shared by trace name - isolating a series/layer in one branch and switching to a sibling with the same name shows it isolated there too.</p>
 <p><strong>Figures:</strong> <a href="../../tutorials/plot/figures/combine_two_coefplots.html" target="_blank">coefplot()</a> ·
 <a href="../../tutorials/plot/figures/combine_two_stacked_bars.html" target="_blank">stacked_bar()</a></p>
+<p><strong>Log:</strong> <a href="../../tutorials/plot/combine_two_coefplots.html" target="_blank">View in separate window</a></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
@@ -1806,6 +1836,7 @@
 <a id="__codelineno-4-99" name="__codelineno-4-99" href="#__codelineno-4-99"></a><span class="n">combined</span><span class="o">.</span><span class="n">write_html</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path_docs_figures</span><span class="p">,</span> <span class="s2">&quot;combine_two_coefplots.html&quot;</span><span class="p">))</span>
 <a id="__codelineno-4-100" name="__codelineno-4-100" href="#__codelineno-4-100"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path_docs_figures</span><span class="p">,</span> <span class="s2">&quot;combine_two_coefplots.html&quot;</span><span class="p">))</span>
 </code></pre></div>
+<p><strong>Log:</strong> <a href="../../tutorials/plot/combine_two_stacked_bars.html" target="_blank">View in separate window</a></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>

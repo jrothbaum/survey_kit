@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=82d06082">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=41f406ad">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7523,6 +7523,7 @@ a.anchor-link {
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.formula_builder</span><span class="w"> </span><span class="kn">import</span> <span class="n">FormulaBuilder</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.calibration.moment</span><span class="w"> </span><span class="kn">import</span> <span class="n">Moment</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.calibration.calibration</span><span class="w"> </span><span class="kn">import</span> <span class="n">Calibration</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.calibration.trim</span><span class="w"> </span><span class="kn">import</span> <span class="n">Trim</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.dataframe</span><span class="w"> </span><span class="kn">import</span> <span class="n">summary</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
@@ -7531,7 +7532,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=ab1f96bd">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=a6c0036b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7593,7 +7594,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=c8283fd1">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=ddc363c0">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7660,7 +7661,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=5483a607">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1954d067">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7725,7 +7726,7 @@ a.anchor-link {
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
-Entropy Balance Rewighting, Sanders (2024)
+Accelerated Weighting, Sanders (2024)
 </pre>
 </div>
 </div>
@@ -7753,77 +7754,70 @@ Entropy Balance Rewighting, Sanders (2024)
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>SparseLinearSolver(size=31, spd=True) using: pypardiso (with PARDISO analysis reuse)
+<pre>  0     0.000000      42897.345673       0.0000          inf            inf        0.14945216  
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  0     0.000000      42897.345673       0.0000          inf            inf      42897.34567303
+<pre>  1     0.029869      19219.658685      60.0621      76.05204247    1.21271464    60.06209305  
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  1   2758.741585     18718.889431      56.2768     134.44454489    0.87644069   18718.97402661
+<pre>  2     0.095159        0.001977        10.3712      70.66174341    0.01933662    10.37116468  
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  2   9511.441231      12.601388        10.3729      71.07822924    0.02816004    16.32154598  
+<pre>  3     0.094758        0.000452         1.2147      11.99105688    0.03947504     1.21465539  
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  3   9484.568346       0.266563         1.2351      12.11729118    0.02869139     1.26357097  
+<pre>  4     0.094757        0.000001         0.3193      0.85726219     0.00094678     0.31932883  
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  4   9483.867173       0.001644         0.3279      0.88765227     0.00072279     0.32789490  
+<pre>  5     0.094757        0.000000         0.0315      0.04025333     0.00000696     0.03150336  
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  5   9483.851573       0.000007         0.0330      0.04234383     0.00000673     0.03298252  
+<pre>  6     0.094757        0.000000         0.0004      0.00462832     0.00001500     0.00035132  
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  6   9483.851465       0.000000         0.0004      0.00497025     0.00000105     0.00037928  
+<pre>  7     0.094757        0.000000         0.0000      0.00005281     0.00031975     0.00000005  
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  7   9483.851465       0.000000         0.0000      0.00005853     0.00000001     0.00000005  
+<pre>Step sizes converged.
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Optimality converged.
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Time elapsed: 0.6667935000150464
+<pre>Time elapsed: 0.31278260000181035
 </pre>
 </div>
 </div>
@@ -7851,7 +7845,7 @@ Entropy Balance Rewighting, Sanders (2024)
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Maximum Difference: 4.551914400963142e-15
+<pre>Maximum Difference: 3.774758283725532e-15
 </pre>
 </div>
 </div>
@@ -7862,43 +7856,43 @@ Entropy Balance Rewighting, Sanders (2024)
 ┌────────────────────────────────┬──────────┬─────────┬───────────┬────────────┬─────────┬────────────────┬─────────────┬─────────────┐
 │                       Variable ┆  Initial ┆ Targets ┆ Estimates ┆ Calibrated ┆ NonZero ┆ NonZero_Target ┆        diff ┆     percent │
 ╞════════════════════════════════╪══════════╪═════════╪═══════════╪════════════╪═════════╪════════════════╪═════════════╪═════════════╡
-│              m0_year==2021:v_1 ┆ 1.006379 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆ -4.5519e-15 ┆ -4.5519e-13 │
-│ m0_year==2017:v_f_continuous_0 ┆ 1.092225 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆ -2.6645e-15 ┆ -2.6645e-13 │
-│              m0_year==2017:_in ┆ 0.993348 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆ -2.6645e-15 ┆ -2.6645e-13 │
-│ m0_year==2016:v_f_continuous_1 ┆  1.10321 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆ -2.3315e-15 ┆ -2.3315e-13 │
-│ m0_year==2017:v_f_continuous_2 ┆ 1.096367 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆  2.2204e-15 ┆  2.2204e-13 │
-│ m0_year==2019:v_f_continuous_2 ┆  1.09556 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆ -1.9984e-15 ┆ -1.9984e-13 │
-│ m0_year==2020:v_f_continuous_1 ┆ 1.097323 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆ -1.8874e-15 ┆ -1.8874e-13 │
-│ m0_year==2020:v_f_continuous_0 ┆ 1.092051 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆ -1.8874e-15 ┆ -1.8874e-13 │
-│ m0_year==2021:v_f_continuous_1 ┆  1.09959 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆ -1.7764e-15 ┆ -1.7764e-13 │
-│              m0_year==2020:v_1 ┆ 1.001671 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆ -1.7764e-15 ┆ -1.7764e-13 │
-│              m0_year==2019:_in ┆ 0.997436 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆  1.7764e-15 ┆  1.7764e-13 │
-│              m0_year==2016:_in ┆ 1.000639 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆  1.5543e-15 ┆  1.5543e-13 │
-│              m0_year==2018:_in ┆ 1.008746 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆ -1.4433e-15 ┆ -1.4433e-13 │
-│ m0_year==2016:v_f_continuous_2 ┆  1.09744 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆ -1.4433e-15 ┆ -1.4433e-13 │
-│              m0_year==2017:v_1 ┆ 1.002875 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆ -1.4433e-15 ┆ -1.4433e-13 │
+│              m0_year==2021:v_1 ┆ 1.006379 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆ -3.7748e-15 ┆ -3.7748e-13 │
+│ m0_year==2017:v_f_continuous_2 ┆ 1.096367 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆  2.6645e-15 ┆  2.6645e-13 │
+│              m0_year==2017:_in ┆ 0.993348 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆ -2.5535e-15 ┆ -2.5535e-13 │
+│              m0_year==2016:v_1 ┆ 0.999911 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆ -2.4425e-15 ┆ -2.4425e-13 │
+│ m0_year==2019:v_f_continuous_2 ┆  1.09556 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆ -2.4425e-15 ┆ -2.4425e-13 │
+│              m0_year==2016:_in ┆ 1.000639 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆ -2.3315e-15 ┆ -2.3315e-13 │
+│ m0_year==2018:v_f_continuous_0 ┆ 1.112906 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆ -2.1094e-15 ┆ -2.1094e-13 │
+│ m0_year==2017:v_f_continuous_0 ┆ 1.092225 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆ -2.1094e-15 ┆ -2.1094e-13 │
+│ m0_year==2016:v_f_continuous_1 ┆  1.10321 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆  1.9984e-15 ┆  1.9984e-13 │
+│              m0_year==2019:_in ┆ 0.997436 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆  1.9984e-15 ┆  1.9984e-13 │
+│ m0_year==2020:v_f_continuous_1 ┆ 1.097323 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆ -1.5543e-15 ┆ -1.5543e-13 │
+│ m0_year==2019:v_f_continuous_0 ┆ 1.102635 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆ -1.4433e-15 ┆ -1.4433e-13 │
+│              m0_year==2021:_in ┆ 1.001684 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆  1.3323e-15 ┆  1.3323e-13 │
+│ m0_year==2016:v_f_continuous_0 ┆ 1.101391 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆  1.1102e-15 ┆  1.1102e-13 │
+│              m0_year==2020:v_1 ┆ 1.001671 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆ -1.1102e-15 ┆ -1.1102e-13 │
 │              m0_year==2020:_in ┆ 0.998146 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆  1.1102e-15 ┆  1.1102e-13 │
-│ m0_year==2019:v_f_continuous_0 ┆ 1.102635 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆ -1.1102e-15 ┆ -1.1102e-13 │
+│              m0_year==2019:v_1 ┆ 1.008309 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆ -1.1102e-15 ┆ -1.1102e-13 │
 │ m0_year==2019:v_f_continuous_1 ┆ 1.101078 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆  1.1102e-15 ┆  1.1102e-13 │
-│ m0_year==2018:v_f_continuous_0 ┆ 1.112906 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆ -9.9920e-16 ┆ -9.9920e-14 │
-│ m0_year==2018:v_f_continuous_1 ┆  1.11314 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆  8.8818e-16 ┆  8.8818e-14 │
-│ m0_year==2016:v_f_continuous_0 ┆ 1.101391 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆ -8.8818e-16 ┆ -8.8818e-14 │
-│ m0_year==2020:v_f_continuous_2 ┆ 1.100242 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆ -8.8818e-16 ┆ -8.8818e-14 │
-│              m0_year==2019:v_1 ┆ 1.008309 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆ -8.8818e-16 ┆ -8.8818e-14 │
-│              m0_year==2018:v_1 ┆  1.01166 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆ -7.7716e-16 ┆ -7.7716e-14 │
+│ m0_year==2016:v_f_continuous_2 ┆  1.09744 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆ -9.9920e-16 ┆ -9.9920e-14 │
+│ m0_year==2020:v_f_continuous_0 ┆ 1.092051 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆ -8.8818e-16 ┆ -8.8818e-14 │
+│ m0_year==2021:v_f_continuous_1 ┆  1.09959 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆ -6.6613e-16 ┆ -6.6613e-14 │
+│ m0_year==2021:v_f_continuous_0 ┆ 1.103274 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆ -6.6613e-16 ┆ -6.6613e-14 │
+│              m0_year==2018:v_1 ┆  1.01166 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆ -5.5511e-16 ┆ -5.5511e-14 │
 │ m0_year==2018:v_f_continuous_2 ┆ 1.113311 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆ -5.5511e-16 ┆ -5.5511e-14 │
-│ m0_year==2021:v_f_continuous_2 ┆  1.09976 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆ -5.5511e-16 ┆ -5.5511e-14 │
-│              m0_year==2021:_in ┆ 1.001684 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆ -5.5511e-16 ┆ -5.5511e-14 │
-│ m0_year==2021:v_f_continuous_0 ┆ 1.103274 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆ -4.4409e-16 ┆ -4.4409e-14 │
-│              m0_year==2016:v_1 ┆ 0.999911 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆ -3.3307e-16 ┆ -3.3307e-14 │
-│ m0_year==2017:v_f_continuous_1 ┆ 1.092783 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆  2.2204e-16 ┆  2.2204e-14 │
+│              m0_year==2017:v_1 ┆ 1.002875 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆ -5.5511e-16 ┆ -5.5511e-14 │
+│ m0_year==2018:v_f_continuous_1 ┆  1.11314 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆ -4.4409e-16 ┆ -4.4409e-14 │
+│ m0_year==2020:v_f_continuous_2 ┆ 1.100242 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆ -4.4409e-16 ┆ -4.4409e-14 │
+│ m0_year==2017:v_f_continuous_1 ┆ 1.092783 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆  4.4409e-16 ┆  4.4409e-14 │
+│              m0_year==2018:_in ┆ 1.008746 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆  2.2204e-16 ┆  2.2204e-14 │
+│ m0_year==2021:v_f_continuous_2 ┆  1.09976 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆  2.2204e-16 ┆  2.2204e-14 │
 └────────────────────────────────┴──────────┴─────────┴───────────┴────────────┴─────────┴────────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=948f0a18">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=631bb020">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7945,7 +7939,7 @@ Entropy Balance Rewighting, Sanders (2024)
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3786ba5f">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=7b021877">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7988,14 +7982,14 @@ Entropy Balance Rewighting, Sanders (2024)
 │         weight_0 ┆ 100,000 ┆           0 ┆      9.997927 ┆      1.001265 ┆   5.26969 ┆ 14.090873 │
 │             year ┆ 100,000 ┆           0 ┆  2,018.500692 ┆      1.707684 ┆   2,016.0 ┆   2,021.0 │
 │            month ┆ 100,000 ┆           0 ┆      6.489706 ┆      3.447587 ┆       1.0 ┆      12.0 │
-│     weight_final ┆ 100,000 ┆           0 ┆      1.010009 ┆      0.475246 ┆  0.152202 ┆  7.668396 │
+│     weight_final ┆ 100,000 ┆           0 ┆     10.102167 ┆       4.75344 ┆  1.522336 ┆ 76.699721 │
 └──────────────────┴─────────┴─────────────┴───────────────┴───────────────┴───────────┴───────────┘
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0fa559a9">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=da7f33ed">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8040,6 +8034,570 @@ Entropy Balance Rewighting, Sanders (2024)
 │             year ┆ 100,000 ┆           0 ┆      2,018.5 ┆      1.707834 ┆   2,016.0 ┆   2,021.0 │
 │            month ┆ 100,000 ┆           0 ┆     6.492081 ┆      3.448134 ┆       1.0 ┆      12.0 │
 └──────────────────┴─────────┴─────────────┴──────────────┴───────────────┴───────────┴───────────┘
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3a9e8621">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">Other options: quadratic (GREG) distance, a set total, and trimming"</span><span class="p">)</span>
+<span class="n">c_greg</span> <span class="o">=</span> <span class="n">Calibration</span><span class="p">(</span>
+    <span class="n">df</span><span class="o">=</span><span class="n">df_treatment</span><span class="p">,</span>
+    <span class="n">moments</span><span class="o">=</span><span class="n">m</span><span class="p">,</span>
+    <span class="n">weight</span><span class="o">=</span><span class="s2">"weight_1"</span><span class="p">,</span>
+    <span class="n">final_weight</span><span class="o">=</span><span class="s2">"weight_greg"</span><span class="p">,</span>
+    <span class="c1">#   Linear/GREG calibration instead of entropy balancing</span>
+    <span class="c1">#       (weights can go negative if the targets are far from the sample)</span>
+    <span class="n">distance</span><span class="o">=</span><span class="s2">"quadratic"</span><span class="p">,</span>
+    <span class="c1">#   Final weights sum to this instead of the sum of weight_1</span>
+    <span class="n">weight_total</span><span class="o">=</span><span class="mi">1_000_000</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">c_greg</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+    <span class="n">min_obs</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+    <span class="c1">#   Keep weights between 0.2x and 3x the mean weight</span>
+    <span class="c1">#       (trim, recalibrate, repeat until within limits and moments match)</span>
+    <span class="n">trim</span><span class="o">=</span><span class="n">Trim</span><span class="p">(</span><span class="n">trim</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">min_val</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">max_val</span><span class="o">=</span><span class="mf">3.0</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">df_treatment</span> <span class="o">=</span> <span class="n">c_greg</span><span class="o">.</span><span class="n">get_final_weights</span><span class="p">(</span><span class="n">df_treatment</span><span class="p">)</span>
+<span class="n">_</span> <span class="o">=</span> <span class="n">summary</span><span class="p">(</span><span class="n">df_treatment</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">"weight_greg"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+
+Other options: quadratic (GREG) distance, a set total, and trimming
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Trimming weights (relative to the mean weight):
+trim           = True
+min_val        = 0.2
+max_val        = 3.0
+step           = 0.02
+tolerance_step = 0.01
+ignore_n       = 0
+strict         = False
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Aggregating any sub_moments
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Calibrating weights using aebw
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>      min obs = 5
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+
+
+
+Running loop #1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Calibration using combined moments
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+Accelerated Weighting, Sanders (2024)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Input matrix is sparse? False
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Problem Size: 100000 rows, 31 moments
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  #    Criterion     ||Eq. Const.||  ||FOC Lagr.|| PrimalStepSize  DualStepSize  Opt. Violation.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  0     0.000000      42897.345673       0.0000          inf            inf        0.14945216  
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  1     0.094963        0.068490         0.0000     137.78485252    1.21271464     0.00000029  
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  2     0.094964        0.000000         0.0000      0.00042480     0.00020248     0.00000000  
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Optimality converged.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Time elapsed: 0.08044890000019222
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Optimization completed, success?: True
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Max weight (3.4435439911104693) is greater than trim_max(3.0), trimming to 3.0
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Min weight (-0.8352937210961823) is less than trim_min(0.2), trimming to 0.2
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+
+
+
+Running loop #2
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Calibration using combined moments
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+Accelerated Weighting, Sanders (2024)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Input matrix is sparse? False
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Problem Size: 100000 rows, 31 moments
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  #    Criterion     ||Eq. Const.||  ||FOC Lagr.|| PrimalStepSize  DualStepSize  Opt. Violation.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  0     0.000000      1664.216499        0.0000          inf            inf        0.00579827  
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  1     0.000140        0.000102         0.0000      5.28536379     0.04642746     0.00000000  
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  2     0.000140        0.000000         0.0000      0.00000063     0.00016983     0.00000000  
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Optimality converged.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Time elapsed: 0.06940869999743882
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Optimization completed, success?: True
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Max weight (3.0765503132415852) is greater than trim_max(3.0300000000000002), trimming to 2.94
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Min weight (0.12073717221317849) is less than trim_min(0.198), trimming to 0.20400000000000001
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+
+
+
+Running loop #3
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Calibration using combined moments
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+Accelerated Weighting, Sanders (2024)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Input matrix is sparse? False
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Problem Size: 100000 rows, 31 moments
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  #    Criterion     ||Eq. Const.||  ||FOC Lagr.|| PrimalStepSize  DualStepSize  Opt. Violation.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  0     0.000000       418.137564        0.0000          inf            inf        0.00145784  
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  1     0.000008        0.000006         0.0000      1.29635341     0.01137236     0.00000000  
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Optimality converged.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Time elapsed: 0.056336199999350356
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Optimization completed, success?: True
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Min weight (0.1836722051794987) is less than trim_min(0.196), trimming to 0.20800000000000002
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+
+
+
+Running loop #4
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Calibration using combined moments
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+Accelerated Weighting, Sanders (2024)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Input matrix is sparse? False
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Problem Size: 100000 rows, 31 moments
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  #    Criterion     ||Eq. Const.||  ||FOC Lagr.|| PrimalStepSize  DualStepSize  Opt. Violation.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  0     0.000000       146.581941        0.0000          inf            inf        0.00051150  
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  1     0.000001        0.000001         0.0000      0.44341498     0.00388805     0.00000000  
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Optimality converged.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Time elapsed: 0.05025299999761046
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Optimization completed, success?: True
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Converged:          True
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Maximum Difference: 3.3943958754889536e-12
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>shape: (30, 9)
+┌────────────────────────────────┬──────────┬─────────┬───────────┬────────────┬─────────┬────────────────┬─────────────┬─────────────┐
+│                       Variable ┆  Initial ┆ Targets ┆ Estimates ┆ Calibrated ┆ NonZero ┆ NonZero_Target ┆        diff ┆     percent │
+╞════════════════════════════════╪══════════╪═════════╪═══════════╪════════════╪═════════╪════════════════╪═════════════╪═════════════╡
+│ m0_year==2018:v_f_continuous_1 ┆  1.11314 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆  3.3944e-12 ┆  3.3944e-10 │
+│ m0_year==2018:v_f_continuous_2 ┆ 1.113311 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆  3.3455e-12 ┆  3.3455e-10 │
+│ m0_year==2018:v_f_continuous_0 ┆ 1.112906 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆  3.3085e-12 ┆  3.3085e-10 │
+│ m0_year==2017:v_f_continuous_2 ┆ 1.096367 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆  3.2920e-12 ┆  3.2920e-10 │
+│ m0_year==2017:v_f_continuous_0 ┆ 1.092225 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆  3.2059e-12 ┆  3.2059e-10 │
+│ m0_year==2019:v_f_continuous_0 ┆ 1.102635 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆  3.1815e-12 ┆  3.1815e-10 │
+│ m0_year==2019:v_f_continuous_1 ┆ 1.101078 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆  3.1712e-12 ┆  3.1712e-10 │
+│ m0_year==2017:v_f_continuous_1 ┆ 1.092783 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆  3.1486e-12 ┆  3.1486e-10 │
+│ m0_year==2019:v_f_continuous_2 ┆  1.09556 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆  3.1395e-12 ┆  3.1395e-10 │
+│ m0_year==2016:v_f_continuous_1 ┆  1.10321 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆  3.0600e-12 ┆  3.0600e-10 │
+│ m0_year==2021:v_f_continuous_0 ┆ 1.103274 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆  3.0425e-12 ┆  3.0425e-10 │
+│ m0_year==2020:v_f_continuous_2 ┆ 1.100242 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆  3.0422e-12 ┆  3.0422e-10 │
+│ m0_year==2021:v_f_continuous_1 ┆  1.09959 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆  3.0214e-12 ┆  3.0214e-10 │
+│ m0_year==2016:v_f_continuous_0 ┆ 1.101391 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆  3.0036e-12 ┆  3.0036e-10 │
+│ m0_year==2020:v_f_continuous_1 ┆ 1.097323 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆  2.9672e-12 ┆  2.9672e-10 │
+│ m0_year==2021:v_f_continuous_2 ┆  1.09976 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆  2.9516e-12 ┆  2.9516e-10 │
+│ m0_year==2016:v_f_continuous_2 ┆  1.09744 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆  2.9456e-12 ┆  2.9456e-10 │
+│ m0_year==2020:v_f_continuous_0 ┆ 1.092051 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆  2.9037e-12 ┆  2.9037e-10 │
+│              m0_year==2017:v_1 ┆ 1.002875 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆  1.7981e-12 ┆  1.7981e-10 │
+│              m0_year==2018:v_1 ┆  1.01166 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆  1.7693e-12 ┆  1.7693e-10 │
+│              m0_year==2021:v_1 ┆ 1.006379 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆  1.7604e-12 ┆  1.7604e-10 │
+│              m0_year==2016:v_1 ┆ 0.999911 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆  1.7266e-12 ┆  1.7266e-10 │
+│              m0_year==2020:v_1 ┆ 1.001671 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆  1.7213e-12 ┆  1.7213e-10 │
+│              m0_year==2019:v_1 ┆ 1.008309 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆  1.7004e-12 ┆  1.7004e-10 │
+│              m0_year==2018:_in ┆ 1.008746 ┆       1 ┆       1.0 ┆          1 ┆   16804 ┆          16550 ┆ -4.9205e-13 ┆ -4.9205e-11 │
+│              m0_year==2020:_in ┆ 0.998146 ┆       1 ┆       1.0 ┆          1 ┆   16646 ┆          16618 ┆  3.3262e-13 ┆  3.3262e-11 │
+│              m0_year==2016:_in ┆ 1.000639 ┆       1 ┆       1.0 ┆          1 ┆   16676 ┆          16676 ┆  2.6179e-13 ┆  2.6179e-11 │
+│              m0_year==2017:_in ┆ 0.993348 ┆       1 ┆       1.0 ┆          1 ┆   16569 ┆          16887 ┆ -2.5968e-13 ┆ -2.5968e-11 │
+│              m0_year==2021:_in ┆ 1.001684 ┆       1 ┆       1.0 ┆          1 ┆   16681 ┆          16506 ┆  2.1649e-13 ┆  2.1649e-11 │
+│              m0_year==2019:_in ┆ 0.997436 ┆       1 ┆       1.0 ┆          1 ┆   16624 ┆          16763 ┆ -6.0174e-14 ┆ -6.0174e-12 │
+└────────────────────────────────┴──────────┴─────────┴───────────┴────────────┴─────────┴────────────────┴─────────────┴─────────────┘
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>┌──────────────────┬─────────┬─────────────┬───────────────┬───────────────┬───────────┬───────────┐
+│         Variable ┆       n ┆ n (missing) ┆          mean ┆           std ┆       min ┆       max │
+╞══════════════════╪═════════╪═════════════╪═══════════════╪═══════════════╪═══════════╪═══════════╡
+│            index ┆ 100,000 ┆           0 ┆ 49,949.514025 ┆ 28,863.779895 ┆       0.0 ┆  99,999.0 │
+│              v_1 ┆ 100,000 ┆           0 ┆      5.484124 ┆       2.86836 ┆       1.0 ┆      10.0 │
+│ v_f_continuous_0 ┆ 100,000 ┆           0 ┆      9.989362 ┆      3.906825 ┆ -5.459849 ┆ 30.287625 │
+│ v_f_continuous_1 ┆ 100,000 ┆           0 ┆     10.002072 ┆      3.900889 ┆ -7.360353 ┆ 27.415263 │
+│ v_f_continuous_2 ┆ 100,000 ┆           0 ┆      9.998039 ┆      3.904182 ┆ -8.478953 ┆ 27.102181 │
+│          v_extra ┆ 100,000 ┆           0 ┆      0.502409 ┆      0.867144 ┆ -0.999996 ┆  1.999988 │
+│         weight_0 ┆ 100,000 ┆           0 ┆      9.999233 ┆      1.001303 ┆   5.26969 ┆ 14.090873 │
+│         weight_1 ┆ 100,000 ┆           0 ┆     10.100892 ┆      0.998795 ┆  5.539069 ┆ 14.227871 │
+│             year ┆ 100,000 ┆           0 ┆       2,018.5 ┆      1.707834 ┆   2,016.0 ┆   2,021.0 │
+│            month ┆ 100,000 ┆           0 ┆      6.492716 ┆      3.447938 ┆       1.0 ┆      12.0 │
+│     weight_final ┆ 100,000 ┆           0 ┆     12.049495 ┆      5.312267 ┆  1.522336 ┆ 76.699721 │
+└──────────────────┴─────────┴─────────────┴───────────────┴───────────────┴───────────┴───────────┘
 </pre>
 </div>
 </div>

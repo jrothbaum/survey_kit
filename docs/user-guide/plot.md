@@ -38,6 +38,8 @@ See the [Plotting API reference](../api/plot.md) for the full parameter list of 
     [grouped](../tutorials/plot/figures/quantiles_grouped.html){:target="_blank"} ·
     [line()](../tutorials/plot/figures/line_selected_quantiles.html){:target="_blank"}
 
+    **Log:** [View in separate window](../tutorials/plot/line_and_quantiles.html){:target="_blank"}
+
     ```python
     --8<-- "tutorials/plot/line_and_quantiles.py"
     ```
@@ -47,6 +49,8 @@ See the [Plotting API reference](../api/plot.md) for the full parameter list of 
 
     **Figures:** [with series](../tutorials/plot/figures/coefplot.html){:target="_blank"} ·
     [single series](../tutorials/plot/figures/coefplot_single_series.html){:target="_blank"}
+
+    **Log:** [View in separate window](../tutorials/plot/coefplot.html){:target="_blank"}
 
     ```python
     --8<-- "tutorials/plot/coefplot.py"
@@ -58,6 +62,8 @@ See the [Plotting API reference](../api/plot.md) for the full parameter list of 
     **Figures:** [all-negative](../tutorials/plot/figures/stacked_bar.html){:target="_blank"} ·
     [mixed sign](../tutorials/plot/figures/stacked_bar_mixed_sign.html){:target="_blank"}
 
+    **Log:** [View in separate window](../tutorials/plot/stacked_bar.html){:target="_blank"}
+
     ```python
     --8<-- "tutorials/plot/stacked_bar.py"
     ```
@@ -67,6 +73,8 @@ See the [Plotting API reference](../api/plot.md) for the full parameter list of 
 
     **Figures:** [2 levels](../tutorials/plot/figures/combine.html){:target="_blank"} ·
     [3 levels](../tutorials/plot/figures/combine_3_levels.html){:target="_blank"}
+
+    **Log:** [View in separate window](../tutorials/plot/combine.html){:target="_blank"}
 
     ```python
     --8<-- "tutorials/plot/combine.py"
@@ -78,9 +86,13 @@ See the [Plotting API reference](../api/plot.md) for the full parameter list of 
     **Figures:** [coefplot()](../tutorials/plot/figures/combine_two_coefplots.html){:target="_blank"} ·
     [stacked_bar()](../tutorials/plot/figures/combine_two_stacked_bars.html){:target="_blank"}
 
+    **Log:** [View in separate window](../tutorials/plot/combine_two_coefplots.html){:target="_blank"}
+
     ```python
     --8<-- "tutorials/plot/combine_two_coefplots.py"
     ```
+
+    **Log:** [View in separate window](../tutorials/plot/combine_two_stacked_bars.html){:target="_blank"}
 
     ```python
     --8<-- "tutorials/plot/combine_two_stacked_bars.py"

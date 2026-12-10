@@ -7608,7 +7608,7 @@ wheels = [
 
 [[package]]
 name = "survey-kit"
-version = "0.2.2"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "cachetools", version = "6.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.10' or (extra == 'extra-10-survey-kit-old-linux' and extra == 'group-10-survey-kit-dev')" },
@@ -7708,7 +7708,7 @@ dev = [
     { name = "plotly" },
     { name = "python-dotenv" },
     { name = "ruff" },
-    { name = "survey-kit", extra = ["all-stats"], marker = "extra == 'group-10-survey-kit-dev'" },
+    { name = "survey-kit", extra = ["all-stats", "polyagamma"], marker = "extra == 'group-10-survey-kit-dev'" },
     { name = "survey-kit-data" },
     { name = "xgboost", version = "2.1.4", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.10' and extra == 'group-10-survey-kit-dev') or (extra == 'extra-10-survey-kit-old-linux' and extra == 'group-10-survey-kit-dev')" },
     { name = "xgboost", version = "3.2.0", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.10' and python_full_version < '3.12' and extra == 'group-10-survey-kit-dev') or (python_full_version < '3.10' and extra == 'extra-10-survey-kit-old-linux' and extra == 'group-10-survey-kit-dev') or (python_full_version >= '3.12' and extra == 'extra-10-survey-kit-old-linux' and extra == 'group-10-survey-kit-dev')" },
@@ -7767,6 +7767,7 @@ dev = [
     { name = "python-dotenv", specifier = ">=1.0.0" },
     { name = "ruff", specifier = ">=0.14.0" },
     { name = "survey-kit", extras = ["all-stats"] },
+    { name = "survey-kit", extras = ["polyagamma"] },
     { name = "survey-kit-data", git = "https://github.com/jrothbaum/survey_kit_data" },
     { name = "xgboost", specifier = ">=2.1.4" },
 ]

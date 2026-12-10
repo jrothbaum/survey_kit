@@ -1,6 +1,6 @@
 [project]
 name = "survey-kit"
-version = "0.2.2"
+version = "0.3.0"
 description = "Tools for working with survey and other data"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -91,6 +91,7 @@ dev = [
     "catboost>=1.2.10",
     "plotly>=6.0.0",
     "survey-kit[all-stats]",
+    "survey-kit[polyagamma]",
     "python-dotenv>=1.0.0",
 ]
 

@@ -18,3 +18,6 @@ wheels/
 # CatBoost training artifacts (auto-created wherever catboost is run from)
 catboost_info/
 **/catboost_info/
+
+# Tutorial runner up-to-date caches (absolute paths, file times): machine-specific
+**/.*.html_inputs.dict/

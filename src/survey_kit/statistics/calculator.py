@@ -107,8 +107,8 @@ def _restrict_vcov_to_terms(
     keep2 = surviving_terms.rename({c: f"{c}_2" for c in index_cols})
 
     restricted = (
-        df_vcov.join(keep1, on=id1_cols, how="inner")
-        .join(keep2, on=id2_cols, how="inner")
+        df_vcov.join(keep1, on=id1_cols, how="inner", nulls_equal=True)
+        .join(keep2, on=id2_cols, how="inner", nulls_equal=True)
         .select(id1_cols + id2_cols + [value_col])
     )
     return restricted, value_col
@@ -148,7 +148,7 @@ def _difference_vcov(
     v2, v2_value_col = _restrict_vcov_to_terms(vcov2, index_cols, surviving_terms)
     v2 = v2.rename({v2_value_col: "___v2___"})
     return (
-        v1.join(v2, on=id1_cols + id2_cols, how="inner")
+        v1.join(v2, on=id1_cols + id2_cols, how="inner", nulls_equal=True)
         .with_columns((pl.col("___v1___") + pl.col("___v2___")).alias(value_col_name))
         .select(id1_cols + id2_cols + [value_col_name])
     )
@@ -543,6 +543,7 @@ class StatCalculator(Serializable):
                         ),
                         on=self.variable_ids + self.summarize_vars,
                         how="full",
+                        nulls_equal=True,
                     )
                     # df_collected = (
                     #                     JoinFileList_Simple(
@@ -1133,7 +1134,9 @@ class StatCalculator(Serializable):
                 .with_columns(variable_filled)
             )
 
-        df_out = join_list(df_list, on=sort_vars, how="full").sort(row_indices)
+        df_out = join_list(
+            df_list, on=sort_vars, how="full", nulls_equal=True
+        ).sort(row_indices)
 
         with_clear = []
         c_index = nw.col("__row_index_0")
@@ -1176,6 +1179,7 @@ class StatCalculator(Serializable):
             how="left",
             on=join_on,
             suffixes=["", "_se"],
+            nulls_equal=True,
         ).select(join_on + with_t)
         return NarwhalsType.return_df(df_out, nw_type)
 
@@ -1346,6 +1350,7 @@ class StatCalculator(Serializable):
                 on=cols_index,
                 how="inner",
                 suffix="_2",
+                nulls_equal=True,
             )
 
             df_difference = df_joined.select(
@@ -1418,6 +1423,7 @@ class StatCalculator(Serializable):
                         ),
                         on=cols_index,
                         how="left",
+                        nulls_equal=True,
                     )
                     .select(cols_nonindex)
                 )
@@ -1450,6 +1456,7 @@ class StatCalculator(Serializable):
                         on=cols_index,
                         how="inner",
                         suffix="_2",
+                        nulls_equal=True,
                     )
                     se1_only = se_joined.select(cols_nonindex)
                     se2_only = se_joined.select(
@@ -1708,8 +1715,9 @@ class StatCalculator(Serializable):
 
                     if len(valuei):
                         append_values = dfi.select(valuei).unique().to_dicts()
+                        schema_by = nw.from_native(dfi).collect_schema()
                         append_by = [
-                            nw.lit(valuei).alias(keyi)
+                            nw.lit(valuei, dtype=schema_by[keyi]).alias(keyi)
                             for keyi, valuei in append_values[0].items()
                         ]
 

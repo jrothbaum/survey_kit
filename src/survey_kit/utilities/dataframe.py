@@ -247,6 +247,7 @@ def join_list(
     how: str,
     suffixes: list[str] | None = None,
     prefixes: list[str] | None = None,
+    nulls_equal: bool = False,
 ) -> IntoFrameT | nw.LazyFrame | nw.DataFrame:
     nw_list = [NarwhalsType(dfi) for dfi in df_list]
     on = list_input(on)
@@ -296,7 +297,13 @@ def join_list(
             left_on = None
             right_on = None
         df_out = join_wrapper(
-            df=df_out, df_to=dfi, on=oni, how=how, left_on=left_on, right_on=right_on
+            df=df_out,
+            df_to=dfi,
+            on=oni,
+            how=how,
+            left_on=left_on,
+            right_on=right_on,
+            nulls_equal=nulls_equal,
         )
 
     return NarwhalsType.return_df(df=df_out, nw_types=nw_list)
@@ -309,7 +316,12 @@ def join_wrapper(
     how: str,
     left_on: list[str] | None = None,
     right_on: list[str] | None = None,
+    nulls_equal: bool = False,
 ) -> IntoFrameT | nw.LazyFrame | nw.DataFrame:
+    """
+    nulls_equal: a null key matches a null key (e.g. the total row of a
+    result by group, whose by column is null). Joined in polars.
+    """
     (df, df_to) = safe_upcast_list([df, df_to])
     nw_type_df = NarwhalsType(df)
     nw_type_df_to = NarwhalsType(df_to)
@@ -324,17 +336,37 @@ def join_wrapper(
         df_to = convert_to_backend(df_to, nw_type_df)
         nw_type_df_to = NarwhalsType(df_to)
 
-    df_out = (
-        nw_type_df.safe_to_narwhals()
-        .lazy()
-        .join(
-            nw_type_df_to.safe_to_narwhals().lazy(),
-            how=how,
-            on=on,
-            left_on=left_on,
-            right_on=right_on,
+    if nulls_equal:
+        #   narwhals' join has no nulls_equal, so join in polars and return
+        #       to df's backend
+        df_pl = (
+            nw.from_native(df)
+            .lazy()
+            .collect()
+            .to_polars()
+            .lazy()
+            .join(
+                nw.from_native(df_to).lazy().collect().to_polars().lazy(),
+                how="full" if how == "outer" else how,
+                on=on,
+                left_on=left_on,
+                right_on=right_on,
+                nulls_equal=True,
+            )
         )
-    )
+        df_out = nw.from_native(nw_type_df.from_polars(df_pl)).lazy()
+    else:
+        df_out = (
+            nw_type_df.safe_to_narwhals()
+            .lazy()
+            .join(
+                nw_type_df_to.safe_to_narwhals().lazy(),
+                how=how,
+                on=on,
+                left_on=left_on,
+                right_on=right_on,
+            )
+        )
 
     cols_final = df_out.lazy().collect_schema().names()
     c_coalesce = []

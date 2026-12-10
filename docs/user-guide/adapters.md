@@ -79,6 +79,7 @@ See the [Regression Adapters API reference](../api/adapters.md) for the full par
         ```
 
     === "Log"
+        [View in separate window](../tutorials/statistics/basic_stata.html){:target="_blank"}
         <iframe src="../../tutorials/statistics/basic_stata.html"
             style="width: 100%; height: 800px; border: none;">
         </iframe>
@@ -110,7 +111,7 @@ Each language's tutorial above only covers the named adapters (`statsmodels_adap
         ```
 
     === "Log"
-        [view in separate window](../tutorials/statistics/stata_arbitrary_estimators.html){:target="_blank"} if available.
+        [View in separate window](../tutorials/statistics/stata_arbitrary_estimators.html){:target="_blank"}
         <iframe src="../../tutorials/statistics/stata_arbitrary_estimators.html"
             style="width: 100%; height: 800px; border: none;">
         </iframe>
