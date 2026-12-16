@@ -401,6 +401,37 @@ reps = 20000
 idx_rep, _ = match_nearest(d_vals, np.full(reps, 0.1), k5c, RandomNumberGenerator())
 share = np.unique(idx_rep, return_counts=True)[1] / reps
 assert len(share) == k5c and np.all(np.abs(share - 0.1) < 0.015), share
+#   exact ties: 3 donors strictly closer, then 100 tied at the k-th
+#       distance (off the recipient's value, so a shared jitter or the 2k
+#       window would always pick the same few). Each closer donor is
+#       picked 1/k of the time, the tied block (k - 3)/k, spread over
+#       all 100.
+d_tie = np.concatenate([[0.0, 0.01, -0.01], np.full(100, 0.5), rng5c.normal(5, 1, 200)])
+idx_tie, _ = match_nearest(d_tie, np.full(reps, 0.0), k5c, RandomNumberGenerator())
+counts_tie = np.bincount(idx_tie, minlength=len(d_tie))
+assert np.all(np.abs(counts_tie[:3] / reps - 1 / k5c) < 0.015), counts_tie[:3]
+assert counts_tie[103:].sum() == 0
+assert abs(counts_tie[3:103].sum() / reps - (k5c - 3) / k5c) < 0.015
+assert np.all(counts_tie[3:103] > 0), "every tied donor should be reachable"
+#   near-ties (floating-point noise around 0.5) count as tied too
+d_near = d_tie.copy()
+d_near[3:103] += rng5c.uniform(-1e-13, 1e-13, size=100)
+idx_near, _ = match_nearest(d_near, np.full(reps, 0.0), k5c, RandomNumberGenerator())
+counts_near = np.bincount(idx_near, minlength=len(d_near))
+assert np.all(counts_near[3:103] > 0), "every near-tied donor should be reachable"
+assert abs(counts_near[3:103].sum() / reps - (k5c - 3) / k5c) < 0.015
+#   ... but real differences don't: 0.5 vs 0.5 + 1e-6 are distinct
+d_far = np.concatenate([[0.5], np.full(50, 0.5 + 1e-6)])
+idx_far, _ = match_nearest(d_far, np.zeros(2000), 1, RandomNumberGenerator())
+assert np.all(idx_far == 0)
+#   ties on both sides (r - d_k and r + d_k), in groups
+d_two = np.concatenate([np.full(50, -1.0), np.full(50, 1.0), np.full(30, 1.0)])
+g_two = np.concatenate([np.zeros(100, dtype=np.int64), np.ones(30, dtype=np.int64)])
+idx_two, _ = match_nearest(
+    d_two, np.zeros(reps), k5c, RandomNumberGenerator(), g_two, np.zeros(reps, dtype=np.int64)
+)
+assert idx_two.max() < 100 and abs((idx_two < 50).mean() - 0.5) < 0.02
+assert len(np.unique(idx_two)) == 100
 try:
     match_nearest(d_vals, r_vals, k5c, rng5c, d_grp, r_grp + 1000)
     raise AssertionError("recipients in a donor-less group should raise")

@@ -36,7 +36,7 @@ from ..statistics.calculator import StatCalculator
 
 from ..utilities.random import RandomNumberGenerator, generate_seed
 
-from ..utilities.rounding import drb_round_table, first_digit_position
+from ..utilities.rounding import drb_round_table
 
 from .utilities.draw_from_quantiles import DrawFromQuantileVectors
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
@@ -56,7 +56,7 @@ from .utilities.random_intercepts import (
     logit_offset_group_effects,
 )
 from .variable import Variable
-from .parameters import Parameters
+from .parameters import Parameters, random_forest_classifier
 from .selection import Selection
 
 if TYPE_CHECKING:
@@ -306,6 +306,14 @@ class Impute:
 
         if len(self.variable.By) > 0:
             keep_vars.extend(self.variable.By)
+
+        #   Donor selection weight (see _statmatch_merge), and the SRMI's
+        #       survey weight for _post_impute_statistics - a different
+        #       column whenever bootstrap is enabled
+        if self.weight != "":
+            keep_vars.append(self.weight)
+        if self.original_variable.weight != "":
+            keep_vars.append(self.original_variable.weight)
 
         #   Dedupe preserving order - list(set(...)) would reorder based
         #   on Python's per-process string hash randomization, silently
@@ -651,6 +659,18 @@ class Impute:
         if len(self.variable.By) > 0:
             keep_vars.extend(self.variable.By)
 
+        #   Donor selection weight (see _hotdeck_donor_keys), and the
+        #       SRMI's survey weight for _post_impute_statistics - a
+        #       different column whenever bootstrap is enabled (see
+        #       regression()'s identical distinction)
+        if self.weight != "":
+            keep_vars.append(self.weight)
+        if (
+            self.original_variable.weight != ""
+            and self.original_variable.weight not in keep_vars
+        ):
+            keep_vars.append(self.original_variable.weight)
+
         #   Dedupe preserving order - list(set(...)) would reorder based
         #   on Python's per-process string hash randomization, silently
         #   breaking determinism/replicability across runs even with a
@@ -832,12 +852,7 @@ class Impute:
 
         parameters = self.variable.parameters.get("parameters") or {}
 
-        #   Imported here, not at module level - sklearn's ensemble import
-        #       costs real time and only Multinomial/RandomForest/etc.
-        #       need it.
-        from sklearn.ensemble import RandomForestClassifier
-
-        model = RandomForestClassifier(**parameters)
+        model = random_forest_classifier(parameters)
 
         fit_kwargs = {}
         if self.weight != "":
@@ -2986,6 +3001,12 @@ class Impute:
             tuned_params = load_tuned_params(path_save)
             if tuned_params:
                 model.set_params(**tuned_params)
+                #   A tuned bootstrap=False leaves no out-of-bag rows -
+                #       drop RandomForest()'s default oob_score rather
+                #       than fail at fit (donors then match in-sample)
+                params = model.get_params()
+                if params.get("oob_score") and params.get("bootstrap") is False:
+                    model.set_params(oob_score=False)
             return model
 
         return _wrapped
@@ -3201,6 +3222,25 @@ class Impute:
                 n_rows=safe_height(df_model),
                 cv_folds=cv_folds,
                 fit_predict_fold=_fit_predict_fold,
+            )
+            predict_model_raw = self._average_over_tied_rows(
+                predict_model_raw, df_model_mm
+            )
+        elif (
+            getattr(model, "oob_prediction_", None) is not None
+            and regmodel != Parameters.RegressionModel.Logit
+        ):
+            #   Bagged ensembles fit with oob_score=True (RandomForest()'s
+            #       default) - each donor predicted only by trees that
+            #       never saw it, the same honest donor-pool prediction
+            #       cv_folds gives, at no extra cost. See
+            #       Parameters.RandomForest()'s parameters docstring.
+            self.logging.info(
+                "     Donor pool prediction from out-of-bag predictions, "
+                "not the in-sample fit"
+            )
+            predict_model_raw = self._average_over_tied_rows(
+                np.asarray(model.oob_prediction_, dtype=float).ravel(), df_model_mm
             )
         else:
             predict_model_raw = _predict_raw(model, df_model_mm)
@@ -4089,15 +4129,10 @@ class Impute:
 
             #   Create the non-warmed hot deck donor table
             df_donors_hd.append(
-                pl.concat(
-                    [
-                        df_donors,
-                        pl.from_numpy(
-                            rng.uniform(size=safe_height(df_donors)),
-                            schema={"___random_sort": pl.Float64},
-                        ),
-                    ],
-                    how="horizontal",
+                self._hotdeck_donor_keys(
+                    df_donors=df_donors,
+                    model=model,
+                    random=rng.uniform(size=safe_height(df_donors)),
                 ).with_columns(donor_vars)
             )
 
@@ -4200,6 +4235,49 @@ class Impute:
 
         return (nw_donors.from_polars(df_matched), nw_donors.from_polars(df_unmatched))
 
+    def _hotdeck_donor_keys(
+        self, df_donors: pl.DataFrame, model: list[str], random: np.ndarray
+    ) -> pl.DataFrame:
+        """
+        Sort keys (___random_sort) for one copy of the hot deck donors
+        (and StatMatch's donors - see _statmatch_merge). Recipients get
+        uniform keys, and each takes the donor with the
+        largest key below its own in its cell, so a donor's chance of being
+        picked is the length of the interval its key starts.
+
+        Weighted (self.weight - the Bayesian bootstrap's per-implicate
+        weight when SRMI.Bootstrap is enabled, else the survey weight):
+        the donors, in random order, split [0, 1) in proportion to their
+        weights, so each is picked with probability equal to its share of
+        the cell's weight. With the bootstrap, that's the Bayesian
+        bootstrap hot deck (Rubin 1987; the approximate Bayesian bootstrap
+        is its approximation): restricted to a cell and normalized, the
+        bootstrap's draws are a Dirichlet(1, ..., 1) posterior draw of the
+        cell's donor distribution, and every donor copy (every element of
+        the n_hotdeck_array array) shares it - which is what makes the
+        between-implicate variance proper. Donors with zero or missing
+        weight are never picked.
+
+        Unweighted: plain uniform keys, so the intervals are random
+        spacings - each copy is its own Dirichlet draw.
+        """
+        df_donors = df_donors.with_columns(
+            pl.Series("___random_sort", random, dtype=pl.Float64)
+        )
+        if self.weight == "" or self.weight not in df_donors.columns:
+            return df_donors
+
+        weight = pl.col(self.weight).cast(pl.Float64).fill_null(0.0).clip(lower_bound=0.0)
+        return (
+            df_donors.filter(weight > 0)
+            .sort(model + ["___random_sort"])
+            .with_columns(
+                ((weight.cum_sum() - weight) / weight.sum())
+                .over(model)
+                .alias("___random_sort")
+            )
+        )
+
     def _statmatch_merge(
         self,
         df_donors: IntoFrameT,
@@ -4208,7 +4286,20 @@ class Impute:
         model: list[str],
     ) -> tuple[IntoFrameT, IntoFrameT]:
         """
-        Do the actual stat match for this model
+        Do the actual stat match for this model: each recipient draws one
+        donor from its cell, with replacement.
+
+        Unweighted, uniformly: donors are numbered 1..n in the cell and a
+        recipient's uniform draw u picks donor ceil(u * n).
+
+        Weighted (self.weight - the Bayesian bootstrap's per-implicate
+        weight when SRMI.Bootstrap is enabled, else the survey weight), in
+        proportion to the weight - inverse-CDF sampling: the donors, in
+        random order, split [0, 1) by their weight shares
+        (_hotdeck_donor_keys), and a recipient's u picks the donor whose
+        interval contains it - one sort of donors and recipients together
+        and a forward fill, not a search per recipient. Donors with zero
+        or missing weight are never picked.
 
         Parameters
         ----------
@@ -4246,6 +4337,17 @@ class Impute:
         sort_donors = model.copy()
         sort_donors.extend(self.index)
 
+        weighted = self.weight != "" and self.weight in df_donors.columns
+        if weighted:
+            #   Interval starts of each donor's weight share in its cell
+            #       (zero-weight donors dropped)
+            df_donors = self._hotdeck_donor_keys(
+                df_donors=df_donors.sort(sort_donors),
+                model=model,
+                random=rng.uniform(size=safe_height(df_donors)),
+            )
+            sort_donors = model + ["___random_sort"]
+
         #   For each donor, assign them an index in their
         #       stat match cell
         #       i.e. if there are 8 donors with these characteristics
@@ -4281,21 +4383,24 @@ class Impute:
         #       to integer
         #   By matching this to df_donors on ___donornumber
         #       We will be randomly drawing a donor for each recipient
-        df_recipients = pl.concat(
-            [
-                df_recipients,
-                pl.from_numpy(
-                    rng.uniform(size=safe_height(df_recipients)),
-                    schema={"___donornumber": pl.Float64},
-                ),
-            ],
-            how="horizontal",
-        ).with_columns(
-            (pl.col("___donornumber") * pl.col("___nInGroup"))
-            .ceil()
-            .cast(pl.Int64)
-            .alias("___donornumber")
-        )
+        u = rng.uniform(size=safe_height(df_recipients))
+        if weighted:
+            df_recipients = self._statmatch_weighted_donor_numbers(
+                df_donors=df_donors, df_recipients=df_recipients, model=model, u=u
+            )
+        else:
+            df_recipients = pl.concat(
+                [
+                    df_recipients,
+                    pl.from_numpy(u, schema={"___donornumber": pl.Float64}),
+                ],
+                how="horizontal",
+            ).with_columns(
+                (pl.col("___donornumber") * pl.col("___nInGroup"))
+                .ceil()
+                .cast(pl.Int64)
+                .alias("___donornumber")
+            )
 
         #   Split the table into those recipients that found a match
         df_matched = df_recipients.filter(pl.col("___donornumber").is_not_null())
@@ -4331,7 +4436,7 @@ class Impute:
         [df_matched, df_donors] = safe_upcast_list([df_matched, df_donors])
         df_matched = (
             df_matched.drop(donate_vars)
-            .join(df_donors, on=JoinOn, how="left", nulls_equal=True)
+            .join(df_donors.select(donor_keep), on=JoinOn, how="left", nulls_equal=True)
             .rename(d_index_rename)
             .drop(["___donornumber", "___nInGroup"])
         )
@@ -4340,6 +4445,47 @@ class Impute:
         df_unmatched = drop_if_exists(df_unmatched, self._NO_MATCH_KEY_COL)
 
         return (nw_donors.from_polars(df_matched), nw_donors.from_polars(df_unmatched))
+
+    @staticmethod
+    def _statmatch_weighted_donor_numbers(
+        df_donors: pl.DataFrame,
+        df_recipients: pl.DataFrame,
+        model: list[str],
+        u: np.ndarray,
+    ) -> pl.DataFrame:
+        """
+        df_recipients with ___donornumber: the donor (in df_donors,
+        numbered within its cell, with ___random_sort its weight
+        interval's start) whose interval contains the recipient's u.
+        Null where the recipient's cell has no donor.
+        """
+        df_recipients = df_recipients.with_row_index("___recipient_row")
+        donors = df_donors.select(
+            *model,
+            "___random_sort",
+            "___donornumber",
+            pl.lit(None, dtype=pl.UInt32).alias("___recipient_row"),
+        )
+        recipients = df_recipients.select(
+            *model,
+            pl.Series("___random_sort", u, dtype=pl.Float64),
+            pl.lit(None, dtype=pl.Int64).alias("___donornumber"),
+            "___recipient_row",
+        )
+        df_numbers = (
+            pl.concat(safe_upcast_list([donors, recipients]), how="vertical_relaxed")
+            #   Donors before recipients at an equal key, so a u landing
+            #       exactly on an interval start takes that interval
+            .sort(model + ["___random_sort", "___recipient_row"], nulls_last=False)
+            .with_columns(pl.col("___donornumber").forward_fill().over(model))
+            .filter(pl.col("___recipient_row").is_not_null())
+            .select("___recipient_row", "___donornumber")
+        )
+        return (
+            df_recipients.join(df_numbers, on="___recipient_row", how="left")
+            .sort("___recipient_row")
+            .drop("___recipient_row")
+        )
 
     ##########################################################
     ##########################################################
@@ -4445,6 +4591,37 @@ class Impute:
             predictions[is_holdout] = fit_predict_fold(is_holdout)
 
         return predictions
+
+    @staticmethod
+    def _average_over_tied_rows(predictions: np.ndarray, df_mm) -> np.ndarray:
+        """
+        Average held-out donor predictions (out-of-bag or cv_folds) over
+        donors with identical model-matrix rows.
+
+        A held-out prediction still depends on the donor's own y, with
+        the opposite sign to the in-sample fit: in a leaf of n donors
+        sharing one x, a donor's out-of-bag prediction is about
+        m - (y - m)/(n - 1), m the leaf mean. Recipients with that x all
+        get m, and donors sharing it differ only by that term, so
+        knearest matching would prefer donors whose y is near m and
+        impute too narrow a distribution. Donors indistinguishable by x
+        should be equally good matches: giving each their group's mean
+        prediction (a function of x alone) does that, and the leak
+        averages out (the mean of the leave-one-out means is m). Rows
+        with distinct x are unchanged.
+        """
+        col = "___heldout_prediction___"
+        nw_mm = nw.from_native(df_mm)
+        cols_x = nw_mm.columns
+        if not cols_x:
+            return predictions
+        return (
+            nw_mm.with_columns(
+                nw.new_series(col, predictions, nw.Float64, backend=nw_mm.implementation)
+            )
+            .select(nw.col(col).mean().over(*cols_x))[col]
+            .to_numpy()
+        )
 
     def _warn_sparse_group_levels(self, groups, group_levels: list[str]) -> None:
         for level_i, level in enumerate(group_levels):
@@ -4843,23 +5020,9 @@ class Impute:
         donor_values = df_model[match_col].cast(pl.Float64).to_numpy()
         recipient_values = df_impute[match_col].cast(pl.Float64).to_numpy()
 
-        #   Random jitter, so tied donors are chosen among at random - scaled
-        #       well below the smallest nonzero match value's magnitude
-        nonzero = np.abs(np.concatenate([donor_values, recipient_values]))
-        nonzero = nonzero[nonzero > 0]
-        jitter_base = (
-            10 ** (first_digit_position(float(nonzero.min())) - 8)
-            if nonzero.size
-            else 1e-8
-        )
+        #   Exact ties are broken at random per recipient inside
+        #       match_nearest - no jitter here (see its docstring)
         rng = RandomNumberGenerator()
-        jitter_range = jitter_base * 500
-        donor_values = donor_values + rng.uniform(
-            -jitter_range, jitter_range, size=len(donor_values)
-        )
-        recipient_values = recipient_values + rng.uniform(
-            -jitter_range, jitter_range, size=len(recipient_values)
-        )
 
         if donate_by:
             donor_groups, recipient_groups, df_group_keys = group_codes(
@@ -5067,13 +5230,10 @@ class Impute:
         if donate_vars is None:
             donate_vars = [self.variable.impute_var]
 
-        #   Weighted by the SRMI's survey weight (not the bootstrap's)
-        #       when its method uses the weight, unweighted when it doesn't
-        #       (HotDeck/StatMatch - see Variable.uses_weight). A copy of
+        #   Weighted by the SRMI's survey weight (not the bootstrap's) - every
+        #       method uses the weight (see Variable.uses_weight). A copy of
         #       donate_vars: callers reuse theirs as the merge list.
-        weight = (
-            self.original_variable.weight if self.original_variable.uses_weight else ""
-        )
+        weight = self.original_variable.weight
         keep_list = list(donate_vars)
         if weight != "" and weight not in keep_list:
             keep_list.append(weight)

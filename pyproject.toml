@@ -76,6 +76,9 @@ all-stats = ["survey-kit[statsmodels,linearmodels,polars-ds,pyfixest,r,stata]"]
 polyagamma = [
     "polyagamma>=2.0.0",
 ]
+sklearnex = [
+    "scikit-learn-intelex>=2024.7.0",
+]
 
 [dependency-groups]
 dev = [

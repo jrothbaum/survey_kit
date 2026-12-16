@@ -41,6 +41,27 @@ def _collect(srmi):
 
 
 #   ============================================================
+#   0) default parameters: LightGBM-like regularization, not
+#      XGBRegressor's own (see Parameters.XGBoost()'s parameters
+#      docstring), each overridable
+#   ============================================================
+logger.info("=== default parameters ===")
+xgb_default = Parameters.XGBoost()["estimator"]().get_params()
+for key, value in dict(
+    learning_rate=0.1, n_estimators=100, max_depth=6, min_child_weight=20
+).items():
+    assert xgb_default[key] == value, (key, xgb_default[key])
+xgb_override = Parameters.XGBoost(parameters={"min_child_weight": 1})["estimator"]().get_params()
+assert xgb_override["min_child_weight"] == 1 and xgb_override["learning_rate"] == 0.1
+cat_default = Parameters.CatBoost()["estimator"]().get_params()
+for key, value in dict(learning_rate=0.1, iterations=100, depth=6, verbose=0).items():
+    assert cat_default[key] == value, (key, cat_default.get(key))
+cat_override = Parameters.CatBoost(parameters={"iterations": 500})["estimator"]().get_params()
+assert cat_override["iterations"] == 500 and cat_override["depth"] == 6
+logger.info("default parameters (XGBoost, CatBoost): PASSED")
+
+
+#   ============================================================
 #   1) cv_folds
 #   ============================================================
 logger.info("=== cv_folds ===")

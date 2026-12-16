@@ -733,10 +733,12 @@ class Variable(Serializable):
             impute_var is null (or, if yn_missing is given, ALSO
             wherever that expression is true - additive, never
             narrower, since a null impute_var can never tell us whether
-            y/n was really True or False), else impute_var != 0.
+            y/n was really True or False), else impute_var !=
+            value_if_no.
           - If yn_var IS given: any null yn_var on a row where
-            impute_var is observed is filled in first (impute_var != 0
-            - determined, not missing; imputing it instead would
+            impute_var is observed is filled in first (impute_var !=
+            value_if_no, or simply True when value_if_no is None -
+            determined, not missing; imputing it instead would
             overwrite the observed value), so only rows missing both
             remain yn-missing.
           - If yn_var IS given but still has missing values of its own:
@@ -761,10 +763,12 @@ class Variable(Serializable):
             recipients to yn==True rows.
           - value_variable.transforms.pre runs every iteration, before
             value's own fit/donation: wherever yn is currently True but
-            value == 0 (stale from a prior iteration when yn was False),
-            null it out (so it's a genuine recipient again this
-            iteration); wherever yn is currently False, force value to
-            value_if_no.
+            value == value_if_no (stale from a prior iteration when yn
+            was False), null it out (so it's a genuine recipient again
+            this iteration); wherever yn is currently False, force value
+            to value_if_no. With value_if_no=None a stale "no" is
+            already null, so a "yes" row's observed value is never
+            touched - even 0, or log(1).
           - yn_variable.transforms.post_finalize drops the scratch y/n
             column once, after the implicate's last iteration - only
             when this function created it (see yn_var).
@@ -833,8 +837,15 @@ class Variable(Serializable):
             impute_var.is_null() (additive, not a replacement - see the
             mechanics note above for why). By default None.
         value_if_no : float | None, optional
-            What value becomes on yn==False rows, every iteration. By
-            default 0 (pass None to leave it null instead).
+            The value that means "no": what value is on yn==False rows
+            (forced every iteration), and how y/n is read from an
+            observed value (yn = value != value_if_no). By default 0.
+            None means "no" is missing: value is null on yn==False rows,
+            and any observed value - 0 included - means yes. Use None
+            when 0 is a real value for some yes rows (hours of someone
+            with a job but on leave, or a log-transformed amount, where
+            log(1) == 0). Needs yn_var with None: a null value alone
+            can't tell "no" from missing.
         By : list[str] | str | None, optional
             Applied identically to both variables. By default None.
 
@@ -844,7 +855,8 @@ class Variable(Serializable):
             (df, variables) - df augmented with the y/n column when
             this function created one; when yn_var was given, df with
             any null yn_var filled in wherever impute_var is observed
-            (yn_var = impute_var != 0 there - determined, not missing);
+            (yn_var = impute_var != value_if_no there - determined, not
+            missing);
             variables is [yn_variable, value_variable] normally,
             [value_variable] alone only when either (a) yn_var was given
             and is already fully observed (nothing left for a
@@ -934,24 +946,44 @@ class Variable(Serializable):
         yn_col = yn_var if yn_var is not None else f"___{impute_var}_yn___"
         yn_predictors = yn_model if yn_model is not None else model
 
+        if creating and value_if_no is None:
+            message = (
+                f"{impute_var}: two_part(value_if_no=None) needs yn_var - "
+                f"with 'no' stored as missing, a null {impute_var} can't "
+                f"tell 'no' from a missing value, so y/n can't be derived "
+                f"from it"
+            )
+            logger.error(message)
+            raise ValueError(message)
+
+        #   How an observed value reads as y/n: anything but value_if_no,
+        #       or, when "no" is stored as missing, anything at all
+        if value_if_no is None:
+            value_is_yes = ~nw.col(impute_var).is_null()
+            yes_rule = f"{impute_var} is not null"
+        else:
+            value_is_yes = nw.col(impute_var) != value_if_no
+            yes_rule = f"{impute_var} != {value_if_no}"
+
         if not creating:
             #   Wherever impute_var is observed, y/n is determined by it
-            #       (impute_var != 0) - so a null yn_var there isn't
+            #       (value_is_yes) - so a null yn_var there isn't
             #       genuinely missing. Fill it in up front, so yn's own
             #       missing rows are a subset of value's, exactly as in
             #       the create-our-own case. Left null, yn would be
             #       IMPUTED on those rows, and every outcome overwrites
             #       the observed value: yn drawn False -> the pre hook
             #       forces value to value_if_no; yn drawn True on an
-            #       observed 0 -> the pre hook nulls it for re-imputation;
-            #       yn drawn True on an observed nonzero -> yn's
-            #       donate_list replaces it with the donor's value.
+            #       observed value_if_no -> the pre hook nulls it for
+            #       re-imputation; yn drawn True on any other observed
+            #       value -> yn's donate_list replaces it with the
+            #       donor's value.
             nw_df = nw.from_native(df)
             yn_dtype = nw_df.collect_schema()[yn_col]
             yn_null = nw.col(yn_col).is_null()
             value_obs = ~nw.col(impute_var).is_null()
             yn_bool = nw.col(yn_col).cast(nw.Boolean)
-            value_nonzero = nw.col(impute_var) != 0
+            value_nonzero = value_is_yes
             counts = (
                 nw_df.lazy()
                 .select(
@@ -969,7 +1001,7 @@ class Variable(Serializable):
                 logger.info(
                     f"{impute_var}: filling {counts['n_fill']} missing "
                     f"{yn_col} value(s) from observed {impute_var} "
-                    f"({yn_col} = {impute_var} != 0)"
+                    f"({yn_col} = {yes_rule})"
                 )
                 df = nw_df.with_columns(
                     nw.when(yn_null & value_obs)
@@ -982,10 +1014,9 @@ class Variable(Serializable):
                 logger.warning(
                     f"{impute_var}: {counts['n_inconsistent']} row(s) where "
                     f"observed {yn_col} disagrees with observed {impute_var} "
-                    f"(yn True with {impute_var} == 0, or yn False with "
-                    f"{impute_var} != 0) - {yn_col} wins: those "
+                    f"(by {yes_rule}) - {yn_col} wins: those "
                     f"{impute_var} values will be re-imputed or set to "
-                    f"value_if_no."
+                    f"value_if_no ({value_if_no})."
                 )
 
             yn_still_missing = counts["n_missing"] > 0
@@ -1061,6 +1092,10 @@ class Variable(Serializable):
                     yn_parameters.get("parameters") or {}
                 )
                 yn_parameters["parameters"]["objective"] = "binary"
+                #   Quantile regression is for value: a non-empty
+                #       quantiles list sends the fit down the quantile
+                #       path, which resets the objective to "quantile"
+                yn_parameters["quantiles"] = []
             else:
                 #   Regression/pmm both carry a plain "model" key
                 #       (RegressionModel enum) regardless of which of
@@ -1126,7 +1161,7 @@ class Variable(Serializable):
             yn_expr = (
                 nw.when(missing_expr)
                 .then(None)
-                .otherwise(nw.col(impute_var) != 0)
+                .otherwise(value_is_yes)
                 .alias(yn_col)
             )
             df = nw.from_native(df).with_columns(yn_expr).to_native()
@@ -1410,15 +1445,14 @@ class Variable(Serializable):
     @property
     def uses_weight(self) -> bool:
         """
-        Whether this Variable's method uses the weight at all. HotDeck/
-        StatMatch donor selection is unweighted (see validate_inputs), so
-        the SRMI's weight is ignored for them - in the imputation and in
-        its post-imputation statistics.
+        Whether this Variable's method uses the weight. Every method does
+        now - HotDeck and StatMatch pick donors in proportion to it (see
+        Impute._hotdeck_donor_keys and Impute._statmatch_merge) - so the SRMI's weight (or its
+        Bayesian bootstrap perturbation) always applies, in the
+        imputation and in the post-imputation statistics. Kept for
+        callers that check it.
         """
-        return self.modeltype not in (
-            Variable.ModelType.HotDeck,
-            Variable.ModelType.StatMatch,
-        )
+        return True
 
     def validate_inputs(
         self,
@@ -1440,6 +1474,10 @@ class Variable(Serializable):
         # None.  Throws errors if there are issues.
 
         # """
+
+        #   bootstrap_enabled/warn: no check reads them since every method
+        #       uses the weight (see uses_weight) - kept so existing
+        #       callers' arguments still work
 
         #   Logit with group_levels samples its random intercepts with
         #       Polya-Gamma augmentation - an optional dependency, so check
@@ -1494,42 +1532,6 @@ class Variable(Serializable):
             #   If donate_vars don't have the same missingness pattern
             #       You'll be left with missing values at the end
             self._validate_hot_deck_problematic_donate_missing(df=df)
-
-        #   HotDeck/StatMatch donor selection is entirely unweighted -
-        #       unlike pmm/Regression()/RandomForest()/XGBoost()/
-        #       CatBoost()/SklearnModel()/LightGBM()/Multinomial, neither
-        #       reads the weight column at all (checked: zero weight-
-        #       related references anywhere in statmatch()/hotdeck() or
-        #       their helpers), so both a declared survey weight AND the
-        #       Bayesian bootstrap's per-implicate weight perturbation -
-        #       one of the main sources of proper between-implicate MI
-        #       variance - are silently ignored for these two. Warn
-        #       once here (not every iteration/implicate, which is where
-        #       this would otherwise actually fire) rather than fixing
-        #       it: efficient weighted sampling isn't trivial for
-        #       StatMatch, and HotDeck's sequential donor-carry design has
-        #       no natural notion of weighting at all.
-        if not self.uses_weight and (self.weight != "" or bootstrap_enabled):
-            reason = (
-                "HotDeck's sequential donor-carry design has no natural "
-                "notion of weighting"
-                if self.modeltype == Variable.ModelType.HotDeck
-                else "weighted donor sampling isn't implemented for it"
-            )
-            message = (
-                f"{self.impute_var}: {self.modeltype.name} donor selection "
-                f"is unweighted - {reason}. "
-            )
-            if self.weight != "":
-                message += f"The SRMI weight ({self.weight!r}) is ignored here. "
-            if bootstrap_enabled:
-                message += (
-                    "The Bayesian bootstrap's per-implicate weight "
-                    "perturbation is also ignored, so between-implicate "
-                    "variance for this variable comes only from random "
-                    "donor tie-breaking, not from the bootstrap."
-                )
-            (warn or logger.warning)(message)
 
             #   Donate vars shouldn't be in model
             #       Remove them and note it
@@ -1994,14 +1996,20 @@ def _two_part_value_consistency(df, yn_var: str, value_var: str, value_if_no):
     #       overwriting every yn=True/value!=0 row with value_if_no.
     #       Cast to boolean explicitly so ~ means what it looks like.
     yn_bool = nw.col(yn_var).cast(nw.Boolean)
-    fixed = (
-        nw.when(yn_bool & (nw.col(value_var) == 0))
-        .then(None)
-        .when(~yn_bool)
-        .then(value_if_no)
-        .otherwise(nw.col(value_var))
-        .alias(value_var)
-    )
+    #   A "yes" row still holding the "no" value is stale from an earlier
+    #       iteration's "no" draw: null it so it's imputed. With "no"
+    #       stored as missing (value_if_no None) it's already null, and
+    #       every non-null value on a "yes" row is real - even 0
+    if value_if_no is None:
+        fixed = nw.when(~yn_bool).then(None)
+    else:
+        fixed = (
+            nw.when(yn_bool & (nw.col(value_var) == value_if_no))
+            .then(None)
+            .when(~yn_bool)
+            .then(value_if_no)
+        )
+    fixed = fixed.otherwise(nw.col(value_var)).alias(value_var)
     return nw.from_native(df).with_columns(fixed).to_native()
 
 

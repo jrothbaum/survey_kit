@@ -91,6 +91,67 @@ logger.info("cv_folds: PASSED")
 
 
 #   ============================================================
+#   1b) oob_score (default on): donors match on out-of-bag predictions
+#   ============================================================
+#   Fully grown trees reproduce each donor's own y in-sample, while
+#       recipients get out-of-sample (shrunken) predictions - matching the
+#       two pulls donors from the middle of the conditional distribution,
+#       so in-sample imputations are too narrow. Out-of-bag matching
+#       should restore the spread of the masked truth.
+logger.info("=== oob_score ===")
+OOB_LOG = "Donor pool prediction from out-of-bag predictions"
+
+assert Parameters.RandomForest()["estimator"]().oob_score is True
+assert Parameters.RandomForest(parameters={"bootstrap": False})["estimator"]().oob_score is False
+
+v_oob_off = Variable(
+    impute_var="y",
+    model=["x1"],
+    modeltype=Variable.ModelType.RandomForest,
+    parameters=Parameters.RandomForest(parameters={**overfit_rf_params, "oob_score": False}),
+)
+srmi_oob_off = _build_and_run(df_c, v_oob_off, "oob_off")
+assert OOB_LOG not in read_variable_log(srmi_oob_off, "y")
+assert OOB_LOG in read_variable_log(srmi_cv_off, "y"), "oob_score should be on by default"
+assert OOB_LOG not in read_variable_log(srmi_cv_on, "y"), "cv_folds should take precedence"
+
+#   Behavior: skewed y on many covariate cells with few donors each (like
+#       earnings on demographics) - in-sample matching imputes from the
+#       middle of each conditional distribution, which for a right-skewed
+#       y shifts imputations up. Across seeds in-sample is +0.09 to +0.16
+#       on the log scale, out-of-bag within +-0.05.
+set_seed(20261215)
+rng1b = RandomNumberGenerator()
+n1b = 5000
+x_1b = rng1b.integers(0, 20, size=(n1b, 3)).astype(float)
+y_1b = np.exp(0.08 * x_1b.sum(axis=1) + rng1b.normal(size=n1b))
+miss_1b = rng1b.random(n1b) < 0.3
+df_1b = pl.DataFrame(
+    dict(idx=range(n1b), x1=x_1b[:, 0], x2=x_1b[:, 1], x3=x_1b[:, 2], y=y_1b)
+).with_columns(pl.when(pl.Series(miss_1b)).then(None).otherwise(pl.col("y")).alias("y"))
+
+
+def _log_shift(oob_score):
+    v = Variable(
+        impute_var="y",
+        model=["x1", "x2", "x3"],
+        modeltype=Variable.ModelType.RandomForest,
+        parameters=Parameters.RandomForest(parameters={"oob_score": oob_score}),
+    )
+    imputed = _collect(_build_and_run(df_1b, v, f"oob_{oob_score}")).filter(
+        pl.Series(miss_1b)
+    )["y"]
+    return float(np.log(imputed.to_numpy()).mean() - np.log(y_1b[miss_1b]).mean())
+
+
+shift_oob, shift_insample = _log_shift(True), _log_shift(False)
+logger.info(f"mean log imputed - truth: oob {shift_oob:.3f}, in-sample {shift_insample:.3f}")
+assert abs(shift_oob) < 0.08, shift_oob
+assert shift_insample > shift_oob + 0.05, (shift_oob, shift_insample)
+logger.info("oob_score: PASSED")
+
+
+#   ============================================================
 #   2) error: Random / pmm / leaf
 #   ============================================================
 logger.info("=== error: Random / pmm / leaf ===")

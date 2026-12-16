@@ -56,23 +56,37 @@ def match_nearest(
     donor_groups: np.ndarray | None = None,
     recipient_groups: np.ndarray | None = None,
     chunk_size: int = 50_000,
+    near_tie: float = 1e-9,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     For each recipient, a donor drawn at random from the k donors (in its
     group, if groups are given) closest on the match value, where k is
-    knearest capped at the group's donor count.
+    knearest capped at the group's donor count. Ties are broken at random
+    for each recipient - what mice does by adding a fresh tiny jitter to
+    each recipient's distances: when the k-th nearest distance is shared
+    by more donors than there are places left, any of them is equally
+    likely, however many there are. Donor values within near_tie of each
+    other (relative to the largest absolute match value) count as tied,
+    so predictions that differ only by floating-point noise are too.
 
     Parameters
     ----------
     donor_values, recipient_values : np.ndarray
-        The match value (1-D). Break ties before calling (e.g. jitter) if
-        tied donors should be chosen among at random.
+        The match value (1-D). Don't jitter it: ties are handled here, and
+        a jitter drawn once and shared by all recipients - however tiny -
+        ranks a block of tied donors the same way for every recipient
+        (by their jitter), so they all draw from the same few.
     knearest : int
     rng : np.random.Generator
     donor_groups, recipient_groups : np.ndarray | None
         Integer group codes (see group_codes), or None for one group.
     chunk_size : int
         Recipients per chunk for the window step (bounds its memory).
+    near_tie : float
+        Donor values whose sorted neighbors are within near_tie x the
+        largest absolute match value of each other form one tied run, by
+        default 1e-9 (well above floating-point noise, well below any
+        meaningful difference in predictions).
 
     Returns
     -------
@@ -102,6 +116,25 @@ def match_nearest(
     #   Donors sorted by (group, value); each group is a contiguous slice
     order = np.lexsort((donor_values, donor_groups))
     sorted_values = donor_values[order]
+    sorted_groups = donor_groups[order]
+
+    #   Runs of donors tied on (group, value) - contiguous once sorted.
+    #       Neighbors within the near-tie tolerance join a run, and every
+    #       donor in a run takes its first value, so runs are exact ties
+    #       from here on.
+    finite = np.abs(np.concatenate([donor_values, recipient_values]))
+    finite = finite[np.isfinite(finite)]
+    tolerance = near_tie * (float(finite.max()) if finite.size else 0.0)
+    gap = np.diff(sorted_values)
+    new_run = np.ones(len(sorted_values), dtype=bool)
+    new_run[1:] = ~(gap <= tolerance) | (sorted_groups[1:] != sorted_groups[:-1])
+    run_id = np.cumsum(new_run) - 1
+    run_start = np.flatnonzero(new_run)
+    run_size = np.diff(np.append(run_start, len(sorted_values)))
+    sorted_values = sorted_values[run_start[run_id]]
+    donor_values = np.empty_like(donor_values)
+    donor_values[order] = sorted_values
+    del sorted_groups, new_run, gap, finite
 
     #   Each recipient's insertion position within its group's slice: the
     #       number of the group's donors with a smaller value. Sorting donors
@@ -113,8 +146,8 @@ def match_nearest(
     is_donor = np.concatenate(
         [np.ones(len(donor_values), dtype=np.int64), np.zeros(n_recipients, dtype=np.int64)]
     )
-    #   Donors before recipients on exact ties - either is fine, ties are
-    #       broken by the caller's jitter
+    #   Donors before recipients on exact ties - either is fine, the tied
+    #       run is handled whole below
     merged = np.lexsort((1 - is_donor, all_values, all_groups))
     donors_before = np.cumsum(is_donor[merged]) - is_donor[merged]
     position = np.empty(len(merged), dtype=np.int64)
@@ -122,20 +155,28 @@ def match_nearest(
     position = position[len(donor_values) :] - group_start[recipient_groups]
     del all_values, all_groups, is_donor, merged, donors_before
 
-    #   Window of up to 2k donors around that position, within the group,
-    #       then the k closest and one of them at random. Done in chunks of
-    #       recipients: the window arrays are (recipients x 2 * knearest),
-    #       several hundred bytes per recipient all at once, so chunking
-    #       keeps the peak fixed whatever the data size.
+    #   Window of up to 2k donors around that position, within the group -
+    #       it holds the k nearest. Of those, the c strictly closer than the
+    #       k-th nearest distance d_k are in; the k - c other places go to
+    #       donors at exactly d_k, at random. Picking one of the k at random
+    #       is then: with probability c/k one of the c, otherwise any donor
+    #       at d_k (all of them, even beyond the window - at most two runs,
+    #       at r - d_k and r + d_k). Done in chunks of recipients: the window
+    #       arrays are (recipients x 2 * knearest), several hundred bytes per
+    #       recipient all at once, so chunking keeps the peak fixed whatever
+    #       the data size.
     n_group = n_in_group[recipient_groups]
     k = np.minimum(knearest, n_group)
     width = np.minimum(2 * k, n_group)
     start = group_start[recipient_groups] + np.clip(position - k, 0, n_group - width)
     offsets = np.arange(2 * knearest)[None, :]
     picks = rng.uniform(size=n_recipients)
+    picks_tied = rng.uniform(size=n_recipients)
     chosen = np.empty(n_recipients, dtype=np.int64)
     for lo in range(0, n_recipients, chunk_size):
         hi = min(lo + chunk_size, n_recipients)
+        rows = np.arange(hi - lo)
+        k_chunk = k[lo:hi]
         valid = offsets < width[lo:hi, None]
         candidates = np.where(valid, start[lo:hi, None] + offsets, 0)
         distance = np.where(
@@ -144,9 +185,23 @@ def match_nearest(
             np.inf,
         )
         nearest_first = np.argsort(distance, axis=1, kind="stable")
-        pick = np.floor(picks[lo:hi] * k[lo:hi]).astype(np.int64)
-        rows = np.arange(hi - lo)
-        chosen[lo:hi] = candidates[rows, nearest_first[rows, pick]]
+        d_k = distance[rows, nearest_first[rows, k_chunk - 1]]
+        n_closer = (distance < d_k[:, None]).sum(axis=1)
+
+        #   The (one or two) runs at distance d_k
+        tied_run = np.where(distance == d_k[:, None], run_id[candidates], -1)
+        run_a = tied_run.max(axis=1)
+        run_b = np.where(tied_run >= 0, tied_run, run_a[:, None]).min(axis=1)
+        size_a = run_size[run_a]
+        size_b = np.where(run_b != run_a, run_size[run_b], 0)
+        j = np.floor(picks_tied[lo:hi] * (size_a + size_b)).astype(np.int64)
+        pick_tied = np.where(
+            j < size_a, run_start[run_a] + j, run_start[run_b] + j - size_a
+        )
+
+        slot = np.floor(picks[lo:hi] * k_chunk).astype(np.int64)
+        pick_closer = candidates[rows, nearest_first[rows, np.minimum(slot, k_chunk - 1)]]
+        chosen[lo:hi] = np.where(slot < n_closer, pick_closer, pick_tied)
     return order[chosen], k
 
 

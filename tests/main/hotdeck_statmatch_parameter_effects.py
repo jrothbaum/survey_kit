@@ -19,7 +19,7 @@ from _imputation_test_utils import read_variable_log
 path_scratch = config.path_temp_files
 
 
-def _build_and_run(df, variable, path_suffix, index="idx", weight=""):
+def _build_and_run(df, variable, path_suffix, index="idx", weight="", bootstrap=False):
     srmi = SRMI(
         df=df,
         variables=[variable],
@@ -27,7 +27,7 @@ def _build_and_run(df, variable, path_suffix, index="idx", weight=""):
         index=[index],
         replication=SRMI.Replication(n_implicates=1, n_iterations=1),
         parallel=SRMI.Parallel(enabled=False),
-        bootstrap=SRMI.Bootstrap(enabled=False),
+        bootstrap=SRMI.Bootstrap(enabled=bootstrap),
         storage=SRMI.Storage(
             path_model=f"{path_scratch}/py_hd_param_effects_{path_suffix}", force_start=True
         ),
@@ -405,12 +405,11 @@ assert "NO match key at all" in cascade_log_text, (
 )
 logger.info("sequential_drop cascade reaches [] fallback - PASSED")
 
-#   A survey weight: HotDeck/StatMatch donor selection doesn't use it, so
-#       it's ignored (with the validate_inputs warning) - the run works and
-#       the post-imputation stats are unweighted, like the method. (It used
-#       to crash: the stats tried to select the weight from frames that
-#       don't carry it.)
-logger.info("=== declared weight is ignored, run works ===")
+#   A survey weight: HotDeck and StatMatch pick donors in proportion to
+#       it (see Impute._hotdeck_donor_keys / _statmatch_merge), so their
+#       post-imputation stats are weighted. (They used to crash: the stats
+#       tried to select the weight from frames that don't carry it.)
+logger.info("=== declared weight: HotDeck and StatMatch use it ===")
 
 def _donor_mean(srmi):
     """Mean of y among donors in the post-imputation stats table."""
@@ -439,10 +438,11 @@ df_w = df_w_full.with_columns(
 donors_w = df_w.drop_nulls("y")
 weighted_mean = float((donors_w["y"] * donors_w["w"]).sum() / donors_w["w"].sum())
 unweighted_mean = float(donors_w["y"].mean())
+assert abs(weighted_mean - unweighted_mean) > 1e-3
 
-for name, params in (
-    ("HotDeck", Parameters.HotDeck(model_list=["cell"])),
-    ("StatMatch", Parameters.StatMatch(model_list=["cell"])),
+for name, params, expected in (
+    ("HotDeck", Parameters.HotDeck(model_list=["cell"]), weighted_mean),
+    ("StatMatch", Parameters.StatMatch(model_list=["cell"]), weighted_mean),
 ):
     v_w = Variable(
         impute_var="y",
@@ -452,8 +452,55 @@ for name, params in (
     )
     srmi_w = _build_and_run(df_w, v_w, f"weight_{name}", weight="w")
     assert _collect(srmi_w)["y"].null_count() == 0
-    assert abs(_donor_mean(srmi_w) - unweighted_mean) < 1e-9, name
-    assert abs(weighted_mean - unweighted_mean) > 1e-3
+    assert abs(_donor_mean(srmi_w) - expected) < 1e-6, (name, _donor_mean(srmi_w), expected)
 logger.info("declared weight - PASSED")
+
+#   HotDeck/StatMatch donor selection is proportional to the weight,
+#       within the cell: in each cell one donor carries 90% of the
+#       weight, so it should be picked ~90% of the time (unweighted it
+#       would be 1 in 10); a zero-weight donor is never picked
+logger.info("=== HotDeck/StatMatch selection proportional to weight ===")
+n_cells, n_donor_cell, n_recip_cell = 2, 11, 1000
+rows = []
+for c in range(n_cells):
+    for j in range(n_donor_cell):
+        #   donor 0: weight 81 (90% of 90), donors 1-9: weight 1, donor 10: weight 0
+        rows.append(dict(cell=c, y=float(100 * c + j), w=81.0 if j == 0 else (0.0 if j == 10 else 1.0)))
+    rows += [dict(cell=c, y=None, w=1.0) for _ in range(n_recip_cell)]
+df_p = pl.DataFrame(rows).with_row_index("idx")
+for name, params in (
+    ("HotDeck", Parameters.HotDeck(model_list=["cell"])),
+    ("StatMatch", Parameters.StatMatch(model_list=["cell"])),
+):
+    v_p = Variable(
+        impute_var="y",
+        model=["cell"],
+        modeltype=getattr(Variable.ModelType, name),
+        parameters=params,
+    )
+    out_p = _collect(_build_and_run(df_p, v_p, f"weight_proportional_{name}", weight="w"))
+    recip_p = out_p.join(df_p.filter(pl.col("y").is_null()).select("idx"), on="idx")
+    for c in range(n_cells):
+        y_c = recip_p.filter(pl.col("cell") == c)["y"]
+        share_top = float((y_c == 100 * c).mean())
+        assert abs(share_top - 0.9) < 0.04, (name, c, share_top)
+        assert (y_c == 100 * c + 10).sum() == 0, f"{name}: a zero-weight donor was picked"
+        assert y_c.is_between(100 * c, 100 * c + 9).all(), f"{name}: donated across cells"
+    logger.info(f"{name} weighted selection - PASSED")
+
+    #   Weight AND bootstrap: donors are picked on the bootstrap weight
+    #       (survey weight x Bayesian bootstrap draw), while the summary
+    #       statistics read the survey weight - two different columns,
+    #       both of which the method must carry
+    out_b = _collect(
+        _build_and_run(df_p, v_p, f"weight_bootstrap_{name}", weight="w", bootstrap=True)
+    )
+    recip_b = out_b.join(df_p.filter(pl.col("y").is_null()).select("idx"), on="idx")
+    assert recip_b["y"].null_count() == 0
+    for c in range(n_cells):
+        y_c = recip_b.filter(pl.col("cell") == c)["y"]
+        assert (y_c == 100 * c + 10).sum() == 0, f"{name}: a zero-weight donor was picked"
+        assert y_c.is_between(100 * c, 100 * c + 9).all(), f"{name}: donated across cells"
+    logger.info(f"{name} weight + bootstrap - PASSED")
 
 logger.info("hotdeck_statmatch_parameter_effects.py: all checks passed")

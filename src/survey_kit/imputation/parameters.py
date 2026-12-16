@@ -7,6 +7,49 @@ from typing import Callable
 from .. import logger
 
 
+def _sklearn_forest_kwargs(parameters: dict) -> dict:
+    """
+    parameters for a scikit-learn forest, with n_jobs defaulting to
+    Config().cpus - scikit-learn's own default (None) builds the trees
+    one at a time. Read when the estimator is built, so a task launched
+    with fewer cores gets its own share. The fit doesn't depend on n_jobs:
+    each tree's seed is drawn before any tree is built.
+    """
+    if "n_jobs" in parameters:
+        return parameters
+    from ..orchestration.config import Config
+
+    return {**parameters, "n_jobs": Config().cpus}
+
+
+def _forest_classes() -> tuple[type, type]:
+    """
+    (RandomForestRegressor, RandomForestClassifier): Intel's accelerated
+    versions when scikit-learn-intelex is installed (the survey-kit[sklearnex]
+    extra), scikit-learn's otherwise. They are scikit-learn subclasses with
+    everything imputation uses - oob_prediction_/oob_decision_function_,
+    sample_weight, apply(), predict_proba, max_features/max_samples/
+    min_samples_leaf - several times faster. Their trees split on binned
+    values, so imputations differ from scikit-learn's: the same seed gives
+    the same results only with the same packages installed.
+    """
+    try:
+        from sklearnex.ensemble import RandomForestClassifier, RandomForestRegressor
+    except ImportError:
+        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+    return RandomForestRegressor, RandomForestClassifier
+
+
+def random_forest_regressor(parameters: dict):
+    """A RandomForestRegressor (see _forest_classes) with n_jobs defaulted."""
+    return _forest_classes()[0](**_sklearn_forest_kwargs(parameters))
+
+
+def random_forest_classifier(parameters: dict):
+    """A RandomForestClassifier (see _forest_classes) with n_jobs defaulted."""
+    return _forest_classes()[1](**_sklearn_forest_kwargs(parameters))
+
+
 class Parameters:
     """
     Factory class for creating parameter dictionaries for different imputation methods.
@@ -754,8 +797,34 @@ class Parameters:
         ----------
         parameters : dict, optional
             Keyword arguments passed straight through to
-            sklearn.ensemble.RandomForestRegressor(**parameters), by
-            default None (RandomForestRegressor's own defaults).
+            sklearn.ensemble.RandomForestRegressor(**parameters) - or
+            scikit-learn-intelex's accelerated version when the
+            survey-kit[sklearnex] extra is installed (see
+            _forest_classes) - by default None (RandomForestRegressor's
+            own defaults, plus oob_score=True, with n_jobs defaulting to
+            Config().cpus). oob_score=True (the default whenever
+            bootstrap isn't False) makes the donors' PMM matching values
+            their out-of-bag predictions: each donor is predicted only
+            by trees that never saw it, just as recipients are. The
+            in-sample fit of fully grown trees nearly reproduces each
+            donor's own y, so matching recipients' (out-of-sample)
+            predictions against it draws donors from the middle of the
+            conditional distribution - in a CPS earnings benchmark this
+            pushed the imputed median up ~10-15%. It costs nothing
+            extra (unlike cv_folds, which takes precedence when set).
+            Pass oob_score=False to match on the in-sample fit instead.
+
+            Unless passed, three settings differ from scikit-learn's own
+            defaults: max_features=1/3 (a third of the predictors tried
+            at each split - Breiman's regression default; scikit-learn's
+            1.0 tries all of them, which makes it bagged trees, not a
+            random forest), max_samples=0.5 (each tree sees half the
+            rows; only with bootstrap) and min_samples_leaf=5. In the CPS
+            work benchmark, together they were 2-3x faster, with better
+            means and shares (part-year earnings +23% vs +33%, simple-
+            statistic coverage 0.95 vs 0.91) and a weaker log-hours
+            coefficient (-7% vs -3.5%) - pass parameters to override any
+            of them.
         error : ErrorDraw, optional
             Method for drawing errors - see Regression()'s error
             docstring, by default ErrorDraw.pmm. ErrorDraw.leaf is also
@@ -794,11 +863,18 @@ class Parameters:
         """
         if parameters is None:
             parameters = {}
+        #   Forest defaults (see the docstring above) - anything passed wins
+        defaults = {"max_features": 1 / 3, "min_samples_leaf": 5}
+        if parameters.get("bootstrap", True):
+            defaults["max_samples"] = 0.5
+        parameters = {**defaults, **parameters}
+        if parameters.get("bootstrap", True) and "oob_score" not in parameters:
+            #   Out-of-bag predictions are the donors' honest matching
+            #       values (see oob_score in the docstring above)
+            parameters = {**parameters, "oob_score": True}
 
         def _factory():
-            from sklearn.ensemble import RandomForestRegressor
-
-            return RandomForestRegressor(**parameters)
+            return random_forest_regressor(parameters)
 
         return Parameters._sklearn_model_params(
             method_name="RandomForest",
@@ -837,8 +913,19 @@ class Parameters:
         ----------
         parameters : dict, optional
             Keyword arguments passed straight through to
-            xgboost.XGBRegressor(**parameters), by default None
-            (XGBRegressor's own defaults).
+            xgboost.XGBRegressor(**parameters), on top of
+            learning_rate=0.1, n_estimators=100, max_depth=6,
+            min_child_weight=20 (each overridable here). Those defaults
+            match LightGBM's regularization rather than XGBRegressor's
+            own (learning_rate=0.3, min_child_weight=1): pmm matches
+            donors on their in-sample predictions, and a loosely
+            regularized fit nearly reproduces each donor's own y, so
+            imputations come from the middle of each conditional
+            distribution - in a CPS earnings benchmark XGBRegressor's own
+            defaults pushed imputed earnings up 4-10%, these about as
+            much as LightGBM (cv_folds, the other remedy, over-corrects
+            under MAR: noisier fold predictions pull imputations toward
+            the respondents).
         error : ErrorDraw, optional
             Method for drawing errors - see Regression()'s error
             docstring, by default ErrorDraw.pmm. ErrorDraw.leaf is also
@@ -896,8 +983,13 @@ class Parameters:
         else:
             cat_list = list(categorical_feature)
 
-        if parameters is None:
-            parameters = {}
+        parameters = {
+            "learning_rate": 0.1,
+            "n_estimators": 100,
+            "max_depth": 6,
+            "min_child_weight": 20,
+            **(parameters or {}),
+        }
 
         def _factory():
             from xgboost import XGBRegressor
@@ -943,8 +1035,13 @@ class Parameters:
         ----------
         parameters : dict, optional
             Keyword arguments passed straight through to
-            catboost.CatBoostRegressor(**parameters), by default None
-            (CatBoostRegressor's own defaults, plus verbose=0).
+            catboost.CatBoostRegressor(**parameters), on top of
+            verbose=0, learning_rate=0.1, iterations=100, depth=6 (each
+            but verbose overridable here) - LightGBM-like regularization
+            rather than CatBoostRegressor's own 1,000 iterations, for the
+            same reason as XGBoost()'s defaults (see its parameters
+            docstring: in a CPS earnings benchmark CatBoostRegressor's
+            own defaults pushed imputed earnings up 2-6%).
         error : ErrorDraw, optional
             Method for drawing errors - see Regression()'s error
             docstring, by default ErrorDraw.pmm. ErrorDraw.leaf is also
@@ -997,8 +1094,12 @@ class Parameters:
         else:
             cat_features_list = list(categorical_feature)
 
-        if parameters is None:
-            parameters = {}
+        parameters = {
+            "learning_rate": 0.1,
+            "iterations": 100,
+            "depth": 6,
+            **(parameters or {}),
+        }
 
         def _factory():
             from catboost import CatBoostRegressor
@@ -1297,9 +1398,7 @@ class Parameters:
         if estimator is None:
 
             def estimator():
-                from sklearn.ensemble import RandomForestRegressor
-
-                return RandomForestRegressor(**parameters)
+                return random_forest_regressor(parameters)
 
         if categorical_feature is None:
             categorical_feature = []
