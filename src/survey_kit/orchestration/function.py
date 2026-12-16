@@ -342,6 +342,8 @@ class Function(Serializable):
         if path_temp == "":
             #   Set a default path_temp because PBS won't work with none passed
             path_temp = Config().path_temp_files
+        #   run_function_list/FunctionTracker take path_temp as a str
+        path_temp = Path(path_temp)
 
         #   Get a random name for the file from the tempfile object
         filenameonly = (

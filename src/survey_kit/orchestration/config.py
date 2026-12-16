@@ -252,6 +252,20 @@ class Config:
         for vari in Config._cpu_env_vars:
             os.environ[vari] = str(n_cpus)
 
+        #   Limited to fewer cores than the machine has - typically one of
+        #       several worker processes sharing it (e.g. SRMI.Parallel's
+        #       implicate workers). Idle OpenMP threads then sleep instead
+        #       of spinning: several OpenMP runtimes get loaded (the
+        #       system's, scikit-learn's bundled copy, ...), each with its
+        #       own pool, and spinning pools across processes oversubscribe
+        #       the cores - LightGBM imputations went from ~6s to several
+        #       minutes with 4 workers. Not set when using the whole
+        #       machine, where spinning is faster (~20% for LightGBM). Only
+        #       a default: an OMP_WAIT_POLICY already set is kept. Takes
+        #       effect for OpenMP runtimes not yet loaded.
+        if n_cpus < (os.cpu_count() or n_cpus):
+            os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
+
     @property
     def mem_in_gb(self) -> int:
         return self._mem("gb")
