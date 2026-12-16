@@ -6,7 +6,7 @@ from narwhals.typing import IntoFrameT
 import re
 from survey_kit_formula import ModelSpec
 from survey_kit_formula.parser import parse_formula
-from survey_kit_formula.terms.classify import referenced_columns
+from survey_kit_formula import required_columns
 
 from .inputs import list_input
 from .dataframe import (
@@ -889,25 +889,12 @@ class FormulaBuilder:
         if self is not None and formula == "":
             formula = self.formula
 
-        parsed = _parse_normalized(formula)
-
-        seen = set()
-        out = []
-
-        def _add_var(vari):
-            for coli in referenced_columns(vari):
-                if coli not in seen:
-                    seen.add(coli)
-                    out.append(coli)
-
-        if parsed.lhs is not None:
-            _add_var(parsed.lhs)
-
-        for termi in parsed.rhs:
-            for vari in termi.vars:
-                _add_var(vari)
-
-        return out
+        #   survey_kit_formula's own column list - knows that I()'s argument
+        #       is an expression (I(age**2) -> age) and that C()'s second
+        #       positional argument is a contrast name, not a column
+        if "~" not in formula:
+            formula = f"~{formula}"
+        return required_columns(formula)
 
     def needs_model_matrix(self=None, formula: str = "") -> bool:
         """

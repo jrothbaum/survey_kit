@@ -24,6 +24,9 @@ from .basic_calculations import (
 from .. import logger
 
 
+_VARIABLE_ORDER = "___variable_order___"
+
+
 class Statistics:
     """
     Parameters
@@ -294,7 +297,7 @@ class Statistics:
             summaries_by_var = []
 
             #   Reshape to wide
-            for coli in cols_summary:
+            for variable_order, coli in enumerate(cols_summary):
                 #   Catch if it's been renamed, like n->rawcount
                 (coli, _, coli_original) = _check_special_modifiers(coli)
 
@@ -325,9 +328,11 @@ class Statistics:
                         + index
                         + list(dict.fromkeys(stats_headers.values()))
                     )
+                keep_list_final = keep_list_final + [_VARIABLE_ORDER]
 
                 summaryi = summaryi.with_columns(
-                    nw.lit(coli_original).alias("Variable")
+                    nw.lit(variable_order).alias(_VARIABLE_ORDER),
+                    nw.lit(coli_original).alias("Variable"),
                 ).select(keep_list_final)
                 summaries_by_var.append(summaryi)
 
@@ -345,7 +350,7 @@ class Statistics:
             #   across runs - cols_by's order feeds directly into
             #   keep_order/output_table.sort() below.
             table_cols = summary_tables[keyi].lazy().collect_schema().names()
-            already_have = set(stat_cols_final + cols_by)
+            already_have = set(stat_cols_final + cols_by + [_VARIABLE_ORDER])
             cols_by.extend([c for c in table_cols if c not in already_have])
             cols_by.remove("Variable")
 
@@ -357,10 +362,14 @@ class Statistics:
         keep_order = ["Variable"] + cols_by + stat_cols_final
         output_table = concat_wrapper(
             list(summary_tables.values()), how="diagonal"
-        ).select(keep_order)
+        ).select(keep_order + [_VARIABLE_ORDER])
 
+        #   Variables within a by-group keep their requested order - sort
+        #       isn't stable, so without the tiebreaker rows that tie on
+        #       cols_by came out in an unspecified order
         if len(cols_by):
-            output_table = output_table.sort(cols_by)
+            output_table = output_table.sort(cols_by + [_VARIABLE_ORDER])
+        output_table = output_table.drop(_VARIABLE_ORDER)
 
         #   Get the information for rounding
         (cols_round, cols_n) = self.rounding_columns(

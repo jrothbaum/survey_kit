@@ -13,6 +13,7 @@ import polars as pl
 
 from .rounding import Rounding
 from .statistics import Statistics
+from ._long_format import estimates_long
 from .replicates import (
     Replicates,
     ReplicateStats,
@@ -44,6 +45,7 @@ from ..utilities.dataframe import (
     columns_from_list,
 )
 from ..utilities.inputs import list_input
+from ..utilities.compress import compress_df
 from ..utilities.rounding import drb_round_table
 from ..serializable import Serializable
 from .. import logger
@@ -483,6 +485,92 @@ class StatCalculator(Serializable):
 
         return summarize_list
 
+    def _merge_statistics_tables(self, df_collected, dfi, keys_first: list[str] | None = None):
+        """
+        Merge one Statistics object's result table (dfi) into the tables
+        collected so far: a full join on variable_ids + summarize_vars,
+        coalescing statistic columns both have, keeping the original row
+        order. Shared by _calculate() and the batched replicate path so
+        both produce identical tables.
+
+        keys_first: extra join keys that also lead the sort - the batched
+        replicate path's replicate number, so every replicate's rows merge
+        in one pass and keep the order each would have on its own.
+        """
+        keys_first = keys_first or []
+        if df_collected is None:
+            return dfi
+
+        #   Merge as collected narwhals frames - calculate() returns
+        #   native frames, and these result tables are small.
+        result_lazy = isinstance(nw.from_native(df_collected), nw.LazyFrame)
+        nw_type_out = NarwhalsType(df_collected)
+        df_collected = nw.from_native(df_collected).lazy().collect()
+        dfi = nw.from_native(dfi).lazy().collect()
+
+        keys = self.variable_ids + self.summarize_vars + keys_first
+        cols_prior = df_collected.drop(keys).columns
+        cols_now = dfi.drop(keys).columns
+        #   Order-preserving intersection - list(set(...)) would
+        #   reorder based on Python's per-process string hash
+        #   randomization, breaking determinism/replicability
+        #   across runs even with a fixed seed.
+        cols_match = [c for c in cols_prior if c in cols_now]
+
+        n_rows = len(df_collected)
+        df_collected = (
+            join_wrapper(
+                df=df_collected.with_row_index("__summary_index__"),
+                df_to=dfi.with_row_index("__summary_index2__").with_columns(
+                    nw.col("__summary_index2__") + n_rows
+                ),
+                on=keys,
+                how="full",
+                nulls_equal=True,
+            )
+            # df_collected = (
+            #                     JoinFileList_Simple(
+            #                         dflist=[
+            #                                     df_collected.with_row_index("__summary_index__"),
+            #                                     dfi.with_row_index("__summary_index2__",
+            #                                                        offset=dfRowCount(df_collected)),
+            #                                 ],
+            #                         Join="outer",
+            #                         JoinOn=self.variable_ids + self.summarize_vars,
+            #                         join_nulls=True,
+            #                         quietly=True
+            #                     )
+            .with_columns(
+                nw.coalesce(
+                    nw.col(["__summary_index__", "__summary_index2__"]).alias(
+                        "__summary_index__"
+                    )
+                )
+            )
+            .sort(keys_first + self.summarize_vars + ["__summary_index__"])
+            .drop(["__summary_index__", "__summary_index2__"])
+        )
+
+        if len(cols_match):
+            #   Order-preserving difference - see the cols_match
+            #   comment just above.
+            cols_new = [c for c in cols_now if c not in cols_prior]
+            cols_select = cols_prior + cols_new
+            with_coalesce = [
+                nw.coalesce(nw.col(coli, f"{coli}_right"))
+                for coli in cols_match
+            ]
+
+            df_collected = df_collected.with_columns(with_coalesce).select(
+                keys + cols_select
+            )
+
+        if result_lazy:
+            df_collected = NarwhalsType.lazy(df_collected, nw_type_out)
+        df_collected = df_collected.to_native()
+
+        return df_collected
+
     def _calculate(self, weight: str | None = None, display: bool | None = None):
         """
         Parameters
@@ -514,77 +602,7 @@ class StatCalculator(Serializable):
                 allow_slow_pandas=self.allow_slow_pandas,
             )
 
-            if df_collected is None:
-                df_collected = dfi
-            else:
-                #   Merge as collected narwhals frames - calculate() returns
-                #   native frames, and these result tables are small.
-                result_lazy = isinstance(nw.from_native(df_collected), nw.LazyFrame)
-                nw_type_out = NarwhalsType(df_collected)
-                df_collected = nw.from_native(df_collected).lazy().collect()
-                dfi = nw.from_native(dfi).lazy().collect()
-
-                cols_prior = df_collected.drop(
-                    self.variable_ids + self.summarize_vars
-                ).columns
-                cols_now = dfi.drop(self.variable_ids + self.summarize_vars).columns
-                #   Order-preserving intersection - list(set(...)) would
-                #   reorder based on Python's per-process string hash
-                #   randomization, breaking determinism/replicability
-                #   across runs even with a fixed seed.
-                cols_match = [c for c in cols_prior if c in cols_now]
-
-                n_rows = len(df_collected)
-                df_collected = (
-                    join_wrapper(
-                        df=df_collected.with_row_index("__summary_index__"),
-                        df_to=dfi.with_row_index("__summary_index2__").with_columns(
-                            nw.col("__summary_index2__") + n_rows
-                        ),
-                        on=self.variable_ids + self.summarize_vars,
-                        how="full",
-                        nulls_equal=True,
-                    )
-                    # df_collected = (
-                    #                     JoinFileList_Simple(
-                    #                         dflist=[
-                    #                                     df_collected.with_row_index("__summary_index__"),
-                    #                                     dfi.with_row_index("__summary_index2__",
-                    #                                                        offset=dfRowCount(df_collected)),
-                    #                                 ],
-                    #                         Join="outer",
-                    #                         JoinOn=self.variable_ids + self.summarize_vars,
-                    #                         join_nulls=True,
-                    #                         quietly=True
-                    #                     )
-                    .with_columns(
-                        nw.coalesce(
-                            nw.col(["__summary_index__", "__summary_index2__"]).alias(
-                                "__summary_index__"
-                            )
-                        )
-                    )
-                    .sort(self.summarize_vars + ["__summary_index__"])
-                    .drop(["__summary_index__", "__summary_index2__"])
-                )
-
-                if len(cols_match):
-                    #   Order-preserving difference - see the cols_match
-                    #   comment just above.
-                    cols_new = [c for c in cols_now if c not in cols_prior]
-                    cols_select = cols_prior + cols_new
-                    with_coalesce = [
-                        nw.coalesce(nw.col(coli, f"{coli}_right"))
-                        for coli in cols_match
-                    ]
-
-                    df_collected = df_collected.with_columns(with_coalesce).select(
-                        self.variable_ids + self.summarize_vars + cols_select
-                    )
-
-                if result_lazy:
-                    df_collected = NarwhalsType.lazy(df_collected, nw_type_out)
-                df_collected = df_collected.to_native()
+            df_collected = self._merge_statistics_tables(df_collected, dfi)
 
         self.df_estimates = df_collected
 
@@ -613,6 +631,8 @@ class StatCalculator(Serializable):
 
         if batched is not None:
             (self.df_estimates, self.df_ses, self.df_replicates) = batched
+            if self.rounding.round_output:
+                self.df_estimates = self.round_results()
         else:
             replicate_se_return = replicates_ses_from_function(
                 delegate=self._calculate,
@@ -638,101 +658,140 @@ class StatCalculator(Serializable):
         replicate's calculate_by-equivalent computation into a handful of
         group_by/agg passes instead of one full pass per replicate weight.
 
-        Only applies when this is a single, column/formula-based Statistics
-        object (not multiple Statistics objects, whose join/coalesce merge
-        logic across results isn't part of this), a single by-grouping (or
-        none), and every requested stat is one _is_batchable_stat recognizes
-        (simple reductions, quantile/median, gini - not the |share
+        Applies when every requested stat is one _is_batchable_stat
+        recognizes (simple reductions, quantile/median, gini - not the |share
         modifier's global cross-group denominator, and not any other
-        unrecognized stat). Returns None when any of that doesn't hold, so
-        the caller falls back to the existing, fully general per-replicate
-        loop unchanged - no partial batching, no behavior change outside
-        this validated scope.
+        unrecognized stat), across any number of Statistics objects and
+        by-groupings: each (Statistics, by-grouping) pair is batched
+        separately, each Statistics object's groupings are reshaped together
+        exactly as Statistics.calculate() does, and the Statistics objects'
+        tables are merged with the same _merge_statistics_tables() the
+        per-replicate path's _calculate() uses. Returns None when any stat
+        isn't batchable (or a batch reports it can't run), so the caller
+        falls back to the fully general per-replicate loop unchanged.
 
         Returns
         -------
         tuple[IntoFrameT, IntoFrameT, IntoFrameT] | None
             (df_estimates, df_ses, df_replicates) if eligible, else None.
         """
-        if len(self.statistics) != 1:
-            return None
-        stats_obj = self.statistics[0]
-
-        normalized_by = stats_obj._normalize_by(self.by)
-        if len(normalized_by) > 1:
-            return None
-
-        for stati in stats_obj.stats:
-            if _is_batchable_stat(stati) is None:
-                return None
+        for stats_obj in self.statistics:
+            for stati in stats_obj.stats:
+                if _is_batchable_stat(stati) is None:
+                    return None
 
         nw_type = NarwhalsType(self.df)
 
-        #   _resolve_summary_df/_build_column_stats/_reshape_summary_tables
-        #   are normally only reached via calculate()'s @nw.narwhalify
-        #   decorator, which wraps df into a narwhals-native object before
-        #   the method body runs - called directly here, so wrap it first.
-        (df_summary, cols_summary) = stats_obj._resolve_summary_df(
-            df=nw.from_native(self.df),
-            nw_type=nw_type,
-            weight="",
-            summarize_vars=self.summarize_vars,
-        )
-        #   weight="" above only affects whether a (single) weight column
-        #   gets retained - irrelevant here since every replicate weight is
-        #   attached explicitly next, once, shared across all replicates.
-        df_summary = drop_if_exists(df_summary, self.replicates.rep_list)
-        df_summary = concat_wrapper(
-            [df_summary, nw.from_native(self.df).select(self.replicates.rep_list)],
-            how="horizontal",
-        )
+        replicate_name = "___replicate___"
+        #   Every replicate's rows, merged across Statistics objects
+        df_replicates = None
+        for stats_obj in self.statistics:
+            normalized_by = stats_obj._normalize_by(self.by)
 
-        stats_dict = stats_obj._build_column_stats(
-            df_summary=df_summary, cols_summary=cols_summary
-        )
+            #   _resolve_summary_df/_build_column_stats/_reshape_summary_tables
+            #   are normally only reached via calculate()'s @nw.narwhalify
+            #   decorator, which wraps df into a narwhals-native object before
+            #   the method body runs - called directly here, so wrap it first.
+            (df_summary, cols_summary) = stats_obj._resolve_summary_df(
+                df=nw.from_native(self.df),
+                nw_type=nw_type,
+                weight="",
+                summarize_vars=self.summarize_vars,
+            )
+            #   weight="" above only affects whether a (single) weight column
+            #   gets retained - irrelevant here since every replicate weight is
+            #   attached explicitly next, once, shared across all replicates.
+            df_summary = drop_if_exists(df_summary, self.replicates.rep_list)
+            df_summary = concat_wrapper(
+                [df_summary, nw.from_native(self.df).select(self.replicates.rep_list)],
+                how="horizontal",
+            )
 
-        if len(normalized_by):
-            by_name = next(iter(normalized_by.keys()))
-            by_cols = list_input(normalized_by[by_name])
-        else:
-            by_name = "All"
-            by_cols = []
+            stats_dict = stats_obj._build_column_stats(
+                df_summary=df_summary, cols_summary=cols_summary
+            )
 
-        (per_replicate_tables, ok) = _replicates_ses_batched(
-            df=df_summary,
-            column_stats=stats_dict,
-            by_cols=by_cols,
-            weight_list=self.replicates.rep_list,
-            batch_size=self.replicates.batch_size,
-            quantile_interpolated=stats_obj.quantile_interpolated,
-            quantile_interpolated_interval=stats_obj.quantile_interpolated_interval,
-        )
-        if not ok:
-            return None
+            #   {by_name: every replicate's summary table, stacked}
+            tables_by_grouping = {}
+            for by_name, by_cols in normalized_by.items():
+                (stacked_table, ok) = _replicates_ses_batched(
+                    df=df_summary,
+                    column_stats=stats_dict,
+                    by_cols=list_input(by_cols),
+                    weight_list=self.replicates.rep_list,
+                    batch_size=self.replicates.batch_size,
+                    quantile_interpolated=stats_obj.quantile_interpolated,
+                    quantile_interpolated_interval=stats_obj.quantile_interpolated_interval,
+                    stacked=True,
+                    replicate_name=replicate_name,
+                )
+                if not ok:
+                    return None
+                tables_by_grouping[by_name] = stacked_table
 
-        (stats_headers, suffixes) = stats_obj._stats_headers_and_suffixes()
-        join_on = self.variable_ids + self.summarize_vars
-
-        replicate_tables = []
-        for r, table_r in per_replicate_tables.items():
+            #   Reshape every replicate at once: the replicate number is
+            #       one more by-group key (the grouping with no by-groups
+            #       is then grouped by it alone), and excluded from the
+            #       rounding columns as the summarize_vars are
+            (stats_headers, suffixes) = stats_obj._stats_headers_and_suffixes()
             reshaped = stats_obj._reshape_summary_tables(
-                summary_tables={by_name: table_r},
-                by=normalized_by,
+                summary_tables=tables_by_grouping,
+                by={
+                    by_name: [replicate_name] + (list_input(by_cols) or [])
+                    for by_name, by_cols in normalized_by.items()
+                },
                 cols_summary=cols_summary,
                 nw_type=nw_type,
-                summarize_vars=[],
-                rounding=Rounding(round_output=False),
+                summarize_vars=self.summarize_vars + [replicate_name],
+                #   Records which columns are rounded (as _calculate's
+                #       Statistics.calculate call does) - nothing is
+                #       rounded here
+                rounding=self.rounding,
                 stats_headers=stats_headers,
                 suffixes=suffixes,
             )
-            reshaped = (
-                nw.from_native(reshaped)
-                .with_columns(nw.lit(r).alias("___replicate___"))
-                .to_native()
+            df_replicates = self._merge_statistics_tables(
+                df_replicates, reshaped, keys_first=[replicate_name]
             )
-            replicate_tables.append(reshaped)
 
-        df_replicates = concat_wrapper(replicate_tables, how="vertical")
+        join_on = self.variable_ids + self.summarize_vars
+
+        #   calculate_by compresses each table it returns (by-group keys
+        #       downcast to the smallest type that fits); compress the keys
+        #       once across all replicates (the same by-groups in each)
+        key_schema = {}
+        if len(self.summarize_vars):
+            key_schema = (
+                nw.from_native(
+                    compress_df(
+                        nw.from_native(df_replicates)
+                        .select(self.summarize_vars)
+                        .lazy()
+                        .collect()
+                        .to_native(),
+                        no_boolean=True,
+                    )
+                )
+                .collect_schema()
+            )
+
+        #   Same layout as one table per replicate stacked in replicate
+        #       order: keys, statistics, then the replicate number
+        df_replicates = nw.from_native(df_replicates)
+        df_replicates = (
+            df_replicates.with_columns(
+                [nw.col(c).cast(dtype) for c, dtype in key_schema.items()]
+            )
+            .select(
+                [
+                    c
+                    for c in df_replicates.collect_schema().names()
+                    if c != replicate_name
+                ]
+                + [replicate_name]
+            )
+            .to_native()
+        )
 
         (df_estimates, df_ses) = ses_from_replicates(
             df_replicates=df_replicates,
@@ -1215,6 +1274,42 @@ class StatCalculator(Serializable):
             )
 
         return nw_p.from_polars(df_p.select(join_on + cols_stats))
+
+    def to_long(self) -> pl.DataFrame:
+        """
+        The estimates as one row per estimand, rather than one column per
+        statistic.
+
+        Returns
+        -------
+        pl.DataFrame
+            Key columns (variable_ids and by-group columns, cast to str so
+            results with different by-group dtypes stack), "Statistic" (the
+            statistic's column name, e.g. "mean" or "q50 (not 0)"),
+            "estimate", and "se" (null without replicates or an adapter
+            that reports SEs). Statistics not calculated for a row (a
+            "|not0" statistic on a column it wasn't requested for) are
+            left out.
+
+        Examples
+        --------
+        Stack estimates from several analyses and compare them by key:
+
+        >>> sc_a = StatCalculator(df_a, statistics=stats, by={"educ": ["educ"]})
+        >>> sc_b = StatCalculator(df_b, statistics=stats, by={"educ": ["educ"]})
+        >>> long = pl.concat(
+        ...     [sc_a.to_long().with_columns(pl.lit("a").alias("source")),
+        ...      sc_b.to_long().with_columns(pl.lit("b").alias("source"))],
+        ...     how="diagonal",
+        ... )
+        """
+        keys = list(self.variable_ids) + [
+            c for c in self.summarize_vars if c not in self.variable_ids
+        ]
+        return estimates_long(
+            keys=keys,
+            values={"estimate": self.df_estimates, "se": self.df_ses},
+        )
 
     def _df_ci(self, ci_level: float = 0.95):
         return self.replicate_stats._df_ci(

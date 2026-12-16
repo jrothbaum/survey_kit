@@ -32,6 +32,7 @@ from ..utilities.dataframe import (
 from ..utilities.rounding import drb_round_table
 from .rounding import Rounding
 from .calculator import StatCalculator, print_se_table
+from ._long_format import estimates_long
 from .replicates import (
     ReplicateStats,
     complete_cells_with_zero,
@@ -1191,6 +1192,36 @@ class MultipleImputation(Serializable):
         return df_display
 
 
+
+    def to_long(self) -> pl.DataFrame:
+        """
+        The combined (Rubin's rules) estimates as one row per estimand,
+        rather than one column per statistic.
+
+        Returns
+        -------
+        pl.DataFrame
+            join_on key columns (cast to str so results with different
+            by-group dtypes stack), "Statistic" (the statistic's column
+            name, e.g. "mean"), "estimate", "se" (total MI standard
+            error), "df" (Rubin's degrees of freedom) and "fmi" (rate of
+            missing information). Statistics not calculated for a row are
+            left out.
+
+        Examples
+        --------
+        >>> mi = mi_ses_from_function(delegate=StatCalculator, ...)
+        >>> mi.to_long().filter(pl.col("Statistic") == "mean")
+        """
+        return estimates_long(
+            keys=list(self.join_on),
+            values={
+                "estimate": self.df_estimates,
+                "se": self.df_ses,
+                "df": self.df_df,
+                "fmi": self.df_rate_of_missing_information,
+            },
+        )
 
     def _df_ci(self, ci_level: float = 0.95):
         #   Use scipy to get the t-stat ci multiple

@@ -29,6 +29,7 @@ from .basic_calculations import (
     _batched_gini,
     _batched_quantiles,
     _batched_quantiles_interpolated,
+    _default_batch_size,
 )
 from .. import logger
 
@@ -885,21 +886,6 @@ def _replicates_ses_from_function_sequential(
     return df_replicates
 
 
-def _default_batch_size(column_stats: dict[str, list[str]], n_weights: int) -> int:
-    """
-    Auto-size replicate batches to target ~300 total (replicate x column x
-    stat) expressions per group_by/agg pass - comfortably inside the
-    100-600 range that balances speed against peak memory. Self-adjusting
-    to however many variables/statistics a given request actually asks
-    for, rather than a fixed replicate count that would need re-tuning per
-    call.
-    """
-    n_exprs_per_replicate = sum(len(v) for v in column_stats.values())
-    if n_exprs_per_replicate <= 0:
-        return max(1, n_weights)
-    return max(1, 300 // n_exprs_per_replicate)
-
-
 def _replicates_ses_batched(
     df: IntoFrameT,
     column_stats: dict[str, list[str]],
@@ -908,7 +894,9 @@ def _replicates_ses_batched(
     batch_size: int | None = None,
     quantile_interpolated: bool = False,
     quantile_interpolated_interval: int = 2500,
-) -> tuple[dict[int, IntoFrameT] | None, bool]:
+    stacked: bool = False,
+    replicate_name: str = "___replicate___",
+) -> tuple[dict[int, IntoFrameT] | IntoFrameT | None, bool]:
     """
     Fast batched alternative to _replicates_ses_from_function_sequential,
     specifically for StatCalculator's own calculate_by-driven replicate-SE
@@ -923,7 +911,10 @@ def _replicates_ses_batched(
     calculate_by would produce for that single weight.
 
     Returns ({replicate_index: combined per-replicate table}, True) when
-    every requested stat is batchable, or (None, False) if column_stats
+    every requested stat is batchable - or with stacked=True, (one table
+    of every replicate's rows, keyed by by_cols + replicate_name, True),
+    so callers reshape and merge once instead of once per replicate
+    weight - or (None, False) if column_stats
     contains anything _is_batchable_stat doesn't recognize - callers must
     fall back to the existing sequential path entirely in that case, not
     partially apply this.
@@ -934,6 +925,11 @@ def _replicates_ses_batched(
     if has_unbatchable:
         return (None, False)
 
+    #   The simple-stat and quantile builders reshape each batch of
+    #       weights long and size their own batches by rows
+    #       (_long_batch_size) unless the caller set one; the others batch
+    #       by expression count
+    batch_size_long = batch_size
     if batch_size is None:
         batch_size = _default_batch_size(column_stats, len(weight_list))
 
@@ -943,7 +939,9 @@ def _replicates_ses_batched(
             column_stats=simple_stats,
             by_cols=by_cols,
             weight_list=weight_list,
-            batch_size=batch_size,
+            batch_size=batch_size_long,
+            stacked=stacked,
+            replicate_name=replicate_name,
         )
         if len(simple_stats)
         else {}
@@ -979,7 +977,9 @@ def _replicates_ses_batched(
                 column_stats=quantile_stats,
                 by_cols=by_cols,
                 weight_list=weight_list,
-                batch_size=batch_size,
+                batch_size=batch_size_long,
+                stacked=stacked,
+                replicate_name=replicate_name,
             )
             if len(quantile_stats)
             else {}
@@ -1002,6 +1002,18 @@ def _replicates_ses_batched(
         else None
     )
 
+    if stacked:
+        return (
+            _stack_replicate_results(
+                builder_results=[simple_results, gini_results, quantile_results],
+                by_cols=by_cols,
+                by_anchor=by_anchor,
+                n_replicates=len(weight_list),
+                replicate_name=replicate_name,
+            ),
+            True,
+        )
+
     per_replicate_tables = {}
     for r in range(len(weight_list)):
         parts = [
@@ -1020,6 +1032,58 @@ def _replicates_ses_batched(
         per_replicate_tables[r] = combined
 
     return (per_replicate_tables, True)
+
+
+def _stack_replicate_results(
+    builder_results: list[dict[int, IntoFrameT] | IntoFrameT],
+    by_cols: list[str],
+    by_anchor: IntoFrameT | None,
+    n_replicates: int,
+    replicate_name: str,
+) -> IntoFrameT:
+    """
+    Stack each batched builder's per-replicate tables (or take the table
+    it already stacked) into one table keyed by by_cols + replicate_name,
+    and join the builders together once on
+    those keys - the same rows the per-replicate joins in
+    _replicates_ses_batched produce, for every replicate at once. Every
+    by-group appears in every replicate (by_anchor x replicates), as
+    calculate_by's anchor guarantees for a single weight.
+    """
+    #   The builders compute in polars and return polars tables of one
+    #       schema each, so stack them in polars directly
+    def stack(tables: dict[int, IntoFrameT] | IntoFrameT) -> pl.DataFrame:
+        if not isinstance(tables, dict):
+            return nw.from_native(tables).lazy().collect().to_polars()
+        return pl.concat(
+            [
+                nw.from_native(table)
+                .lazy()
+                .collect()
+                .to_polars()
+                .with_columns(pl.lit(r, dtype=pl.Int32).alias(replicate_name))
+                for r, table in tables.items()
+            ],
+            how="vertical_relaxed",
+        )
+
+    stacks = [
+        stack(results)
+        for results in builder_results
+        if not isinstance(results, dict) or len(results)
+    ]
+
+    keys = by_cols + [replicate_name]
+    if by_anchor is not None:
+        combined = stack({r: by_anchor for r in range(n_replicates)})
+    else:
+        #   No by-groups: one row per replicate in every builder's table
+        (combined, stacks) = (stacks[0], stacks[1:])
+
+    for part in stacks:
+        combined = join_wrapper(combined, part, on=keys, how="full", nulls_equal=True)
+
+    return combined
 
 
 def _replicates_ses_from_function_one_replicate(
@@ -1098,74 +1162,66 @@ def ses_from_replicates(
     )
     df_replicates = nw.from_native(df_replicates)
 
-    if bootstrap:
-        #   Replicate factor standard errors
-        agg_ses = []
-        with_mus = []
-        with_squared_errors = []
-        with_var_to_se = []
-        drops = []
-        for coli in stat_variables:
-            c_col = nw.col(coli)
-
-            c_hat = c_col.mean().over(join_on).alias(f"___mu{coli}")
-            with_mus.append(c_hat)
-            c_var = (1 / n_replicates * (c_col - c_hat) ** 2).alias(f"___se{coli}")
-            with_squared_errors.append(c_var)
-            with_var_to_se.append(c_col**0.5)
-
-            c_standarderror = nw.col(f"___se{coli}").sum().alias(coli)
-            agg_ses.append(c_standarderror)
-
-            drops.extend([f"___mu{coli}", f"___se{coli}"])
-
-        df_ses = (
-            df_replicates.filter(c_replicate != 0)
-            .with_columns(with_mus)
-            .with_columns(with_squared_errors)
-            .group_by(join_on)
-            .agg(agg_ses)
-            .with_columns(with_var_to_se)
-        )
-        cols_ses = df_ses.lazy().collect_schema().names()
-        drops = [coli for coli in drops if coli in cols_ses]
-        df_ses = df_ses.drop(drops)
-    else:
-        #   Replicate factor standard errors
-        agg_ses = []
-        with_mus = []
-        with_squared_errors = []
-        with_var_to_se = []
-        drops = []
-        for coli in stat_variables:
-            c_col = nw.col(coli)
-
-            c_hat = (
-                c_col.first()
-                .over(join_on, order_by=[replicate_name])
-                .alias(f"___mu{coli}")
-            )
-            with_mus.append(c_hat)
-            c_var = (4 / n_replicates * (c_col - c_hat) ** 2).alias(f"___se{coli}")
-            with_squared_errors.append(c_var)
-            with_var_to_se.append(c_col**0.5)
-
-            c_standarderror = nw.col(f"___se{coli}").sum().alias(coli)
-            agg_ses.append(c_standarderror)
-
-            drops.extend([f"___mu{coli}", f"___se{coli}"])
-
-        df_ses = (
-            df_replicates.with_columns(cs.boolean().cast(nw.Int8))
-            .with_columns(with_mus)
-            .with_columns(with_squared_errors)
-            .filter(c_replicate != 0)
-            .group_by(join_on)
-            .agg(agg_ses)
-            .with_columns(with_var_to_se)
-        )
-
+    #   Each estimate's SE as a window over join_on on the replicate table
+    #       itself, then keep the replicate-0 rows: one row per estimate, in
+    #       the same order as df_estimates (a group_by wouldn't keep any
+    #       order, and re-ordering it afterwards costs a join)
+    is_replicate = c_replicate != 0
     df_estimates = df_replicates.filter(c_replicate == 0).drop(replicate_name)
+    if bootstrap:
+        #   Centered on the mean of the bootstrap estimates (replicates 1..R)
+        scale = 1 / n_replicates
+        with_mus = [
+            nw.when(is_replicate)
+            .then(nw.col(coli))
+            .mean()
+            .over(join_on)
+            .alias(f"___mu{coli}")
+            for coli in stat_variables
+        ]
+    else:
+        #   Replicate factors: centered on the full-sample estimate (replicate 0)
+        scale = 4 / n_replicates
+        df_replicates = df_replicates.with_columns(cs.boolean().cast(nw.Int8))
+        with_mus = [
+            nw.col(coli)
+            .first()
+            .over(join_on, order_by=[replicate_name])
+            .alias(f"___mu{coli}")
+            for coli in stat_variables
+        ]
+
+    with_ses = [
+        (
+            scale
+            * nw.when(is_replicate)
+            .then((nw.col(coli) - nw.col(f"___mu{coli}")) ** 2)
+            .sum()
+            .over(join_on)
+        )
+        .sqrt()
+        .alias(coli)
+        for coli in stat_variables
+    ]
+
+    #   An estimate with no replicate estimates at all has no SE (null,
+    #       not 0) - counted over every row, before keeping replicate 0
+    has_replicates = "___has_replicates___"
+    df_ses = (
+        df_replicates.with_columns(with_mus)
+        .with_columns(
+            with_ses
+            + [(is_replicate.cast(nw.Int64).sum().over(join_on) > 0).alias(has_replicates)]
+        )
+        .filter(c_replicate == 0)
+        .with_columns(
+            [
+                nw.when(nw.col(has_replicates)).then(nw.col(coli)).alias(coli)
+                for coli in stat_variables
+            ]
+        )
+        .select(join_on + stat_variables)
+    )
 
     df_estimates = fill_missing(df_estimates, value=None)
     df_ses = fill_missing(df_ses, value=None)
