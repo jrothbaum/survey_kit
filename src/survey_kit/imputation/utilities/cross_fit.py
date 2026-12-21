@@ -34,18 +34,23 @@ def fold_count(cv_folds: int | str, df_model, y: str) -> int:
     """
     if cv_folds != "auto":
         return cv_folds
-    n, nonzero, binary = (
-        nw.from_native(df_model)
-        .lazy()
-        .select(
-            nw.len().alias("n"),
-            (nw.col(y) != 0).sum().alias("nonzero"),
-            nw.col(y).is_in([0, 1]).all().alias("binary"),
+    lf = nw.from_native(df_model).lazy()
+    dtype = lf.collect_schema()[y]
+    if not (dtype == nw.Boolean or dtype.is_numeric()):
+        #   (labels: every donor counts)
+        informative = lf.select(nw.len()).collect().item()
+    else:
+        value = nw.col(y).cast(nw.Float64)
+        n, nonzero, binary = (
+            lf.select(
+                nw.len().alias("n"),
+                (value != 0).sum().alias("nonzero"),
+                value.is_in([0.0, 1.0]).all().alias("binary"),
+            )
+            .collect()
+            .row(0)
         )
-        .collect()
-        .row(0)
-    )
-    informative = min(nonzero, n - nonzero) if binary else nonzero
+        informative = min(nonzero, n - nonzero) if binary else nonzero
     return 3 if informative >= AUTO_FOLDS_MIN_DONORS else 5
 
 

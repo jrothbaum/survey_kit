@@ -247,4 +247,33 @@ for a, b, c in zip(straight, in_blocks, resumed):
     assert a.equals(b), "auto run in blocks should match a straight run"
     assert a.equals(c), "a loaded-and-extended run should match a straight run"
 
+#   6) drift: the chains' shared trend, in between-chain sds
+logger.info("=== 6) drift ===")
+n, m = 5, 5
+t = np.arange(n, dtype=float)[:, None]
+noise = 0.5 * rng.standard_normal((n, m))
+#   Parallel trend of 1 per iteration: a change of 4 over between-chain sd ~0.5
+assert 5 < cd.drift(t + noise) < 15, cd.drift(t + noise)
+assert cd.drift(-t + noise) < -5
+#   Opposite trends cancel; too few iterations or chains, or a NaN, give NaN
+assert abs(cd.drift(t * np.array([1, -1, 1, -1, 0]) + noise)) < 2
+assert np.isnan(cd.drift(noise[:2])) and np.isnan(cd.drift(noise[:, :1]))
+assert np.isnan(cd.drift(np.where(t == 2, np.nan, noise)))
+#   Pure noise: centered on 0, sd about (n - 1) / sqrt(m * n (n^2 - 1) / 12)
+null = np.array([cd.drift(rng.standard_normal((n, m))) for _ in range(4000)])
+expected_sd = (n - 1) / np.sqrt(m * n * (n**2 - 1) / 12)
+logger.info(f"null drift: mean {null.mean():.3f}, sd {null.std():.3f} (~{expected_sd:.3f})")
+assert abs(null.mean()) < 0.05 and 0.8 * expected_sd < null.std() < 1.4 * expected_sd
+
+#   In SRMI.convergence() and the convergence check: NaN until the
+#       second-half window has 3 iterations (iteration 5)
+srmi = _run(df_easy, 10, "drift", n_implicates=3)
+table = srmi.convergence()
+assert "drift" in table.columns
+assert table.filter(pl.col(".it") <= 4)["drift"].is_nan().all()
+last = table.filter(pl.col(".it") == 10)
+logger.info(f"easy model, drift at iteration 10:\n{last}")
+assert last["drift"].is_finite().all() and (last["drift"].abs() < 4).all()
+assert srmi.convergence(diagnostic="drift").columns == [".it", "vrb", "drift"]
+
 logger.info("srmi_convergence tests passed")

@@ -100,6 +100,29 @@ def rhat(x: np.ndarray) -> float:
     return max(rhat_bulk, rhat_tail)
 
 
+def drift(x: np.ndarray) -> float:
+    """
+    The chains' shared trend over x's iterations, in units of the spread
+    between chains: the chains' average least-squares slope times the
+    window (the change over it), over the between-chain sd (averaged over
+    the iterations). Chains moving in parallel - which R-hat can't see,
+    since they agree with each other - give a large value; noise, or
+    chains trending in opposite directions, a small one. Signed. For pure
+    noise its sd is about (n - 1) / sqrt(m n (n^2 - 1) / 12) for n
+    iterations of m chains: 0.57 for 5 of 5, 0.89 for 5 of 2. NaN with
+    fewer than 3 iterations or 2 chains, or any NaN in x.
+    """
+    n, m = x.shape
+    if n < 3 or m < 2 or np.isnan(x).any():
+        return float("nan")
+    t = np.arange(n) - (n - 1) / 2
+    slopes = t @ (x - x.mean(axis=0)) / (t @ t)
+    sd_between = x.std(axis=1, ddof=1).mean()
+    if sd_between == 0:
+        return float("nan")
+    return float(slopes.mean() * (n - 1) / sd_between)
+
+
 def autocorrelation_mice(param: np.ndarray) -> np.ndarray:
     """
     mice's own "ac" diagnostic - NOT the FFT-based within-chain
@@ -146,7 +169,9 @@ def convergence_table(
     """
     Assemble the final long-format diagnostics table, one row per
     (iteration, variable) - same shape/column names as mice's own
-    convergence(): ".it", "vrb", and "ac" and/or "psrf".
+    convergence(): ".it", "vrb", and "ac" and/or "psrf", plus "drift"
+    (not in mice): drift() over the second half of the iterations so
+    far, the window SRMI's convergence check uses.
 
     Parameters
     ----------
@@ -157,19 +182,20 @@ def convergence_table(
         for a variable/iteration/chain that has nothing to report
         (e.g. a non-numeric target, or nothing to impute that round).
     diagnostic : str
-        "all" (both), "ac", "psrf", or "gr" (alias for "psrf").
+        "all", "ac", "psrf", "gr" (alias for "psrf"), or "drift".
     parameter : str
         "mean" or "sd" - which of chain_mean/chain_std to diagnose.
 
     Returns
     -------
     pl.DataFrame
-        Columns: ".it", "vrb", plus "ac" and/or "psrf" per `diagnostic`.
+        Columns: ".it", "vrb", plus "ac", "psrf" and/or "drift" per
+        `diagnostic`.
     """
-    if diagnostic not in ("all", "ac", "psrf", "gr"):
+    if diagnostic not in ("all", "ac", "psrf", "gr", "drift"):
         raise ValueError(
             f"diagnostic={diagnostic!r} not recognized - use 'all', 'ac', "
-            f"'psrf', or 'gr'"
+            f"'psrf', 'gr', or 'drift'"
         )
     if parameter not in ("mean", "sd"):
         raise ValueError(f"parameter={parameter!r} not recognized - use 'mean' or 'sd'")
@@ -177,6 +203,7 @@ def convergence_table(
     source = chain_mean if parameter == "mean" else chain_std
     want_ac = diagnostic in ("all", "ac")
     want_psrf = diagnostic in ("all", "psrf", "gr")
+    want_drift = diagnostic in ("all", "drift")
 
     rows = []
     for vrb, param in source.items():
@@ -188,6 +215,8 @@ def convergence_table(
                 rowi["ac"] = ac_vals[itr - 1]
             if want_psrf:
                 rowi["psrf"] = rhat(param[:itr, :])
+            if want_drift:
+                rowi["drift"] = drift(param[itr // 2 : itr, :])
             rows.append(rowi)
 
     if not rows:
@@ -196,6 +225,8 @@ def convergence_table(
             cols["ac"] = []
         if want_psrf:
             cols["psrf"] = []
+        if want_drift:
+            cols["drift"] = []
         return pl.DataFrame(cols)
 
     return pl.DataFrame(rows)

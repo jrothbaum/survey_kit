@@ -30,6 +30,11 @@ assert fold_count("auto", frame([1 - v for v in rare_yes]), "y") == 5
 assert fold_count("auto", frame([1] * k + [0] * k), "y") == 3
 assert fold_count("auto", frame([float(v) for v in rare_yes]).lazy(), "y") == 5
 
+#   Booleans count as a y/n; labels count every donor
+assert fold_count("auto", frame([v == 1 for v in rare_yes]), "y") == 5
+assert fold_count("auto", frame(["a", "b"] * k), "y") == 3
+assert fold_count("auto", frame(["a"] * (k - 1)), "y") == 5
+
 #   An ordered category (not 0/1): every nonzero donor counts
 assert fold_count("auto", frame([1, 2] * k), "y") == 3
 

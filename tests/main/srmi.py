@@ -810,7 +810,7 @@ srmi_conv.run()
 logger.info("convergence: diagnostic='all', parameter='mean' (defaults)")
 conv_all = srmi_conv.convergence()
 conv_all_pl = nw.from_native(conv_all).lazy().collect().to_native()
-assert set(conv_all_pl.columns) == {".it", "vrb", "ac", "psrf"}
+assert set(conv_all_pl.columns) == {".it", "vrb", "ac", "psrf", "drift"}
 assert conv_all_pl.height == 8  # one row per iteration, one variable
 assert conv_all_pl["vrb"].unique().to_list() == ["y_conv"]
 assert conv_all_pl.sort(".it")[".it"].to_list() == list(range(1, 9))
@@ -838,7 +838,7 @@ assert conv_psrf.equals(conv_gr)
 
 logger.info("convergence: parameter='sd'")
 conv_sd = nw.from_native(srmi_conv.convergence(parameter="sd")).lazy().collect().to_native()
-assert set(conv_sd.columns) == {".it", "vrb", "ac", "psrf"}
+assert set(conv_sd.columns) == {".it", "vrb", "ac", "psrf", "drift"}
 
 logger.info("convergence: bad diagnostic/parameter raise")
 try:

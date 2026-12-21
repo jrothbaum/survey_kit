@@ -37,6 +37,7 @@ from .utilities.convergence_diagnostics import (
     convergence_table,
     convergence_long_table,
     calibrated_rhat_limit,
+    drift,
     rhat,
 )
 from .utilities.quality_diagnostics import (
@@ -1193,7 +1194,12 @@ class SRMI(Serializable):
                     #       iteration - nothing to check
                     continue
                 rows.append(
-                    {"variable": variable, "statistic": statistic, "rhat": rhat(draws)}
+                    {
+                        "variable": variable,
+                        "statistic": statistic,
+                        "rhat": rhat(draws),
+                        "drift": drift(draws),
+                    }
                 )
 
         if not rows:
@@ -1234,9 +1240,10 @@ class SRMI(Serializable):
                 else ""
             )
         )
+        #   drift: reported, not part of the stopping rule
         print_longer_table(
-            df_check.select("variable", "statistic", "rhat", "passed").with_columns(
-                pl.col("rhat").round(3)
+            df_check.select("variable", "statistic", "rhat", "drift", "passed").with_columns(
+                pl.col("rhat").round(3), pl.col("drift").round(2)
             ),
             logging=logger,
         )
@@ -1994,9 +2001,13 @@ class SRMI(Serializable):
         Parameters
         ----------
         diagnostic : str, optional
-            "all" (both ac and psrf), "ac" (lag-1 autocorrelation only),
-            or "psrf"/"gr" (potential scale reduction factor only). By
-            default "all".
+            "all" (ac, psrf and drift), "ac" (lag-1 autocorrelation
+            only), "psrf"/"gr" (potential scale reduction factor only), or
+            "drift": the implicates' shared trend over the second half of
+            the iterations so far (the convergence check's window), as a
+            multiple of the between-implicate sd - R-hat can't see chains
+            moving in parallel, as they agree with each other. Not in
+            mice. By default "all".
         parameter : str, optional
             "mean" or "sd" - diagnose the chain means or the chain
             standard deviations. By default "mean".
@@ -2005,7 +2016,8 @@ class SRMI(Serializable):
         -------
         IntoFrameT
             One row per (iteration, variable) - columns ".it", "vrb",
-            and "ac"/"psrf" per `diagnostic`, same names mice uses. NaN
+            and "ac"/"psrf"/"drift" per `diagnostic` (mice's names, plus
+            drift). NaN
             wherever a variable has no numeric/boolean imputed values to
             track for that (iteration, implicate) - e.g. a Multinomial()/
             OrderedCategorical() category-label target, or an iteration
