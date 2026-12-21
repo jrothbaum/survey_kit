@@ -534,6 +534,8 @@ class Variable(Serializable):
         predictors: Variable.Predictors = None,
         unit: str | None = None,
         within_unit: bool | str | None = None,
+        parent: str | None = None,
+        no_value=None,
     ):
         """
         Parameters
@@ -584,6 +586,17 @@ class Variable(Serializable):
             recipients are drawn member by member over the largest of those
             groups. False: draw everyone at once. A group name: rounds over
             that group.
+        parent : str, optional
+            A boolean column whose "yes" defines this variable's universe
+            (ern_se needs ern_yn). SRMI restricts donors and recipients to
+            the parent's "yes", sets this variable to `no_value` wherever the
+            parent is currently "no" (before each imputation), and drops
+            from each variable's predictors its ancestors (constant in its
+            universe) and descendants (defined only inside its universe).
+            Parents must be imputed first; chains need nothing more.
+        no_value : optional
+            The value where the parent is "no". The default (None) is False
+            for a boolean variable and 0 for a numeric one.
 
         Returns
         -------
@@ -592,6 +605,10 @@ class Variable(Serializable):
         """
 
         self.impute_var = impute_var
+        self.parent = parent
+        self.no_value = no_value
+        #   two_part sets its amount's universe itself
+        self._universe_set = False
         self.header = header
 
         self.sample = sample if sample is not None else Variable.Sample()
@@ -733,6 +750,7 @@ class Variable(Serializable):
         By: list[str] | str | None = None,
         unit: str | None = None,
         within_unit: bool | str | None = None,
+        parent: str | None = None,
     ) -> tuple[IntoFrameT, list[Variable]]:
         """
         Shortcut for semicontinuous (point mass at zero + continuous)
@@ -883,6 +901,9 @@ class Variable(Serializable):
             can't tell "no" from missing.
         By : list[str] | str | None, optional
             Applied identically to both variables. By default None.
+        parent : str, optional
+            The y/n's parent (see Variable(parent=...)). The amount's parent
+            is the y/n. By default None.
         unit, within_unit : optional
             Variable(unit=..., within_unit=...), applied to both variables.
 
@@ -1071,6 +1092,7 @@ class Variable(Serializable):
             modeltype=modeltype,
             parameters=parameters,
             sample=Variable.Sample(Where=nw.col(yn_col)),
+            parent=yn_col,
             transforms=Variable.Transforms(
                 pre=Variable.PrePost.Function(
                     _two_part_value_consistency,
@@ -1082,6 +1104,7 @@ class Variable(Serializable):
                 )
             ),
         )
+        value_variable._universe_set = True
 
         if not yn_still_missing:
             #   yn_var was given and is already fully observed - nothing
@@ -1226,6 +1249,7 @@ class Variable(Serializable):
             modeltype=yn_modeltype,
             parameters=yn_parameters,
             transforms=yn_transforms,
+            parent=parent,
         )
 
         return (df, [yn_variable, value_variable])

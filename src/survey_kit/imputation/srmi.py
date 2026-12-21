@@ -920,6 +920,8 @@ class SRMI(Serializable):
                 if weight not in re.findall(r"[A-Za-z_][A-Za-z0-9_.]*", variable.model):
                     variable.model = f"{variable.model} + {weight}"
 
+        self._set_universe(variable)
+
         #   Groups named by the variable must exist; a unit-level variable is
         #       fit and drawn on its group's representatives only
         unit = getattr(variable, "unit", None)
@@ -952,6 +954,67 @@ class SRMI(Serializable):
         )
 
         self.variables.append(variable)
+
+    def _set_universe(self, variable: Variable) -> None:
+        """Variable(parent=...): restrict to the parent's "yes", force no_value elsewhere."""
+        var = variable.impute_var
+        for added in self.variables:
+            if getattr(added, "parent", None) == var:
+                raise ValueError(
+                    f"{added.impute_var} is imputed before its parent {var} - "
+                    "add the parent first"
+                )
+        parent = getattr(variable, "parent", None)
+        if parent is None or variable._universe_set:
+            return
+        dtype = nw.from_native(self.df).lazy().collect_schema()[var]
+        no_value = variable.no_value
+        if no_value is None:
+            if dtype == nw.Boolean:
+                no_value = False
+            elif dtype.is_numeric():
+                no_value = 0
+            else:
+                raise ValueError(f"{var}: Variable(parent=...) needs no_value for a {dtype} column")
+        is_yes = nw.col(parent).cast(nw.Boolean)
+        where = variable.sample.Where
+        variable.sample.Where = is_yes if where is None else (is_yes & where)
+        variable.transforms.pre.insert(
+            0,
+            Variable.PrePost.NarwhalsExpression(
+                nw.when(~is_yes)
+                .then(nw.lit(no_value))
+                .otherwise(nw.col(var))
+                .cast(dtype)
+                .alias(var)
+            ),
+        )
+        variable._universe_set = True
+
+    def _exclude_universe_relatives(self) -> None:
+        """Drop each variable's ancestors and descendants (by parent) from its predictors."""
+        parents = {
+            v.impute_var: v.parent
+            for v in self.variables
+            if getattr(v, "parent", None) is not None
+        }
+
+        def ancestors(var: str) -> list[str]:
+            out = []
+            while (var := parents.get(var)) is not None and var not in out:
+                out.append(var)
+            return out
+
+        for variable in self.variables:
+            var = variable.impute_var
+            related = ancestors(var) + [
+                child for child in parents if var in ancestors(child)
+            ]
+            if related:
+                logger.info(f"     {var}: excluding universe relatives {related}")
+                variable.exclude_variables_from_models(
+                    df=self.df, additional_exclude=related
+                )
 
     def run(self) -> None:
         """
@@ -1004,6 +1067,7 @@ class SRMI(Serializable):
 
             if len(missing_cols) > 0:
                 self.df = nw.from_native(self.df).with_columns(missing_cols).to_native()
+            self._exclude_universe_relatives()
             self._preprocess()
 
             #   Done, save the srmi information
