@@ -194,7 +194,7 @@ class Parameters:
         tuner=None,
         quantiles: list = None,
         error: Parameters.ErrorDraw = ErrorDraw.pmm,
-        cv_folds: int = 5,
+        cv_folds: int | str = "auto",
         parameters_pmm: dict | None = None,
         group_levels: list[str] | None = None,
         group_shrinkage_k: float | None = None,
@@ -221,10 +221,10 @@ class Parameters:
             How to convert yhat from LGBM into imputes.
             If pmm, draw from nearest yhat neighbors, for example.
             The default is ErrorDraw.pmm.
-        cv_folds : int, optional
+        cv_folds : int | str, optional
             See Parameters._tabular_ml_params's cv_folds docstring -
             same tabular-ML cv_folds mechanism RandomForest()/XGBoost()/
-            CatBoost()/SklearnModel() use, by default 5.
+            CatBoost()/SklearnModel() use, by default "auto".
         parameters_pmm : dict | None, optional
             PMM parameters if using PMM error drawing, by default None.
             "winsor" is dropped even if present - unlike pmm()/Regression(),
@@ -591,7 +591,7 @@ class Parameters:
         method_name: str,
         error: ErrorDraw,
         random_share: float,
-        cv_folds: int,
+        cv_folds: int | str,
         parameters_pmm: dict | None,
         extra: dict | None = None,
         reserved: tuple[str, ...] = (),
@@ -633,7 +633,7 @@ class Parameters:
             docstring.
         random_share : float
             Fraction of data to use for fitting.
-        cv_folds : int
+        cv_folds : int | str
             If > 1, PMM matches on cross-fitted predictions (___prediction
             / ___yhat): donors are split into cv_folds folds and a model
             is fit without each one. Each donor is predicted by the model
@@ -646,7 +646,10 @@ class Parameters:
             small and too many upper-middle amounts). Costs cv_folds model
             fits (LightGBM; the other learners also keep the fit on all
             donors, for coefficients/importances, leaf matching and group
-            effects). 5 by default (RandomForest: 0, as its out-of-bag
+            effects). "auto" (LightGBM's default): 3 folds for a model with
+            at least 5,000 informative donors (nonzero values; for a y/n,
+            the rarer answer), otherwise 5 (see cross_fit.fold_count).
+            Otherwise 5 by default (RandomForest: 0, as its out-of-bag
             predictions do the same for donors); 0 uses the in-sample
             fit. Caveat: an earlier CPS earnings benchmark found the
             noisier fold predictions pull imputations toward the

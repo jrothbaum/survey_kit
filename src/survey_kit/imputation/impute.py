@@ -41,7 +41,7 @@ from ..utilities.rounding import drb_round_table
 from .utilities.draw_from_quantiles import DrawFromQuantileVectors
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
 from .utilities.lightgbm_wrapper import is_binary_objective, mean_importance
-from .utilities.cross_fit import CrossFit
+from .utilities.cross_fit import CrossFit, fold_count
 from .utilities.tuning import load_tuned_params
 from .utilities.leaf_donor_matching import leaf_cooccurrence_match, extract_leaf_indices
 from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute
@@ -1659,7 +1659,9 @@ class Impute:
         #   cv_folds: donors and recipients predicted by fold models (see
         #       CrossFit and Parameters._tabular_ml_params's cv_folds), and
         #       no model fit on all donors; otherwise the one in-sample fit
-        cv_folds = self.variable.parameters.get("cv_folds", 0)
+        cv_folds = fold_count(
+            self.variable.parameters.get("cv_folds", 0), df_model, self.variable.impute_var
+        )
         cross_fit = None
         if cv_folds and cv_folds > 1:
             self.logging.info(f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models")
@@ -2229,7 +2231,9 @@ class Impute:
             #   cv_folds: donors and recipients predicted by fold models (see
             #       CrossFit and Parameters._tabular_ml_params's cv_folds),
             #       and no mean model fit on all donors
-            cv_folds = self.variable.parameters.get("cv_folds", 0)
+            cv_folds = fold_count(
+                self.variable.parameters.get("cv_folds", 0), df_model, self.variable.impute_var
+            )
             if cv_folds and cv_folds > 1:
                 self.logging.info(
                     f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models"
@@ -3248,7 +3252,9 @@ class Impute:
         #       CrossFit and Parameters._tabular_ml_params's cv_folds). The
         #       model fit on all donors (above) still supplies df_betas, the
         #       group fit and leaf matching.
-        cv_folds = self.variable.parameters.get("cv_folds", 0)
+        cv_folds = fold_count(
+            self.variable.parameters.get("cv_folds", 0), df_model, self.variable.impute_var
+        )
         cross_fit = None
         if cv_folds and cv_folds > 1:
             self.logging.info(f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models")

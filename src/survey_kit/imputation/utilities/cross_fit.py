@@ -21,6 +21,33 @@ from ...utilities.random import RandomNumberGenerator
 
 _FOLD = "___cross_fit_fold___"
 
+#   cv_folds="auto": 3 folds from this many informative donors, else 5
+AUTO_FOLDS_MIN_DONORS = 5000
+
+
+def fold_count(cv_folds: int | str, df_model, y: str) -> int:
+    """
+    The number of folds: cv_folds, or for "auto", 3 when the donors have at
+    least AUTO_FOLDS_MIN_DONORS informative values (nonzero ones; for a y/n,
+    the rarer answer), otherwise 5 - so a small model's fold models train
+    on 80% of its donors rather than 67%.
+    """
+    if cv_folds != "auto":
+        return cv_folds
+    n, nonzero, binary = (
+        nw.from_native(df_model)
+        .lazy()
+        .select(
+            nw.len().alias("n"),
+            (nw.col(y) != 0).sum().alias("nonzero"),
+            nw.col(y).is_in([0, 1]).all().alias("binary"),
+        )
+        .collect()
+        .row(0)
+    )
+    informative = min(nonzero, n - nonzero) if binary else nonzero
+    return 3 if informative >= AUTO_FOLDS_MIN_DONORS else 5
+
 
 class CrossFit:
     def __init__(self, cv_folds: int, n_model: int, df_impute, index: list[str]):
