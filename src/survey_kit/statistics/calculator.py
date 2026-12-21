@@ -48,6 +48,7 @@ from ..utilities.inputs import list_input
 from ..utilities.compress import compress_df
 from ..utilities.rounding import drb_round_table
 from ..serializable import Serializable
+from ..orchestration.utilities import CallInputs
 from .. import logger
 
 
@@ -1661,6 +1662,8 @@ class StatCalculator(Serializable):
         display_max_vars: int = 20,
         round_output: bool | int = True,
         missing_cells_are_zero: bool | None = None,
+        parallel: bool | CallInputs = False,
+        replicates_per_job: int = 0,
     ) -> StatCalculator:
         """
         Create a StatCalculator from a custom function that returns estimates.
@@ -1718,6 +1721,13 @@ class StatCalculator(Serializable):
             yourself, so a null category has a real key across replicates
             and implicates; in your own wrapper, pass missing_label to
             tabulate yourself.
+        parallel : bool | CallInputs, optional
+            With replicates, run them as orchestrator jobs in chunks: True
+            shares the machine (CallInputs.budget()), or pass a CallInputs.
+            The delegate must be picklable (dill). Default is False.
+        replicates_per_job : int, optional
+            Replicates per job with parallel. 0 (default) = one job for
+            each that runs at once.
 
         Returns
         -------
@@ -1841,6 +1851,8 @@ class StatCalculator(Serializable):
                         replicate_name=replicate_name,
                         bootstrap=replicates.bootstrap,
                         missing_cells_are_zero=missing_cells_are_zero,
+                        parallel=parallel,
+                        replicates_per_job=replicates_per_job,
                     )
 
                     df_esti = rep_return.df_estimates

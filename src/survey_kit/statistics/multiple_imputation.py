@@ -8,12 +8,10 @@ from narwhals.typing import IntoFrameT
 import numpy as np
 import polars as pl
 import polars.selectors as pl_cs
-from pathlib import Path
 import scipy
 from copy import deepcopy, copy
 
 
-import tempfile
 from scipy import stats as scipy_stats
 
 
@@ -49,14 +47,13 @@ from .replicates import (
 from .comparisons import ComparisonItem
 import survey_kit.statistics.comparisons as kit_comparisons
 from ..imputation.srmi import SRMI
-from ..serializable import Serializable, SerializableDictionary
+from ..serializable import Serializable
 from ..utilities.dataframe_list import DataFrameList
 
 from ..orchestration.utilities import CallInputs, parallel_call_inputs
-from ..orchestration.from_python import FunctionFromPython
-from ..orchestration.callers import run_function_list
+from ..orchestration.parallel_map import parallel_map
 
-from .. import logger, config
+from .. import logger
 
 
 def _combine_vcov(
@@ -1979,67 +1976,21 @@ def _mi_ses_from_function_parallel(
     #   Convert dataframelist to list of dataframes for saving
     if type(df_implicates) is DataFrameList:
         df_implicates = df_implicates._df_list
-    arguments = locals().copy()
-    del arguments["parallel"]
-
-    implicate_stats = []
-    random_file_save = next(tempfile._get_candidate_names())
-
-    path_temp_dict = Path(f"{config.path_temp_files}/{random_file_save}").as_posix()
-
-    SerializableDictionary(arguments).save(path=path_temp_dict)
-
-    function_list = []
-    path_implicates = []
+    shared = locals().copy()
+    del shared["parallel"]
 
     if path_srmi != "":
         n_implicates = SRMI.load(path_srmi).replication.n_implicates
     else:
         n_implicates = len(df_implicates)
 
-    for implicate_number in range(n_implicates):
-        path_temp_implicate = Path(
-            f"{config.path_temp_files}/{random_file_save}_implicate_{implicate_number}"
-        ).as_posix()
-
-        f = FunctionFromPython(
-            function=_mi_ses_from_function_one_implicate,
-            parameters=dict(
-                implicate_number=implicate_number, path_save=path_temp_implicate
-            ),
-        )
-
-        f.parameters_positional_post = ["**d_implicate"]
-        f.add_pre_function("from survey_kit.serializable import SerializableDictionary")
-        f.add_pre_function(
-            f"d_implicate = SerializableDictionary.load(path='{path_temp_dict}')"
-        )
-
-        path_implicates.append(path_temp_implicate)
-        function_list.append(f)
-
-    log = run_function_list(
-        function_list, call_input=parallel, run_all=True, testing=False
+    implicate_stats = parallel_map(
+        _mi_ses_from_function_one_implicate,
+        chunks=[dict(implicate_number=i) for i in range(n_implicates)],
+        shared=shared,
+        parallel=parallel,
     )
-
-    #   Collect the results
-    if path_srmi != "":
-        n_implicates = SRMI.load(path_srmi).replication.n_implicates
-    else:
-        n_implicates = len(df_implicates)
-
-    for implicate_number in range(n_implicates):
-        path_implicate = path_implicates[implicate_number]
-
-        imp_statsi = Serializable.load(path_implicate, delete=True)
-
-        if imp_statsi is not None:
-            implicate_stats.append(imp_statsi)
-
-    #   Clean up
-    SerializableDictionary.delete(path=path_temp_dict)
-
-    return implicate_stats
+    return [imp_statsi for imp_statsi in implicate_stats if imp_statsi is not None]
 
 
 def _mi_ses_from_function_one_implicate(
@@ -2055,7 +2006,6 @@ def _mi_ses_from_function_one_implicate(
     implicate_name: str = "___implicate___",
     rounding: Rounding | None = None,
     round_output: bool = True,
-    path_save: str = "",
 ):
     if path_srmi != "":
         dfi = SRMI.load(path_srmi).df_implicates_by_index(implicate_number)
@@ -2110,6 +2060,4 @@ def _mi_ses_from_function_one_implicate(
         missing_cells_are_zero=getattr(out, "missing_cells_are_zero", False),
     )
 
-    if path_save != "":
-        imp_statsi.save(path_save)
     return imp_statsi

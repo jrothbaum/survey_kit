@@ -256,12 +256,22 @@ class CallInputs(Serializable):
         """
         if not self.shares_cpus:
             return self
-        at_once = min(max(n_jobs, 1), self.max_cpus)
-        if self.max_mem_in_mb:
-            at_once = min(at_once, max(self.max_mem_in_mb // self.mem_in_mb, 1))
+        at_once = self.jobs_at_once(n_jobs)
         split = self.set_cpus(max(self.max_cpus // at_once, 1))
         logger.info(f"Budget: {at_once} job(s) at a time, {split.n_cpu} CPU(s) each")
         return split
+
+    def jobs_at_once(self, n_jobs: int) -> int:
+        """
+        How many of n_jobs run at a time: with shares_cpus, capped by the
+        CPUs and memory budget; otherwise one per n_cpu CPUs of Config().cpus.
+        """
+        if self.shares_cpus:
+            at_once = min(max(n_jobs, 1), self.max_cpus)
+            if self.max_mem_in_mb:
+                at_once = min(at_once, max(self.max_mem_in_mb // self.mem_in_mb, 1))
+            return at_once
+        return max(min(n_jobs, Config().cpus // max(self.n_cpu, 1)), 1)
 
     @property
     def has_budget(self) -> bool:

@@ -32,6 +32,8 @@ from .basic_calculations import (
     _collected_polars,
     _use_long_layout,
 )
+from ..orchestration.utilities import CallInputs
+from ..orchestration.parallel_map import chunk_ranges, parallel_map
 from .. import logger
 
 
@@ -744,6 +746,8 @@ def replicates_ses_from_function(
     df_argument_name: str = "df",
     bootstrap: bool = False,
     missing_cells_are_zero: bool = False,
+    parallel: bool | CallInputs = False,
+    replicates_per_job: int = 0,
 ) -> _ReplicateSEReturn:
     """
     Take an arbitrary estimation function (delegate)
@@ -782,6 +786,15 @@ def replicates_ses_from_function(
         combination) that some replicate doesn't return is 0 in that
         replicate - estimate and replicate values - rather than left out
         of its SE. The default is False.
+    parallel : bool | CallInputs, optional
+        Run the replicates as orchestrator jobs, in chunks: True shares the
+        machine (CallInputs.budget()), or pass a CallInputs. The delegate
+        and df are saved once for the jobs, so the delegate must be
+        picklable (dill) and df is read back as a lazy frame. The default
+        is False (in this process).
+    replicates_per_job : int, optional
+        Replicates per job with parallel. 0 (the default) = one job for
+        each that runs at once.
     Returns
     -------
     tuple of 3 polars DataFrames and a boolean
@@ -799,11 +812,33 @@ def replicates_ses_from_function(
 
     n_replicates = len(weights) - 1
 
-    arguments = locals().copy()
-    del arguments["bootstrap"]
-    del arguments["n_replicates"]
-    del arguments["missing_cells_are_zero"]
-    df_replicates = _replicates_ses_from_function_sequential(**arguments)
+    shared = dict(
+        delegate=delegate,
+        join_on=join_on,
+        arguments=arguments,
+        weight_argument_name=weight_argument_name,
+        weights=weights,
+        replicate_name=replicate_name,
+        df=df,
+        df_argument_name=df_argument_name,
+    )
+    if parallel:
+        chunks = chunk_ranges(len(weights), parallel, replicates_per_job)
+        logger.info(f"Running {len(weights)} replicates in {len(chunks)} job(s)")
+        df_replicates = concat_wrapper(
+            parallel_map(
+                _replicates_ses_from_function_sequential,
+                chunks=[dict(replicates=list(chunk)) for chunk in chunks],
+                shared=shared,
+                parallel=parallel,
+            ),
+            how="vertical",
+        )
+        #   eager, unless df was lazy (as the in-process loop returns it)
+        if df is None or not isinstance(nw.from_native(df), nw.LazyFrame):
+            df_replicates = nw.from_native(df_replicates).lazy().collect().to_native()
+    else:
+        df_replicates = _replicates_ses_from_function_sequential(**shared)
 
     if missing_cells_are_zero:
         df_replicates = complete_cells_with_zero(
@@ -832,31 +867,22 @@ def replicates_ses_from_function(
 def _replicates_ses_from_function_sequential(
     delegate: Callable,
     join_on: list[str],
+    weights: list,
     arguments: dict | None = None,
     weight_argument_name: str = "weight",
-    weights: list | None = None,
-    weight_stub: str = "",
-    weight_count: int = 0,
     replicate_name: str = "___replicate___",
     df: IntoFrameT | None = None,
     df_argument_name: str = "df",
-    replicate_start: int = 0,
-    replicate_end: int = 0,
+    replicates: list[int] | None = None,
 ) -> IntoFrameT:
+    """The delegate for each weight (replicates: their indices; None = all)."""
     if arguments is None:
         arguments = {}
-
-    if weights is None:
-        weights = [f"{weight_stub}{i}" for i in range(0, weight_count + 1)]
 
     df_replicates = None
 
     for replicate_number, weighti in enumerate(weights):
-        run_replicate = (replicate_start == 0 and replicate_end == 0) or (
-            replicate_number >= replicate_start and replicate_number <= replicate_end
-        )
-
-        if run_replicate:
+        if replicates is None or replicate_number in replicates:
             df_replicatesi = _replicates_ses_from_function_one_replicate(
                 delegate=delegate,
                 weight=weighti,

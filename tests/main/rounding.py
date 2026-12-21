@@ -48,3 +48,17 @@ df_rounded = drb_round_table(
 )
 print(df_rounded)
 print(type(df_rounded))
+
+
+#   Rounding can raise a value past a small integer type's limit: a count of
+#       125 in an Int8 column rounds to 150, and 32,767 in an Int16 column
+#       to 32,770 (4 significant digits) - integer columns widen to Int64
+import polars as pl
+
+df_small = pl.DataFrame(
+    {"n": pl.Series([125, 40], dtype=pl.Int8), "x": pl.Series([32767, 5], dtype=pl.Int16)}
+)
+df_rounded = drb_round_table(df_small, columns_n=["n"]).lazy().collect()
+print(df_rounded)
+assert df_rounded["n"].to_list() == [150, 40], df_rounded
+assert df_rounded["x"].to_list() == [32770, 5], df_rounded

@@ -54,7 +54,9 @@ class CrossFit:
         for foldi in range(self.cv_folds):
             holdout = self.folds_model == foldi
             model = fit_fold(~holdout)
-            p_model[holdout] = predict_model(model, holdout)
+            #   (with very few donors, a fold can be empty)
+            if holdout.any():
+                p_model[holdout] = predict_model(model, holdout)
             assigned = self.folds_impute == foldi
             if assigned.any():
                 p_impute[assigned] = predict_impute(model, assigned)

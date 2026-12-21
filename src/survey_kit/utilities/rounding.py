@@ -97,11 +97,17 @@ def drb_round_table(
     )
 
     schema = df.lazy().collect_schema()
+
+    def rounded_type(dtype):
+        """Rounding can raise a value past a small integer type's limit
+        (125 -> 150 in an Int8 count), so integers widen to Int64."""
+        return pl.Int64 if dtype.is_integer() else dtype
+
     #   Build up the list of round operations
     with_round = []
     #   Regular rounding
     for coli in columns:
-        typei = schema[coli]
+        typei = rounded_type(schema[coli])
         if display_only:
             #   Cast to string
             typei = pl.String
@@ -115,7 +121,7 @@ def drb_round_table(
 
     #   n rounding
     for coli in columns_n:
-        typei = df.lazy().collect_schema()[coli]
+        typei = rounded_type(schema[coli])
 
         if display_only:
             #   Cast to string
