@@ -1015,12 +1015,9 @@ logger.info("extend: a bare reload + re-save (no changes) doesn't crash")
 srmi_ext_reload = SRMI.load(path_ext)
 srmi_ext_reload.implicates[0].save()
 
-logger.info("extend: reload, bump n_iterations, reset complete, run() again")
+logger.info("extend: reload, SRMI.extend(6)")
 srmi_ext2 = SRMI.load(path_ext)
-srmi_ext2.replication.n_iterations = 6
-for impi in srmi_ext2.implicates:
-    impi.complete = False
-srmi_ext2.run()
+srmi_ext2.extend(6)
 
 #   run() calling _initialize_implicates() unconditionally must NOT
 #       duplicate implicates that SRMI.load() already populated -

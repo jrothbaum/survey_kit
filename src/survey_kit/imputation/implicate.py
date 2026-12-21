@@ -74,7 +74,8 @@ class Implicate(Serializable):
     #       logger no longer registered under that name - and the logging
     #       module refuses to pickle those, so SRMI.save() (all implicates
     #       at once) failed after a run. run() sets it fresh anyway.
-    _save_exclude_items = ["parent", "logging"]
+    #   (complete: derived; saved by runs before it was)
+    _save_exclude_items = ["parent", "logging", "complete"]
 
     def __init__(
         self,
@@ -109,6 +110,9 @@ class Implicate(Serializable):
         self.df = None
         #   Columns post_finalize dropped (kept out of df_full's join too)
         self.dropped_columns = []
+        #   df just before post_finalize ran: set once the finalize hooks
+        #       have run, and restored when more iterations are added
+        self.df_unfinalized = None
 
         #   Statistics for each iteration
         self.df_summary_stats = {}
@@ -140,11 +144,24 @@ class Implicate(Serializable):
         self.status_iteration = 0
         self.status_variable = 0
         self.status_iteration_complete = False
-        self.complete = False
         self.in_progress = False
 
         if load:
             self.load(**df_kwargs)
+
+    @property
+    def complete(self) -> bool:
+        """
+        The last iteration is done (all its variables) and the iteration
+        count is final - so raising n_iterations makes a finished
+        implicate continue.
+        """
+        replication = self.parent.replication
+        return (
+            self.status_iteration_complete
+            and self.status_iteration == replication.n_iterations
+            and getattr(replication, "iterations_final", True)
+        )
 
     def __del__(self):
         #   Remove circular reference to parent
@@ -182,7 +199,6 @@ class Implicate(Serializable):
             "status_iteration",
             "status_variable",
             "status_iteration_complete",
-            "complete",
             "in_progress",
             "seed",
             "dropped_columns",
@@ -249,12 +265,20 @@ class Implicate(Serializable):
         #   self.logging.info(f"Current Random Number: {generate_seed()}")
 
         did_anything = False
-        if self.complete:
+        finalized = self.df_unfinalized is not None
+        if self.complete and finalized:
             self.logging.info(
                 f"Imputation already complete for implicate #{self.number}"
             )
         else:
             self.logging.info(f"Running implicate #{self.number}")
+            if finalized:
+                #   Finished, and n_iterations raised since (SRMI.extend):
+                #       continue from the state before the finalize hooks
+                self.df = self.df_unfinalized
+                self.df_unfinalized = None
+                self.dropped_columns = []
+                did_anything = True
             self.df = self.df_full()
             #   Group features from this implicate's current values
             self.df = unit_groups.with_features(self.df, self._groups())
@@ -291,31 +315,14 @@ class Implicate(Serializable):
 
                     did_anything = did_anything or did_something
 
-                    #   Not while n_iterations="auto"/SRMI.Convergence is
-                    #       still deciding how many iterations to run -
-                    #       n_iterations is only the current target then
-                    if (
-                        iterationi == self.parent.replication.n_iterations
-                        and self.status_iteration_complete
-                        and self.status_iteration == self.parent.replication.n_iterations
-                        and getattr(self.parent.replication, "iterations_final", True)
-                    ):
-                        self.complete = True
-                        did_anything = True
-
+            #   (complete is False while n_iterations="auto"/SRMI.Convergence
+            #       is still deciding how many iterations to run)
             if self.complete:
-                #   post_finalize - the mirror image of
-                #       preFunctions_initialize_implicate: runs exactly
-                #       once per implicate, here (not on a later resumed
-                #       run that finds self.complete already True on
-                #       entry - that hits the OTHER `if self.complete:`
-                #       branch above, which never reaches this code at
-                #       all), in variable order for a deterministic,
-                #       predictable teardown sequence. Same pre/post
-                #       calling convention (df in, df out) as
-                #       preFunctions/postFunctions - unlike
-                #       preFunctions_initialize_implicate, it doesn't need
-                #       the whole Implicate, just self.df.
+                did_anything = True
+                #   post_finalize, in variable order: once per completion.
+                #       df_unfinalized keeps the state before it, which
+                #       also marks the hooks as run.
+                self.df_unfinalized = self.df
                 before = safe_columns(self.df)
                 for vari in self.parent.variables:
                     if len(vari.postFunctions_finalize_implicate):
@@ -333,19 +340,10 @@ class Implicate(Serializable):
     def _run_one_iteration(
         self, iterationi: int, variable_start: int = 0, variable_end: int = 0
     ):
-        #   This iteration was already fully completed by a PRIOR call -
-        #       e.g. resuming/extending an already-finished implicate to
-        #       a higher n_iterations, where the outer loop in run()
-        #       always starts back at iteration 1 and relies on inner
-        #       guards (this one, and the per-variable
-        #       status_variable <= variable_index check below) to skip
-        #       what's already done. Checked BEFORE
-        #       status_iteration_complete gets reset below - once reset,
-        #       there'd be no way left to tell "already finished" apart
-        #       from "genuinely in progress" (a real crash-recovery
-        #       resume), since both leave status_variable sitting at the
-        #       last variable's own index, and the per-variable guard
-        #       alone can't distinguish those two cases at that boundary.
+        #   Already done (a resumed or extended run starts back at
+        #       iteration 1). Checked before status_iteration_complete is
+        #       reset below, which is the only thing that tells a finished
+        #       iteration from one interrupted at its last variable.
         if self.status_iteration == iterationi and self.status_iteration_complete:
             return False
 

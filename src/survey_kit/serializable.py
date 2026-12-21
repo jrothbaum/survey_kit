@@ -534,9 +534,18 @@ class Serializable:
                 n_dfs = len(dfs.keys())
 
                 df_name = f"__serialized_df_{n_dfs}"
+                #   The file is numbered within its own folder, not across
+                #       the object, so adding or dropping a frame elsewhere
+                #       doesn't rename it - a loaded object's frames are lazy
+                #       scans of these files, and must still find them after
+                #       a later save
+                folder = f"{key_path}/{key}"
+                n_in_folder = sum(
+                    dfi["path"].rsplit("/", 1)[0] == folder for dfi in dfs.values()
+                )
                 dfs[df_name] = {
                     "df": value,
-                    "path": f"{key_path}/{key}/{df_name}.parquet",
+                    "path": f"{folder}/__serialized_df_{n_in_folder}.parquet",
                 }
 
                 self._add_to_items(key=key, value=df_name, items=items)

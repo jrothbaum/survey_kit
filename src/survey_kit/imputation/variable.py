@@ -407,6 +407,7 @@ class Variable(Serializable):
             | nw.Expr
             | pl.Expr
             | None = None,
+            post_between_draws: bool = False,
         ):
             """
             Parameters
@@ -417,6 +418,13 @@ class Variable(Serializable):
             post : list, optional
                 Any operations to run after this imputation at each iteration.
                 The default is None.
+            post_between_draws : bool, optional
+                With within-unit rounds (members drawn one at a time), also
+                run post between the rounds, as the group features are, so
+                a column post derives from this variable (a parent's value
+                on a child's row, the other members' total of several
+                items) sees the members already drawn. post must then be
+                safe to repeat. The default is False: once, at the end.
             pre_initialize : list, optional
                 Any operations to run before this imputation ONLY ONCE before running
                 the first implicate. If it's a function, it will expect the implicate
@@ -439,6 +447,7 @@ class Variable(Serializable):
             """
             self.pre = Variable._parse_pre_post_function_inputs(pre)
             self.post = Variable._parse_pre_post_function_inputs(post)
+            self.post_between_draws = post_between_draws
             self.post_finalize = Variable._parse_pre_post_function_inputs(post_finalize)
             self.pre_initialize = Variable._parse_pre_post_function_inputs(
                 pre_initialize

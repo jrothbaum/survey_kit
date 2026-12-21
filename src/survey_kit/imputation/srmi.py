@@ -1028,19 +1028,46 @@ class SRMI(Serializable):
         if convergence is not None and not self.replication.iterations_final:
             self._run_until_converged()
 
+        #   (self.df keeps the missing flags, so the run can be extended;
+        #       df_implicates drops them)
         self._replay_warnings()
 
-        if self.complete:
-            drop_flags = []
+    def extend(self, n_iterations: int) -> None:
+        """
+        Run a finished SRMI on to n_iterations in all, e.g. when
+        convergence() or plot_convergence() shows the chains still
+        trending. Each implicate continues from its state before its
+        finalize hooks, which run again at the new last iteration, with the
+        same settings and its seeds carried on, so the result matches a
+        run of n_iterations from the start. Works on a run in memory or
+        one loaded with SRMI.load().
+        """
+        done = self.replication.n_iterations
+        if not self.complete:
+            raise ValueError("SRMI.extend() is for a finished run - run() continues an unfinished one.")
+        if n_iterations <= done:
+            raise ValueError(f"SRMI.extend({n_iterations}): the run already has {done} iterations.")
 
-            var_index = 0
-            for vari in self.variables:
-                var_index += 1
-                if vari.bimpute_if_missing:
-                    drop_flags.append(f"___imp_missing_{vari.impute_var}_{var_index}")
+        if any(impi.df_unfinalized is None for impi in self.implicates):
+            raise ValueError(
+                "SRMI.extend(): this run was saved without its state before the "
+                "finalize hooks (an older survey_kit) - rerun it to extend it."
+            )
 
-            if len(drop_flags) > 0:
-                self.df = nw.from_native(self.df).drop(drop_flags).to_native()
+        #   Each implicate restores its pre-finalize state when it runs
+        logger.info(f"Extending the SRMI run from {done} to {n_iterations} iterations")
+        self._run_to(n_iterations, final=True, first_iteration=done + 1)
+        self._replay_warnings()
+
+    def _run_to(self, n_iterations: int, final: bool, first_iteration: int) -> None:
+        """
+        Set the iteration target (final or not), save it - parallel jobs
+        read it from disk - and run the implicates from first_iteration.
+        """
+        self.replication.n_iterations = n_iterations
+        self.replication.iterations_final = final
+        self.save()
+        self._run_iterations(first_iteration=first_iteration)
 
     def _run_iterations(self, first_iteration: int = 1) -> None:
         """
@@ -1165,14 +1192,11 @@ class SRMI(Serializable):
                 f"Convergence: not yet mixed at iteration {n_iterations} - "
                 f"continuing to {next_iterations}"
             )
-            self.replication.n_iterations = next_iterations
-            self.save()
-            self._run_iterations(first_iteration=n_iterations + 1)
+            self._run_to(next_iterations, final=False, first_iteration=n_iterations + 1)
 
         #   Final: the implicates complete at the current iteration
-        self.replication.iterations_final = True
-        self.save()
-        self._run_iterations(first_iteration=self.replication.n_iterations)
+        n_iterations = self.replication.n_iterations
+        self._run_to(n_iterations, final=True, first_iteration=n_iterations)
 
     def _convergence_check(self) -> tuple[bool, pl.DataFrame]:
         """
@@ -1269,7 +1293,7 @@ class SRMI(Serializable):
                 impi.status_iteration = 0
                 impi.status_variable = 0
                 impi.status_iteration_complete = False
-                impi.complete = False
+                impi.df_unfinalized = None
                 impi.in_progress = False
                 impi.df_summary_stats = {}
                 impi.df_category_stats = {}

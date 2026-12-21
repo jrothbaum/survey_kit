@@ -10,6 +10,8 @@ implicates' chains have mixed, by R-hat):
   4. a fixed rhat_limit, 1 implicate, save/load, and input validation
   5. seeds saved with each step's progress: a run extended in blocks, or
      loaded and extended, imputes exactly what a straight run does
+  6. drift: the chains' shared trend
+  7. SRMI.extend() on a finished run with a finalize hook
 """
 
 import numpy as np
@@ -238,10 +240,7 @@ in_blocks = _imputed(
 set_seed(77)
 _run(df_easy, 8, "seed_resumed", n_implicates=3)
 srmi_resumed = SRMI.load(f"{path_scratch}/py_srmi_convergence_seed_resumed")
-srmi_resumed.replication.n_iterations = 12
-for impi in srmi_resumed.implicates:
-    impi.complete = False
-srmi_resumed.run()
+srmi_resumed.extend(12)
 resumed = _imputed(srmi_resumed)
 for a, b, c in zip(straight, in_blocks, resumed):
     assert a.equals(b), "auto run in blocks should match a straight run"
@@ -275,5 +274,68 @@ last = table.filter(pl.col(".it") == 10)
 logger.info(f"easy model, drift at iteration 10:\n{last}")
 assert last["drift"].is_finite().all() and (last["drift"].abs() < 4).all()
 assert srmi.convergence(diagnostic="drift").columns == [".it", "vrb", "drift"]
+
+#   7) SRMI.extend() on a finished run, in memory, with a finalize hook
+#       (y + 1000): the same imputations as a straight run, and the hook's
+#       effect applied once
+logger.info("=== 7) extend ===")
+finalize = (pl.col("y") + 1000).alias("y")
+set_seed(78)
+straight = _run(df_easy, 9, "extend_straight", n_implicates=3, finalize=finalize)
+set_seed(78)
+extended = _run(df_easy, 6, "extend", n_implicates=3, finalize=finalize)
+extended.extend(9)
+assert extended.complete and extended.replication.n_iterations == 9
+assert _chain_lengths(extended) == {9}
+for a, b in zip(_imputed(straight), _imputed(extended)):
+    assert a.equals(b), "an extended run should match a straight run"
+out = extended.df_implicates[0].lazy().collect()
+assert np.allclose(out["y"].to_numpy(), df_easy["y"].to_numpy() + 1000)
+for bad in (9, 5):
+    try:
+        extended.extend(bad)
+        raise AssertionError(f"extend({bad}) should have been refused")
+    except ValueError as e:
+        assert "already has 9" in str(e), e
+
+#   ...and a two-part variable, whose finalize hook drops the scratch y/n
+#       the chain still needs
+df_tp = df_easy.with_row_index("id").with_columns(
+    amount=pl.when(pl.col("id") % 3 == 0)
+    .then(None)
+    .when(pl.col("y") < 0)
+    .then(0.0)
+    .otherwise(pl.col("y").exp())
+)
+
+
+def _run_two_part(n_iterations, name):
+    df, variables = Variable.two_part(
+        df=df_tp, impute_var="amount", model=["y"], parameters=Parameters.Regression()
+    )
+    srmi = SRMI(
+        df=df,
+        variables=variables,
+        index=["id"],
+        replication=SRMI.Replication(n_implicates=2, n_iterations=n_iterations, seed=5),
+        parallel=SRMI.Parallel(enabled=False),
+        bootstrap=SRMI.Bootstrap(enabled=True),
+        storage=SRMI.Storage(path_model=f"{path_scratch}/py_srmi_convergence_{name}", force_start=True),
+    )
+    srmi.run()
+    return srmi
+
+
+set_seed(79)
+straight = _run_two_part(5, "extend_tp_straight")
+set_seed(79)
+_run_two_part(3, "extend_tp")
+extended = SRMI.load(f"{path_scratch}/py_srmi_convergence_extend_tp")
+extended.extend(5)
+for a, b in zip(straight.df_implicates, extended.df_implicates):
+    a, b = a.lazy().collect(), b.lazy().collect()
+    assert a.columns == b.columns, (a.columns, b.columns)
+    assert a.select("id", "amount").equals(b.select("id", "amount"))
+    assert b["amount"].null_count() == 0
 
 logger.info("srmi_convergence tests passed")

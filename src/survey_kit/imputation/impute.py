@@ -12,7 +12,7 @@ import numpy as np
 from copy import deepcopy
 from survey_kit_formula import ModelSpec
 
-from ..utilities.logging import set_logging, close_logger
+from ..utilities.logging import set_logging
 
 
 from ..utilities.dataframe import (
@@ -5284,6 +5284,9 @@ class Impute:
             if r == 1:
                 rows = _in_round(df_impute, r)
             else:
+                if getattr(self.variable.transforms, "post_between_draws", False):
+                    for transform in self.variable.transforms.post:
+                        df = transform.call(df)
                 df = unit_groups.with_features(
                     df, groups, variables=[self.variable.impute_var]
                 )
