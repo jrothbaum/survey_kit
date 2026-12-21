@@ -436,6 +436,8 @@ class Impute:
             lgbm_model.load_tuned_parameters(
                 path=f"{tune_hyperparameter_path}/{self.variable.impute_var}.pickle"
             )
+        #   Imputation fits use every donor - a test_size holdout is only for tuning
+        lgbm_model.parameters["test_size"] = 0
 
         #   Run the LightGBM model
         if len(self.variable.parameters["quantiles"]) > 0:

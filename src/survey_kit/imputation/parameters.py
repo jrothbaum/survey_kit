@@ -206,7 +206,11 @@ class Parameters:
         ----------
         tune : bool, optional
             Whether to tune hyperparameters for this run, by default False.
-            No effect if `tuner` is None.
+            No effect if `tuner` is None. Tuning runs once, before the SRMI
+            run, on the observed rows, holding out one cross-fit fold's
+            share (1/cv_folds; 1/5 without cross-fitting) so each tuning
+            fit sees as many donors as an imputation fit. Imputation fits
+            always use every donor (any test_size here is ignored).
         parameters : dict | None, optional
             LightGBM model parameters, by default None
         tuner : Tuner, optional

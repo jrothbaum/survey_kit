@@ -33,6 +33,7 @@ from ..orchestration.callers import run_function_list
 
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
 from .utilities.tuning import load_tuned_params
+from .utilities.cross_fit import fold_count
 from .utilities.convergence_diagnostics import (
     convergence_table,
     convergence_long_table,
@@ -1419,14 +1420,17 @@ class SRMI(Serializable):
                 tuner.path_save = (
                     f"{tune_hyperparameter_path}/{variable.impute_var}.pickle"
                 )
-            parameters = variable.parameters["parameters"]
-
             df_tune = (
                 nw.from_native(self.df)
                 .filter(~nw.col(variable.impute_var).is_null())
                 .to_native()
             )
             df_tune = variable.df_where(df_tune)
+
+            #   Hold out one fold's share, so tuning fits see as many donors
+            #       as the imputation's cross-fit models
+            parameters = dict(variable.parameters["parameters"] or {})
+            parameters["test_size"] = 1 / self._tuning_folds(variable, df_tune)
 
             lgbm = kit_lightgbm(
                 df=df_tune,
@@ -1456,6 +1460,14 @@ class SRMI(Serializable):
             Variable.ModelType.SklearnModel,
         ):
             self._preprocess_tune_estimator(variable)
+
+    @staticmethod
+    def _tuning_folds(variable: Variable, df_tune) -> int:
+        """The imputation's cross-fit fold count (5 without cross-fitting)."""
+        folds = fold_count(
+            variable.parameters.get("cv_folds", 0), df_tune, variable.impute_var
+        )
+        return folds if folds > 1 else 5
 
     def _preprocess_tune_estimator(self, variable: Variable):
         """
@@ -1516,7 +1528,11 @@ class SRMI(Serializable):
             #       the result to tuner.path_save (if set); nothing further
             #       to persist here.
             tuner.run_estimator(
-                estimator=model_factory(), X=X, y=y, fit_params=fit_params
+                estimator=model_factory(),
+                X=X,
+                y=y,
+                cv=self._tuning_folds(variable, df_tune),
+                fit_params=fit_params,
             )
             logger.info("TUNING COMPLETE")
 

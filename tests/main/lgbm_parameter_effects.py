@@ -361,7 +361,7 @@ v_tuned = Variable(
     parameters=Parameters.LightGBM(
         tune=True,
         tuner=tuner,
-        parameters={"num_leaves": 200, "test_size": 0.25, "verbose": -1},
+        parameters={"num_leaves": 200, "verbose": -1},
         error=Parameters.ErrorDraw.pmm,
     ),
 )
