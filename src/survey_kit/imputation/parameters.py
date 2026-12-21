@@ -194,7 +194,7 @@ class Parameters:
         tuner=None,
         quantiles: list = None,
         error: Parameters.ErrorDraw = ErrorDraw.pmm,
-        cv_folds: int = 0,
+        cv_folds: int = 5,
         parameters_pmm: dict | None = None,
         group_levels: list[str] | None = None,
         group_shrinkage_k: float | None = None,
@@ -224,7 +224,7 @@ class Parameters:
         cv_folds : int, optional
             See Parameters._tabular_ml_params's cv_folds docstring -
             same tabular-ML cv_folds mechanism RandomForest()/XGBoost()/
-            CatBoost()/SklearnModel() use, by default 0 (off).
+            CatBoost()/SklearnModel() use, by default 5.
         parameters_pmm : dict | None, optional
             PMM parameters if using PMM error drawing, by default None.
             "winsor" is dropped even if present - unlike pmm()/Regression(),
@@ -634,18 +634,23 @@ class Parameters:
         random_share : float
             Fraction of data to use for fitting.
         cv_folds : int
-            If > 1, compute the donor pool's matching prediction
-            (___prediction / ___yhat) via cv_folds-way cross-validation
-            instead of the in-sample fit - the model refits on each fold's
-            complement and predicts on the held-out fold, so every donor's
-            matching value comes from a fit that never saw its own y. This
-            corrects a real asymmetry: a model's in-sample predictions on
-            its own training data are systematically closer to the truth
-            than its predictions on genuinely new (to-be-imputed) rows,
-            which can bias PMM matching toward an unrepresentatively
-            narrow donor set. Costs cv_folds+1 model fits instead of 1. 0
-            (off - use the in-sample fit) is the default everywhere this
-            appears.
+            If > 1, PMM matches on cross-fitted predictions (___prediction
+            / ___yhat): donors are split into cv_folds folds and a model
+            is fit without each one. Each donor is predicted by the model
+            that never saw it, and each recipient by one fold model drawn
+            at random, so both sides come from the same kind of model. A
+            model's in-sample predictions on its own training data are
+            systematically closer to the truth than its predictions for
+            new rows, which narrows PMM's donor set: each recipient gets
+            roughly its own predicted mean (in a masked CPS test, too few
+            small and too many upper-middle amounts). Costs cv_folds model
+            fits (LightGBM; the other learners also keep the fit on all
+            donors, for coefficients/importances, leaf matching and group
+            effects). 5 by default (RandomForest: 0, as its out-of-bag
+            predictions do the same for donors); 0 uses the in-sample
+            fit. Caveat: an earlier CPS earnings benchmark found the
+            noisier fold predictions pull imputations toward the
+            respondents under MAR, which a random-mask test can't show.
         parameters_pmm : dict | None
             PMM parameters if using PMM error drawing - defaults to
             Parameters.pmm() when error is pmm.
@@ -837,7 +842,10 @@ class Parameters:
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
         cv_folds : int, optional
-            See Parameters._tabular_ml_params's cv_folds docstring, by default 0 (off).
+            See Parameters._tabular_ml_params's cv_folds docstring, by default 0:
+            out-of-bag predictions (oob_score, on by default) already give
+            donors honest predictions without refitting; cv_folds > 1
+            takes precedence over them.
         group_levels : list[str] | None, optional
             See Regression()'s group_levels docstring, by default None (off).
         group_shrinkage_k : float, optional
@@ -895,7 +903,7 @@ class Parameters:
         parameters: dict | None = None,
         error: ErrorDraw = ErrorDraw.pmm,
         random_share: float = 1.0,
-        cv_folds: int = 0,
+        cv_folds: int = 5,
         categorical_feature: list[str] | str | None = None,
         group_levels: list[str] | None = None,
         group_shrinkage_k: float | None = None,
@@ -923,9 +931,8 @@ class Parameters:
             imputations come from the middle of each conditional
             distribution - in a CPS earnings benchmark XGBRegressor's own
             defaults pushed imputed earnings up 4-10%, these about as
-            much as LightGBM (cv_folds, the other remedy, over-corrects
-            under MAR: noisier fold predictions pull imputations toward
-            the respondents).
+            much as LightGBM (cv_folds, on by default, is the other
+            remedy - see its caveat).
         error : ErrorDraw, optional
             Method for drawing errors - see Regression()'s error
             docstring, by default ErrorDraw.pmm. ErrorDraw.leaf is also
@@ -938,7 +945,7 @@ class Parameters:
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
         cv_folds : int, optional
-            See Parameters._tabular_ml_params's cv_folds docstring, by default 0 (off).
+            See Parameters._tabular_ml_params's cv_folds docstring, by default 5.
         categorical_feature : list[str] | str | None, optional
             Predictor column names to treat as native categoricals
             (XGBoost's own histogram-based categorical splits, not
@@ -1020,7 +1027,7 @@ class Parameters:
         parameters: dict | None = None,
         error: ErrorDraw = ErrorDraw.pmm,
         random_share: float = 1.0,
-        cv_folds: int = 0,
+        cv_folds: int = 5,
         categorical_feature: list[str] | str | None = None,
         group_levels: list[str] | None = None,
         group_shrinkage_k: float | None = None,
@@ -1054,7 +1061,7 @@ class Parameters:
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
         cv_folds : int, optional
-            See Parameters._tabular_ml_params's cv_folds docstring, by default 0 (off).
+            See Parameters._tabular_ml_params's cv_folds docstring, by default 5.
         categorical_feature : list[str] | str | None, optional
             Predictor column names to treat as native categoricals
             (CatBoost's own ordered-target-statistic categorical
@@ -1132,7 +1139,7 @@ class Parameters:
         factory: Callable[[], object],
         error: ErrorDraw = ErrorDraw.pmm,
         random_share: float = 1.0,
-        cv_folds: int = 0,
+        cv_folds: int = 5,
         categorical_feature: list[str] | str | None = None,
         prepare_data: Callable[[object, object], tuple[object, object]] | None = None,
         group_levels: list[str] | None = None,
@@ -1166,7 +1173,7 @@ class Parameters:
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
         cv_folds : int, optional
-            See Parameters._tabular_ml_params's cv_folds docstring, by default 0 (off).
+            See Parameters._tabular_ml_params's cv_folds docstring, by default 5.
         categorical_feature : list[str] | str | None, optional
             Predictor column names to cast to a fixed-category dtype
             (polars Enum) in the model matrix before fitting - useful if

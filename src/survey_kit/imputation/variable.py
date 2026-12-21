@@ -523,6 +523,8 @@ class Variable(Serializable):
         sample: Variable.Sample = None,
         transforms: Variable.Transforms = None,
         predictors: Variable.Predictors = None,
+        unit: str | None = None,
+        within_unit: bool | str | None = None,
     ):
         """
         Parameters
@@ -563,6 +565,16 @@ class Variable(Serializable):
             Pre/post-imputation operations. The default is Variable.Transforms().
         predictors : Variable.Predictors, optional
             Predictor inclusion/exclusion control. The default is Variable.Predictors().
+        unit : str, optional
+            A unit-level variable: the name of an SRMI group with a
+            representative. Fit and drawn on the representatives' rows only,
+            then copied to every member. The default is None (row-level).
+        within_unit : bool | str, optional
+            Within-unit rounds (see groups.py). None (default): automatic -
+            when this variable's own group features are in its model, its
+            recipients are drawn member by member over the largest of those
+            groups. False: draw everyone at once. A group name: rounds over
+            that group.
 
         Returns
         -------
@@ -576,6 +588,8 @@ class Variable(Serializable):
         self.sample = sample if sample is not None else Variable.Sample()
         self.transforms = transforms if transforms is not None else Variable.Transforms()
         self.predictors = predictors if predictors is not None else Variable.Predictors()
+        self.unit = unit
+        self.within_unit = within_unit
 
         #   The survey weight - one per SRMI, not a Variable option: set from
         #       SRMI.Defaults(weight=...) by SRMI.AddVariable
@@ -683,6 +697,16 @@ class Variable(Serializable):
             ),
         )
 
+    @staticmethod
+    def shared_value(df, variable, groups, group, **kwargs):
+        """
+        Split variable into draws for a value pair members often share - see
+        groups.shared_value. Returns (df, [first, same, rest]).
+        """
+        from .groups import shared_value
+
+        return shared_value(df, variable, groups, group, **kwargs)
+
     @classmethod
     def two_part(
         cls,
@@ -698,6 +722,8 @@ class Variable(Serializable):
         yn_missing: nw.Expr | None = None,
         value_if_no: float | None = 0,
         By: list[str] | str | None = None,
+        unit: str | None = None,
+        within_unit: bool | str | None = None,
     ) -> tuple[IntoFrameT, list[Variable]]:
         """
         Shortcut for semicontinuous (point mass at zero + continuous)
@@ -848,6 +874,8 @@ class Variable(Serializable):
             can't tell "no" from missing.
         By : list[str] | str | None, optional
             Applied identically to both variables. By default None.
+        unit, within_unit : optional
+            Variable(unit=..., within_unit=...), applied to both variables.
 
         Returns
         -------
@@ -921,6 +949,8 @@ class Variable(Serializable):
                         impute_var=impute_var,
                         model=model,
                                     By=By,
+            unit=unit,
+            within_unit=within_unit,
                         modeltype=modeltype,
                         parameters=parameters,
                     )
@@ -1027,6 +1057,8 @@ class Variable(Serializable):
             impute_var=impute_var,
             model=model,
             By=By,
+            unit=unit,
+            within_unit=within_unit,
             modeltype=modeltype,
             parameters=parameters,
             sample=Variable.Sample(Where=nw.col(yn_col)),
@@ -1180,6 +1212,8 @@ class Variable(Serializable):
             impute_var=yn_col,
             model=yn_predictors,
             By=By,
+            unit=unit,
+            within_unit=within_unit,
             modeltype=yn_modeltype,
             parameters=yn_parameters,
             transforms=yn_transforms,

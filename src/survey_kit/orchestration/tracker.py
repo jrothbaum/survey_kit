@@ -129,11 +129,17 @@ class FunctionTracker:
         for index, item in enumerate(CallTypes):
             self.n_functions_running[item] = 0
             self.n_functions_run_total[item] = 0
+        #   Declared resources of the running jobs (CallInputs budget)
+        self.mem_running = 0
+        self.cpus_running = 0
 
         self.on_complete_by_file = on_complete_by_file
         self.on_complete_by_file_params = on_complete_by_file_params
 
-        if self.call_input.process_limit == 0:
+        if self.call_input.process_limit == 0 and self.call_input.has_budget:
+            #   The budget decides how many run at once
+            self.call_input.process_limit = 10**6
+        elif self.call_input.process_limit == 0:
             if (self.call_input.call_type.value == CallTypes.shell.value) or (
                 self.call_input.call_type.value == CallTypes.multiprocessing.value
             ):
@@ -337,6 +343,9 @@ class FunctionTracker:
 
         #   This one started, add to list of running processes
         self.n_functions_running[thisCallType] += 1
+        mem, cpus = self._resources(thiscall_input)
+        self.mem_running += mem
+        self.cpus_running += cpus
         self.n_functions_run_total[thisCallType] += 1
         self.call_number = self.call_number + 1
 
@@ -348,7 +357,55 @@ class FunctionTracker:
 
         function.call_status.call_number = self.call_number
 
+    def _job_call_input(self, function: Function) -> CallInputs:
+        if self.use_function_call_inputs:
+            return function.call_status.call_input
+        return self.call_input
+
+    @staticmethod
+    def _resources(call_input: CallInputs) -> tuple[int, int]:
+        return call_input.mem_in_mb, max(call_input.n_cpu, 1)
+
+    def _fits_budget(self, function: Function) -> bool:
+        """Room in the budget (CallInputs.max_mem_in_mb / max_cpus) for this job."""
+        budget = self.call_input
+        if not budget.has_budget:
+            return True
+        mem, cpus = self._resources(self._job_call_input(function))
+        over = [
+            name
+            for name, need, limit in (
+                ("max_mem_in_mb", mem, budget.max_mem_in_mb),
+                ("max_cpus", cpus, budget.max_cpus),
+            )
+            if limit and need > limit
+        ]
+        if over:
+            raise ValueError(
+                f"{function.name} needs mem_in_mb={mem}, n_cpu={cpus}: more than "
+                f"the budget on its own ({', '.join(over)})"
+            )
+        return (not budget.max_mem_in_mb or self.mem_running + mem <= budget.max_mem_in_mb) and (
+            not budget.max_cpus or self.cpus_running + cpus <= budget.max_cpus
+        )
+
+    def _enforce_memory(self, function: Function) -> None:
+        """CallInputs.enforce_mem: kill a job over its declared mem_in_mb."""
+        if not getattr(self.call_input, "enforce_mem", False):
+            return
+        handle = function.call_status.handle
+        if handle is None or not hasattr(handle, "memory_mb") or handle.killed_because:
+            return
+        declared = self._job_call_input(function).mem_in_mb
+        used = handle.memory_mb()
+        if used > declared:
+            because = f"using {used:,.0f} MB, over its mem_in_mb={declared:,}"
+            logger.error(f"{function.name}: {because} - killed")
+            handle.kill(because)
+
     def run_new_process(self, function: Function):
+        if not self._fits_budget(function):
+            return False
         if self.use_function_call_inputs:
             thisCallType = function.call_status.call_input.call_type
         else:
@@ -382,12 +439,15 @@ class FunctionTracker:
 
         for keyi in self.n_functions_running:
             self.n_functions_running[keyi] = 0
+        self.mem_running = 0
+        self.cpus_running = 0
 
         any_updated = False
         for functioni in pending_jobs:
             if functioni.call_status.started:
                 #   To be run, so we need to check if it's done
                 if not functioni.call_status.complete:
+                    self._enforce_memory(functioni)
                     functioni.call_status.check_completion()
 
                     if self.use_function_call_inputs:
@@ -413,6 +473,9 @@ class FunctionTracker:
                             self.save_inputs_for_function(functioni)
                     else:
                         self.n_functions_running[thisCallType] += 1
+                        mem, cpus = self._resources(self._job_call_input(functioni))
+                        self.mem_running += mem
+                        self.cpus_running += cpus
 
             #   Update all complete to false if not finished
             self.all_complete = self.all_complete and (

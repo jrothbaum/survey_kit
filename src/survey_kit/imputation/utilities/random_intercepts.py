@@ -41,13 +41,14 @@ badly when the clusters are small (households).
 
 from __future__ import annotations
 
-import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
 import polars as pl
 from threadpoolctl import threadpool_limits
+
+from ...orchestration.config import Config
 
 #   Gibbs chain lengths for the binary (logit) group effects, per SRMI
 #       iteration: burn-in from scratch, or warm-started from the last
@@ -850,7 +851,7 @@ class _PolyaGammaSampler:
         self.h = h
         n_threads = min(
             self._MAX_THREADS,
-            os.cpu_count() or 1,
+            Config().cpus or 1,
             max(len(h) // self._MIN_ROWS_PER_THREAD, 1),
         )
         self.chunks = np.array_split(np.arange(len(h)), n_threads)

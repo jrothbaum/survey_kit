@@ -52,7 +52,7 @@ from ..imputation.srmi import SRMI
 from ..serializable import Serializable, SerializableDictionary
 from ..utilities.dataframe_list import DataFrameList
 
-from ..orchestration.utilities import CallInputs, CallTypes
+from ..orchestration.utilities import CallInputs, parallel_call_inputs
 from ..orchestration.from_python import FunctionFromPython
 from ..orchestration.callers import run_function_list
 
@@ -703,8 +703,12 @@ class MultipleImputation(Serializable):
         def p_value(t, df):
             #   NaN != NaN (IEEE 754) - `x == float("nan")` never fires, so use
             #   self-inequality (the standard NaN check) instead.
-            if t == float("inf") or t != t:
-                return 0
+            if t != t:
+                #   0/0 (an estimate of 0 with an SE of 0) or a missing SE: undefined
+                return float("nan")
+            if t == float("inf"):
+                #   A nonzero estimate with an SE of 0 (a float: the column is Float64)
+                return 0.0
             if df == float("inf") or df != df:
                 df = 1_000_000
 
@@ -1726,8 +1730,7 @@ def mi_ses_from_function(
     arguments: dict | None = None,
     df_argument_name: str = "df",
     implicate_name: str = "___implicate___",
-    parallel: bool = False,
-    parallel_inputs: CallInputs | None = None,
+    parallel: bool | CallInputs = False,
     rounding: Rounding | None = None,
     round_output: bool = True,
 ) -> MultipleImputation:
@@ -1766,10 +1769,11 @@ def mi_ses_from_function(
         Additional arguments passed to the delegate function. Default is None.
     df_argument_name : str, optional
         Name of the dataframe argument in the delegate function. Default is "df".
-    parallel : bool, optional
-        Run analysis on implicates in parallel. Default is False.
-    parallel_inputs : CallInputs | None, optional
-        Configuration for parallel execution. Default is None.
+    parallel : bool | CallInputs, optional
+        Run the implicates as parallel jobs: True shares the machine
+        among them (CallInputs.budget()), or pass a CallInputs (e.g.
+        CallInputs.budget(max_mem_in_mb=..., mem_per_job_mb=...)).
+        Default is False.
     rounding : Rounding | None, optional
         Rounding configuration for results. Default is None.
     round_output : bool, optional
@@ -1852,16 +1856,14 @@ def mi_ses_from_function(
 
     Parallel processing for faster computation:
 
-    >>> from survey_kit.orchestration.utilities import CallInputs, CallTypes
+    >>> from survey_kit.orchestration.utilities import CallInputs
     >>>
-    >>> parallel_config = CallInputs(CallType=CallTypes.shell)
     >>> mi_results = mi_ses_from_function(
     ...     delegate=StatCalculator,
     ...     df_implicates=srmi.df_implicates,
     ...     arguments=arguments,
     ...     join_on=["Variable"],
-    ...     parallel=True,
-    ...     parallel_inputs=parallel_config
+    ...     parallel=CallInputs.budget(max_mem_in_mb=8000, mem_per_job_mb=2000),
     ... )
 
     Notes
@@ -1896,18 +1898,8 @@ def mi_ses_from_function(
 
     join_on = _join_on_with_by(join_on, arguments)
 
-    if parallel:
-        if path_srmi != "":
-            n_implicates = SRMI.load(path_srmi).replication.n_implicates
-        else:
-            n_implicates = len(df_implicates)
-        if parallel_inputs is None:
-            logger.info("Defaulting to shell for parallel estimation")
-            parallel_inputs = CallInputs(
-                call_type=CallTypes.shell, n_cpu=int(config.cpus / n_implicates)
-            )
-
-        del n_implicates
+    parallel = parallel_call_inputs(parallel)
+    if parallel is not None:
         arguments = locals().copy()
 
         implicate_stats = _mi_ses_from_function_parallel(**arguments)
@@ -1916,7 +1908,6 @@ def mi_ses_from_function(
         arguments = locals().copy()
 
         del arguments["parallel"]
-        del arguments["parallel_inputs"]
         implicate_stats = _mi_ses_from_function_sequential(**arguments)
 
     if len(implicate_stats):
@@ -1977,8 +1968,7 @@ def _mi_ses_from_function_parallel(
     implicate_name: str = "___implicate___",
     rounding: Rounding | None = None,
     round_output: bool = True,
-    parallel: bool = False,
-    parallel_inputs: CallInputs | None = None,
+    parallel: CallInputs | None = None,
 ) -> list[ReplicateStats | StatCalculator]:
     if rounding is None:
         rounding = Rounding(round_output)
@@ -1991,7 +1981,6 @@ def _mi_ses_from_function_parallel(
         df_implicates = df_implicates._df_list
     arguments = locals().copy()
     del arguments["parallel"]
-    del arguments["parallel_inputs"]
 
     implicate_stats = []
     random_file_save = next(tempfile._get_candidate_names())
@@ -2030,7 +2019,7 @@ def _mi_ses_from_function_parallel(
         function_list.append(f)
 
     log = run_function_list(
-        function_list, call_input=parallel_inputs, run_all=True, testing=False
+        function_list, call_input=parallel, run_all=True, testing=False
     )
 
     #   Collect the results

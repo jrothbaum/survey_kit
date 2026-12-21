@@ -11,6 +11,7 @@ from ..utilities.dataframe import (
     lazy_backend,
     concat_wrapper,
     columns_from_list,
+    column_names,
     NarwhalsType,
     drop_if_exists,
     safe_columns,
@@ -145,11 +146,13 @@ class Statistics:
             #   It's a variable list
             if len(self.columns):
                 cols = []
+                names = column_names(df)
                 for coli in self.columns:
-                    cols.extend(columns_from_list(df=df, columns=[coli]))
+                    cols.extend(columns_from_list(df=df, columns=[coli], names=names))
                 df_summary = df.select(cols)
                 cols_summary = cols
             else:
+                df_summary = df
                 cols_summary = lazy_backend(df, nw_type).collect_schema().names()
 
         df_summary = df_summary.select(cs.numeric(), cs.boolean())
@@ -514,15 +517,17 @@ def column_stats_builder(
         column_stats = {}
 
     cols_include = list_input(cols_include)
+    #   Looked up once, for resolving every column below
+    names = column_names(df) if df is not None else None
 
     if len(cols_include) == 0 and df is not None:
-        cols_include = df.collect_schema().names()
+        cols_include = names
     else:
-        cols_include = columns_from_list(df, cols_include)
+        cols_include = columns_from_list(df, cols_include, names=names)
 
     if cols_exclude is not None:
         if df is not None:
-            cols_exclude = columns_from_list(df=df, columns=cols_exclude)
+            cols_exclude = columns_from_list(df=df, columns=cols_exclude, names=names)
     else:
         cols_exclude = []
 
@@ -534,7 +539,7 @@ def column_stats_builder(
         for coli in cols_include:
             (coli, modifier, coli_original) = _check_special_modifiers(coli)
 
-            collisti = columns_from_list(df=df, columns=coli_original)
+            collisti = columns_from_list(df=df, columns=coli_original, names=names)
             if cols_exclude is not None:
                 #   Order-preserving difference (not list(set(...)),
                 #   which would reorder based on Python's per-process

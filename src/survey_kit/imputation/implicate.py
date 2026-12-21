@@ -34,6 +34,7 @@ from ..statistics.calculator import StatCalculator
 #   SRMI modules
 from .variable import Variable
 from .impute import Impute
+from . import groups as unit_groups
 from .utilities.category_stats import (
     pool_category_stats,
     category_stats_wide,
@@ -106,6 +107,8 @@ class Implicate(Serializable):
 
         #   Dataframe for only the imputed variables (and linkage keys)
         self.df = None
+        #   Columns post_finalize dropped (kept out of df_full's join too)
+        self.dropped_columns = []
 
         #   Statistics for each iteration
         self.df_summary_stats = {}
@@ -182,6 +185,7 @@ class Implicate(Serializable):
             "complete",
             "in_progress",
             "seed",
+            "dropped_columns",
         ]
 
     def run(
@@ -252,6 +256,8 @@ class Implicate(Serializable):
         else:
             self.logging.info(f"Running implicate #{self.number}")
             self.df = self.df_full()
+            #   Group features from this implicate's current values
+            self.df = unit_groups.with_features(self.df, self._groups())
 
             self.in_progress = True
 
@@ -310,11 +316,14 @@ class Implicate(Serializable):
                 #       preFunctions/postFunctions - unlike
                 #       preFunctions_initialize_implicate, it doesn't need
                 #       the whole Implicate, just self.df.
+                before = safe_columns(self.df)
                 for vari in self.parent.variables:
                     if len(vari.postFunctions_finalize_implicate):
                         self._call_pre_post_functions(
                             vari.postFunctions_finalize_implicate
                         )
+                after = safe_columns(self.df)
+                self.dropped_columns = [c for c in before if c not in after]
 
                 self.df_full_summary_stats(print_table=True)
 
@@ -414,11 +423,13 @@ class Implicate(Serializable):
                         self.logging.info(
                             f"        Overriding default exclusion list on first pass: {vari.predictors_exclude_first_iteration}"
                         )
-                        exclude_list = vari.predictors_exclude_first_iteration
+                        exclude_list = list(
+                            vari.predictors_exclude_first_iteration
+                        ) + self._pending_group_features(variable_index - 1)
                     else:
                         exclude_list = self._subsequent_variables(
                             variable_index=variable_index - 1
-                        )
+                        ) + self._pending_group_features(variable_index - 1)
 
                         self.logging.info(
                             f"        Excluding subsequent variables from first pass: {exclude_list}"
@@ -436,7 +447,24 @@ class Implicate(Serializable):
                     path_diagnostics=f"{self.path_logs}/{self.status_iteration:03d}.{variable_index:04d}.{vari.impute_var}.log",
                 )
 
+                unit = getattr(vari, "unit", None)
+                if unit is not None:
+                    #   Unit-level: the representative's value, on every member
+                    group = self._groups()[unit]
+                    dtype = nw.from_native(self.df).collect_schema()[vari.impute_var]
+                    self.df = (
+                        nw.from_native(self.df)
+                        .with_columns(group.broadcast_expr(unit, vari.impute_var, dtype))
+                        .to_native()
+                    )
+
                 self._call_pre_post_functions(vari.postFunctions)
+
+                #   Refresh the group features built from what just changed
+                refresh = [vari.impute_var] + list(getattr(vari, "group_refresh", []))
+                self.df = unit_groups.with_features(
+                    self.df, self._groups(), variables=refresh
+                )
 
                 self.logging.info(f"     END:      {vari.impute_var}")
                 self.logging.info(
@@ -827,7 +855,13 @@ class Implicate(Serializable):
                 ]
 
         return join_list(
-            [drop_if_exists(df=self.parent.df, columns=replace_list), df]
+            [
+                drop_if_exists(
+                    df=self.parent.df,
+                    columns=replace_list + getattr(self, "dropped_columns", []),
+                ),
+                df,
+            ]
             + appended_data,
             on=self.parent.index,
             how="left",
@@ -876,6 +910,26 @@ class Implicate(Serializable):
         save_path = f"{self.path_appended_stat}/{name}.parquet"
 
         (nw.from_native(df).select(save_cols).lazy().sink_parquet(save_path))
+
+    def _groups(self) -> dict:
+        return getattr(self.parent, "groups", None) or {}
+
+    def _pending_group_features(self, variable_index: int = 0) -> list[str]:
+        """
+        Group features built from variables not yet imputed at this point of
+        the first iteration (this one included, unless it was already imputed
+        by an earlier step) - left out of the first iteration's models.
+        """
+        groups = self._groups()
+        if not groups:
+            return []
+        done = {vari.impute_var for vari in self.parent.variables[:variable_index]}
+        pending = {
+            vari.impute_var
+            for vari in self.parent.variables[variable_index:]
+            if vari.impute_var not in done
+        }
+        return [f for var in pending for f in unit_groups.features_of(groups, var)]
 
     def _subsequent_variables(self, variable_index: int = 0) -> list[str]:
         """

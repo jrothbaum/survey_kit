@@ -49,6 +49,25 @@ BINARY_OBJECTIVES = ("binary", "cross_entropy", "xentropy")
 def is_binary_objective(parameters: dict | None) -> bool:
     return (parameters or {}).get("objective") in BINARY_OBJECTIVES
 
+
+def mean_importance(models: list[Survey_kit_Lightgbm]) -> pl.DataFrame:
+    """
+    importance() averaged over models (e.g. cross-fitting's fold models):
+    each feature's gain and split shares, counting 0 where a model didn't
+    use it, as shares again. Empty if no model made a split.
+    """
+    df = pl.concat(
+        [nw.from_native(m.importance()).lazy().collect().to_polars() for m in models]
+    )
+    if df.height == 0:
+        return df
+    return (
+        df.group_by("Feature", maintain_order=True)
+        .agg(pl.col("Gain").sum(), pl.col("Frequency").sum())
+        .with_columns(pl.col("Gain") / pl.col("Gain").sum(), pl.col("Frequency") / pl.col("Frequency").sum())
+        .sort("Gain", descending=True)
+    )
+
 class Survey_kit_Lightgbm:
     def __init__(
         self,
@@ -583,6 +602,21 @@ class Survey_kit_Lightgbm:
 
         self._test_train_prepared = True
 
+    def model_parameters(self) -> dict:
+        """
+        The parameters another model needs to train exactly like this one
+        (e.g. cross-fitting's fold models). Training moves num_iterations
+        and categorical_feature out of self.parameters (_prepare_params),
+        so a copy of self.parameters alone would train with the default
+        100 rounds and without the declared categoricals.
+        """
+        parameters = dict(self.parameters)
+        if self._params_prepared:
+            parameters["num_iterations"] = self.num_boost_round
+            if self.categoricals_by_name:
+                parameters["categorical_feature"] = list(self.categoricals_by_name)
+        return parameters
+
     def train(self, show_eval: bool = True):
         import lightgbm as lgb
 
@@ -627,6 +661,9 @@ class Survey_kit_Lightgbm:
             train_set=self.train_data,
             callbacks=callbacks,
             num_boost_round=self.num_boost_round,
+            #   Not the default round trip through a model string (same
+            #       predictions, ~5% of imputation time)
+            keep_training_booster=True,
             **self.extra_eval,
         )
         print("", flush=True)

@@ -1252,8 +1252,12 @@ class StatCalculator(Serializable):
         def p_value(t):
             #   NaN != NaN (IEEE 754) - `x == float("nan")` never fires, so use
             #   self-inequality (the standard NaN check) instead.
-            if t == float("inf") or t != t:
-                return 0
+            if t != t:
+                #   0/0 (an estimate of 0 with an SE of 0) or a missing SE: undefined
+                return float("nan")
+            if t == float("inf"):
+                #   A nonzero estimate with an SE of 0 (a float: the column is Float64)
+                return 0.0
             df = 1_000_000
 
             return scipy.stats.t.sf(t, df) * 2

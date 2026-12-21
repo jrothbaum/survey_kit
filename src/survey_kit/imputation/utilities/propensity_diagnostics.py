@@ -55,7 +55,7 @@ propensity, both provided:
    out-of-sample residuals come from a model that never saw that exact
    point during its own fit. Same out-of-fold mechanism impute.py's
    own PMM donor-pool cv_folds machinery already uses
-   (_pmm_cv_out_of_fold_predictions), reimplemented standalone here
+   (utilities.cross_fit.CrossFit), reimplemented standalone here
    since this module has no access to an Impute instance.
 
 2. binned_mean (propensity_binned_table()) - a simpler, cruder view

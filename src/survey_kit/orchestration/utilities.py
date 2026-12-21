@@ -96,6 +96,9 @@ class CallInputs(Serializable):
         mem_in_mb: int = 5000,
         n_cpu: int = -1,
         process_limit: int = 0,
+        max_mem_in_mb: int = 0,
+        max_cpus: int = 0,
+        enforce_mem: bool = False,
     ):
         """
         Configuration for function execution including resource allocation and timing.
@@ -125,6 +128,18 @@ class CallInputs(Serializable):
         process_limit : int, optional
             Maximum number of parallel processes to spawn simultaneously.
             0 means use system defaults. Default is 0.
+        max_mem_in_mb, max_cpus : int, optional
+            A budget for everything the tracker runs at once (any call type,
+            PBS included): a job starts only when the running jobs'
+            mem_in_mb / n_cpu plus its own fit. 0 = no limit (the default).
+            Declared, not enforced - unless enforce_mem.
+        enforce_mem : bool, optional
+            Kill a shell job (and everything it started) whose resident
+            memory passes its mem_in_mb - checked on each status check
+            (check_every_x_seconds), so a fast spike can slip past. Memory
+            is the summed resident memory of the job's processes:
+            approximate (shared pages count in each process; macOS and
+            Windows can undercount). PBS enforces its own. Default False.
 
         Attributes
         ----------
@@ -180,6 +195,77 @@ class CallInputs(Serializable):
 
         self.n_cpu = n_cpu
         self.process_limit = process_limit
+        self.max_mem_in_mb = max_mem_in_mb
+        self.max_cpus = max_cpus
+        self.enforce_mem = enforce_mem
+
+    @classmethod
+    def budget(
+        cls,
+        max_cpus: int = 0,
+        max_mem_in_mb: int = 0,
+        mem_per_job_mb: int = 0,
+        call_type: CallTypes = CallTypes.shell,
+        enforce_mem: bool | None = None,
+    ) -> CallInputs:
+        """
+        A machine budget, split among the jobs when they run.
+
+        run_function_list runs min(jobs that can start together, max_cpus,
+        max_mem_in_mb // mem_per_job_mb) at a time, each with
+        max_cpus // that many CPUs (its thread limit, via Config().cpus).
+
+        Parameters
+        ----------
+        max_cpus : int, optional
+            CPUs for everything at once. 0 (default) = Config().cpus.
+        max_mem_in_mb : int, optional
+            Memory for everything at once. 0 (default) = no limit.
+        mem_per_job_mb : int, optional
+            Memory each job may use. Needed with max_mem_in_mb.
+        call_type : CallTypes, optional
+            How jobs run. Default shell.
+        enforce_mem : bool | None, optional
+            Kill a job over mem_per_job_mb. Default: on when
+            mem_per_job_mb is given.
+
+        Examples
+        --------
+        >>> CallInputs.budget(max_mem_in_mb=8000, mem_per_job_mb=2500)
+        """
+        if max_mem_in_mb and not mem_per_job_mb:
+            raise ValueError("CallInputs.budget: max_mem_in_mb needs mem_per_job_mb")
+        return cls(
+            call_type=call_type,
+            n_cpu=0,
+            mem_in_mb=mem_per_job_mb or 5000,
+            max_cpus=max_cpus or Config().cpus,
+            max_mem_in_mb=max_mem_in_mb,
+            enforce_mem=bool(mem_per_job_mb) if enforce_mem is None else enforce_mem,
+        )
+
+    @property
+    def shares_cpus(self) -> bool:
+        """n_cpu=0 with a CPU budget: each job gets an equal share (see budget)."""
+        return self.n_cpu == 0 and bool(getattr(self, "max_cpus", 0))
+
+    def split_budget(self, n_jobs: int) -> CallInputs:
+        """
+        For shares_cpus: a copy with n_cpu set for running n_jobs (the jobs
+        that can start together) - capped by the CPUs and memory budget.
+        """
+        if not self.shares_cpus:
+            return self
+        at_once = min(max(n_jobs, 1), self.max_cpus)
+        if self.max_mem_in_mb:
+            at_once = min(at_once, max(self.max_mem_in_mb // self.mem_in_mb, 1))
+        split = self.set_cpus(max(self.max_cpus // at_once, 1))
+        logger.info(f"Budget: {at_once} job(s) at a time, {split.n_cpu} CPU(s) each")
+        return split
+
+    @property
+    def has_budget(self) -> bool:
+        return bool(getattr(self, "max_mem_in_mb", 0) or getattr(self, "max_cpus", 0))
 
     def set_cpus(self, n_cpu: int) -> CallInputs:
         self = copy(self)
@@ -197,6 +283,17 @@ class CallInputs(Serializable):
     @property
     def is_in_process(self):
         return self.call_type == CallTypes.in_process
+
+
+def parallel_call_inputs(parallel: bool | CallInputs | None) -> CallInputs | None:
+    """
+    The one way survey_kit takes parallel settings: False/None = run in
+    this process, True = CallInputs.budget() (the whole machine, shared
+    among the jobs), or a CallInputs as given.
+    """
+    if isinstance(parallel, CallInputs):
+        return parallel
+    return CallInputs.budget() if parallel else None
 
 
 class DefaultCallInputs:

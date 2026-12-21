@@ -1,0 +1,488 @@
+"""
+Groups of rows that belong together - households, families, couples - for
+SRMI(groups={name: Group(...)}).
+
+A group gives every row features built from the OTHER members' values,
+"me vs. the rest of my group":
+    {name}_oth_{v}   sum of v over the other members (a count for a
+                     True/False v)
+    {name}_tot_{v}   sum over all members (only with total=True)
+    {name}_n_oth     how many other members there are
+for each source variable v. Their number doesn't depend on group size. SRMI
+builds them, refreshes v's after each imputation of v, and leaves out of
+the first iteration those whose v hasn't been imputed yet.
+
+A group with a representative (e.g. the householder) also holds unit-level
+variables - Variable(unit=name): imputed on the representative's row only
+and copied to every member.
+
+Within-unit draws: a variable whose own features are in its model (e.g.
+couple_oth_div in the model for div) is drawn member by member, in row
+order, its features refreshed between rounds - see Impute._draw_rounds.
+
+Values pair members often share (joint accounts): detect_shared_values
+finds them, shared_value (Variable.shared_value) splits a Variable into a
+draw for one member, whether the other's is the same, and the other's when
+it isn't.
+"""
+
+from __future__ import annotations
+
+import narwhals as nw
+import polars as pl
+
+from .. import logger
+from ..serializable import Serializable
+
+
+class Group(Serializable):
+    """
+    Rows that belong together, and the source variables to summarize over
+    them.
+
+    Parameters
+    ----------
+    index : str | nw.Expr | list[str | nw.Expr]
+        What identifies a group - column names and/or expressions (an
+        expression is stored as a column named ___group_{name}_{i}___).
+    sources : list[str], optional
+        Variables to build {name}_oth_{v} (and {name}_tot_{v}) for.
+    members : nw.Expr, optional
+        Which rows count as members to sum over, e.g. the parents in a
+        family. Every row gets the features; a row that isn't a member sees
+        all of the members. By default, every row.
+    representative : nw.Expr, optional
+        The one row per group that holds its unit-level variables (e.g. the
+        householder). Needed for Variable(unit=name).
+    total : bool, optional
+        Also build {name}_tot_{v}, the sum over every member. By default
+        False (it's own value + {name}_oth_{v}).
+    """
+
+    _save_suffix = "srmi.group"
+
+    def __init__(
+        self,
+        index: str | nw.Expr | list[str | nw.Expr],
+        sources: list[str] | None = None,
+        members: nw.Expr | None = None,
+        representative: nw.Expr | None = None,
+        total: bool = False,
+    ):
+        self.index = index if isinstance(index, list) else [index]
+        self.sources = list(sources) if sources is not None else []
+        self.members = members
+        self.representative = representative
+        self.total = total
+
+    @classmethod
+    def pairs(
+        cls, unit: str | list[str], line: str, pointer: str, **kwargs
+    ) -> Group:
+        """
+        Pairs from a symmetric pointer within a unit, e.g. spouses: rows
+        whose pointer names each other's line number. A row whose pointer
+        is missing or not positive is a group of one.
+
+        unit : the unit both are in (e.g. the household id)
+        line : the row's line number within the unit
+        pointer : the line number of its pair
+        kwargs : passed to Group (sources, members, ...)
+        """
+        unit = unit if isinstance(unit, list) else [unit]
+        paired = nw.col(pointer).fill_null(0) > 0
+        key = (
+            nw.when(paired)
+            .then(nw.min_horizontal(nw.col(line), nw.col(pointer)))
+            .otherwise(-nw.col(line) - 1)
+        )
+        return cls(index=unit + [key], **kwargs)
+
+    def index_columns(self, name: str) -> list[str]:
+        return [
+            ci if isinstance(ci, str) else f"___group_{name}_{i}___"
+            for i, ci in enumerate(self.index)
+        ]
+
+    def feature_names(self, name: str, var: str) -> list[str]:
+        return [f"{name}_oth_{var}"] + ([f"{name}_tot_{var}"] if self.total else [])
+
+    def n_name(self, name: str) -> str:
+        return f"{name}_n_oth"
+
+    def _member(self, name: str) -> nw.Expr:
+        if self.members is not None:
+            return self.members.fill_null(False)
+        #   Every row (from a column: a literal can't be summed over a window)
+        first = nw.col(self.index_columns(name)[0])
+        return first.is_null() | ~first.is_null()
+
+    def index_exprs(self, name: str) -> list[nw.Expr]:
+        return [
+            ci.alias(coli)
+            for ci, coli in zip(self.index, self.index_columns(name))
+            if not isinstance(ci, str)
+        ]
+
+    def n_expr(self, name: str) -> nw.Expr:
+        member = self._member(name).cast(nw.Int64)
+        return (member.sum().over(*self.index_columns(name)) - member).alias(
+            self.n_name(name)
+        )
+
+    def feature_exprs(self, name: str, var: str, dtype) -> list[nw.Expr]:
+        boolean = dtype == nw.Boolean
+        value = nw.col(var).cast(nw.Int64 if boolean else nw.Float64).fill_null(0)
+        own = nw.when(self._member(name)).then(value).otherwise(0)
+        total = own.sum().over(*self.index_columns(name))
+        exprs = [(total - own).alias(f"{name}_oth_{var}")]
+        if self.total:
+            exprs.append(total.alias(f"{name}_tot_{var}"))
+        return exprs
+
+    def broadcast_expr(self, name: str, var: str, dtype) -> nw.Expr:
+        """var on every row = the representative's value (unit-level variables)."""
+        boolean = dtype == nw.Boolean
+        value = nw.col(var).cast(nw.Int8) if boolean else nw.col(var)
+        shared = (
+            nw.when(self.representative.fill_null(False))
+            .then(value)
+            .max()
+            .over(*self.index_columns(name))
+        )
+        return (shared == 1 if boolean else shared.cast(dtype)).alias(var)
+
+
+def features_of(groups: dict[str, Group], var: str) -> list[str]:
+    """Every feature column built from var."""
+    return [f for name, g in groups.items() if var in g.sources for f in g.feature_names(name, var)]
+
+
+def own_features(groups: dict[str, Group], var: str, model_vars: list[str]) -> list[str]:
+    """Groups whose features of var are in this model (var's own features)."""
+    return [
+        name
+        for name, g in groups.items()
+        if var in g.sources and any(f in model_vars for f in g.feature_names(name, var))
+    ]
+
+
+def with_features(df, groups: dict[str, Group], variables: list[str] | None = None):
+    """
+    Add (or refresh) the groups' index columns and features. variables:
+    only those built from these variables (and no index/count columns), by
+    default everything.
+    """
+    if not groups:
+        return df
+    df = nw.from_native(df)
+    schema = df.collect_schema()
+    exprs = []
+    if variables is None:
+        df = df.with_columns(
+            [e for name, g in groups.items() for e in g.index_exprs(name)]
+        )
+        exprs.extend(g.n_expr(name) for name, g in groups.items())
+    for name, g in groups.items():
+        for var in g.sources:
+            if variables is None or var in variables:
+                exprs.extend(g.feature_exprs(name, var, schema[var]))
+    if exprs:
+        df = df.with_columns(exprs)
+    return df.to_native()
+
+
+def validate(df, groups: dict[str, Group]) -> None:
+    """Sources exist, and each representative is at most one row per group."""
+    columns = nw.from_native(df).collect_schema().names()
+    for name, g in groups.items():
+        missing = [v for v in g.sources if v not in columns]
+        if missing:
+            raise ValueError(f"Group {name!r}: sources not in the data: {missing}")
+        if g.representative is not None:
+            n_rep = (
+                nw.from_native(df)
+                .with_columns(g.index_exprs(name))
+                .group_by(g.index_columns(name))
+                .agg(g.representative.fill_null(False).cast(nw.Int64).sum().alias("n"))
+                .select(nw.col("n").max())
+                .lazy()
+                .collect()
+                .item()
+            )
+            if n_rep > 1:
+                raise ValueError(
+                    f"Group {name!r}: more than one representative in a group ({n_rep})"
+                )
+
+
+def rounds_group(groups: dict[str, Group], df, names: list[str]) -> str:
+    """
+    Of the groups a variable's own features come from, the one to run its
+    rounds over: the largest (fewest groups), which the others must nest in.
+    """
+    if len(names) == 1:
+        return names[0]
+    df = nw.from_native(df).lazy()
+    sizes = {
+        name: df.select(groups[name].index_columns(name)).unique().collect().shape[0]
+        for name in names
+    }
+    largest = min(sizes, key=sizes.get)
+    big = groups[largest].index_columns(largest)
+    for name in names:
+        if name == largest:
+            continue
+        small = groups[name].index_columns(name)
+        n_parent = df.select(small + big).unique().collect().shape[0]
+        if n_parent != sizes[name]:
+            raise ValueError(
+                f"Within-unit rounds: group {name!r} doesn't nest in {largest!r} - "
+                "a variable's own features must come from nested groups"
+            )
+    logger.info(f"     Within-unit rounds over group {largest!r}")
+    return largest
+
+
+def shared_value(
+    df,
+    variable,
+    groups: dict[str, Group],
+    group: str,
+    eq_model: list[str] | str | None = None,
+    eq_modeltype=None,
+    eq_parameters: dict | None = None,
+):
+    """
+    Split one Variable for a value pair members often share (joint
+    interest, rent) into three draws per pair:
+        A  the first member's value, not conditioning on the partner's (no
+           group features of v at all)
+        B  is the second member's value the same as the partner's? (a
+           True/False variable, ___{group}_same_{v}___; True copies it)
+        C  the second member's value when it isn't the same, given the
+           partner's ({group}_oth_{v} added to the model)
+    A member is "second" when its partner reported, or when both are
+    missing and it comes later in row order. B is fit to pairs where both
+    reported a value inside variable's Where (e.g. both had dividends), C
+    to reporters whose reported partner's value differs (including a
+    partner outside Where, e.g. no dividends).
+
+    df : the data, for the pair roles (from v's original missingness)
+    variable : the Variable to split (e.g. two_part's value variable); A
+        and C keep its model, parameters, Where and transforms
+    groups : the groups passed to SRMI
+    group : the pair group (Group.pairs), with v in its sources
+    eq_model, eq_modeltype, eq_parameters : B's model, by default variable's
+        model with {group}_oth_{v}, and its modeltype as a binary model
+        (Regression/pmm -> Logit, LightGBM -> binary objective)
+
+    Returns (df, [A, B, C]) - df with the role columns added; use it to
+    build SRMI.
+    """
+    from copy import deepcopy
+
+    from .variable import Variable
+
+    g = groups[group]
+    v = variable.impute_var
+    oth = f"{group}_oth_{v}"
+    if v not in g.sources:
+        raise ValueError(f"shared_value: {v!r} isn't a source of group {group!r}")
+    if g.members is not None:
+        raise ValueError("shared_value: needs a pair group without members=")
+
+    role, first, pobs, pbase, same = (
+        f"___{group}_{v}_{s}___" for s in ("role", "first", "pobs", "pbase", "same")
+    )
+    idx = g.index_columns(group)
+    base = variable.sample.Where
+
+    def _and(a, b):
+        return b if a is None else a & b
+
+    def partner() -> nw.Expr:
+        #   The other row's exact value (sum - own isn't exact in floating point)
+        is_first = nw.col(first)
+        value_if = lambda cond: nw.when(cond).then(nw.col(v)).max().over(*idx)
+        return nw.when(is_first).then(value_if(~is_first)).otherwise(value_if(is_first))
+
+    def partner_in_base(has_partner):
+        b = (base.fill_null(False) if base is not None else has_partner).cast(nw.Int64)
+        return (has_partner & ((b.sum().over(*idx) - b) > 0)).alias(pbase)
+
+    #   Roles, from the original missingness
+    df = nw.from_native(df).lazy().collect()
+    df = df.with_columns(g.index_exprs(group)).with_row_index("___r___")
+    size = nw.col("___r___").count().over(*idx)
+    if df.select(size.max()).item() > 2:
+        raise ValueError(f"shared_value: group {group!r} has more than 2 members")
+    has_partner = size == 2
+    miss = nw.col(v).is_null()
+    m = miss.cast(nw.Int64)
+    partner_miss = (m.sum().over(*idx) - m) > 0
+    df = df.with_columns(
+        (has_partner & (nw.col("___r___") == nw.col("___r___").min().over(*idx))).alias(first)
+    )
+    later = has_partner & ~nw.col(first)
+    in_base = base.fill_null(False) if base is not None else has_partner
+    df = (
+        df.with_columns(
+            nw.when(miss & has_partner & (~partner_miss | later))
+            .then(2)
+            .when(miss)
+            .then(1)
+            .otherwise(None)
+            .cast(nw.Int8)
+            .alias(role),
+            (~miss & has_partner & ~partner_miss).alias(pobs),
+            partner_in_base(has_partner),
+        )
+        .with_columns(
+            nw.when(nw.col(pobs) & in_base & nw.col(pbase))
+            .then(nw.col(v) == partner())
+            .otherwise(None)
+            .alias(same)
+        )
+        .drop(["___r___"] + [c for c in idx if c.startswith("___group_")])
+    )
+    df = df.to_native()
+
+    #   In the implicate: partner in Where, from the current values
+    refresh_pbase = partner_in_base(nw.col(g.n_name(group)) > 0)
+    r = nw.col(role)
+    eq = nw.col(same).fill_null(False)
+    own_base = base.fill_null(False) if base is not None else nw.col(g.n_name(group)) > 0
+
+    def with_feature(model):
+        if isinstance(model, list):
+            return model if oth in model else model + [oth]
+        return model if oth in model else f"{model} + {oth}"
+
+    #   A: the first member
+    draw_first = deepcopy(variable)
+    draw_first.within_unit = False
+    draw_first.sample = draw_first.sample.with_Where_impute(
+        _and(draw_first.sample.Where_impute_original, r == 1)
+    )
+    draw_first.predictors = draw_first.predictors.with_exclude(
+        list(draw_first.predictors.exclude) + features_of(groups, v)
+    )
+
+    #   B: same as the partner?
+    if eq_modeltype is None:
+        eq_modeltype = variable.modeltype
+        eq_parameters = deepcopy(variable.parameters)
+        eq_parameters["donate_list"] = []
+        if eq_modeltype in (Variable.ModelType.Regression, Variable.ModelType.pmm):
+            from .parameters import Parameters
+
+            eq_parameters["model"] = Parameters.RegressionModel.Logit
+        elif eq_modeltype == Variable.ModelType.LightGBM:
+            eq_parameters["parameters"] = {
+                **(eq_parameters.get("parameters") or {}),
+                "objective": "binary",
+            }
+            eq_parameters["quantiles"] = []
+        else:
+            raise ValueError(
+                f"shared_value: pass eq_modeltype and eq_parameters for {eq_modeltype}"
+            )
+    copy_partner = (
+        nw.when((r == 2) & nw.col(pbase) & eq & own_base)
+        .then(partner())
+        .otherwise(nw.col(v))
+        .alias(v)
+    )
+    draw_same = Variable(
+        impute_var=same,
+        model=eq_model if eq_model is not None else with_feature(variable.model),
+        modeltype=eq_modeltype,
+        parameters=eq_parameters,
+        By=variable.By,
+        within_unit=False,
+        sample=Variable.Sample(
+            Where=_and(base, ~nw.col(same).is_null() | ((r == 2) & nw.col(pbase))),
+            Where_impute=(r == 2) & nw.col(pbase),
+        ),
+        transforms=Variable.Transforms(pre=refresh_pbase, post=copy_partner),
+        #   Never its own current value (a stale draw for the recipients)
+        predictors=Variable.Predictors(exclude=[v]),
+    )
+    draw_same.group_refresh = [v]
+
+    #   C: the second member, when not the same
+    draw_rest = deepcopy(variable)
+    draw_rest.within_unit = False
+    draw_rest.model = with_feature(variable.model)
+    draw_rest.sample = draw_rest.sample.with_Where(
+        _and(
+            base,
+            (r.is_null() & nw.col(pobs) & ~(nw.col(pbase) & (nw.col(v) == partner())))
+            | (r == 2),
+        )
+    ).with_Where_impute(
+        _and(draw_rest.sample.Where_impute_original, (r == 2) & (~nw.col(pbase) | ~eq))
+    )
+    drop = Variable.PrePost.Function(
+        _drop_columns, parameters={"columns": [role, first, pobs, pbase, same]}
+    )
+    draw_rest.transforms = Variable.Transforms(
+        pre=[refresh_pbase] + list(variable.transforms.pre),
+        post=list(variable.transforms.post),
+        post_finalize=list(variable.transforms.post_finalize) + [drop],
+    )
+    return df, [draw_first, draw_same, draw_rest]
+
+
+def _drop_columns(df, columns: list[str]):
+    return nw.from_native(df).drop(columns, strict=False).to_native()
+
+
+def detect_shared_values(
+    df,
+    groups: dict[str, Group],
+    group: str,
+    variables: list[str],
+    threshold: float = 0.2,
+    min_pairs: int = 30,
+):
+    """
+    Which variables pair members often hold at exactly the same value -
+    candidates for shared_value. Among pairs where both reported a nonzero
+    value: the share identical, against chance (two reported values drawn
+    at random being equal - high for heaped values like 1000).
+
+    Returns a polars frame: variable, pairs, share_same, chance, excess
+    (share_same - chance), shared (pairs >= min_pairs and excess >= threshold).
+    """
+    g = groups[group]
+    idx = g.index_columns(group)
+    df = nw.from_native(df).lazy().with_columns(g.index_exprs(group))
+    rows = []
+    for v in variables:
+        held = df.filter(~nw.col(v).is_null() & (nw.col(v) != 0)).select(idx + [v])
+        pairs = (
+            held.group_by(idx)
+            .agg(nw.len().alias("n"), nw.col(v).min().alias("lo"), nw.col(v).max().alias("hi"))
+            .filter(nw.col("n") == 2)
+            .select(nw.len().alias("pairs"), (nw.col("lo") == nw.col("hi")).mean().alias("share"))
+            .collect()
+            .rows(named=True)[0]
+        )
+        chance = (
+            held.group_by(v)
+            .agg(nw.len().alias("k"))
+            .select(((nw.col("k") / nw.col("k").sum()) ** 2).sum())
+            .collect()
+            .item()
+        )
+        rows.append((v, pairs["pairs"], pairs["share"], chance))
+    out = pl.DataFrame(
+        rows, schema=["variable", "pairs", "share_same", "chance"], orient="row"
+    ).with_columns((pl.col("share_same") - pl.col("chance")).alias("excess"))
+    out = out.with_columns(
+        ((pl.col("pairs") >= min_pairs) & (pl.col("excess") >= threshold)).alias("shared")
+    )
+    logger.info(f"Shared values within {group!r}:\n{out}")
+    return out

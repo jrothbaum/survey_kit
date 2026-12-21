@@ -99,7 +99,7 @@ v_cv_on = Variable(
     ),
 )
 srmi_cv_on = _build_and_run(df_c, v_cv_on, "cv_on")
-assert "cv_folds=5: donor pool prediction via 5-fold cross-validation" in read_variable_log(
+assert "cv_folds=5: predictions from 5 fold models" in read_variable_log(
     srmi_cv_on, "y"
 )
 

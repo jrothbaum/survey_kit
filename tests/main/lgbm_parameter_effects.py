@@ -380,4 +380,58 @@ assert 2 <= final_num_leaves <= 6, (
 )
 logger.info("tune/tuner: PASSED")
 
+#   ============================================================
+#   cv_folds: fold models train like the full model
+#   ============================================================
+#   Training moves num_iterations and categorical_feature out of the
+#       model's parameters, so fold models built from them trained with
+#       100 rounds and no declared categoricals - weaker than the full model
+#       that predicts the recipients, which skewed matching (too few "yes"
+#       for rare y/n in a masked CPS test).
+logger.info("=== cv_folds fold models ===")
+set_seed(20261220)
+rng_cv = RandomNumberGenerator()
+n_cv = 2000
+x1_cv = rng_cv.normal(size=n_cv)
+x2_cv = rng_cv.integers(0, 6, size=n_cv)
+y_bin = (rng_cv.random(n_cv) < 1 / (1 + np.exp(-(x1_cv + (x2_cv == 3) - 2)))).astype(float)
+y_cont = x1_cv + (x2_cv == 3) + rng_cv.normal(size=n_cv)
+miss_cv = pl.Series(rng_cv.random(n_cv) < 0.3)
+df_cv = pl.DataFrame(dict(idx=range(n_cv), x1=x1_cv, x2=x2_cv, yb=y_bin, yc=y_cont)).with_columns(
+    pl.when(miss_cv).then(None).otherwise(pl.col(v)).alias(v) for v in ["yb", "yc"]
+)
+for var, objective, quantiles in [("yb", "binary", None), ("yc", "regression", [0.25, 0.5, 0.75])]:
+    v_cv = Variable(
+        impute_var=var,
+        model=["x1", "x2"],
+        modeltype=Variable.ModelType.LightGBM,
+        parameters=Parameters.LightGBM(
+            parameters={"objective": objective, "num_iterations": 37, "verbose": -1,
+                        "categorical_feature": ["x2"]},
+            quantiles=quantiles,
+            cv_folds=3,
+        ),
+    )
+    with capture_global_log() as get_log:
+        srmi_cv = _build_and_run(df_cv, v_cv, f"cv_folds_{var}")
+        log_cv = get_log()
+    rounds = [int(r) for r in re.findall(r"Iterations:\s+(\d+)", log_cv)]
+    #   3 fold models and no fit on all donors (plus, with quantiles, the
+    #       3 quantile models); every one with the declared settings
+    expected = 3 + (len(quantiles) if quantiles else 0)
+    assert len(rounds) == expected and set(rounds) == {37}, (var, rounds)
+    assert "predictions from 3 fold models" in read_variable_log(srmi_cv, var), var
+
+from survey_kit.imputation.utilities.lightgbm_wrapper import Survey_kit_Lightgbm
+
+m_cv = Survey_kit_Lightgbm(
+    df=df_cv.drop_nulls("yb"), y="yb", formula=["x1", "x2"],
+    parameters={"objective": "binary", "num_iterations": 37, "verbose": -1, "categorical_feature": ["x2"]},
+)
+m_cv.train(show_eval=False)
+assert "num_iterations" not in m_cv.parameters
+assert m_cv.model_parameters()["num_iterations"] == 37
+assert m_cv.model_parameters()["categorical_feature"] == ["x2"]
+logger.info("cv_folds fold models: PASSED")
+
 logger.info("lgbm_parameter_effects.py: all checks passed")

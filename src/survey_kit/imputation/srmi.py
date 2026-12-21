@@ -26,7 +26,7 @@ from ..utilities.dataframe import (
 from ..utilities.random import set_seed, RandomNumberGenerator
 from ..utilities.dataframe_list import DataFrameList
 
-from ..orchestration.utilities import CallTypes, CallInputs
+from ..orchestration.utilities import CallInputs
 from ..orchestration.config import Config
 from ..orchestration.from_python import FunctionFromPython
 from ..orchestration.callers import run_function_list
@@ -51,6 +51,8 @@ from .utilities.propensity_diagnostics import (
 
 #   SRMI modules
 from .variable import Variable
+from . import groups as unit_groups
+from .groups import Group
 from .selection import Selection
 from .implicate import Implicate
 from .impute import Impute
@@ -72,6 +74,7 @@ class SRMI(Serializable):
     df, variables, index, imputation_stats : flat, core settings
     replication : SRMI.Replication - n_implicates / n_iterations / seed
     parallel : SRMI.Parallel - enabled / variables_per_job / call_inputs / testing
+        (or just True/False, or a CallInputs such as CallInputs.budget(...))
     storage : SRMI.Storage - path_model / model_name / force_start /
         save_every_variable / save_every_iteration
     bootstrap : SRMI.Bootstrap - enabled / index / where
@@ -79,6 +82,9 @@ class SRMI(Serializable):
         modeltype / parameters / ordered_categorical (fallback values applied to each
         Variable added via AddVariable() when that Variable doesn't specify its own;
         weight is the survey weight for every Variable)
+    groups : dict[str, SRMI.Group] - rows that belong together (households,
+        couples, families): features from the other members' values, unit-level
+        variables (Variable(unit=name)) and within-unit draws - see groups.py
 
     Raises
     ------
@@ -104,12 +110,22 @@ class SRMI(Serializable):
     ...     df=data,
     ...     variables=vars_list,
     ...     replication=SRMI.Replication(n_implicates=5, n_iterations=10),
-    ...     parallel=SRMI.Parallel(enabled=True, call_inputs=CallInputs(n_cpu=4, mem_in_mb=5000)),
+    ...     parallel=True,
+    ... )
+
+    Capped at 8 GB, with each implicate allowed 2.5 GB (3 at a time):
+
+    >>> srmi = SRMI(
+    ...     df=data,
+    ...     variables=vars_list,
+    ...     parallel=CallInputs.budget(max_mem_in_mb=8000, mem_per_job_mb=2500),
     ... )
     """
 
     _save_suffix = "srmi"
     _save_exclude_items = ["implicates"]
+
+    Group = Group
 
     class Convergence(Serializable):
         """
@@ -280,8 +296,10 @@ class SRMI(Serializable):
                 Number of variables per parallel job (for memory management and to
                 deal with memory leaks, if there are any), by default 0.
             call_inputs : CallInputs | None, optional
-                Parameters for parallel execution such as memory and CPU allocation,
-                by default None (auto-sized from Config().cpus and n_implicates).
+                How to run the jobs, e.g. CallInputs.budget(max_mem_in_mb=...,
+                mem_per_job_mb=...) to cap the run. By default None:
+                CallInputs.budget(), the whole machine shared among the
+                implicates.
             testing : bool, optional
                 Test parallel jobs without running them, by default False.
             """
@@ -289,6 +307,17 @@ class SRMI(Serializable):
             self.variables_per_job = variables_per_job
             self.call_inputs = call_inputs
             self.testing = testing
+
+        @classmethod
+        def from_setting(cls, parallel: SRMI.Parallel | bool | CallInputs | None) -> SRMI.Parallel:
+            """SRMI(parallel=...): a Parallel, True/False, or a CallInputs to run with."""
+            if isinstance(parallel, cls):
+                return parallel
+            if parallel is None:
+                return cls()
+            if isinstance(parallel, CallInputs):
+                return cls(call_inputs=parallel)
+            return cls(enabled=bool(parallel))
 
         def with_enabled(self, value: bool) -> SRMI.Parallel:
             return self._with(enabled=value)
@@ -495,13 +524,15 @@ class SRMI(Serializable):
         index: list[str] = None,
         imputation_stats: list[str] | None = None,
         replication: SRMI.Replication = None,
-        parallel: SRMI.Parallel = None,
+        parallel: SRMI.Parallel | bool | CallInputs | None = None,
         storage: SRMI.Storage = None,
         bootstrap: SRMI.Bootstrap = None,
         defaults: SRMI.Defaults = None,
+        groups: dict[str, Group] | None = None,
     ):
         self.replication = replication if replication is not None else SRMI.Replication()
-        self.parallel = parallel if parallel is not None else SRMI.Parallel()
+        self.groups = groups if groups is not None else {}
+        self.parallel = SRMI.Parallel.from_setting(parallel)
         self.storage = storage if storage is not None else SRMI.Storage()
         self.bootstrap = bootstrap if bootstrap is not None else SRMI.Bootstrap()
         self.defaults = defaults if defaults is not None else SRMI.Defaults()
@@ -574,16 +605,7 @@ class SRMI(Serializable):
             self.df = df_pl.with_row_index(name="___rownumber")
 
         if self.parallel.enabled and self.parallel.call_inputs is None:
-            n_available_cpus = Config().cpus
-            n_parallel_cpus = max(
-                int(n_available_cpus / self.replication.n_implicates), 1
-            )
-
-            self.parallel.call_inputs = CallInputs(
-                call_type=CallTypes.shell,
-                n_cpu=n_parallel_cpus,
-                process_limit=min(n_available_cpus, self.replication.n_implicates),
-            )
+            self.parallel.call_inputs = CallInputs.budget()
 
         self.imputation_stats = imputation_stats
 
@@ -606,6 +628,10 @@ class SRMI(Serializable):
         if os.path.isdir(self.storage.path_model) and self.storage.force_start:
             logger.info(f"Removing existing directory {self.storage.path_model}")
             shutil.rmtree(self.storage.path_model)
+
+        if self.groups and self.df is not None:
+            unit_groups.validate(self.df, self.groups)
+            self.df = unit_groups.with_features(self.df, self.groups)
 
         self.variables = []
         if variables is not None:
@@ -708,7 +734,7 @@ class SRMI(Serializable):
         categorical_predictors: list[str] | None = None,
         group_levels: list[str] | str | None = None,
         replication: SRMI.Replication = None,
-        parallel: SRMI.Parallel = None,
+        parallel: SRMI.Parallel | bool | CallInputs | None = None,
         storage: SRMI.Storage = None,
         bootstrap: SRMI.Bootstrap = None,
     ) -> SRMI:
@@ -891,6 +917,26 @@ class SRMI(Serializable):
             elif isinstance(variable.model, str) and variable.model.strip() != "":
                 if weight not in re.findall(r"[A-Za-z_][A-Za-z0-9_.]*", variable.model):
                     variable.model = f"{variable.model} + {weight}"
+
+        #   Groups named by the variable must exist; a unit-level variable is
+        #       fit and drawn on its group's representatives only
+        unit = getattr(variable, "unit", None)
+        within_unit = getattr(variable, "within_unit", None)
+        for name in [unit] + ([within_unit] if isinstance(within_unit, str) else []):
+            if name is not None and name not in self.groups:
+                raise ValueError(
+                    f"{variable.impute_var}: group {name!r} isn't in SRMI(groups=...)"
+                )
+        if unit is not None:
+            representative = self.groups[unit].representative
+            if representative is None:
+                raise ValueError(
+                    f"{variable.impute_var}: unit={unit!r} needs Group(representative=...)"
+                )
+            where = variable.sample.Where
+            variable.sample.Where = (
+                representative if where is None else (representative & where)
+            )
 
         #   Remove the variable itself from its own model
         #       and any variables in variable.predictors_exclude

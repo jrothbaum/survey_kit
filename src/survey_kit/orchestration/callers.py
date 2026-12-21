@@ -136,18 +136,6 @@ def run_function_list(
     if call_input is None:
         call_input = CallInputs()
 
-    #   Initialize function tracker class
-    #       Tracks jobs running, completed, and pending
-    function_tracker = FunctionTracker(
-        update=update,
-        call_input=call_input,
-        use_function_call_inputs=use_function_call_inputs,
-        path_temp=path_temp,
-        no_print_log=no_print_log,
-        on_complete_by_file=on_complete_by_file,
-        on_complete_by_file_params=on_complete_by_file_params,
-    )
-
     #   Get dependencies and order functions
     if run_all:
         for functioni in function_list:
@@ -161,6 +149,21 @@ def run_function_list(
     #       and orders the functions into groups that can be run in batches
     function_ordering = FunctionDependencyOrder(
         function_list=function_list, update=update
+    )
+
+    #   CallInputs.budget: share the CPUs among the jobs that can start together
+    call_input = call_input.split_budget(len(function_ordering.run_initial))
+
+    #   Initialize function tracker class
+    #       Tracks jobs running, completed, and pending
+    function_tracker = FunctionTracker(
+        update=update,
+        call_input=call_input,
+        use_function_call_inputs=use_function_call_inputs,
+        path_temp=path_temp,
+        no_print_log=no_print_log,
+        on_complete_by_file=on_complete_by_file,
+        on_complete_by_file_params=on_complete_by_file_params,
     )
 
     #   Run the functions and track, returning the composite log

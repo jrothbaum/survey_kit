@@ -40,7 +40,8 @@ from ..utilities.rounding import drb_round_table
 
 from .utilities.draw_from_quantiles import DrawFromQuantileVectors
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
-from .utilities.lightgbm_wrapper import is_binary_objective
+from .utilities.lightgbm_wrapper import is_binary_objective, mean_importance
+from .utilities.cross_fit import CrossFit
 from .utilities.tuning import load_tuned_params
 from .utilities.leaf_donor_matching import leaf_cooccurrence_match, extract_leaf_indices
 from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute
@@ -56,6 +57,7 @@ from .utilities.random_intercepts import (
     logit_offset_group_effects,
 )
 from .variable import Variable
+from . import groups as unit_groups
 from .parameters import Parameters, random_forest_classifier
 from .selection import Selection
 
@@ -166,6 +168,8 @@ class Impute:
         IntoFrameT
             Updated dataframe with imputed values
         """
+
+        self.rounds_group = self._rounds_group(self.df)
 
         #   Don't do things separately for each by group in these
         if self.variable.modeltype == Variable.ModelType.StatMatch:
@@ -587,13 +591,6 @@ class Impute:
         #   branches use df_model as the donor pool.
         df_model = self._pmm_restore_true_value(df_model, b_winsorized)
 
-        df_impute = self._regression_draw_errors(
-            df_model=df_model,
-            df_impute=df_impute,
-            regmodel=regmodel,
-            errordraw=errordraw,
-        )
-
         donate_vars = None
         if errordraw in (Parameters.ErrorDraw.pmm, Parameters.ErrorDraw.leaf):
             donate_vars = [self.variable.impute_var]
@@ -601,15 +598,23 @@ class Impute:
                 if len(self.variable.parameters["donate_list"]) > 0:
                     donate_vars.extend(self.variable.parameters["donate_list"])
 
-        self._post_impute_statistics(
-            df_model=df_model, df_impute=df_impute, donate_vars=donate_vars
-        )
-        df = self._merge_imputes_to_df(
-            df_imputed=df_impute,
+        def _draw(rows):
+            return self._regression_draw_errors(
+                df_model=df_model, df_impute=rows, regmodel=regmodel, errordraw=errordraw
+            )
+
+        df, df_impute = self._draw_rounds(
             df=df,
+            df_impute=df_impute,
+            draw=_draw,
+            predict=self._predict_recipients,
             merge_list=(
                 donate_vars if donate_vars is not None else self.variable.impute_var
             ),
+            keep_vars=keep_vars,
+        )
+        self._post_impute_statistics(
+            df_model=df_model, df_impute=df_impute, donate_vars=donate_vars
         )
 
         return df
@@ -1640,11 +1645,52 @@ class Impute:
             if len(self.variable.parameters["donate_list"]) > 0:
                 donate_vars.extend(self.variable.parameters["donate_list"])
 
-        lgbm_model.parameters["seed"] = generate_seed()
+        #   With group_levels, LightGBM's own part (on the logit scale for a
+        #       binary objective); the group intercepts are added below
+        group_levels = self.variable.parameters.get("group_levels") or []
+        binary = is_binary_objective(lgbm_model.parameters)
+        raw_score = bool(group_levels) and binary
+        u_prior = lgbm_model.init_score
 
-        lgbm_model.train(show_eval=False)
+        def _predict_np(model: kit_lightgbm, rows) -> np.ndarray:
+            pred = model.predict(df_predict=rows, name="___prediction", raw_score=raw_score)
+            return nw.from_native(pred).lazy().collect()["___prediction"].to_numpy()
 
-        df_importance = lgbm_model.importance()
+        #   cv_folds: donors and recipients predicted by fold models (see
+        #       CrossFit and Parameters._tabular_ml_params's cv_folds), and
+        #       no model fit on all donors; otherwise the one in-sample fit
+        cv_folds = self.variable.parameters.get("cv_folds", 0)
+        cross_fit = None
+        if cv_folds and cv_folds > 1:
+            self.logging.info(f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models")
+            df_model_cv = NarwhalsType(df_model).to_polars().lazy().collect()
+            df_impute_cv = NarwhalsType(df_impute).to_polars().lazy().collect()
+            cross_fit = CrossFit(cv_folds, df_model_cv.height, df_impute_cv, self.index)
+
+            def _fit_fold(train_mask):
+                fold_lgbm = kit_lightgbm(
+                    df=df_model_cv.filter(train_mask),
+                    y=self.variable.impute_var,
+                    formula=self.variable.model,
+                    weight=self.weight,
+                    parameters=lgbm_model.model_parameters(),
+                    init_score=None if u_prior is None else u_prior[train_mask],
+                )
+                fold_lgbm.parameters["seed"] = generate_seed()
+                fold_lgbm.train(show_eval=False)
+                return fold_lgbm
+
+            p_model, p_impute = cross_fit.fit(
+                _fit_fold,
+                lambda m, mask: _predict_np(m, df_model_cv.filter(mask)),
+                lambda m, mask: _predict_np(m, df_impute_cv.filter(mask)),
+            )
+            df_importance = mean_importance(cross_fit.models)
+        else:
+            lgbm_model.parameters["seed"] = generate_seed()
+            lgbm_model.train(show_eval=False)
+            df_importance = lgbm_model.importance()
+
         cols_feature = (
             nw.from_native(df_importance).lazy().collect()["Feature"].to_list()
         )
@@ -1747,73 +1793,18 @@ class Impute:
         del stats_impute
         del df_importance
 
-        #   Get the predictions - with group_levels, LightGBM's own part
-        #       (on the logit scale for a binary objective); the group
-        #       intercepts are added below
-        group_levels = self.variable.parameters.get("group_levels") or []
-        binary = is_binary_objective(lgbm_model.parameters)
-        raw_score = bool(group_levels) and binary
-        u_prior = lgbm_model.init_score
-        predict_impute = lgbm_model.predict(
-            df_predict=df_impute, name="___prediction", raw_score=raw_score
-        )
-
-        cv_folds = self.variable.parameters.get("cv_folds", 0)
-        if cv_folds and cv_folds > 1:
-            #   Donor pool prediction via cv_folds-way cross-validation
-            #       instead of the in-sample fit - see
-            #       Parameters._tabular_ml_params's cv_folds docstring
-            #       (same pattern _lightgbm_quantiles's own pmm branch and
-            #       _run_regression already use - this plain/non-quantile
-            #       path had been missing it entirely, silently ignoring
-            #       cv_folds whenever it was set here). predict_impute
-            #       (above) still comes from lgbm_model fit on all of
-            #       df_model - recipients are already genuinely
-            #       out-of-sample, so they don't need CV treatment.
-            self.logging.info(
-                f"     cv_folds={cv_folds}: donor pool prediction via "
-                f"{cv_folds}-fold cross-validation, not the in-sample fit"
+        if cross_fit is not None:
+            predict_model = NarwhalsType(df_model).from_polars(
+                pl.DataFrame({"___prediction": p_model})
             )
-            df_model_cv = NarwhalsType(df_model).to_polars().lazy().collect()
-
-            def _fit_predict_fold(is_holdout):
-                train_mask = ~is_holdout
-                fold_lgbm = kit_lightgbm(
-                    df=df_model_cv.filter(train_mask),
-                    y=self.variable.impute_var,
-                    formula=self.variable.model,
-                    weight=self.weight,
-                    #   lgbm_model is _lightgbm_simple's own parameter,
-                    #   a normal closure capture - ruff's F821 here is a
-                    #   false positive caused by the `del lgbm_model`
-                    #   later in this same function (after this closure
-                    #   is defined AND called); verified by running the
-                    #   cv_folds>1 path directly, no NameError.
-                    parameters=lgbm_model.parameters,  # noqa: F821
-                    init_score=None if u_prior is None else u_prior[train_mask],
-                )
-                fold_lgbm.parameters["seed"] = generate_seed()
-                fold_lgbm.train(show_eval=False)
-                pred = fold_lgbm.predict(
-                    df_predict=df_model_cv.filter(is_holdout),
-                    name="___prediction",
-                    raw_score=raw_score,
-                )
-                return nw.from_native(pred).lazy().collect()["___prediction"].to_numpy()
-
-            predict_model = pl.DataFrame(
-                {
-                    "___prediction": self._pmm_cv_out_of_fold_predictions(
-                        n_rows=safe_height(df_model_cv),
-                        cv_folds=cv_folds,
-                        fit_predict_fold=_fit_predict_fold,
-                    )
-                }
+            predict_impute = NarwhalsType(df_impute).from_polars(
+                pl.DataFrame({"___prediction": p_impute})
             )
         else:
-            predict_model = lgbm_model.predict(
-                name="___prediction", raw_score=raw_score
+            predict_impute = lgbm_model.predict(
+                df_predict=df_impute, name="___prediction", raw_score=raw_score
             )
+            predict_model = lgbm_model.predict(name="___prediction", raw_score=raw_score)
 
         df_group_intercepts = None
         if group_levels:
@@ -1871,6 +1862,7 @@ class Impute:
                 .select([self.variable.impute_var, "___prediction"])
                 .lazy()
                 .collect()
+                .to_native()
             )
 
         self.logging.info("Predictions")
@@ -1924,20 +1916,34 @@ class Impute:
         else:
             regmodel = Parameters.RegressionModel.OLS
 
-        df_impute = self._regression_draw_errors(
-            df_model=df_model, df_impute=df_impute, regmodel=regmodel
-        )
+        def _draw(rows):
+            return self._regression_draw_errors(
+                df_model=df_model, df_impute=rows, regmodel=regmodel
+            )
 
+        def _predict(rows):
+            #   Later within-unit rounds (no group_levels there - see _rounds_group)
+            if cross_fit is not None:
+                prediction = NarwhalsType(rows).from_polars(
+                    pl.DataFrame({"___prediction": cross_fit.predict_rows(rows, _predict_np)})
+                )
+            else:
+                prediction = lgbm_model.predict(df_predict=rows, name="___prediction")
+            return concat_wrapper([rows, prediction], how="horizontal")
+
+        df, df_impute = self._draw_rounds(
+            df=df,
+            df_impute=df_impute,
+            draw=_draw,
+            predict=_predict,
+            merge_list=donate_vars,
+        )
         self._post_impute_statistics(
             df_model=df_model, df_impute=df_impute, donate_vars=donate_vars
-        )
-        df = self._merge_imputes_to_df(
-            df_imputed=df_impute, df=df, merge_list=donate_vars
         )
         if group_levels:
             df = self._persist_group_intercepts(df, df_group_intercepts, group_levels)
 
-        del lgbm_model
         return df
 
     def _lightgbm_prior_intercepts(self, df_model: IntoFrameT) -> np.ndarray | None:
@@ -2087,12 +2093,21 @@ class Impute:
 
         #   Run LightGBM for each quantile
         quantiles = self.variable.parameters["quantiles"]
+        #   Each quantile's booster, for later within-unit rounds' predictions
+        boosters = {}
+        mean_booster = None
+        cross_fit = None
+
+        def _yhat(model: kit_lightgbm, rows) -> np.ndarray:
+            pred = model.predict(df_predict=rows, name="___yhat")
+            return nw.from_native(pred).lazy().collect()["___yhat"].to_numpy()
         for qi in quantiles:
             self.logging.info(f"Running LightGBM for q={qi}")
             lgbm_model.parameters["alpha"] = qi
 
             lgbm_model.parameters["seed"] = generate_seed()
             lgbm_model.train(show_eval=False)
+            boosters[qi] = lgbm_model.model
 
             #   Get the predictions
             p_impute = lgbm_model.predict(
@@ -2211,118 +2226,112 @@ class Impute:
                 if len(self.variable.parameters["donate_list"]) > 0:
                     donate_vars.extend(self.variable.parameters["donate_list"])
 
-            #   Run the model
-            lgbm_model_pmm.train(show_eval=False)
-
-            #   Get the predictions
-            p_impute = lgbm_model_pmm.predict(df_predict=df_impute, name="___yhat")
-
-            df_impute = concat_wrapper([df_impute, p_impute], how="horizontal")
-
-            # print_longer_table(df=lgbm_model_pmm.importance(),
-            #                    logger=self.logging)
-
-            df_importance = lgbm_model_pmm.importance()
-            cols_feature = (
-                nw.from_native(df_importance).lazy().collect()["Feature"].to_list()
-            )
-            statistics = Statistics(
-                stats=[
-                    "share|missing",
-                    "mean",
-                ],
-                columns=cols_feature,
-            )
-            stats_model = StatCalculator(
-                df=df_model, statistics=statistics, display=False, round_output=True
-            )
-            stats_impute = StatCalculator(
-                df=df_impute, statistics=statistics, display=False, round_output=True
-            )
-
-            print_longer_table(
-                df=(
-                    join_list(
-                        [
-                            df_importance,
-                            (
-                                nw.from_native(stats_model.df_estimates)
-                                .rename(
-                                    {
-                                        vari: f"Model\n{vari}"
-                                        for vari in safe_columns(
-                                            stats_model.df_estimates
-                                        )
-                                    }
-                                )
-                                .rename({"Model\nVariable": "Feature"})
-                                .to_native()
-                            ),
-                            (
-                                nw.from_native(stats_impute.df_estimates)
-                                .rename(
-                                    {
-                                        vari: f"Impute\n{vari}"
-                                        for vari in safe_columns(
-                                            stats_model.df_estimates
-                                        )
-                                    }
-                                )
-                                .rename({"Impute\nVariable": "Feature"})
-                                .to_native()
-                            ),
-                        ],
-                        how="left",
-                        on=["Feature"],
-                    )
-                ),
-                logging=self.logging,
-            )
-
-            del stats_model
-            del stats_impute
-            del df_importance
-
+            #   cv_folds: donors and recipients predicted by fold models (see
+            #       CrossFit and Parameters._tabular_ml_params's cv_folds),
+            #       and no mean model fit on all donors
             cv_folds = self.variable.parameters.get("cv_folds", 0)
             if cv_folds and cv_folds > 1:
-                #   Donor pool prediction via cv_folds-way cross-validation
-                #       instead of the in-sample fit - see
-                #       Parameters._tabular_ml_params's cv_folds
-                #       docstring. p_impute (above) still comes
-                #       from lgbm_model_pmm fit on all of df_model -
-                #       recipients are already genuinely out-of-sample, so
-                #       they don't need CV treatment.
                 self.logging.info(
-                    f"     cv_folds={cv_folds}: donor pool prediction via "
-                    f"{cv_folds}-fold cross-validation, not the in-sample fit"
+                    f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models"
                 )
                 df_model_cv = NarwhalsType(df_model).to_polars().lazy().collect()
+                df_impute_cv = NarwhalsType(df_impute).to_polars().lazy().collect()
+                cross_fit = CrossFit(cv_folds, df_model_cv.height, df_impute_cv, self.index)
 
-                def _fit_predict_fold(is_holdout):
-                    train_mask = ~is_holdout
+                def _fit_fold(train_mask):
                     fold_lgbm = kit_lightgbm(
                         df=df_model_cv.filter(train_mask),
                         y=self.variable.impute_var,
                         formula=self.variable.model,
                         weight=self.weight,
-                        parameters=lgbm_model_pmm.parameters,
+                        parameters=lgbm_model_pmm.model_parameters(),
                     )
                     fold_lgbm.parameters["seed"] = generate_seed()
                     fold_lgbm.train(show_eval=False)
-                    pred = fold_lgbm.predict(
-                        df_predict=df_model_cv.filter(is_holdout), name="___yhat"
-                    )
-                    return nw.from_native(pred).lazy().collect()["___yhat"].to_numpy()
+                    return fold_lgbm
 
-                p_model = pl.DataFrame(
-                    {
-                        "___yhat": self._pmm_cv_out_of_fold_predictions(
-                            n_rows=safe_height(df_model_cv),
-                            cv_folds=cv_folds,
-                            fit_predict_fold=_fit_predict_fold,
-                        )
-                    }
+                p_model_cv, p_impute_cv = cross_fit.fit(
+                    _fit_fold,
+                    lambda m, mask: _yhat(m, df_model_cv.filter(mask)),
+                    lambda m, mask: _yhat(m, df_impute_cv.filter(mask)),
                 )
+                p_impute = NarwhalsType(df_impute).from_polars(
+                    pl.DataFrame({"___yhat": p_impute_cv})
+                )
+                df_importance = mean_importance(cross_fit.models)
+            else:
+                lgbm_model_pmm.train(show_eval=False)
+                mean_booster = lgbm_model_pmm.model
+                p_impute = lgbm_model_pmm.predict(df_predict=df_impute, name="___yhat")
+                df_importance = lgbm_model_pmm.importance()
+
+            df_impute = concat_wrapper([df_impute, p_impute], how="horizontal")
+            cols_feature = (
+                nw.from_native(df_importance).lazy().collect()["Feature"].to_list()
+            )
+            #   No features: the mean model made no splits (too few rows)
+            if cols_feature:
+                statistics = Statistics(
+                    stats=[
+                        "share|missing",
+                        "mean",
+                    ],
+                    columns=cols_feature,
+                )
+                stats_model = StatCalculator(
+                    df=df_model, statistics=statistics, display=False, round_output=True
+                )
+                stats_impute = StatCalculator(
+                    df=df_impute, statistics=statistics, display=False, round_output=True
+                )
+
+                print_longer_table(
+                    df=(
+                        join_list(
+                            [
+                                df_importance,
+                                (
+                                    nw.from_native(stats_model.df_estimates)
+                                    .rename(
+                                        {
+                                            vari: f"Model\n{vari}"
+                                            for vari in safe_columns(
+                                                stats_model.df_estimates
+                                            )
+                                        }
+                                    )
+                                    .rename({"Model\nVariable": "Feature"})
+                                    .to_native()
+                                ),
+                                (
+                                    nw.from_native(stats_impute.df_estimates)
+                                    .rename(
+                                        {
+                                            vari: f"Impute\n{vari}"
+                                            for vari in safe_columns(
+                                                stats_model.df_estimates
+                                            )
+                                        }
+                                    )
+                                    .rename({"Impute\nVariable": "Feature"})
+                                    .to_native()
+                                ),
+                            ],
+                            how="left",
+                            on=["Feature"],
+                        )
+                    ),
+                    logging=self.logging,
+                )
+
+                del stats_model
+                del stats_impute
+            else:
+                self.logging.info("     The mean model made no splits")
+            del df_importance
+
+            if cross_fit is not None:
+                p_model = pl.DataFrame({"___yhat": p_model_cv})
             else:
                 p_model = lgbm_model_pmm.predict(name="___yhat")
 
@@ -2364,238 +2373,295 @@ class Impute:
             )
             knearest = self.variable.parameters["knearest"]
 
-            #   Get the quantile regression interpolated imputes
-            #       Which are used for assigning ranks
-            [_, predict_impute_values] = self._draw_interpolated_percentiles(
-                df=predict_impute, percentiles=quantiles
-            )
+        donate_by = self.variable.parameters["donate_by"]
+        donate_vars = [self.variable.impute_var]
+        if errordraw == Parameters.ErrorDraw.pmm:
+            donate_vars.extend(self.variable.parameters.get("donate_list") or [])
 
-            col_0 = (
-                nw.from_native(predict_impute_values).lazy().collect_schema().names()[0]
-            )
-            predict_impute_values = (
-                nw.from_native(predict_impute_values)
-                .rename({col_0: "___y_draw"})
-                .to_native()
-            )
+        #   The quantile predictions ride along with each recipient row
+        p_cols = safe_columns(predict_impute)
+        df_impute = concat_wrapper([df_impute, predict_impute], how="horizontal")
+        fallback = {}
 
-            #   Append the quantile imputes to the df_impute file
-            df_impute = concat_wrapper(
-                [df_impute, predict_impute_values], how="horizontal"
-            )
-
-            df_impute_missing = (
-                nw.from_native(df_impute)
-                .filter(nw.col("___y_draw").is_null())
-                .to_native()
-            )
-
-            df_impute = (
-                nw.from_native(df_impute)
-                .filter(~nw.col("___y_draw").is_null())
-                .to_native()
-            )
-
-            #   Get the pmm imputes
-            #       Which determine the marginal distribution and are the
-            #       actual values imputed based on the quantile ranks assigned below
-            df_marginal = self._find_nearest_neighbor_by(
-                df_model=df_model,
-                df_impute=df_impute,
-                knearest=knearest,
-                match_on=["___yhat"],
-                donate_vars=donate_vars,
-                donate_by=self.variable.parameters["donate_by"],
-            )
-
-            #   Rank-align recipients (sorted by their quantile-draw rank,
-            #       ___y_draw) against the PMM-matched donors (sorted by the
-            #       donated value) by pairing them positionally - this is
-            #       what actually assigns which real donor value each
-            #       recipient gets. donate_by groups must stay separate
-            #       through this step: doing it globally would pair a
-            #       recipient's rank against a donor value that was matched
-            #       within a DIFFERENT donate_by group, silently mixing
-            #       donor pools across strata even though
-            #       _find_nearest_neighbor_by matched correctly within-group
-            #       moments earlier.
-            donate_by = self.variable.parameters["donate_by"]
-
-            def _rank_align_donors(df_impute_part, df_marginal_part):
-                marginal_drop = self.index + (list(donate_by) if donate_by else [])
-                return (
-                    nw.from_native(
-                        concat_wrapper(
-                            [
-                                (
-                                    nw.from_native(df_impute_part)
-                                    .drop(donate_vars)
-                                    .sort("___y_draw")
-                                    .to_native()
-                                ),
-                                (
-                                    nw.from_native(df_marginal_part)
-                                    .drop(marginal_drop)
-                                    .sort(self.variable.impute_var)
-                                    .to_native()
-                                ),
-                            ],
-                            how="horizontal",
-                        )
+        def _rank_align_donors(df_impute_part, df_marginal_part):
+            #   _find_nearest_neighbor_by returns the recipients' index,
+            #       donate_by and survey weight too - df_impute_part
+            #       already has them, aligned with its rows (the donated
+            #       values here are re-sorted, so these copies wouldn't be)
+            marginal_drop = self.index + (list(donate_by) if donate_by else [])
+            marginal_columns = nw.from_native(df_marginal_part).columns
+            for weighti in (self.weight, self.original_variable.weight):
+                if (
+                    weighti != ""
+                    and weighti in marginal_columns
+                    and weighti not in marginal_drop
+                ):
+                    marginal_drop = marginal_drop + [weighti]
+            return (
+                nw.from_native(
+                    concat_wrapper(
+                        [
+                            (
+                                nw.from_native(df_impute_part)
+                                .drop(donate_vars)
+                                .sort("___y_draw")
+                                .to_native()
+                            ),
+                            (
+                                nw.from_native(df_marginal_part)
+                                .drop(marginal_drop)
+                                .sort(self.variable.impute_var)
+                                .to_native()
+                            ),
+                        ],
+                        how="horizontal",
                     )
-                    .drop(["___yhat", "___y_draw"])
+                )
+                .drop(["___yhat", "___y_draw"])
+                .to_native()
+            )
+
+
+        def _draw(df_impute):
+            nonlocal df_model
+            predict_impute = nw.from_native(df_impute).select(p_cols).to_native()
+            df_impute = nw.from_native(df_impute).drop(p_cols).to_native()
+            if errordraw == Parameters.ErrorDraw.pmm:
+                #   Get the quantile regression interpolated imputes
+                #       Which are used for assigning ranks
+                [_, predict_impute_values] = self._draw_interpolated_percentiles(
+                    df=predict_impute, percentiles=quantiles
+                )
+
+                col_0 = (
+                    nw.from_native(predict_impute_values).lazy().collect_schema().names()[0]
+                )
+                predict_impute_values = (
+                    nw.from_native(predict_impute_values)
+                    .rename({col_0: "___y_draw"})
                     .to_native()
                 )
 
-            if donate_by:
-                df_impute_collected = (
-                    nw.from_native(df_impute).lazy().collect().to_native()
+                #   Append the quantile imputes to the df_impute file
+                df_impute = concat_wrapper(
+                    [df_impute, predict_impute_values], how="horizontal"
                 )
-                df_marginal_collected = (
-                    nw.from_native(df_marginal).lazy().collect().to_native()
+
+                df_impute_missing = (
+                    nw.from_native(df_impute)
+                    .filter(nw.col("___y_draw").is_null())
+                    .to_native()
                 )
-                d_impute_by = (
-                    NarwhalsType(df_impute_collected)
-                    .to_polars()
-                    .partition_by(donate_by, as_dict=True, include_key=True)
+
+                df_impute = (
+                    nw.from_native(df_impute)
+                    .filter(~nw.col("___y_draw").is_null())
+                    .to_native()
                 )
-                d_marginal_by = (
-                    NarwhalsType(df_marginal_collected)
-                    .to_polars()
-                    .partition_by(donate_by, as_dict=True, include_key=True)
+
+                #   Get the pmm imputes
+                #       Which determine the marginal distribution and are the
+                #       actual values imputed based on the quantile ranks assigned below
+                df_marginal = self._find_nearest_neighbor_by(
+                    df_model=df_model,
+                    df_impute=df_impute,
+                    knearest=knearest,
+                    match_on=["___yhat"],
+                    donate_vars=donate_vars,
+                    donate_by=self.variable.parameters["donate_by"],
+                )
+
+                #   Rank-align recipients (sorted by their quantile-draw rank,
+                #       ___y_draw) against the PMM-matched donors (sorted by the
+                #       donated value) by pairing them positionally - this is
+                #       what actually assigns which real donor value each
+                #       recipient gets. donate_by groups must stay separate
+                #       through this step: doing it globally would pair a
+                #       recipient's rank against a donor value that was matched
+                #       within a DIFFERENT donate_by group, silently mixing
+                #       donor pools across strata even though
+                #       _find_nearest_neighbor_by matched correctly within-group
+                #       moments earlier.
+
+                if donate_by:
+                    df_impute_collected = (
+                        nw.from_native(df_impute).lazy().collect().to_native()
+                    )
+                    df_marginal_collected = (
+                        nw.from_native(df_marginal).lazy().collect().to_native()
+                    )
+                    d_impute_by = (
+                        NarwhalsType(df_impute_collected)
+                        .to_polars()
+                        .partition_by(donate_by, as_dict=True, include_key=True)
+                    )
+                    d_marginal_by = (
+                        NarwhalsType(df_marginal_collected)
+                        .to_polars()
+                        .partition_by(donate_by, as_dict=True, include_key=True)
+                    )
+
+                    df_impute = concat_wrapper(
+                        [
+                            _rank_align_donors(d_impute_by[keyi], d_marginal_by[keyi])
+                            for keyi in d_impute_by.keys()
+                        ],
+                        how="diagonal",
+                    )
+                else:
+                    df_impute = _rank_align_donors(df_impute, df_marginal)
+
+                if safe_height(df_impute_missing) > 0:
+                    df_impute = concat_wrapper(
+                        [df_impute, df_impute_missing], how="diagonal"
+                    )
+
+            elif errordraw == Parameters.ErrorDraw.Random:
+                #   Interpolate values from the quantile predictions
+                [_, predict_impute_values] = self._draw_interpolated_percentiles(
+                    df=predict_impute, percentiles=quantiles
+                )
+
+                col_rename = (
+                    nw.from_native(predict_impute_values).lazy().collect_schema().names()[0]
+                )
+                predict_impute_values = predict_impute_values.rename(
+                    {col_rename: self.variable.impute_var}
                 )
 
                 df_impute = concat_wrapper(
                     [
-                        _rank_align_donors(d_impute_by[keyi], d_marginal_by[keyi])
-                        for keyi in d_impute_by.keys()
+                        (nw.from_native(df_impute).drop(donate_vars).to_native()),
+                        predict_impute_values,
                     ],
-                    how="diagonal",
-                )
-            else:
-                df_impute = _rank_align_donors(df_impute, df_marginal)
-
-            if safe_height(df_impute_missing) > 0:
-                df_impute = concat_wrapper(
-                    [df_impute, df_impute_missing], how="diagonal"
+                    how="horizontal",
                 )
 
-            del lgbm_model_pmm
-        elif errordraw == Parameters.ErrorDraw.Random:
-            #   Interpolate values from the quantile predictions
-            [_, predict_impute_values] = self._draw_interpolated_percentiles(
-                df=predict_impute, percentiles=quantiles
-            )
-
-            col_rename = (
-                nw.from_native(predict_impute_values).lazy().collect_schema().names()[0]
-            )
-            predict_impute_values = predict_impute_values.rename(
-                {col_rename: self.variable.impute_var}
-            )
-
-            donate_vars = [self.variable.impute_var]
-
-            df_impute = concat_wrapper(
-                [
-                    (nw.from_native(df_impute).drop(donate_vars).to_native()),
-                    predict_impute_values,
-                ],
-                how="horizontal",
-            )
-
-        #   Anyone fall through?
-        #   df_impute= df_impute.with_columns(pl.when(pl.col('_row_index_') <= 20).then(pl.lit(None)).otherwise(pl.col("var1")).alias("var1"))
-        n_missing = safe_height(
-            nw.from_native(df_impute)
-            .filter(nw.col(self.variable.impute_var).is_null())
-            .to_native()
-        )
-
-        if n_missing > 0:
-            df_impute_mean = (
+            #   Anyone fall through?
+            #   df_impute= df_impute.with_columns(pl.when(pl.col('_row_index_') <= 20).then(pl.lit(None)).otherwise(pl.col("var1")).alias("var1"))
+            n_missing = safe_height(
                 nw.from_native(df_impute)
                 .filter(nw.col(self.variable.impute_var).is_null())
                 .to_native()
             )
 
-            #       If so, use pmm on the mean
-            self.logging.info(
-                f"Running LightGBM for the mean for missing imputes for {n_missing} observations"
-            )
-
-            if lgbm_model.parameters["objective"] != "regression":
-                #   Run the model
-                del lgbm_model.parameters["alpha"]
-                lgbm_model.parameters["objective"] = "regression"
-
-                lgbm_model.train(show_eval=False)
-
-            #   Get the predictions
-            b_have_for_recipients = "___yhat" in safe_columns(df_impute_mean)
-            if b_have_for_recipients:
-                b_have_for_recipients = (
-                    safe_height(
-                        nw.from_native(df_impute_mean)
-                        .filter(nw.col("___yhat").is_null())
-                        .to_native()
-                    )
-                    == 0
+            if n_missing > 0:
+                df_impute_mean = (
+                    nw.from_native(df_impute)
+                    .filter(nw.col(self.variable.impute_var).is_null())
+                    .to_native()
                 )
 
-            b_have_for_donors = (
-                "___yhat" in nw.from_native(df_model).lazy().collect_schema().names()
-            )
-            if b_have_for_donors:
+                #       If so, use pmm on the mean
+                self.logging.info(
+                    f"Running LightGBM for the mean for missing imputes for {n_missing} observations"
+                )
+
+                #   Get the predictions
+                b_have_for_recipients = "___yhat" in safe_columns(df_impute_mean)
+                if b_have_for_recipients:
+                    b_have_for_recipients = (
+                        safe_height(
+                            nw.from_native(df_impute_mean)
+                            .filter(nw.col("___yhat").is_null())
+                            .to_native()
+                        )
+                        == 0
+                    )
+
                 b_have_for_donors = (
-                    safe_height(
-                        nw.from_native(df_model)
-                        .filter(nw.col("___yhat").is_null())
-                        .to_native()
+                    "___yhat" in nw.from_native(df_model).lazy().collect_schema().names()
+                )
+                if b_have_for_donors:
+                    b_have_for_donors = (
+                        safe_height(
+                            nw.from_native(df_model)
+                            .filter(nw.col("___yhat").is_null())
+                            .to_native()
+                        )
+                        == 0
                     )
-                    == 0
+
+                #   A mean model only for whichever side lacks predictions
+                if not (b_have_for_recipients and b_have_for_donors):
+                    if "booster" not in fallback:
+                        if mean_booster is not None:
+                            fallback["booster"] = mean_booster
+                        else:
+                            #   Run the model
+                            lgbm_model.parameters.pop("alpha", None)
+                            lgbm_model.parameters["objective"] = "regression"
+                            lgbm_model.train(show_eval=False)
+                            fallback["booster"] = lgbm_model.model
+                    lgbm_model.model = fallback["booster"]
+
+                if not b_have_for_recipients:
+                    p_impute = lgbm_model.predict(df_predict=df_impute_mean, name="___yhat")
+
+                    df_impute_mean = concat_wrapper(
+                        [df_impute_mean, p_impute], how="horizontal"
+                    )
+                if not b_have_for_donors:
+                    p_model = lgbm_model.predict(name="___yhat")
+                    df_model = concat_wrapper([df_model, p_model], how="horizontal")
+
+                df_impute_mean = self._find_nearest_neighbor_by(
+                    df_model=df_model,
+                    df_impute=df_impute_mean,
+                    knearest=self.variable.parameters["knearest"],
+                    match_on=["___yhat"],
+                    donate_vars=donate_vars,
+                    donate_by=self.variable.parameters["donate_by"],
                 )
 
-            if not b_have_for_recipients:
-                p_impute = lgbm_model.predict(df_predict=df_impute_mean, name="___yhat")
-
-                df_impute_mean = concat_wrapper(
-                    [df_impute_mean, p_impute], how="horizontal"
+                df_impute = concat_wrapper(
+                    [
+                        (
+                            nw.from_native(df_impute)
+                            .filter(~nw.col(self.variable.impute_var).is_null())
+                            .to_native()
+                        ),
+                        (nw.from_native(df_impute_mean).drop("___yhat").to_native()),
+                    ],
+                    how="diagonal",
                 )
-            if not b_have_for_donors:
-                p_model = lgbm_model.predict(name="___yhat")
-                df_model = concat_wrapper([df_model, p_model], how="horizontal")
 
-            knearest = self.variable.parameters["knearest"]
-            df_impute_mean = self._find_nearest_neighbor_by(
-                df_model=df_model,
-                df_impute=df_impute_mean,
-                knearest=knearest,
-                match_on=["___yhat"],
-                donate_vars=donate_vars,
-                donate_by=self.variable.parameters["donate_by"],
-            )
+            return df_impute
 
-            df_impute = concat_wrapper(
-                [
-                    (
-                        nw.from_native(df_impute)
-                        .filter(~nw.col(self.variable.impute_var).is_null())
-                        .to_native()
-                    ),
-                    (nw.from_native(df_impute_mean).drop("___yhat").to_native()),
-                ],
-                how="diagonal",
-            )
+        def _predict(rows):
+            #   Later within-unit rounds: each quantile's booster (and the
+            #       mean's, for pmm) on the refreshed rows
+            rows = nw.from_native(rows).sort(self.index).to_native()
+            processed = lgbm_model.process_predict_frame(rows)
+            predictions = []
+            for qi in quantiles:
+                lgbm_model.model = boosters[qi]
+                predictions.append(
+                    lgbm_model.predict(df_predict_processed=processed, name=f"___p{qi}")
+                )
+            if mean_booster is not None:
+                lgbm_model.model = mean_booster
+                predictions.append(
+                    lgbm_model.predict(df_predict_processed=processed, name="___yhat")
+                )
+            elif cross_fit is not None:
+                predictions.append(
+                    NarwhalsType(rows).from_polars(
+                        pl.DataFrame({"___yhat": cross_fit.predict_rows(rows, _yhat)})
+                    )
+                )
+            return concat_wrapper([rows] + predictions, how="horizontal")
 
+        df, df_impute = self._draw_rounds(
+            df=df,
+            df_impute=df_impute,
+            draw=_draw,
+            predict=_predict,
+            merge_list=donate_vars,
+        )
         self._post_impute_statistics(
             df_model=df_model, df_impute=df_impute, donate_vars=donate_vars
         )
-        df = self._merge_imputes_to_df(
-            df_imputed=df_impute, df=df, merge_list=donate_vars
-        )
-
-        del lgbm_model
         return df
 
     ##########################################################
@@ -3178,50 +3244,37 @@ class Impute:
                 #       ravel to 1D.
                 return np.asarray(fitted.predict(X)).ravel()
 
+        #   cv_folds: donors and recipients predicted by fold models (see
+        #       CrossFit and Parameters._tabular_ml_params's cv_folds). The
+        #       model fit on all donors (above) still supplies df_betas, the
+        #       group fit and leaf matching.
         cv_folds = self.variable.parameters.get("cv_folds", 0)
+        cross_fit = None
         if cv_folds and cv_folds > 1:
-            #   Donor pool prediction via cv_folds-way cross-validation
-            #       instead of the in-sample fit - see
-            #       Parameters._tabular_ml_params's cv_folds docstring.
-            #       The final model (fit on all of
-            #       df_model, above) still supplies df_betas/df_impute's
-            #       prediction - recipients are already genuinely
-            #       out-of-sample, so they don't need CV treatment.
-            self.logging.info(
-                f"     cv_folds={cv_folds}: donor pool prediction via "
-                f"{cv_folds}-fold cross-validation, not the in-sample fit"
-            )
+            self.logging.info(f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models")
+            cross_fit = CrossFit(cv_folds, safe_height(df_model), df_impute, self.index)
 
-            def _fit_predict_fold(is_holdout):
-                train_mask = ~is_holdout
-                #   fit_factory/y_for_fit/fit_sample_weight are whatever
-                #       the main fit above used (with group_levels: the
-                #       target net of the group intercepts; for Logit,
-                #       the posterior-mean linear predictor), so
-                #       cv_folds and group_levels combine consistently.
+            def _fit_fold(train_mask):
+                #   fit_factory/y_for_fit/fit_sample_weight are whatever the
+                #       main fit above used (with group_levels: the target net
+                #       of the group intercepts), so cv_folds and group_levels
+                #       combine consistently.
                 fold_model = fit_factory()
-                fold_extra_args = {}
-                if fit_sample_weight is not None:
-                    fold_extra_args["sample_weight"] = fit_sample_weight[train_mask]
                 fold_model.fit(
-                    #   df_model_mm is a normal closure capture from the
-                    #   enclosing function - ruff's F821 on both uses
-                    #   below is a false positive caused by a later
-                    #   `del df_model_mm` in this same function (after
-                    #   this closure is defined AND called).
-                    X=df_model_mm.filter(train_mask),  # noqa: F821
+                    X=df_model_mm.filter(train_mask),  # noqa: F821 (deleted after use)
                     y=y_for_fit.filter(train_mask),
-                    **fold_extra_args,
+                    **(
+                        {}
+                        if fit_sample_weight is None
+                        else {"sample_weight": fit_sample_weight[train_mask]}
+                    ),
                 )
-                return _predict_raw(
-                    fold_model,
-                    df_model_mm.filter(is_holdout),  # noqa: F821
-                )
+                return fold_model
 
-            predict_model_raw = self._pmm_cv_out_of_fold_predictions(
-                n_rows=safe_height(df_model),
-                cv_folds=cv_folds,
-                fit_predict_fold=_fit_predict_fold,
+            predict_model_raw, predict_impute_raw = cross_fit.fit(
+                _fit_fold,
+                lambda m, mask: _predict_raw(m, df_model_mm.filter(mask)),  # noqa: F821
+                lambda m, mask: _predict_raw(m, df_impute_mm.filter(mask)),  # noqa: F821
             )
             predict_model_raw = self._average_over_tied_rows(
                 predict_model_raw, df_model_mm
@@ -3244,7 +3297,8 @@ class Impute:
             )
         else:
             predict_model_raw = _predict_raw(model, df_model_mm)
-        predict_impute_raw = _predict_raw(model, df_impute_mm)
+        if cross_fit is None:
+            predict_impute_raw = _predict_raw(model, df_impute_mm)
 
         if group_levels:
             #   Donors get their groups' posterior MEAN intercepts and
@@ -3322,6 +3376,44 @@ class Impute:
                 leaf_impute = extract_leaf_indices(model, df_impute_mm)
             df_model = df_model.with_columns(pl.Series("___leaf_ids___", leaf_model))
             df_impute = df_impute.with_columns(pl.Series("___leaf_ids___", leaf_impute))
+
+        #   Predictions for later within-unit rounds' recipients, from this
+        #       fit (see _draw_rounds) - same matrix, columns aligned to the fit's
+        fitted_columns = df_model_mm.columns
+        df_model_fit = df_model
+
+        def _rows_mm(rows_pl: pl.DataFrame) -> pl.DataFrame:
+            mm_model, mm_rows, _ = self._build_model_matrix(
+                df_model=df_model_fit, df_impute=rows_pl, formula=formula,
+                min_n_x_var=min_n_x_var,
+            )
+            if prepare_data is not None:
+                mm_model, mm_rows = prepare_data(mm_model, mm_rows)
+            return mm_rows.with_columns(
+                [pl.lit(0).alias(ci) for ci in fitted_columns if ci not in mm_rows.columns]
+            ).select(fitted_columns)
+
+        def _predict_recipients(rows):
+            nw_rows = NarwhalsType(rows)
+            rows_pl = nw_rows.to_polars().lazy().collect()
+            mm_rows = _rows_mm(rows_pl)
+            if cross_fit is not None:
+                #   Each recipient by its own fold model, as in the first round
+                prediction = cross_fit.predict_rows(
+                    rows_pl, lambda m, r: _predict_raw(m, _rows_mm(r))
+                )
+            else:
+                prediction = _predict_raw(model, mm_rows)
+            out = rows_pl.with_columns(
+                pl.Series("___prediction", np.asarray(prediction, dtype=float))
+            )
+            if errordraw == Parameters.ErrorDraw.leaf:
+                out = out.with_columns(
+                    pl.Series("___leaf_ids___", extract_leaf_indices(model, mm_rows))
+                )
+            return nw_rows.from_polars(out)
+
+        self._predict_recipients = _predict_recipients
 
         del df_model_mm
         del df_impute_mm
@@ -4551,47 +4643,6 @@ class Impute:
             .to_native()
         )
 
-    def _pmm_cv_out_of_fold_predictions(
-        self,
-        n_rows: int,
-        cv_folds: int,
-        fit_predict_fold,
-    ) -> np.ndarray:
-        """
-        Split n_rows into cv_folds random folds and return an array of
-        out-of-fold predictions covering every row, in original row order.
-
-        Used so the donor pool's matching prediction comes from a fit that
-        never saw that donor's own y, instead of the in-sample fit's
-        prediction - see Parameters._tabular_ml_params's cv_folds
-        docstring for why that matters.
-
-        Parameters
-        ----------
-        n_rows : int
-            Number of rows in the donor pool to fold over.
-        cv_folds : int
-            Number of folds (must be > 1 to actually cross-validate).
-        fit_predict_fold : Callable[[np.ndarray], np.ndarray]
-            Given a boolean mask marking the held-out fold (True = held
-            out), fits on the complement and returns predictions for the
-            held-out rows, in their relative order within that mask.
-
-        Returns
-        -------
-        np.ndarray
-            Out-of-fold predictions, one per row, in original row order.
-        """
-        rng = RandomNumberGenerator()
-        fold_assignment = rng.integers(0, cv_folds, size=n_rows)
-
-        predictions = np.empty(n_rows, dtype=float)
-        for foldi in range(cv_folds):
-            is_holdout = fold_assignment == foldi
-            predictions[is_holdout] = fit_predict_fold(is_holdout)
-
-        return predictions
-
     @staticmethod
     def _average_over_tied_rows(predictions: np.ndarray, df_mm) -> np.ndarray:
         """
@@ -5121,6 +5172,120 @@ class Impute:
         )
 
         return nw_model.from_polars(df_matched)
+
+    ##########################################################
+    #   HELPERS - Within-unit rounds (see groups.py)
+    ##########################################################
+    _ROUNDS_MODELTYPES = (
+        Variable.ModelType.Regression,
+        Variable.ModelType.pmm,
+        Variable.ModelType.RandomForest,
+        Variable.ModelType.XGBoost,
+        Variable.ModelType.CatBoost,
+        Variable.ModelType.SklearnModel,
+        Variable.ModelType.LightGBM,
+    )
+
+    def _rounds_group(self, df: IntoFrameT) -> str | None:
+        """
+        The group to draw this variable's recipients over member by member,
+        or None to draw them all at once. Automatic (within_unit=None): when
+        the variable's own group features are in its model; within_unit=False
+        turns it off, a group name forces that group.
+        """
+        groups = getattr(self.parent, "groups", None) or {}
+        within = getattr(self.variable, "within_unit", None)
+        if not groups or within is False:
+            return None
+        if isinstance(within, str):
+            name = within
+        else:
+            if not unit_groups.features_of(groups, self.variable.impute_var):
+                return None
+            model_vars = self.variable.process_model(df)[2]
+            names = unit_groups.own_features(groups, self.variable.impute_var, model_vars)
+            if not names:
+                return None
+            name = unit_groups.rounds_group(groups, df, names)
+
+        if (
+            self.variable.modelfunction is not None
+            or self.variable.modeltype not in self._ROUNDS_MODELTYPES
+        ):
+            raise NotImplementedError(
+                f"{self.variable.impute_var}: within-unit rounds aren't available for "
+                f"{self.variable.modeltype} - pass Variable(within_unit=False)"
+            )
+        if self.variable.parameters.get("group_levels"):
+            raise NotImplementedError(
+                f"{self.variable.impute_var}: within-unit rounds can't be combined "
+                "with group_levels - pass Variable(within_unit=False)"
+            )
+        return name
+
+    def _draw_rounds(
+        self,
+        df: IntoFrameT,
+        df_impute: IntoFrameT,
+        draw,
+        predict,
+        merge_list: list | str,
+        keep_vars: list | None = None,
+    ) -> tuple[IntoFrameT, IntoFrameT]:
+        """
+        Draw the recipients and merge them into df. Returns (df, every
+        drawn recipient row).
+
+        draw(rows) -> rows with the imputed values; df_impute already has the
+        method's predictions. With within-unit rounds, round r takes each
+        unit's r-th recipient in row order: between rounds this variable's
+        group features are refreshed, and the next round's rows are re-read
+        from the updated data and given predictions by predict(rows), from
+        the model already fit - it isn't refit.
+        """
+        name = getattr(self, "rounds_group", None)
+        if name is None:
+            df_drawn = draw(df_impute)
+            df = self._merge_imputes_to_df(df_imputed=df_drawn, df=df, merge_list=merge_list)
+            return df, df_drawn
+
+        groups = self.parent.groups
+        unit = groups[name].index_columns(name)
+        ids = NarwhalsType(df_impute).to_polars().lazy().select(self.index)
+        rounds = (
+            NarwhalsType(df)
+            .to_polars()
+            .lazy()
+            .select(list(dict.fromkeys(self.index + unit)))
+            .join(ids, on=self.index, how="semi")
+            .sort("___rownumber")
+            .with_columns((pl.int_range(pl.len()).over(unit) + 1).alias("___round___"))
+            .select(self.index + ["___round___"])
+            .collect()
+        )
+        n_rounds = rounds["___round___"].max()
+        self.logging.info(
+            f"     Within-unit rounds over {name!r}: {n_rounds} "
+            f"({rounds['___round___'].value_counts().sort('___round___')['count'].to_list()} recipients)"
+        )
+
+        def _in_round(rows, r):
+            keys = nw.from_native(rounds.filter(pl.col("___round___") == r).drop("___round___"))
+            return nw.from_native(rows).join(keys, on=self.index, how="semi").to_native()
+
+        drawn = []
+        for r in range(1, n_rounds + 1):
+            if r == 1:
+                rows = _in_round(df_impute, r)
+            else:
+                df = unit_groups.with_features(
+                    df, groups, variables=[self.variable.impute_var]
+                )
+                rows = predict(_in_round(self.df_impute(df=df, keep_vars=keep_vars), r))
+            df_drawn = draw(rows)
+            df = self._merge_imputes_to_df(df_imputed=df_drawn, df=df, merge_list=merge_list)
+            drawn.append(df_drawn)
+        return df, concat_wrapper(drawn, how="diagonal")
 
     def _merge_imputes_to_df(
         self, df_imputed: IntoFrameT, df: IntoFrameT, merge_list: list | str

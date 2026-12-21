@@ -363,7 +363,7 @@ class Tuner:
         #       not inside _score), so score differences reflect
         #       hyperparameter differences, not fold-split noise. Same
         #       idiom as everywhere else this codebase draws a random
-        #       generator (see Impute._pmm_cv_out_of_fold_predictions's own
+        #       generator (see utilities.cross_fit.CrossFit's own
         #       identical fold-assignment draw for the LightGBM/
         #       RandomForest/etc. cv_folds mechanism) - RandomNumberGenerator(),
         #       not a bare np.random.default_rng(). No set_seed() call here -

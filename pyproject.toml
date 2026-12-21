@@ -28,7 +28,7 @@ dependencies = [
     "survey-kit-formula>=0.1.0",
     "narwhals>=2.7.0",
     "numexpr>=2.10.0",
-    "polars>=1.25.2",
+    "polars>=1.36.1",
     "pyarrow>=19.0.0",
     "cffi",
     "pypardiso>=0.4.6; platform_machine == 'x86_64' or platform_machine == 'AMD64'",

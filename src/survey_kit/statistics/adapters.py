@@ -503,8 +503,7 @@ def mi_ses_from_statsmodels(
     path_srmi: str = "",
     index: list | None = None,
     df_noimputes=None,
-    parallel: bool = False,
-    parallel_inputs=None,
+    parallel=False,
     rounding=None,
     round_output: bool = True,
     by: dict[str, list[str]] | list | str | None = None,
@@ -516,8 +515,8 @@ def mi_ses_from_statsmodels(
 
     Parameters
     ----------
-    df_implicates, path_srmi, index, df_noimputes, parallel,
-        parallel_inputs, rounding, round_output : see
+    df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+        round_output : see
         [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
     y, x, weight, add_constant, join_on_name, value_name, cov_type,
         cov_kwds, model_kwargs, fit_kwargs : see `statsmodels_adapter`.
@@ -600,7 +599,6 @@ def mi_ses_from_statsmodels(
         df_noimputes=df_noimputes,
         arguments=arguments,
         parallel=parallel,
-        parallel_inputs=parallel_inputs,
         rounding=rounding,
         round_output=round_output,
     )
@@ -744,8 +742,7 @@ def mi_ses_from_linearmodels(
     path_srmi: str = "",
     index: list | None = None,
     df_noimputes=None,
-    parallel: bool = False,
-    parallel_inputs=None,
+    parallel=False,
     rounding=None,
     round_output: bool = True,
     by: dict[str, list[str]] | list | str | None = None,
@@ -757,8 +754,8 @@ def mi_ses_from_linearmodels(
 
     Parameters
     ----------
-    df_implicates, path_srmi, index, df_noimputes, parallel,
-        parallel_inputs, rounding, round_output : see
+    df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+        round_output : see
         [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
     formula, weight, model, join_on_name, value_name, cov_type, cov_kwds,
         model_kwargs, fit_kwargs : see `linearmodels_adapter`.
@@ -832,7 +829,6 @@ def mi_ses_from_linearmodels(
         df_noimputes=df_noimputes,
         arguments=arguments,
         parallel=parallel,
-        parallel_inputs=parallel_inputs,
         rounding=rounding,
         round_output=round_output,
     )
@@ -993,8 +989,7 @@ class mi_ses_from_pyfixest:
         path_srmi: str = "",
         index: list | None = None,
         df_noimputes=None,
-        parallel: bool = False,
-        parallel_inputs=None,
+        parallel=False,
         rounding=None,
         round_output: bool = True,
         by: dict[str, list[str]] | list | str | None = None,
@@ -1007,8 +1002,8 @@ class mi_ses_from_pyfixest:
 
         Parameters
         ----------
-        df_implicates, path_srmi, index, df_noimputes, parallel,
-            parallel_inputs, rounding, round_output : see
+        df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+            round_output : see
             [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
         fml, weight, vcov, join_on_name, value_name : see
             `pyfixest_adapter` (`fml` is `pyfixest_adapter`'s `formula`).
@@ -1079,7 +1074,6 @@ class mi_ses_from_pyfixest:
             df_noimputes=df_noimputes,
             arguments=arguments,
             parallel=parallel,
-            parallel_inputs=parallel_inputs,
             rounding=rounding,
             round_output=round_output,
         )
@@ -1096,8 +1090,7 @@ class mi_ses_from_pyfixest:
         path_srmi: str = "",
         index: list | None = None,
         df_noimputes=None,
-        parallel: bool = False,
-        parallel_inputs=None,
+        parallel=False,
         rounding=None,
         round_output: bool = True,
         by: dict[str, list[str]] | list | str | None = None,
@@ -1110,8 +1103,8 @@ class mi_ses_from_pyfixest:
 
         Parameters
         ----------
-        df_implicates, path_srmi, index, df_noimputes, parallel,
-            parallel_inputs, rounding, round_output : see
+        df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+            round_output : see
             [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
         fml, weight, vcov, join_on_name, value_name : see
             `pyfixest_adapter` (`fml` is `pyfixest_adapter`'s `formula`).
@@ -1176,7 +1169,6 @@ class mi_ses_from_pyfixest:
             df_noimputes=df_noimputes,
             arguments=arguments,
             parallel=parallel,
-            parallel_inputs=parallel_inputs,
             rounding=rounding,
             round_output=round_output,
         )
@@ -1192,8 +1184,7 @@ class mi_ses_from_pyfixest:
         path_srmi: str = "",
         index: list | None = None,
         df_noimputes=None,
-        parallel: bool = False,
-        parallel_inputs=None,
+        parallel=False,
         rounding=None,
         round_output: bool = True,
         by: dict[str, list[str]] | list | str | None = None,
@@ -1209,8 +1200,8 @@ class mi_ses_from_pyfixest:
 
         Parameters
         ----------
-        df_implicates, path_srmi, index, df_noimputes, parallel,
-            parallel_inputs, rounding, round_output : see
+        df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+            round_output : see
             [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
         fml, family, vcov, join_on_name, value_name : see
             `pyfixest_adapter` (`fml` is `pyfixest_adapter`'s `formula`).
@@ -1253,7 +1244,6 @@ class mi_ses_from_pyfixest:
                 **kwargs,
             },
             parallel=parallel,
-            parallel_inputs=parallel_inputs,
             rounding=rounding,
             round_output=round_output,
         )
@@ -1392,8 +1382,7 @@ def mi_ses_from_polars_ds(
     path_srmi: str = "",
     index: list | None = None,
     df_noimputes=None,
-    parallel: bool = False,
-    parallel_inputs=None,
+    parallel=False,
     rounding=None,
     round_output: bool = True,
     by: dict[str, list[str]] | list | str | None = None,
@@ -1405,8 +1394,8 @@ def mi_ses_from_polars_ds(
 
     Parameters
     ----------
-    df_implicates, path_srmi, index, df_noimputes, parallel,
-        parallel_inputs, rounding, round_output : see
+    df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+        round_output : see
         [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
     y, x, weight, add_bias, join_on_name, value_name, std_err, null_policy :
         see `polars_ds_adapter`.
@@ -1475,7 +1464,6 @@ def mi_ses_from_polars_ds(
         df_noimputes=df_noimputes,
         arguments=arguments,
         parallel=parallel,
-        parallel_inputs=parallel_inputs,
         rounding=rounding,
         round_output=round_output,
     )
@@ -2092,8 +2080,7 @@ class mi_ses_from_r_fixest:
         path_srmi: str = "",
         index: list | None = None,
         df_noimputes=None,
-        parallel: bool = False,
-        parallel_inputs=None,
+        parallel=False,
         rounding=None,
         round_output: bool = True,
         by: dict[str, list[str]] | list | str | None = None,
@@ -2105,8 +2092,8 @@ class mi_ses_from_r_fixest:
 
         Parameters
         ----------
-        df_implicates, path_srmi, index, df_noimputes, parallel,
-            parallel_inputs, rounding, round_output : see
+        df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+            round_output : see
             [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
         formula, weight, vcov, cluster, panel_id, ssc, fixef, lean, notes,
             verbose, join_on_name, value_name, **r_kwargs : see `r_feols`.
@@ -2188,7 +2175,6 @@ class mi_ses_from_r_fixest:
             df_noimputes=df_noimputes,
             arguments=arguments,
             parallel=parallel,
-            parallel_inputs=parallel_inputs,
             rounding=rounding,
             round_output=round_output,
         )
@@ -2213,8 +2199,7 @@ class mi_ses_from_r_fixest:
         path_srmi: str = "",
         index: list | None = None,
         df_noimputes=None,
-        parallel: bool = False,
-        parallel_inputs=None,
+        parallel=False,
         rounding=None,
         round_output: bool = True,
         by: dict[str, list[str]] | list | str | None = None,
@@ -2226,8 +2211,8 @@ class mi_ses_from_r_fixest:
 
         Parameters
         ----------
-        df_implicates, path_srmi, index, df_noimputes, parallel,
-            parallel_inputs, rounding, round_output : see
+        df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+            round_output : see
             [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
         formula, family, weight, vcov, cluster, panel_id, ssc, fixef,
             lean, notes, verbose, join_on_name, value_name, **r_kwargs :
@@ -2305,7 +2290,6 @@ class mi_ses_from_r_fixest:
             df_noimputes=df_noimputes,
             arguments=arguments,
             parallel=parallel,
-            parallel_inputs=parallel_inputs,
             rounding=rounding,
             round_output=round_output,
         )
@@ -2329,8 +2313,7 @@ class mi_ses_from_r_fixest:
         path_srmi: str = "",
         index: list | None = None,
         df_noimputes=None,
-        parallel: bool = False,
-        parallel_inputs=None,
+        parallel=False,
         rounding=None,
         round_output: bool = True,
         by: dict[str, list[str]] | list | str | None = None,
@@ -2342,8 +2325,8 @@ class mi_ses_from_r_fixest:
 
         Parameters
         ----------
-        df_implicates, path_srmi, index, df_noimputes, parallel,
-            parallel_inputs, rounding, round_output : see
+        df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+            round_output : see
             [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
         formula, weight, vcov, cluster, panel_id, ssc, fixef, lean, notes,
             verbose, join_on_name, value_name, **r_kwargs : see `r_fepois`.
@@ -2419,7 +2402,6 @@ class mi_ses_from_r_fixest:
             df_noimputes=df_noimputes,
             arguments=arguments,
             parallel=parallel,
-            parallel_inputs=parallel_inputs,
             rounding=rounding,
             round_output=round_output,
         )
@@ -2442,8 +2424,7 @@ class mi_ses_from_r_fixest:
         path_srmi: str = "",
         index: list | None = None,
         df_noimputes=None,
-        parallel: bool = False,
-        parallel_inputs=None,
+        parallel=False,
         rounding=None,
         round_output: bool = True,
         by: dict[str, list[str]] | list | str | None = None,
@@ -2459,8 +2440,8 @@ class mi_ses_from_r_fixest:
 
         Parameters
         ----------
-        df_implicates, path_srmi, index, df_noimputes, parallel,
-            parallel_inputs, rounding, round_output : see
+        df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+            round_output : see
             [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
         formula, family, vcov, cluster, panel_id, ssc, fixef, lean, notes,
             verbose, join_on_name, value_name, **r_kwargs : see `r_femlm`.
@@ -2506,7 +2487,6 @@ class mi_ses_from_r_fixest:
                 **r_kwargs,
             },
             parallel=parallel,
-            parallel_inputs=parallel_inputs,
             rounding=rounding,
             round_output=round_output,
         )
@@ -2653,8 +2633,7 @@ def mi_ses_from_stata(
     reuse_data: bool = False,
     quietly: bool = True,
     replicates=None,
-    parallel: bool = False,
-    parallel_inputs=None,
+    parallel=False,
     rounding=None,
     round_output: bool = True,
     by: dict[str, list[str]] | list | str | None = None,
@@ -2668,8 +2647,8 @@ def mi_ses_from_stata(
 
     Parameters
     ----------
-    df_implicates, path_srmi, index, df_noimputes, parallel,
-        parallel_inputs, rounding, round_output : see
+    df_implicates, path_srmi, index, df_noimputes, parallel, rounding,
+        round_output : see
         [`mi_ses_from_function`][survey_kit.statistics.multiple_imputation.mi_ses_from_function].
     command, join_on_name, value_name, edition, stata_path, reuse_data,
         quietly : see `stata_adapter`. When `replicates` is given, `command`
@@ -2777,7 +2756,6 @@ def mi_ses_from_stata(
         df_noimputes=df_noimputes,
         arguments=arguments,
         parallel=parallel,
-        parallel_inputs=parallel_inputs,
         rounding=rounding,
         round_output=round_output,
     )

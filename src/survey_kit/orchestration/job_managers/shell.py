@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import os
+import signal
 import sys
 import subprocess
 import time
@@ -36,6 +37,36 @@ class Handle:
     stdout_handle: object = None
     stderr_handle: object = None
     exit_code: int = 0
+    killed_because: str = ""
+
+    def memory_mb(self) -> float:
+        """Resident memory of the job's whole process tree (0 once it's gone)."""
+        import psutil
+
+        try:
+            root = psutil.Process(self.process.pid)
+            processes = [root] + root.children(recursive=True)
+        except psutil.NoSuchProcess:
+            return 0.0
+        total = 0
+        for process in processes:
+            try:
+                total += process.memory_info().rss
+            except psutil.NoSuchProcess:
+                pass
+        return total / 2**20
+
+    def kill(self, because: str) -> None:
+        """Kill the job and everything it started (its own session / process group)."""
+        self.killed_because = because
+        pid = self.process.pid
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+        else:
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
 
     def poll(self) -> State:
         if self.process is None:
@@ -61,6 +92,8 @@ class Handle:
     def get_std_log(self) -> list[str]:
         stdout = _read_and_delete(self.stdout_file)
         stderr = _read_and_delete(self.stderr_file)
+        if self.killed_because:
+            stderr = f"KILLED: {self.killed_because}\n{stderr}"
         return [stdout, stderr]
 
 
@@ -106,6 +139,12 @@ class Executor:
             stdout_handle = open(call_status.stdout_file, "w", encoding="utf-8")
             stderr_handle = open(call_status.stderr_file, "w", encoding="utf-8")
 
+            #   Its own session / process group, so killing it reaches
+            #       everything it starts, not just the shell
+            if os.name == "nt":
+                group = dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+            else:
+                group = dict(start_new_session=True)
             process = subprocess.Popen(
                 cmd,
                 stdout=stdout_handle,
@@ -113,6 +152,7 @@ class Executor:
                 text=True,
                 cwd=os.path.dirname(call_status.callfile),
                 shell=True,
+                **group,
             )
 
             call_status.handle = Handle(

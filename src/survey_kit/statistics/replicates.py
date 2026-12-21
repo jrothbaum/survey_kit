@@ -28,8 +28,9 @@ from .basic_calculations import (
     _batched_simple_stats,
     _batched_gini,
     _batched_quantiles,
-    _batched_quantiles_interpolated,
-    _default_batch_size,
+    _batched_sorted_stats,
+    _collected_polars,
+    _use_long_layout,
 )
 from .. import logger
 
@@ -925,13 +926,9 @@ def _replicates_ses_batched(
     if has_unbatchable:
         return (None, False)
 
-    #   The simple-stat and quantile builders reshape each batch of
-    #       weights long and size their own batches by rows
-    #       (_long_batch_size) unless the caller set one; the others batch
-    #       by expression count
+    #   Every builder sizes its own batches (by rows and expressions,
+    #       within basic_calculations._BATCH_CELLS) unless the caller set one
     batch_size_long = batch_size
-    if batch_size is None:
-        batch_size = _default_batch_size(column_stats, len(weight_list))
 
     simple_results = (
         _batched_simple_stats(
@@ -946,44 +943,47 @@ def _replicates_ses_batched(
         if len(simple_stats)
         else {}
     )
-    gini_results = (
-        _batched_gini(
-            df=df,
-            column_stats=gini_stats,
-            by_cols=by_cols,
-            weight_list=weight_list,
-            batch_size=batch_size,
-        )
-        if len(gini_stats)
-        else {}
-    )
-    if quantile_interpolated:
-        quantile_results = (
-            _batched_quantiles_interpolated(
+    #   Quantiles and gini: small data, plain quantiles - the long builder
+    #       for quantiles; otherwise one sorted pass per column shared by
+    #       both (_batched_sorted_stats)
+    gini_results = {}
+    quantile_results = {}
+    if len(quantile_stats) or len(gini_stats):
+        n_rows = _collected_polars(df).height
+        if not quantile_interpolated and _use_long_layout(n_rows, len(weight_list)):
+            if len(gini_stats):
+                gini_results = _batched_gini(
+                    df=df,
+                    column_stats=gini_stats,
+                    by_cols=by_cols,
+                    weight_list=weight_list,
+                    batch_size=batch_size_long,
+                    stacked=stacked,
+                    replicate_name=replicate_name,
+                )
+            if len(quantile_stats):
+                quantile_results = _batched_quantiles(
+                    df=df,
+                    column_stats=quantile_stats,
+                    by_cols=by_cols,
+                    weight_list=weight_list,
+                    batch_size=batch_size_long,
+                    stacked=stacked,
+                    replicate_name=replicate_name,
+                )
+        else:
+            quantile_results = _batched_sorted_stats(
                 df=df,
-                column_stats=quantile_stats,
-                by_cols=by_cols,
-                weight_list=weight_list,
-                batch_size=batch_size,
-                interpolated_interval=quantile_interpolated_interval,
-            )
-            if len(quantile_stats)
-            else {}
-        )
-    else:
-        quantile_results = (
-            _batched_quantiles(
-                df=df,
-                column_stats=quantile_stats,
+                quantile_stats=quantile_stats,
+                gini_stats=gini_stats,
                 by_cols=by_cols,
                 weight_list=weight_list,
                 batch_size=batch_size_long,
+                quantile_interpolated=quantile_interpolated,
+                interpolated_interval=quantile_interpolated_interval,
                 stacked=stacked,
                 replicate_name=replicate_name,
             )
-            if len(quantile_stats)
-            else {}
-        )
 
     #   calculate_by always has a complete by-group anchor to full-join
     #   everything onto - its own simple-stats group_by runs on the

@@ -208,10 +208,11 @@ def calculate_by(
 
         if len(df_join):
             if len(byi):
+                #   nulls_equal: a null by-group key is a group of its own
                 for df_joini in df_join:
-                    df_byi = join_wrapper(df_byi, df_joini, on=byi, how="full").sort(
-                        byi
-                    )
+                    df_byi = join_wrapper(
+                        df_byi, df_joini, on=byi, how="full", nulls_equal=True
+                    ).sort(byi)
 
             else:
                 #   No by, just one row
@@ -290,8 +291,14 @@ class _ColumnStatInformation:
 
 
 def _summary_by_column_stat(
-    column: str = "", statistic: str = "", weight: str = ""
+    column: str = "", statistic: str = "", weight: str = "", lib=nw
 ) -> _ColumnStatInformation:
+    """
+    One stat's expression for one column (and weight). lib is the
+    expression namespace, narwhals by default; the batched replicate
+    builders pass polars to build native polars expressions from the same
+    definitions (each builder below uses only names the two share).
+    """
     #   Aliases
     if statistic == "median":
         statistic = "q50"
@@ -311,13 +318,14 @@ def _summary_by_column_stat(
 
     suffix = stat_suffix(statistic=statistic, modifier=modifier)
 
-    c_filter = _summary_by_modifier_filter(column_original, modifier, weight)
+    c_filter = _summary_by_modifier_filter(column_original, modifier, weight, lib=lib)
 
     arguments = {
         "column": column_original,
         "c_filter": c_filter,
         "weight": weight,
         "suffix": suffix,
+        "lib": lib,
     }
 
     statout = None
@@ -346,7 +354,7 @@ def _summary_by_column_stat(
     elif statistic == "min":
         statout = _min(**arguments)
     elif statistic == "first":
-        statout = nw.col(column).first()
+        statout = lib.col(column).first()
 
     #   For anything else, do nothing
 
@@ -411,20 +419,20 @@ def stat_suffix(statistic: str = "", modifier: str = "") -> str:
 
 
 def _summary_by_modifier_filter(
-    column: str, modifier: str, weight: str = ""
+    column: str, modifier: str, weight: str = "", lib=nw
 ) -> nw.Expr:
     c_filter = None
     if modifier == "not0":
-        c_filter = nw.col(column) != 0
+        c_filter = lib.col(column) != 0
     elif modifier == "notmissing":
-        c_filter = ~nw.col(column).is_null()
+        c_filter = ~lib.col(column).is_null()
     elif modifier == "missing":
-        c_filter = nw.col(column).is_null()
+        c_filter = lib.col(column).is_null()
     elif modifier == "is0":
-        c_filter = nw.col(column) == 0
+        c_filter = lib.col(column) == 0
 
     if weight != "":
-        c_weight = (nw.col(weight) != 0) & ~(nw.col(weight).is_null())
+        c_weight = (lib.col(weight) != 0) & ~(lib.col(weight).is_null())
 
         if c_filter is None:
             c_filter = c_weight
@@ -432,24 +440,24 @@ def _summary_by_modifier_filter(
             c_filter = c_filter & c_weight
 
     if c_filter is not None:
-        c_filter = c_filter.cast(nw.Int8)
+        c_filter = c_filter.cast(lib.Int8)
 
     return c_filter
 
 
 def _mean(
-    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = ""
+    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = "", lib=nw
 ) -> nw.Expr:
-    c_col = nw.col(column)
+    c_col = lib.col(column)
     if weight != "":
-        c_weight = nw.col(weight)
+        c_weight = lib.col(weight)
         #   c_filter can be None (no filter) - the weighted branch used to
         #   multiply by it unconditionally, so unlike the unweighted branch
         #   below it had no None case and produced NaN whenever weight was
-        #   set with no filter. nw.lit(1) makes it a no-op multiplier.
-        c_filter_w = c_filter if c_filter is not None else nw.lit(1)
+        #   set with no filter. lib.lit(1) makes it a no-op multiplier.
+        c_filter_w = c_filter if c_filter is not None else lib.lit(1)
         statout = (c_filter_w * c_col * c_weight).sum() / (
-            c_filter_w * (~c_col.is_null()).cast(nw.Int8) * c_weight
+            c_filter_w * (~c_col.is_null()).cast(lib.Int8) * c_weight
         ).sum()
     else:
         if c_filter is not None:
@@ -461,12 +469,12 @@ def _mean(
 
 
 def _sum(
-    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = ""
+    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = "", lib=nw
 ) -> nw.Expr:
-    c_col = nw.col(column)
+    c_col = lib.col(column)
     if weight != "":
-        c_weight = nw.col(weight)
-        c_filter_w = c_filter if c_filter is not None else nw.lit(1)
+        c_weight = lib.col(weight)
+        c_filter_w = c_filter if c_filter is not None else lib.lit(1)
         statout = (c_filter_w * c_col * c_weight).sum()
     else:
         if c_filter is not None:
@@ -478,58 +486,58 @@ def _sum(
 
 
 def _count(
-    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = ""
+    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = "", lib=nw
 ) -> nw.Expr:
     if weight != "":
-        c_weight = nw.col(weight)
-        c_filter_w = c_filter if c_filter is not None else nw.lit(1)
+        c_weight = lib.col(weight)
+        c_filter_w = c_filter if c_filter is not None else lib.lit(1)
         statout = (c_filter_w * c_weight).sum()
     else:
         if c_filter is not None:
             statout = c_filter.sum()
         else:
-            statout = nw.len()
+            statout = lib.len()
 
     return statout
 
 
 def _rawcount(
-    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = ""
+    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = "", lib=nw
 ) -> nw.Expr:
-    return _count(column=column, c_filter=c_filter, suffix=suffix)
+    return _count(column=column, c_filter=c_filter, suffix=suffix, lib=lib)
 
 
 def _share(
-    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = ""
+    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = "", lib=nw
 ) -> nw.Expr:
     if weight != "":
-        c_weight = nw.col(weight)
-        c_filter_w = c_filter if c_filter is not None else nw.lit(1)
+        c_weight = lib.col(weight)
+        c_filter_w = c_filter if c_filter is not None else lib.lit(1)
         statout = (c_filter_w * c_weight).sum() / c_weight.sum()
     else:
         if c_filter is not None:
-            statout = c_filter.sum() / nw.len()
+            statout = c_filter.sum() / lib.len()
         else:
-            statout = nw.len()
+            statout = lib.len()
 
     return statout
 
 
 def _rawshare(
-    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = ""
+    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = "", lib=nw
 ) -> nw.Expr:
-    return _share(column=column, c_filter=c_filter, suffix=suffix)
+    return _share(column=column, c_filter=c_filter, suffix=suffix, lib=lib)
 
 
 def _var(
-    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = ""
+    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = "", lib=nw
 ) -> nw.Expr:
-    c_col = nw.col(column)
+    c_col = lib.col(column)
     if weight != "":
-        c_weight = nw.col(weight)
-        c_filter_w = c_filter if c_filter is not None else nw.lit(1)
-        c_mean = _mean(column=column, c_filter=c_filter, weight=weight, suffix=suffix)
-        c_n = _rawcount(column=column, c_filter=c_filter, weight=weight, suffix=suffix)
+        c_weight = lib.col(weight)
+        c_filter_w = c_filter if c_filter is not None else lib.lit(1)
+        c_mean = _mean(column=column, c_filter=c_filter, weight=weight, suffix=suffix, lib=lib)
+        c_n = _rawcount(column=column, c_filter=c_filter, weight=weight, suffix=suffix, lib=lib)
         num = (c_weight * c_filter_w * ((c_col - c_mean) ** 2)).sum()
         denom = ((c_n - 1) / c_n) * (c_filter_w * c_weight).sum()
 
@@ -537,7 +545,7 @@ def _var(
     else:
         if c_filter is not None:
             statout = (
-                nw.when(c_filter.cast(nw.Boolean)).then(c_col).otherwise(nw.lit(None))
+                lib.when(c_filter.cast(lib.Boolean)).then(c_col).otherwise(lib.lit(None))
             ).var()
         else:
             statout = c_col.var()
@@ -546,22 +554,23 @@ def _var(
 
 
 def _std(
-    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = ""
+    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = "", lib=nw
 ) -> nw.Expr:
     statout = (
-        _var(column=column, c_filter=c_filter, weight=weight, suffix=suffix) ** 0.5
+        _var(column=column, c_filter=c_filter, weight=weight, suffix=suffix, lib=lib)
+        ** 0.5
     )
 
     return statout
 
 
 def _max(
-    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = ""
+    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = "", lib=nw
 ) -> nw.Expr:
-    c_col = nw.col(column)
+    c_col = lib.col(column)
     if c_filter is not None:
         statout = (
-            nw.when(c_filter.cast(nw.Boolean)).then(c_col).otherwise(nw.lit(None))
+            lib.when(c_filter.cast(lib.Boolean)).then(c_col).otherwise(lib.lit(None))
         ).max()
     else:
         statout = c_col.max()
@@ -570,12 +579,12 @@ def _max(
 
 
 def _min(
-    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = ""
+    column: str, c_filter: nw.Expr | None, weight: str = "", suffix: str = "", lib=nw
 ) -> nw.Expr:
-    c_col = nw.col(column)
+    c_col = lib.col(column)
     if c_filter is not None:
         statout = (
-            nw.when(c_filter.cast(nw.Boolean)).then(c_col).otherwise(nw.lit(None))
+            lib.when(c_filter.cast(lib.Boolean)).then(c_col).otherwise(lib.lit(None))
         ).min()
     else:
         statout = c_col.min()
@@ -620,7 +629,7 @@ def _quantile_interpolated_bin_keys(
     if drb_safe_n_bin:
         smallest_bin = df_coli.select(nw.min(var_n_in_bin))[0, 0]
 
-        while smallest_bin < drb_safe_n_bin:
+        while smallest_bin is not None and smallest_bin < drb_safe_n_bin:
             c_too_small = nw.col(var_n_in_bin) < drb_safe_n_bin
             if len(by):
                 c_prior_too_small = (
@@ -773,14 +782,42 @@ def _split_batchable_column_stats(
 _REPLICATE_WEIGHT = "___replicate_weight___"
 #   Constant partition for a window over the whole table
 _ALL_ROWS = "___all_rows___"
-#   Long rows x columns per batch (~200MB of 8-byte values)
-_LONG_BATCH_CELLS = 25_000_000
+_RUN_ID = "___run_id___"
+#   Rows x columns a batch's working table may hold (~200MB of 8-byte
+#       values), so batches shrink as the data grows
+_BATCH_CELLS = 25_000_000
 
 
 def _long_batch_size(n_rows: int, n_cols: int, n_weights: int) -> int:
-    """Replicate weights per batch, keeping each batch's long table near _LONG_BATCH_CELLS."""
+    """Replicate weights per batch, keeping each batch's long table near _BATCH_CELLS."""
     per_weight = max(1, n_rows * (n_cols + 2))
-    return max(1, min(n_weights, _LONG_BATCH_CELLS // per_weight))
+    return max(1, min(n_weights, _BATCH_CELLS // per_weight))
+
+
+def _column_batch_size(
+    n_rows: int, n_weights: int, exprs_per_weight: int, cols_per_weight: int
+) -> int:
+    """
+    Replicate weights per pass for the one-column-at-a-time builders
+    (quantiles, gini): about 300 expressions a pass, and the pass's
+    working columns (n_rows x cols_per_weight for each weight) within
+    _BATCH_CELLS.
+    """
+    by_exprs = 300 // max(1, exprs_per_weight)
+    by_cells = _BATCH_CELLS // max(1, n_rows * cols_per_weight)
+    return max(1, min(n_weights, by_exprs, by_cells))
+
+
+def _sorted_rows(df: pl.DataFrame, columns: list[str], order: pl.Series | None):
+    """
+    df's columns gathered into a sort order (order, from pl.arg_sort_by;
+    None leaves the rows as they are), as a LazyFrame. Copies only the
+    columns asked for, so a batch holds its own weights, not all of them.
+    """
+    out = df.select(columns)
+    if order is not None:
+        out = out.select(pl.all().gather(order))
+    return out.lazy()
 
 
 def _replicates_long(
@@ -823,6 +860,33 @@ def _every_replicate(stacked: nw.DataFrame, n_replicates: int, replicate_name: s
     return replicates.join(stacked, on=replicate_name, how="left")
 
 
+def _stack_wide(wide, by_cols: list[str], replicate_name: str) -> pl.DataFrame:
+    """
+    A wide builder's result (by_cols + "{stat}___rep{r}" columns) stacked:
+    by_cols + replicate_name (Int32) + the stats, one block of rows per
+    replicate. Assembled from the result's columns, with no query per
+    replicate.
+    """
+    wide = nw.from_native(wide).to_polars()
+    by_rep = {}
+    for c in wide.columns:
+        if c not in by_cols:
+            (stat, r) = c.rsplit("___rep", 1)
+            by_rep.setdefault(int(r), []).append(wide[c].alias(stat))
+    keys = [wide[c] for c in by_cols]
+    return pl.concat(
+        [
+            pl.DataFrame(
+                keys
+                + [pl.Series(replicate_name, [r] * wide.height, dtype=pl.Int32)]
+                + stats
+            )
+            for r, stats in by_rep.items()
+        ],
+        how="vertical",
+    )
+
+
 def _split_replicates(stacked, n_replicates: int, replicate_name: str) -> dict:
     """{replicate number: its rows, without replicate_name} from a stacked table."""
     df = nw.from_native(stacked)
@@ -855,6 +919,11 @@ def _default_batch_size(column_stats: dict[str, list[str]], n_weights: int) -> i
     return max(1, 300 // n_exprs_per_replicate)
 
 
+def _use_long_layout(n_rows: int, n_weights: int) -> bool:
+    """Whether rows x weights is small enough for the long builders (_LONG_MAX_ROWS)."""
+    return n_rows * n_weights <= _LONG_MAX_ROWS
+
+
 def _collected_polars(df) -> pl.DataFrame:
     """df as a polars DataFrame, collected once for the builders' several queries."""
     df_polars = NarwhalsType(df).to_polars()
@@ -882,7 +951,7 @@ def _batched_simple_stats(
     if not len(column_stats):
         return {}
     df_polars = _collected_polars(df)
-    if df_polars.height * len(weight_list) <= _LONG_MAX_ROWS:
+    if _use_long_layout(df_polars.height, len(weight_list)):
         return _batched_simple_stats_long(
             df_polars,
             column_stats=column_stats,
@@ -898,6 +967,8 @@ def _batched_simple_stats(
         by_cols=by_cols,
         weight_list=weight_list,
         batch_size=batch_size or _default_batch_size(column_stats, len(weight_list)),
+        stacked=stacked,
+        replicate_name=replicate_name,
     )
 
 
@@ -918,7 +989,7 @@ def _batched_quantiles(
     table (by_cols + replicate_name + quantiles) - callers take either.
     """
     df_polars = _collected_polars(df)
-    if df_polars.height * len(weight_list) <= _LONG_MAX_ROWS:
+    if _use_long_layout(df_polars.height, len(weight_list)):
         return _batched_quantiles_long(
             df_polars,
             column_stats=column_stats,
@@ -933,7 +1004,9 @@ def _batched_quantiles(
         column_stats=column_stats,
         by_cols=by_cols,
         weight_list=weight_list,
-        batch_size=batch_size or _default_batch_size(column_stats, len(weight_list)),
+        batch_size=batch_size,
+        stacked=stacked,
+        replicate_name=replicate_name,
     )
 
 
@@ -1059,6 +1132,8 @@ def _batched_simple_stats_wide(
     by_cols: list[str],
     weight_list: list[str],
     batch_size: int,
+    stacked: bool = False,
+    replicate_name: str = "___replicate___",
 ):
     """
     Batched replacement for calculate_by's plain-reduction stats loop.
@@ -1076,7 +1151,8 @@ def _batched_simple_stats_wide(
 
     Returns {replicate_index: single-replicate output table}, each shaped
     like a single weight's calculate_by output (by_cols + "{col}_{suffix}"
-    columns).
+    columns) - or with stacked=True, one table of every replicate's rows
+    (by_cols + replicate_name + the same columns).
     """
     if not len(column_stats):
         return {}
@@ -1098,8 +1174,26 @@ def _batched_simple_stats_wide(
     if len(cast_cols):
         df_polars = safe_sum_cast(df=df_polars, columns=list(cast_cols.keys()))
 
-    ndf = nw.from_native(df_polars).lazy()
-    results = {}
+    #   Native polars expressions (lib=pl): translating the thousands of
+    #       per-replicate expressions through narwhals cost more than
+    #       polars computing them. With one by-group key, each batch's
+    #       columns are gathered sorted by it and flagged sorted: polars
+    #       then aggregates ~3x faster (with several keys sorting gains
+    #       little). Skipped when a batch's copy would pass _BATCH_CELLS
+    ndf = df_polars.lazy()
+    stat_cols = list(
+        dict.fromkeys(_check_special_modifiers(coli)[2] for coli in column_stats)
+    )
+    batch_cols = list(dict.fromkeys(by_cols + stat_cols))
+    order = None
+    if (
+        len(by_cols) == 1
+        and df_polars.height * (len(batch_cols) + batch_size) <= _BATCH_CELLS
+    ):
+        order = df_polars.select(
+            pl.arg_sort_by(by_cols, maintain_order=True)
+        ).to_series()
+    batches = []
 
     for batch_start in range(0, len(weight_list), batch_size):
         batch_weights = weight_list[batch_start : batch_start + batch_size]
@@ -1112,7 +1206,7 @@ def _batched_simple_stats_wide(
             for coli, stats_list in column_stats.items():
                 for stati in stats_list:
                     info = _summary_by_column_stat(
-                        column=coli, statistic=stati, weight=weight_col
+                        column=coli, statistic=stati, weight=weight_col, lib=pl
                     )
                     if info.stat_expr is not None:
                         out_col = f"{info.output_name}___rep{r}"
@@ -1123,7 +1217,12 @@ def _batched_simple_stats_wide(
                             share_pairs.append((out_col, denom_col))
 
         if len(by_cols):
-            wide = ndf.group_by(by_cols).agg(exprs).collect()
+            ndf_batch = ndf
+            if order is not None:
+                ndf_batch = _sorted_rows(
+                    df_polars, list(dict.fromkeys(batch_cols + batch_weights)), order
+                ).with_columns(pl.col(by_cols[0]).set_sorted())
+            wide = ndf_batch.group_by(by_cols).agg(exprs).collect()
         else:
             wide = ndf.select(exprs).collect()
 
@@ -1131,7 +1230,7 @@ def _batched_simple_stats_wide(
             denoms = ndf.select(share_exprs).collect()
             wide = wide.with_columns(
                 [
-                    (nw.col(out_col) / nw.lit(denoms[0, denom_col])).alias(out_col)
+                    (pl.col(out_col) / pl.lit(denoms[0, denom_col])).alias(out_col)
                     for out_col, denom_col in share_pairs
                 ]
             )
@@ -1144,140 +1243,13 @@ def _batched_simple_stats_wide(
         #   here the batched path would leave raw NaN where the sequential
         #   path produces null, which can silently poison the downstream
         #   replicate-variance sum.
-        wide = wide.with_columns(cs.numeric().fill_nan(None))
+        wide = wide.with_columns(pl.selectors.numeric().fill_nan(None))
+        batches.append(_stack_wide(wide, by_cols, replicate_name))
 
-        for offset, weight_col in enumerate(batch_weights):
-            r = batch_start + offset
-            suffix = f"___rep{r}"
-            rep_cols = [c for c in wide.columns if c.endswith(suffix)]
-            rename = {c: c[: -len(suffix)] for c in rep_cols}
-            results[r] = wide.select(by_cols + rep_cols).rename(rename).to_native()
-
-    return results
-
-
-def _batched_gini(
-    df,
-    column_stats: dict[str, list[str]],
-    by_cols: list[str],
-    weight_list: list[str],
-    batch_size: int,
-    censor_at_zero: bool = True,
-):
-    """
-    Batched replacement for calculate_by's gini path (_custom_stat_by +
-    _gini). Today's per-column/per-by-group/per-replicate implementation
-    stacks two Python loops (one over every unique by-group value, one over
-    replicates); this vectorizes both away via one shared
-    .over(by, order_by=variable) pass per batch, matching the pattern
-    _quantiles_actual already uses for its own cumulative-weight step.
-
-    column_stats here must only contain "gini". Returns
-    {replicate_index: single-replicate output table} shaped like
-    _custom_stat_by's output (by_cols + "{col}_gini" columns).
-    """
-    gini_columns = list(column_stats.keys())
-    if not len(gini_columns):
-        return {}
-
-    nw_type = NarwhalsType(df)
-    df_polars = nw_type.to_polars()
-    ndf_base = nw.from_native(df_polars).lazy()
-
-    results = {}
-
-    for coli in gini_columns:
-        (_, modifier, coli_original) = _check_special_modifiers(coli)
-
-        c_keep_condition = ~nw.col(coli_original).is_null()
-        if modifier == "not0":
-            c_keep_condition = c_keep_condition & (nw.col(coli_original) != 0)
-
-        if censor_at_zero:
-            c_income = nw.col(coli_original) * (nw.col(coli_original) > 0).cast(
-                nw.Float64
-            )
-        else:
-            c_income = nw.col(coli_original)
-
-        for batch_start in range(0, len(weight_list), batch_size):
-            batch_weights = weight_list[batch_start : batch_start + batch_size]
-
-            ndf = ndf_base.filter(c_keep_condition)
-
-            with_cols = []
-            for offset, weight_col in enumerate(batch_weights):
-                r = batch_start + offset
-                c_weight = nw.col(weight_col)
-                if len(by_cols):
-                    normalized = (c_weight / c_weight.sum().over(by_cols)).alias(
-                        f"___cw{r}"
-                    )
-                else:
-                    normalized = (c_weight / c_weight.sum()).alias(f"___cw{r}")
-                with_cols.append(normalized)
-            ndf = ndf.with_columns(with_cols)
-
-            swt_cols = []
-            for offset, weight_col in enumerate(batch_weights):
-                r = batch_start + offset
-                cw = nw.col(f"___cw{r}")
-                if len(by_cols):
-                    swt = (
-                        cw.cum_sum()
-                        .over(by_cols, order_by=coli_original)
-                        .alias(f"___swt{r}")
-                    )
-                else:
-                    swt = cw.cum_sum().over(order_by=coli_original).alias(f"___swt{r}")
-                swt_cols.append(swt)
-            ndf = ndf.with_columns(swt_cols)
-
-            agg_exprs = []
-            for offset, weight_col in enumerate(batch_weights):
-                r = batch_start + offset
-                cw = nw.col(f"___cw{r}")
-                swt = nw.col(f"___swt{r}")
-                agg_exprs.append((cw * c_income).sum().alias(f"swtey___rep{r}"))
-                agg_exprs.append(((cw**2) * c_income).sum().alias(f"swt2ey___rep{r}"))
-                agg_exprs.append((swt * cw * c_income).sum().alias(f"swteycw___rep{r}"))
-                agg_exprs.append(swt.max().alias(f"swt___rep{r}"))
-
-            if len(by_cols):
-                wide = ndf.group_by(by_cols).agg(agg_exprs).collect()
-            else:
-                wide = ndf.select(agg_exprs).collect()
-
-            for offset, weight_col in enumerate(batch_weights):
-                r = batch_start + offset
-                gini_expr = (
-                    (2 * nw.col(f"swteycw___rep{r}") - nw.col(f"swt2ey___rep{r}"))
-                    / (nw.col(f"swt___rep{r}") * nw.col(f"swtey___rep{r}"))
-                    - 1
-                ).alias(
-                    f"{coli_original}_{stat_suffix(statistic='gini', modifier=modifier)}"
-                )
-
-                #   Matches calculate_by's fill_missing(..., value=None)
-                #   cleanup - a degenerate all-zero (post-censoring) income
-                #   by-group divides by zero and would otherwise leave raw
-                #   NaN instead of null, which can poison the downstream
-                #   replicate-variance sum.
-                out = (
-                    wide.select(by_cols + [gini_expr])
-                    .with_columns(cs.numeric().fill_nan(None))
-                    .to_native()
-                )
-                if r not in results:
-                    results[r] = out
-                else:
-                    results[r] = (
-                        join_wrapper(results[r], out, on=by_cols, how="full")
-                        if len(by_cols)
-                        else concat_wrapper([results[r], out], how="horizontal")
-                    )
-
-    return results
+    out = pl.concat(batches, how="vertical")
+    if stacked:
+        return out
+    return _split_replicates(out, len(weight_list), replicate_name)
 
 
 def _batched_quantiles_long(
@@ -1397,127 +1369,482 @@ def _batched_quantiles_long(
     return _split_replicates(out, len(weight_list), replicate_name)
 
 
+def _quantile_targets(stats_list: list[str]) -> list[tuple[str, float]]:
+    """(stat, q in [0, 1]) for each quantile stat ("median", "q10", "p97.5", ...)."""
+    out = []
+    for stati in stats_list:
+        resolved = "q50" if stati == "median" else stati
+        out.append((stati, float(resolved.replace("q", "").replace("p", "")) / 100))
+    return out
+
+
+class _SortedColumn:
+    """
+    One column's non-null rows in sorted order (by-groups, then value),
+    found once and shared by every stat and filter on that column: the
+    order as a row index (not a copy), and the runs of tied (by-groups,
+    value) rows numbered in that order. Each batch of weights is gathered
+    in this order once (rows); gini works from those rows, quantiles from
+    their sums per run (run_sums), whose rows are run_keys.
+    """
+
+    def __init__(self, df_polars: pl.DataFrame, by_cols: list[str], column: str):
+        self.column = column
+        self.by_cols = by_cols
+        self.sort_cols = by_cols + [column]
+        kept = df_polars.select(pl.arg_where(pl.col(column).is_not_null())).to_series()
+        self.order = kept.gather(
+            df_polars.select(pl.col(self.sort_cols).gather(kept))
+            .select(pl.arg_sort_by(self.sort_cols, maintain_order=True))
+            .to_series()
+        )
+        sorted_keys = df_polars.select(pl.col(self.sort_cols).gather(self.order))
+        self.sorted_keys = sorted_keys
+        self.run_id = (
+            sorted_keys.select(pl.struct(self.sort_cols).rle_id())
+            .to_series()
+            .alias(_RUN_ID)
+            .set_sorted()
+        )
+        self.run_keys = sorted_keys.filter(self.run_id.is_first_distinct())
+        self.n_rows = len(self.order)
+
+    def rows(self, df_polars: pl.DataFrame, weights: list[str]) -> pl.DataFrame:
+        """The sort columns plus the batch's weights ("__w{k}"), in sort order."""
+        gathered = df_polars.select(
+            pl.col(w).gather(self.order).alias(f"__w{k}") for k, w in enumerate(weights)
+        )
+        return pl.concat([self.sorted_keys, gathered], how="horizontal")
+
+    def run_sums(self, rows: pl.DataFrame, n_weights: int) -> pl.DataFrame:
+        """run_keys plus each weight's sum per run ("__w{k}")."""
+        weights = [f"__w{k}" for k in range(n_weights)]
+        sums = (
+            rows.lazy()
+            .select(weights)
+            .with_columns(self.run_id)
+            .group_by(_RUN_ID, maintain_order=True)
+            .agg(pl.col(weights).sum())
+            .drop(_RUN_ID)
+            .collect()
+        )
+        return pl.concat([self.run_keys, sums], how="horizontal")
+
+    def keep(self, modifier: str, runs: bool = True) -> pl.Series | None:
+        """
+        Which runs (or with runs=False, rows) a filter modifier keeps
+        (None: all); only not0 filters.
+        """
+        if modifier == "not0":
+            keys = self.run_keys if runs else self.sorted_keys
+            return keys.select(pl.col(self.column) != 0).to_series()
+        return None
+
+
+def _runs_kept(table: pl.DataFrame, keep: pl.Series | None, first_col: str) -> pl.LazyFrame:
+    """
+    The run (or row) table restricted to the kept runs, as a LazyFrame
+    with its first sort column flagged sorted (so windows and the
+    by-group aggregation take polars' sorted-key path).
+    """
+    if keep is not None:
+        table = table.filter(keep)
+    return table.lazy().with_columns(pl.col(first_col).set_sorted())
+
+
+def _over_groups(expr: pl.Expr, by_cols: list[str]) -> pl.Expr:
+    """expr within each by-group - or, with no by-groups, over the whole table
+    (a constant partition: divided by a scalar, polars multiplies by its
+    reciprocal, which puts a share of exactly q just below q)."""
+    return expr.over(by_cols if len(by_cols) else _ALL_ROWS)
+
+
+def _finish(
+    lf: pl.LazyFrame, by_cols: list[str], agg_exprs: list[pl.Expr], nan_to_null: bool = False
+) -> pl.DataFrame:
+    """
+    One row per by-group (one row with none) of agg_exprs. nan_to_null
+    matches calculate_by's fill_missing(..., value=None) cleanup for gini:
+    a degenerate group (no weight, or all income 0 after censoring)
+    divides by zero.
+    """
+    if len(by_cols):
+        wide = lf.group_by(by_cols).agg(agg_exprs).collect()
+    else:
+        wide = lf.select(agg_exprs).collect()
+    if nan_to_null:
+        wide = wide.with_columns(pl.selectors.numeric().fill_nan(None))
+    return wide
+
+
+def _quantiles_from_runs(
+    lf: pl.LazyFrame,
+    column: str,
+    by_cols: list[str],
+    modifier: str,
+    quantiles: list[tuple[str, float]],
+    n_weights: int,
+    batch_start: int,
+) -> pl.DataFrame:
+    """
+    The smallest value whose cumulative weight share within its by-group
+    reaches q, for each weight's run sums - cumulative share is
+    non-decreasing in the run order for non-negative weights, so that's
+    the minimum of the values at or past q.
+    """
+    if not len(by_cols):
+        lf = lf.with_columns(pl.lit(0).alias(_ALL_ROWS))
+    lf = lf.with_columns(
+        [
+            (
+                _over_groups(pl.col(f"__w{k}").cum_sum(), by_cols)
+                / _over_groups(pl.col(f"__w{k}").sum(), by_cols)
+            ).alias(f"__share{k}")
+            for k in range(n_weights)
+        ]
+    )
+    agg_exprs = []
+    for k in range(n_weights):
+        for stati, q in quantiles:
+            suffix = stat_suffix(statistic=stati, modifier=modifier)
+            agg_exprs.append(
+                pl.when(pl.col(f"__share{k}") >= q)
+                .then(pl.col(column))
+                .otherwise(None)
+                .min()
+                .alias(f"{column}_{suffix}___rep{batch_start + k}")
+            )
+    return _finish(lf, by_cols, agg_exprs)
+
+
+def _gini_from_rows(
+    lf: pl.LazyFrame,
+    column: str,
+    by_cols: list[str],
+    modifier: str,
+    n_weights: int,
+    batch_start: int,
+    censor_at_zero: bool,
+) -> pl.DataFrame:
+    """
+    Gini from the rows in value order within by-groups, the income y
+    censored at 0: with normalized weights w/T and their running sum,
+        gini = (2 sum(swt cw y) - sum(cw^2 y)) / (swt_max sum(cw y)) - 1
+             = (2 A - B) / (T C) - 1,
+    A = sum y w S (S: the running weight sum, this row included),
+    B = sum w^2 y, C = sum w y, T = sum w. Tied rows can come in any
+    order: y is the same across them, and so is sum w S over them.
+    """
+    y = pl.col(column)
+    if censor_at_zero:
+        y = y * (y > 0).cast(pl.Float64)
+    running = [pl.col(f"__w{k}").cum_sum() for k in range(n_weights)]
+    if len(by_cols):
+        running = [r.over(by_cols) for r in running]
+    lf = lf.with_columns(r.alias(f"__s{k}") for k, r in enumerate(running))
+    name = f"{column}_{stat_suffix(statistic='gini', modifier=modifier)}"
+    agg_exprs = []
+    for k in range(n_weights):
+        w, cum = pl.col(f"__w{k}"), pl.col(f"__s{k}")
+        a = (y * w * cum).sum()
+        b = (w * w * y).sum()
+        c = (w * y).sum()
+        agg_exprs.append(
+            ((2 * a - b) / (w.sum() * c) - 1).alias(f"{name}___rep{batch_start + k}")
+        )
+    return _finish(lf, by_cols, agg_exprs, nan_to_null=True)
+
+
+class _InterpolatedBins:
+    """
+    Interpolated-quantile bins (1 + value // interval) for one column and
+    filter, from its runs: bins are contiguous in the run order, so they're
+    numbered once (bin_id, one per kept run) and each batch's run sums roll
+    up to bins by that sorted integer. The disclosure-safe merging of small
+    bins (_quantile_interpolated_bin_keys) depends only on row counts, so
+    survivor_keys is found once too.
+    """
+
+    def __init__(
+        self,
+        sorted_column: _SortedColumn,
+        keep: pl.Series | None,
+        interval: int,
+        drb_safe_n_bin: int,
+        bin_col: str,
+    ):
+        by_cols = sorted_column.by_cols
+        self.bin_col = bin_col
+        self.sorted_bin = by_cols + [bin_col]
+        run_rows = (
+            pl.DataFrame(sorted_column.run_id)
+            .group_by(_RUN_ID, maintain_order=True)
+            .len()
+            .get_column("len")
+        )
+        keys = sorted_column.run_keys.with_columns(run_rows.alias("___n_in_bin"))
+        if keep is not None:
+            keys = keys.filter(keep)
+        keys = keys.with_columns(
+            (1 + (pl.col(sorted_column.column) // interval)).alias(bin_col)
+        )
+        self.bin_id = (
+            keys.select(pl.struct(self.sorted_bin).rle_id())
+            .to_series()
+            .alias(_RUN_ID)
+            .set_sorted()
+        )
+        df_counts = (
+            keys.with_columns(self.bin_id)
+            .group_by(_RUN_ID, maintain_order=True)
+            .agg(
+                [pl.col(c).first() for c in self.sorted_bin]
+                + [pl.col("___n_in_bin").sum().cast(pl.UInt32)]
+            )
+            .drop(_RUN_ID)
+        )
+        self.bin_keys = df_counts.select(self.sorted_bin)
+        self.survivor_keys = nw.to_native(
+            _quantile_interpolated_bin_keys(
+                df_binned=nw.from_native(df_counts),
+                sorted_coli=self.sorted_bin,
+                by=by_cols,
+                coli=bin_col,
+                drb_safe_n_bin=drb_safe_n_bin,
+            )
+        )
+
+    def quantiles(
+        self,
+        table: pl.DataFrame,
+        keep: pl.Series | None,
+        column: str,
+        by_cols: list[str],
+        modifier: str,
+        quantiles: list[tuple[str, float]],
+        interval: int,
+        n_weights: int,
+        batch_start: int,
+    ) -> pl.DataFrame:
+        """
+        Linear interpolation between the two surviving bins bracketing
+        each q. Cumulative shares are computed over every bin before the
+        roll-up to the surviving bins: a merged-away bin still
+        contributed its weight to every share at or after it.
+        """
+        if keep is not None:
+            table = table.filter(keep)
+        w_cols = [f"__w{k}" for k in range(n_weights)]
+        bins = (
+            table.select(w_cols)
+            .with_columns(self.bin_id)
+            .lazy()
+            .group_by(_RUN_ID, maintain_order=True)
+            .agg([pl.col(c).sum() for c in w_cols])
+            .drop(_RUN_ID)
+            .collect()
+        )
+        bins = pl.concat([self.bin_keys, bins], how="horizontal").lazy()
+        if len(by_cols):
+            bins = bins.with_columns(pl.col(by_cols[0]).set_sorted())
+            shares = [
+                (pl.col(c).cum_sum().over(by_cols) / pl.col(c).sum().over(by_cols)).alias(c)
+                for c in w_cols
+            ]
+        else:
+            shares = [(pl.col(c).cum_sum() / pl.col(c).sum()).alias(c) for c in w_cols]
+        bins = bins.with_columns(shares).collect()
+
+        lf = (
+            self.survivor_keys.join(
+                bins, on=self.sorted_bin, how="left", nulls_equal=True
+            )
+            .with_columns([pl.col(c).fill_null(0.0) for c in w_cols])
+            .lazy()
+        )
+        agg_exprs = []
+        b = pl.col(self.bin_col)
+        for k, c in enumerate(w_cols):
+            share = pl.col(c)
+            for stati, q in quantiles:
+                suffix = stat_suffix(statistic=stati, modifier=modifier)
+                w_above = pl.when(share >= q).then(share).otherwise(None).min()
+                y_above = pl.when(share >= q).then(b).otherwise(None).min()
+                w_below = pl.when(share < q).then(share).otherwise(None).max()
+                y_below = pl.when(share < q).then(b).otherwise(None).max()
+                val = (
+                    y_below
+                    + ((pl.lit(q) - w_below) / (w_above - w_below)) * (y_above - y_below)
+                ) * interval
+                agg_exprs.append(val.alias(f"{column}_{suffix}___rep{batch_start + k}"))
+        return _finish(lf, by_cols, agg_exprs)
+
+
+def _batched_sorted_stats(
+    df,
+    quantile_stats: dict[str, list[str]] | None,
+    gini_stats: dict[str, list[str]] | None,
+    by_cols: list[str],
+    weight_list: list[str],
+    batch_size: int | None = None,
+    quantile_interpolated: bool = False,
+    interpolated_interval: int = 2500,
+    drb_safe_n_bin: int = 10,
+    censor_at_zero: bool = True,
+    stacked: bool = False,
+    replicate_name: str = "___replicate___",
+):
+    """
+    Quantiles (plain or interpolated) and gini for every weight in
+    weight_list, column by column: each column is sorted once
+    (_SortedColumn) and each batch of weights gathered and summed per run
+    once, shared by every stat and filter on that column (a column asked
+    for with and without |not0 drops its zero rows for the not0 stats).
+    Quantiles use the batch's sums per run of tied values, gini its rows.
+    Batches are sized within _BATCH_CELLS unless the caller sets one.
+
+    Returns {replicate_index: table} (by_cols + "{col}_{suffix}" columns) -
+    or with stacked=True, one table of every replicate's rows (by_cols +
+    replicate_name + the same columns).
+    """
+    #   {column: {modifier: {"quantiles": [(stat, q)], "gini": bool}}}, in
+    #       request order
+    plan = {}
+    for kind, column_stats in (("quantiles", quantile_stats), ("gini", gini_stats)):
+        for coli, stats_list in (column_stats or {}).items():
+            (_, modifier, coli_original) = _check_special_modifiers(coli)
+            entry = plan.setdefault(coli_original, {}).setdefault(
+                modifier, {"quantiles": [], "gini": False}
+            )
+            if kind == "quantiles":
+                entry["quantiles"].extend(_quantile_targets(stats_list))
+            else:
+                entry["gini"] = True
+    if not len(plan):
+        return {}
+
+    df_polars = _collected_polars(df)
+    n_weights = len(weight_list)
+    tables = []
+    for column, variants in plan.items():
+        sorted_column = _SortedColumn(df_polars, by_cols, column)
+        gini = any(v["gini"] for v in variants.values())
+        quantiles = any(len(v["quantiles"]) for v in variants.values())
+        keeps = {modifier: sorted_column.keep(modifier) for modifier in variants}
+        keep_rows = {
+            modifier: sorted_column.keep(modifier, runs=False)
+            for modifier, v in variants.items()
+            if v["gini"]
+        }
+        bins = {}
+        if quantile_interpolated:
+            for modifier, v in variants.items():
+                if len(v["quantiles"]):
+                    bins[modifier] = _InterpolatedBins(
+                        sorted_column,
+                        keeps[modifier],
+                        interval=interpolated_interval,
+                        drb_safe_n_bin=drb_safe_n_bin,
+                        bin_col=f"__{column}_bin",
+                    )
+        #   Per weight: the gathered weight, its run sums and share, and
+        #       for gini its running sum and a product
+        n_exprs = sum(len(v["quantiles"]) + v["gini"] for v in variants.values())
+        col_batch_size = batch_size or _column_batch_size(
+            n_rows=sorted_column.n_rows,
+            n_weights=n_weights,
+            exprs_per_weight=n_exprs,
+            cols_per_weight=3 + 2 * gini,
+        )
+
+        parts = {}
+        for batch_start in range(0, n_weights, col_batch_size):
+            batch_weights = weight_list[batch_start : batch_start + col_batch_size]
+            rows = sorted_column.rows(df_polars, batch_weights)
+            if quantiles:
+                table = sorted_column.run_sums(rows, len(batch_weights))
+            for modifier, v in variants.items():
+                keep = keeps[modifier]
+                if len(v["quantiles"]) and quantile_interpolated:
+                    wide = bins[modifier].quantiles(
+                        table,
+                        keep,
+                        column=column,
+                        by_cols=by_cols,
+                        modifier=modifier,
+                        quantiles=v["quantiles"],
+                        interval=interpolated_interval,
+                        n_weights=len(batch_weights),
+                        batch_start=batch_start,
+                    )
+                    parts.setdefault((modifier, "q"), []).append(
+                        _stack_wide(wide, by_cols, replicate_name)
+                    )
+                elif len(v["quantiles"]):
+                    wide = _quantiles_from_runs(
+                        _runs_kept(table, keep, sorted_column.sort_cols[0]),
+                        column=column,
+                        by_cols=by_cols,
+                        modifier=modifier,
+                        quantiles=v["quantiles"],
+                        n_weights=len(batch_weights),
+                        batch_start=batch_start,
+                    )
+                    parts.setdefault((modifier, "q"), []).append(
+                        _stack_wide(wide, by_cols, replicate_name)
+                    )
+                if v["gini"]:
+                    wide = _gini_from_rows(
+                        _runs_kept(rows, keep_rows[modifier], sorted_column.sort_cols[0]),
+                        column=column,
+                        by_cols=by_cols,
+                        modifier=modifier,
+                        n_weights=len(batch_weights),
+                        batch_start=batch_start,
+                        censor_at_zero=censor_at_zero,
+                    )
+                    parts.setdefault((modifier, "g"), []).append(
+                        _stack_wide(wide, by_cols, replicate_name)
+                    )
+        tables.extend(pl.concat(p, how="vertical") for p in parts.values())
+
+    #   Every stat's table for every replicate, joined on the by-groups and
+    #       replicate (with no by-groups, one row per replicate in replicate
+    #       order in each)
+    out = tables[0]
+    for table in tables[1:]:
+        if len(by_cols):
+            out = join_wrapper(
+                out, table, on=by_cols + [replicate_name], how="full", nulls_equal=True
+            )
+        else:
+            out = concat_wrapper([out, table.drop(replicate_name)], how="horizontal")
+
+    if stacked:
+        return out
+    return _split_replicates(out, n_weights, replicate_name)
+
+
 def _batched_quantiles_wide(
     df,
     column_stats: dict[str, list[str]],
     by_cols: list[str],
     weight_list: list[str],
-    batch_size: int,
+    batch_size: int | None = None,
+    stacked: bool = False,
+    replicate_name: str = "___replicate___",
 ):
-    """
-    Batched replacement for calculate_by's quantile path (_quantiles /
-    _quantiles_actual). The original sorts by cumulative share (which is
-    replicate-dependent) to interleave target-quantile "query rows" via a
-    shift-based lookup. That second sort/shift/pivot isn't needed: the
-    table is already sorted by the value column within each by-group, and
-    cumulative share is monotonic non-decreasing in that same order for any
-    non-negative weight, so the smallest value at or above a target share q
-    is just `value.filter(share_r >= q).first()` (expressed here as a
-    min-of-masked-value to satisfy narwhals' order-dependence rules) -
-    verified as an exact numeric match against _quantiles_actual.
-
-    column_stats here must only contain quantile/median stats. Returns
-    {replicate_index: single-replicate output table} shaped like
-    _quantiles_actual's output (by_cols + "{col}_{suffix}" columns).
-    """
-    nw_type = NarwhalsType(df)
-    df_polars = nw_type.to_polars()
-    ndf_base = nw.from_native(df_polars).lazy()
-
-    results = {}
-
-    for coli, stats_list in column_stats.items():
-        (_, modifier, coli_original) = _check_special_modifiers(coli)
-
-        quantiles = []
-        for stati in stats_list:
-            resolved = stati
-            if resolved == "median":
-                resolved = "q50"
-            q = float(resolved.replace("q", "").replace("p", "")) / 100
-            quantiles.append((stati, q))
-
-        c_keep_condition = ~nw.col(coli_original).is_null()
-        if modifier == "not0":
-            c_keep_condition = c_keep_condition & (nw.col(coli_original) != 0)
-
-        sort_cols = by_cols + [coli_original]
-
-        for batch_start in range(0, len(weight_list), batch_size):
-            batch_weights = weight_list[batch_start : batch_start + batch_size]
-
-            sum_exprs = [
-                nw.col(weight_col).sum().alias(f"__wsum{offset}")
-                for offset, weight_col in enumerate(batch_weights)
-            ]
-            grouped = (
-                ndf_base.filter(c_keep_condition)
-                .group_by(sort_cols)
-                .agg(sum_exprs)
-                .sort(sort_cols)
-            )
-
-            share_exprs = []
-            for offset in range(len(batch_weights)):
-                s = nw.col(f"__wsum{offset}")
-                if len(by_cols):
-                    share = (
-                        s.cum_sum().over(by_cols, order_by=coli_original)
-                        / s.sum().over(by_cols)
-                    ).alias(f"__share{offset}")
-                else:
-                    #   Over a constant partition rather than s.sum():
-                    #       divided by a scalar, polars multiplies by its
-                    #       reciprocal, which puts a share of exactly q
-                    #       (unit weights, n*q whole) just below q
-                    share = (
-                        s.cum_sum().over(_ALL_ROWS, order_by=coli_original)
-                        / s.sum().over(_ALL_ROWS)
-                    ).alias(f"__share{offset}")
-                share_exprs.append(share)
-            if not len(by_cols):
-                grouped = grouped.with_columns(nw.lit(0).alias(_ALL_ROWS))
-            grouped = grouped.with_columns(share_exprs)
-
-            agg_exprs = []
-            for offset, weight_col in enumerate(batch_weights):
-                r = batch_start + offset
-                share_col = nw.col(f"__share{offset}")
-                for stati, q in quantiles:
-                    suffix = stat_suffix(
-                        statistic=("median" if stati == "median" else stati),
-                        modifier=modifier,
-                    )
-                    masked = (
-                        nw.when(share_col >= q)
-                        .then(nw.col(coli_original))
-                        .otherwise(None)
-                        .min()
-                    )
-                    agg_exprs.append(masked.alias(f"{coli_original}_{suffix}___rep{r}"))
-
-            if len(by_cols):
-                wide = grouped.group_by(by_cols).agg(agg_exprs).collect()
-            else:
-                wide = grouped.select(agg_exprs).collect()
-
-            for offset, weight_col in enumerate(batch_weights):
-                r = batch_start + offset
-                suffix_tag = f"___rep{r}"
-                rep_cols = [c for c in wide.columns if c.endswith(suffix_tag)]
-                rename = {c: c[: -len(suffix_tag)] for c in rep_cols}
-                out = wide.select(by_cols + rep_cols).rename(rename).to_native()
-
-                if r not in results:
-                    results[r] = out
-                else:
-                    results[r] = (
-                        join_wrapper(results[r], out, on=by_cols, how="full")
-                        if len(by_cols)
-                        else concat_wrapper([results[r], out], how="horizontal")
-                    )
-
-    return results
+    """Quantiles for every weight - see _batched_sorted_stats."""
+    return _batched_sorted_stats(
+        df,
+        quantile_stats=column_stats,
+        gini_stats=None,
+        by_cols=by_cols,
+        weight_list=weight_list,
+        batch_size=batch_size,
+        stacked=stacked,
+        replicate_name=replicate_name,
+    )
 
 
 def _batched_quantiles_interpolated(
@@ -1525,179 +1852,57 @@ def _batched_quantiles_interpolated(
     column_stats: dict[str, list[str]],
     by_cols: list[str],
     weight_list: list[str],
-    batch_size: int,
+    batch_size: int | None = None,
     interpolated_interval: int = 2500,
     drb_safe_n_bin: int = 10,
+    stacked: bool = False,
+    replicate_name: str = "___replicate___",
 ):
     """
-    Batched replacement for calculate_by's Census-style interpolated
-    quantile path (_quantiles / _quantiles_interpolated,
-    quantile_interpolated=True).
-
-    The bin-merge decision (which small bins get folded forward for
-    disclosure safety) depends only on row counts, never on weight, so it's
-    computed once via _quantile_interpolated_bin_keys and shared across
-    every replicate in every batch - each batch only needs to (re)compute
-    per-bin weight sums for its own replicates, then roll those up to the
-    shared surviving bins via a join against the small bin-keys table
-    (never against the full microdata a second time). From there the
-    cumulative share and interpolation follow the same filter+min/max
-    pattern already validated for _batched_quantiles, generalized to the
-    two bracketing bins/shares the linear-interpolation formula needs.
-
-    column_stats here must only contain quantile/median stats. Returns
-    {replicate_index: single-replicate output table} shaped like
-    _quantiles_interpolated's output (by_cols + "{col}_{suffix}" columns).
+    Census-style interpolated quantiles (calculate_by's
+    quantile_interpolated=True) for every weight - see
+    _batched_sorted_stats and _InterpolatedBins.
     """
-    if not len(column_stats):
-        return {}
+    return _batched_sorted_stats(
+        df,
+        quantile_stats=column_stats,
+        gini_stats=None,
+        by_cols=by_cols,
+        weight_list=weight_list,
+        batch_size=batch_size,
+        quantile_interpolated=True,
+        interpolated_interval=interpolated_interval,
+        drb_safe_n_bin=drb_safe_n_bin,
+        stacked=stacked,
+        replicate_name=replicate_name,
+    )
 
-    nw_type = NarwhalsType(df)
-    df_polars = nw_type.to_polars()
-    ndf_base = nw.from_native(df_polars).lazy()
 
-    results = {}
-
-    for coli, stats_list in column_stats.items():
-        (_, modifier, coli_original) = _check_special_modifiers(coli)
-
-        quantiles = []
-        for stati in stats_list:
-            resolved = stati
-            if resolved == "median":
-                resolved = "q50"
-            q = float(resolved.replace("q", "").replace("p", "")) / 100
-            quantiles.append((stati, q))
-
-        bin_col = f"__{coli}_bin"
-        c_col = nw.col(coli_original)
-        with_floor = 1 + (c_col // interpolated_interval)
-        if modifier == "not0":
-            binned_expr = nw.when(c_col != 0).then(with_floor).otherwise(nw.lit(None))
-        else:
-            binned_expr = with_floor
-
-        sorted_bin = by_cols + [bin_col]
-        df_binned_full = ndf_base.with_columns(binned_expr.alias(bin_col)).filter(
-            ~nw.col(bin_col).is_null()
-        )
-
-        #   Replicate-independent: row counts per original bin determine
-        #   the surviving (merged) bin keys, shared across every batch.
-        df_counts = (
-            df_binned_full.group_by(sorted_bin)
-            .agg(nw.len().alias("___n_in_bin"))
-            .sort(sorted_bin)
-            .collect()
-        )
-        survivor_keys = _quantile_interpolated_bin_keys(
-            df_binned=df_counts,
-            sorted_coli=sorted_bin,
-            by=by_cols,
-            coli=bin_col,
-            drb_safe_n_bin=drb_safe_n_bin,
-        )
-
-        for batch_start in range(0, len(weight_list), batch_size):
-            batch_weights = weight_list[batch_start : batch_start + batch_size]
-
-            sum_exprs = [
-                nw.col(weight_col).sum().alias(f"__wsum{offset}")
-                for offset, weight_col in enumerate(batch_weights)
-            ]
-            df_grouped = (
-                df_binned_full.group_by(sorted_bin).agg(sum_exprs).sort(sorted_bin)
-            )
-
-            #   Cumulative share must be computed on the FULL per-original-
-            #   bin table before rolling up to the merged survivor bins -
-            #   a bin that gets merged away still contributed its weight to
-            #   every cumulative value at or after it, and (as with the row
-            #   counts in _quantile_interpolated_bin_keys) dropping it
-            #   afterward doesn't change the cumulative value already
-            #   recorded at surviving rows. Summing per bin and joining to
-            #   survivor keys FIRST, then cumsum-ing only the survivors,
-            #   would silently discard every merged-away bin's weight.
-            share_exprs = []
-            for offset in range(len(batch_weights)):
-                s = nw.col(f"__wsum{offset}")
-                if len(by_cols):
-                    share = (
-                        s.cum_sum().over(by_cols, order_by=bin_col)
-                        / s.sum().over(by_cols)
-                    ).alias(f"__share{offset}")
-                else:
-                    share = (s.cum_sum().over(order_by=bin_col) / s.sum()).alias(
-                        f"__share{offset}"
-                    )
-                share_exprs.append(share)
-            df_grouped = df_grouped.with_columns(share_exprs).collect()
-
-            #   Roll the already-cumulative shares up to the shared
-            #   surviving bins - a join against the small bin-keys table,
-            #   never against the full microdata.
-            share_cols = [f"__share{offset}" for offset in range(len(batch_weights))]
-            df_coli_batch = survivor_keys.join(
-                df_grouped.select(sorted_bin + share_cols),
-                on=sorted_bin,
-                how="left",
-            ).with_columns([nw.col(c).fill_null(nw.lit(0.0)) for c in share_cols])
-            ndf_batch = nw.from_native(df_coli_batch).lazy()
-
-            agg_exprs = []
-            for offset, weight_col in enumerate(batch_weights):
-                r = batch_start + offset
-                share_col = nw.col(f"__share{offset}")
-                bin_col_expr = nw.col(bin_col)
-                for stati, q in quantiles:
-                    suffix = stat_suffix(
-                        statistic=("median" if stati == "median" else stati),
-                        modifier=modifier,
-                    )
-                    w_above = (
-                        nw.when(share_col >= q).then(share_col).otherwise(None).min()
-                    )
-                    y_above = (
-                        nw.when(share_col >= q).then(bin_col_expr).otherwise(None).min()
-                    )
-                    w_below = (
-                        nw.when(share_col < q).then(share_col).otherwise(None).max()
-                    )
-                    y_below = (
-                        nw.when(share_col < q).then(bin_col_expr).otherwise(None).max()
-                    )
-
-                    w_gap = nw.lit(q) - w_below
-                    y_interval = y_above - y_below
-                    w_interval = w_above - w_below
-                    val = (
-                        y_below + (w_gap / w_interval) * y_interval
-                    ) * interpolated_interval
-
-                    agg_exprs.append(val.alias(f"{coli_original}_{suffix}___rep{r}"))
-
-            if len(by_cols):
-                wide = ndf_batch.group_by(by_cols).agg(agg_exprs).collect()
-            else:
-                wide = ndf_batch.select(agg_exprs).collect()
-
-            for offset, weight_col in enumerate(batch_weights):
-                r = batch_start + offset
-                suffix_tag = f"___rep{r}"
-                rep_cols = [c for c in wide.columns if c.endswith(suffix_tag)]
-                rename = {c: c[: -len(suffix_tag)] for c in rep_cols}
-                out = wide.select(by_cols + rep_cols).rename(rename).to_native()
-
-                if r not in results:
-                    results[r] = out
-                else:
-                    results[r] = (
-                        join_wrapper(results[r], out, on=by_cols, how="full")
-                        if len(by_cols)
-                        else concat_wrapper([results[r], out], how="horizontal")
-                    )
-
-    return results
+def _batched_gini(
+    df,
+    column_stats: dict[str, list[str]],
+    by_cols: list[str],
+    weight_list: list[str],
+    batch_size: int | None = None,
+    censor_at_zero: bool = True,
+    stacked: bool = False,
+    replicate_name: str = "___replicate___",
+):
+    """
+    Gini for every weight (calculate_by's gini, _custom_stat_by + _gini) -
+    see _batched_sorted_stats and _gini_from_rows.
+    """
+    return _batched_sorted_stats(
+        df,
+        quantile_stats=None,
+        gini_stats=column_stats,
+        by_cols=by_cols,
+        weight_list=weight_list,
+        batch_size=batch_size,
+        censor_at_zero=censor_at_zero,
+        stacked=stacked,
+        replicate_name=replicate_name,
+    )
 
 
 ##########################################################

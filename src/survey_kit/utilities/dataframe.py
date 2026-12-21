@@ -127,12 +127,16 @@ def fill_missing(
 def safe_sum_cast(df: IntoFrameT, columns: list[str] | str | None = None) -> IntoFrameT:
     columns = list_input(columns)
 
-    schema = df.lazy().collect_schema()
+    native = df.to_native()
+    if isinstance(native, (pl.DataFrame, pl.LazyFrame)):
+        #   polars' own schema - narwhals' converts every column's dtype
+        schema = native.collect_schema()
+        int32 = [coli for coli in columns if schema[coli] == pl.Int32]
+    else:
+        schema = df.lazy().collect_schema()
+        int32 = [coli for coli in columns if schema[coli] == nw.Int32]
 
-    castlist = []
-    for coli in columns:
-        if schema[coli] == nw.Int32:
-            castlist.append(nw.col(coli).cast(nw.Int64).alias(coli))
+    castlist = [nw.col(coli).cast(nw.Int64).alias(coli) for coli in int32]
 
     if len(castlist) > 0:
         df = df.with_columns(castlist)
@@ -148,9 +152,23 @@ def columns_if_present(columns: list[str], colums_to_check: list[str]) -> list[s
     )
 
 
-@nw.narwhalify
+def column_names(df) -> list[str]:
+    """
+    A frame's column names, cheaply: read straight from polars (a
+    DataFrame stores them; a LazyFrame's schema is resolved once), not via
+    narwhals' full schema, which converts every column's dtype.
+    """
+    if isinstance(df, (nw.DataFrame, nw.LazyFrame)):
+        df = df.to_native()
+    if isinstance(df, pl.DataFrame):
+        return df.columns
+    if isinstance(df, pl.LazyFrame):
+        return df.collect_schema().names()
+    return nw.from_native(df).lazy().collect_schema().names()
+
+
 def safe_columns(df: IntoFrameT) -> list[str]:
-    return df.lazy().collect_schema().names()
+    return column_names(df)
 
 
 @nw.narwhalify
@@ -159,14 +177,19 @@ def columns_from_list(
     columns: list[str] | str,
     exclude: list[str] | str | None = None,
     case_insensitive: bool = False,
+    names: list[str] | None = None,
 ) -> list[str]:
+    """
+    columns (names or * patterns), minus exclude, in df's column order.
+    names: df's column names, if the caller already has them (callers
+    resolving many lists against one frame) - skips looking them up.
+    """
     columns = list_input(columns)
     exclude = list_input(exclude)
 
-    #   Resolve the schema once up front - a formula/columns list with
-    #   several wildcard entries used to re-collect_schema() once per "*"
-    #   entry (via _by_name_asterisk) plus again at the end for ordering.
-    schema_names = df.lazy().collect_schema().names() if df is not None else None
+    schema_names = names
+    if schema_names is None and df is not None:
+        schema_names = column_names(df)
 
     all_cols = []
     for coli in columns:
@@ -183,12 +206,12 @@ def columns_from_list(
 
     if len(exclude):
         cols_exclude = columns_from_list(
-            df=df, columns=exclude, case_insensitive=case_insensitive
+            df=df, columns=exclude, case_insensitive=case_insensitive, names=schema_names
         )
 
         if len(cols_exclude):
             all_cols = [coli for coli in all_cols if coli not in cols_exclude]
-    if df is not None:
+    if schema_names is not None:
         #   Dedupe preserving order rather than list(set(...)) - a set()
         #   roundtrip reorders based on Python's per-process string hash
         #   randomization. _columns_original_order() below re-sorts by
