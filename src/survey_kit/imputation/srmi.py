@@ -1425,9 +1425,14 @@ class SRMI(Serializable):
         for vari in self.variables:
             self._preprocess_selection(vari)
 
+        #   Once per impute_var: its passes (e.g. shared_value's draws) share
+        #       one saved result
         logger.info("Hyperparameter tuning before SRMI run, if necessary")
+        tuned = set()
         for vari in self.variables:
-            self._preprocess_tune(vari)
+            if vari.impute_var not in tuned:
+                tuned.add(vari.impute_var)
+                self._preprocess_tune(vari)
 
     def _preprocess_selection(self, variable: Variable):
         selection_method = variable.preselection.method

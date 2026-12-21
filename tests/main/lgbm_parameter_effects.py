@@ -380,6 +380,26 @@ assert 2 <= final_num_leaves <= 6, (
 )
 logger.info("tune/tuner: PASSED")
 
+#   A variable listed twice (e.g. shared_value's draws) is tuned once, even
+#       with overwrite=True
+from copy import deepcopy
+
+with capture_global_log() as get_log:
+    SRMI(
+        df=df_t,
+        variables=[v_tuned, deepcopy(v_tuned)],
+        index=["idx"],
+        replication=SRMI.Replication(n_implicates=1, n_iterations=1),
+        parallel=SRMI.Parallel(enabled=False),
+        bootstrap=SRMI.Bootstrap(enabled=False),
+        storage=SRMI.Storage(
+            path_model=f"{path_scratch}/py_lgbm_param_effects_tune_twice", force_start=True
+        ),
+    ).run()
+    n_tunes = get_log().count("TUNING COMPLETE")
+assert n_tunes == 1, f"expected one tuning pass for a repeated variable, got {n_tunes}"
+logger.info("tune once per variable: PASSED")
+
 #   ============================================================
 #   cv_folds: fold models train like the full model
 #   ============================================================
