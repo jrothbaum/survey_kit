@@ -6,7 +6,6 @@ that include both sampling and imputation uncertainty.
 """
 
 import narwhals as nw
-import numpy as np
 import polars as pl
 
 from survey_kit.imputation.srmi import SRMI
@@ -17,7 +16,7 @@ from survey_kit.statistics.calculator import StatCalculator
 from survey_kit.statistics.multiple_imputation import mi_ses_from_function
 from survey_kit.statistics.replicates import Replicates
 from survey_kit.statistics.statistics import Statistics
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 from survey_kit import logger, config
 
 c = pl.col
@@ -25,70 +24,73 @@ c = pl.col
 # %%
 # The "true" survey: one row per adult (ASEC-style names: h_seq household,
 #   a_lineno line, a_spouse the spouse's line, a_age, a_sex, a_hga education)
-set_seed(20261221)
-rng = RandomNumberGenerator()
-n_hh = 4_000
-
-married = rng.random(n_hh) < 0.55
-size = 1 + married + rng.integers(0, 3, size=n_hh) * (rng.random(n_hh) < 0.3)
-h_seq = np.repeat(np.arange(1, n_hh + 1), size)
-a_lineno = np.concatenate([np.arange(1, s + 1) for s in size])
-a_spouse = np.where(married[h_seq - 1] & (a_lineno <= 2), 3 - a_lineno, 0)
-n = len(h_seq)
-
-a_age = np.where(a_lineno <= 2, rng.integers(25, 85, size=n), rng.integers(18, 30, size=n))
-a_sex = np.where(a_lineno == 1, rng.integers(1, 3, size=n), np.where(a_spouse > 0, 3 - (a_lineno == 2) - 1, rng.integers(1, 3, size=n)))
-a_hga = rng.integers(1, 5, size=n)
-gereg = rng.integers(1, 5, size=n_hh)[h_seq - 1]
-skill = 0.4 * a_hga + rng.normal(size=n) + 0.4 * rng.normal(size=n_hh)[h_seq - 1]
-
-ern_yn = skill - 0.05 * np.maximum(a_age - 60, 0) + rng.normal(size=n) > 0.3
-ern_se = ern_yn & (rng.random(n) < 0.1 + 0.05 * (a_age > 50))
-ern_val = np.where(ern_yn, np.exp(10.2 + 0.35 * skill + 0.5 * ern_se * rng.normal(size=n) + 0.5 * rng.normal(size=n)), 0).round()
-int_yn = 0.5 * skill + 0.02 * (a_age - 50) + rng.normal(size=n) > 0.4
-int_own = np.exp(5.5 + 0.5 * skill + rng.normal(size=n)).round()
-
-truth = pl.DataFrame(
-    dict(h_seq=h_seq, a_lineno=a_lineno, a_spouse=a_spouse, a_age=a_age, a_sex=a_sex, a_hga=a_hga,
-         gereg=gereg, ern_yn=ern_yn, ern_se=ern_se, ern_val=ern_val, int_yn=int_yn, int_own=int_own,
-         joint=rng.random(n_hh)[h_seq - 1] < 0.6)
-)
-#   Couples who both have interest often hold one joint account
 couple_both = (c("a_spouse") > 0) & (c("int_yn").cast(pl.Int8).sum().over("h_seq") >= 2)
-truth = truth.with_columns(
-    int_val=pl.when(~c("int_yn")).then(0.0)
-    .when(couple_both & c("joint")).then(c("int_own").filter(c("a_lineno") == 1).first().over("h_seq"))
-    .otherwise(c("int_own"))
-).with_columns(
-    #   SNAP: one answer per household
-    hfoodsp=(c("ern_val").sum().over("h_seq") / c("h_seq").count().over("h_seq") < 15_000)
-    | pl.Series(rng.random(n_hh)[h_seq - 1] < 0.04)
-).drop("int_own", "joint")
+rd = (
+    RandomData.households(
+        n_households=4_000, seed=20261221, spouse_share=0.55, others=(0, 2), others_share=0.3,
+        hh_id="h_seq", line="a_lineno", spouse="a_spouse",
+    )
+    .integer("a_age", 25, 84)
+    .integer("age_young", 18, 29)
+    .integer("a_sex", 1, 2)
+    .integer("a_hga", 1, 4)
+    .integer("gereg", 1, 4, by="h_seq")
+    .normal("hh_skill", sd=0.4, by="h_seq")
+    .bernoulli("joint", 0.6, by="h_seq")
+    .bernoulli("snap_anyway", 0.04, by="h_seq")
+    .with_columns(
+        #   Householder and spouse are adults; other members are young adults
+        a_age=pl.when(c("a_lineno") <= 2).then("a_age").otherwise("age_young"),
+        #   Spouses have the opposite sex of the householder
+        a_sex=pl.when((c("a_lineno") == 2) & (c("a_spouse") > 0))
+        .then(3 - c("a_sex").first().over("h_seq"))
+        .otherwise("a_sex"),
+    )
+    .normal("skill", mean=0.4 * c("a_hga") + c("hh_skill"))
+    #   The earnings block: worked? self-employed? earnings
+    .normal("ern_yn", mean=c("skill") - 0.05 * (c("a_age") - 60).clip(0))
+    .bernoulli("ern_se", p=0.1 + 0.05 * (c("a_age") > 50).cast(pl.Float64))
+    .normal("ern_val", mean=10.2 + 0.35 * c("skill"), sd=(0.25 + 0.25 * c("ern_se").cast(pl.Float64)).sqrt())
+    #   Interest: any? how much? Couples who both have it often share one account
+    .normal("int_yn", mean=0.5 * c("skill") + 0.02 * (c("a_age") - 50))
+    .np_distribution("int_val", "lognormal", mean=5.5 + 0.5 * c("skill"), sigma=1.0)
+    .with_columns(
+        ern_yn=c("ern_yn") > 0.3,
+        ern_se=(c("ern_yn") > 0.3) & c("ern_se"),
+        ern_val=pl.when(c("ern_yn") > 0.3).then(c("ern_val").exp().round()).otherwise(0.0),
+        int_yn=c("int_yn") > 0.4,
+        int_val=c("int_val").round(),
+    )
+    .with_columns(
+        int_val=pl.when(~c("int_yn")).then(0.0)
+        .when(couple_both & c("joint"))
+        .then(c("int_val").filter(c("a_lineno") == 1).first().over("h_seq"))
+        .otherwise(c("int_val")),
+        #   SNAP: one answer per household
+        hfoodsp=(c("ern_val").sum().over("h_seq") / c("h_seq").count().over("h_seq") < 15_000)
+        | c("snap_anyway"),
+    )
+    .drop("age_young", "hh_skill", "skill", "joint", "snap_anyway")
+)
 
 #   Weights: a base weight and 40 household-level bootstrap replicates
 #       (the ASEC has marsupwt and 160 replicate weights)
 n_reps = 40
-base = rng.uniform(800, 3_000, size=n_hh)
-factors = rng.exponential(size=(n_hh, n_reps))
-weights = pl.DataFrame(
-    {"h_seq": np.arange(1, n_hh + 1), "repwt_0": base}
-    | {f"repwt_{r + 1}": base * factors[:, r] for r in range(n_reps)}
-)
-truth = truth.join(weights, on="h_seq")
+rd.float("repwt_0", 800, 3_000, by="h_seq")
+for r in range(1, n_reps + 1):
+    rd.np_distribution(f"repwt_{r}", "exponential", by="h_seq")
+rd.with_columns(*[c(f"repwt_{r}") * c("repwt_0") for r in range(1, n_reps + 1)])
 
 # %%
 # Nonresponse: a quarter of people skip the earnings block, a fifth skip
-#   interest, a fifth of households skip SNAP. A skipped "worked?" leaves
-#   the follow-ups unknown too
-skip_ern = pl.Series(rng.random(n) < 0.25)
-skip_int = pl.Series(rng.random(n) < 0.2)
-skip_snap = pl.Series(rng.random(n_hh)[h_seq - 1] < 0.2)
-df = truth.with_columns(
-    *[pl.when(skip_ern).then(None).otherwise(c(v)).alias(v) for v in ["ern_yn", "ern_se", "ern_val"]],
-    *[pl.when(skip_int).then(None).otherwise(c(v)).alias(v) for v in ["int_yn", "int_val"]],
-    pl.when(skip_snap).then(None).otherwise(c("hfoodsp")).alias("hfoodsp"),
-)
-logger.info(f"{n:,} adults in {n_hh:,} households")
+#   interest, a fifth of households skip SNAP
+rd.missing(["ern_yn", "ern_se", "ern_val"], 0.25, together=True)
+rd.missing(["int_yn", "int_val"], 0.2, together=True)
+rd.missing("hfoodsp", 0.2, by="h_seq")
+df = rd.to_df(compress=False)
+truth = rd.to_df(compress=False, missing=False)
+logger.info(f"{df.height:,} adults in {df['h_seq'].n_unique():,} households")
+
 
 # %%
 logger.info("Groups: the household (its householder holds household items) and couples")

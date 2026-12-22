@@ -3,26 +3,22 @@ import polars as pl
 
 from survey_kit.imputation.srmi import SRMI
 from survey_kit import logger, config
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 
 
 # %%
-# Two "does this look right" diagnostics, both answering a different
-# question from convergence: not "did the chain settle down" but "do the
-# imputed values themselves look plausible"
-
-n_rows = 3_000
-set_seed(20260913)
-rng = RandomNumberGenerator()
-
-x1 = rng.normal(size=n_rows)
-y = 2.0 * x1 + rng.normal(scale=1.0, size=n_rows)
-
-df = pl.DataFrame(dict(row_id=range(n_rows), x1=x1, y=y))
-missing = rng.random(n_rows) < 0.25
-df = df.with_columns(
-    pl.when(pl.Series(missing)).then(None).otherwise(pl.col("y")).alias("y")
+# Two "does this look right" diagnostics, answering a different question
+#   from convergence: not "did the chains settle" but "do the imputed
+#   values themselves look plausible"
+df = (
+    RandomData(n_rows=3_000, seed=20260913)
+    .index("row_id")
+    .normal("x1")
+    .normal("y", mean=2.0 * pl.col("x1"))
+    .missing("y", 0.25)
+    .to_df(compress=False)
 )
+
 
 srmi = SRMI.simple_model(
     df=df,

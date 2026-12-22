@@ -4,27 +4,29 @@ import polars as pl
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 from survey_kit import logger, config
 
 
 # %%
 # Earnings, hours and a health insurance flag, all with missing values
-set_seed(20261221)
-rng = RandomNumberGenerator()
-n = 3_000
-
-age = rng.integers(18, 65, size=n)
-x = rng.normal(size=n)
-hours = (38 + 6 * x + rng.normal(scale=6, size=n)).clip(5, 70).round()
-earnings = (900 * hours * rng.lognormal(mean=0.2 * x, sigma=0.5, size=n)).round()
-insured = 0.6 * x + 0.4 * (earnings > 40_000) + rng.normal(size=n) > 0
-
-df = pl.DataFrame({"id": range(n), "age": age, "x": x, "hours": hours, "earnings": earnings, "insured": insured})
-df = df.with_columns(
-    pl.when(pl.Series(rng.random(n) < 0.2)).then(None).otherwise(pl.col(c)).alias(c)
-    for c in ["hours", "earnings", "insured"]
+df = (
+    RandomData(n_rows=3_000, seed=20261221)
+    .index("id")
+    .integer("age", 18, 64)
+    .normal("x")
+    .normal("hours", mean=38 + 6 * pl.col("x"), sd=6)
+    .np_distribution("earnings", "lognormal", mean=0.2 * pl.col("x"), sigma=0.5)
+    .normal("insured", mean=0.6 * pl.col("x"))
+    .with_columns(
+        hours=pl.col("hours").clip(5, 70).round(),
+        earnings=(900 * pl.col("hours") * pl.col("earnings")).round(),
+        insured=pl.col("insured") + 0.4 * (pl.col("earnings") > 40_000).cast(pl.Float64) > 0,
+    )
+    .missing(["hours", "earnings", "insured"], 0.2)
+    .to_df(compress=False)
 )
+
 
 # %%
 logger.info("A derived predictor: log earnings, recomputed every time earnings is imputed")

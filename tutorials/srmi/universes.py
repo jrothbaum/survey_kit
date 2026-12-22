@@ -1,10 +1,11 @@
 import narwhals as nw
+import numpy as np
 import polars as pl
 
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 from survey_kit import logger, config
 
 
@@ -12,42 +13,41 @@ from survey_kit import logger, config
 # Survey questions often depend on earlier answers: only people who worked
 #   are asked whether they were self-employed, only the self-employed how
 #   much they made, and only people 62+ about retirement income
-set_seed(20261221)
-rng = RandomNumberGenerator()
-n = 3_000
-
-age = rng.integers(18, 85, size=n)
-x = rng.normal(size=n)
-worked = x - 0.03 * (age - 50) + rng.normal(size=n) > -0.5
-self_employed = worked & (rng.random(n) < 0.15)
-se_income = (30_000 * rng.lognormal(sigma=0.8, size=n)).round()
-any_wages = worked & ~self_employed | (self_employed & (rng.random(n) < 0.3))
-wages = (45_000 * (1 + 0.2 * x).clip(0.2) * rng.lognormal(sigma=0.5, size=n)).round()
-retirement = ((age >= 62) & (rng.random(n) < 0.5)) * (20_000 * rng.lognormal(sigma=0.6, size=n)).round()
-
-df = pl.DataFrame(
-    {
-        "id": range(n),
-        "age": age,
-        "x": x,
-        "worked": worked,
-        "self_employed": self_employed,
-        "se_income": se_income * self_employed,
-        "wages": wages * any_wages,
-        "retirement": retirement,
-    }
+df = (
+    RandomData(n_rows=3_000, seed=20261221)
+    .index("id")
+    .integer("age", 18, 84)
+    .normal("x")
+    #   Draws first...
+    .normal("u", mean=pl.col("x") - 0.03 * (pl.col("age") - 50))
+    .bernoulli("se_draw", 0.15)
+    .bernoulli("wages_too", 0.3)
+    .bernoulli("retirement_draw", 0.5)
+    .np_distribution("se_income", "lognormal", mean=np.log(30_000), sigma=0.8)
+    .np_distribution("wages", "lognormal", mean=np.log(45_000), sigma=0.5)
+    .np_distribution("retirement", "lognormal", mean=np.log(20_000), sigma=0.6)
+    #   ...then the questionnaire's rules
+    .with_columns(
+        worked=pl.col("u") > -0.5,
+        self_employed=(pl.col("u") > -0.5) & pl.col("se_draw"),
+        se_income=pl.when("self_employed").then(pl.col("se_income").round()).otherwise(0.0),
+        wages=pl.when(pl.col("worked") & (~pl.col("self_employed") | pl.col("wages_too")))
+        .then((pl.col("wages") * (1 + 0.2 * pl.col("x")).clip(0.2)).round())
+        .otherwise(0.0),
+        retirement=pl.when((pl.col("age") >= 62) & pl.col("retirement_draw"))
+        .then(pl.col("retirement").round())
+        .otherwise(0.0),
+    )
+    .drop("u", "se_draw", "wages_too", "retirement_draw")
+    #   A missing "worked" leaves everything about work unknown
+    .missing("worked", 0.2)
+    .missing(["self_employed", "wages"], 0.2, follow="worked")
+    .missing("se_income", 0.2, follow="self_employed")
+    #   Under 62 isn't asked
+    .missing("retirement", 0.2, where=pl.col("age") >= 62)
+    .to_df(compress=False)
 )
 
-#   Missing answers: a missing "worked" leaves everything about work
-#       unknown; the rest are also missing on some rows
-missing = {c: rng.random(n) < 0.2 for c in df.columns[3:]}
-missing["self_employed"] |= missing["worked"]
-missing["se_income"] |= missing["self_employed"]
-missing["wages"] |= missing["worked"]
-missing["retirement"] &= age >= 62  # under 62 isn't asked
-df = df.with_columns(
-    pl.when(pl.Series(m)).then(None).otherwise(pl.col(c)).alias(c) for c, m in missing.items()
-)
 
 # %%
 logger.info("parent=: a variable exists only where its parent is True")

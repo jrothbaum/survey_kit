@@ -5,26 +5,25 @@ from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit import logger, config
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 
 
 # %%
 # Two related variables, often missing together - the case where SRMI's
 #   iterations matter: each one's model uses the other's latest imputes
-n = 3_000
-set_seed(20260913)
-rng = RandomNumberGenerator()
-
-x1 = rng.normal(size=n)
-x2 = rng.normal(size=n)
-y1 = 2.0 * x1 - 1.0 * x2 + rng.normal(size=n)
-y2 = -1.5 * x1 + 0.8 * y1 + rng.normal(size=n)
-
-both = rng.random(n) < 0.2
-df = pl.DataFrame(dict(row_id=range(n), x1=x1, x2=x2, y1=y1, y2=y2)).with_columns(
-    pl.when(pl.Series(both | (rng.random(n) < 0.1))).then(None).otherwise(pl.col(c)).alias(c)
-    for c in ["y1", "y2"]
+df = (
+    RandomData(n_rows=3_000, seed=20260913)
+    .index("row_id")
+    .normal("x1")
+    .normal("x2")
+    .normal("y1", mean=2.0 * pl.col("x1") - 1.0 * pl.col("x2"))
+    .normal("y2", mean=-1.5 * pl.col("x1") + 0.8 * pl.col("y1"))
+    #   A fifth of rows lack both, and a tenth more lack each one
+    .missing(["y1", "y2"], 0.2, together=True)
+    .missing(["y1", "y2"], 0.1)
+    .to_df(compress=False)
 )
+
 
 variables = [
     Variable(impute_var=y, model=["x1", "x2", "y1", "y2"], modeltype=Variable.ModelType.Regression,

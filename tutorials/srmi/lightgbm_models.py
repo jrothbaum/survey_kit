@@ -4,26 +4,29 @@ from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.utilities.tuning import Tuner, HyperparameterSpace, IntRange, FloatRange
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 from survey_kit import logger, config
 
 
 # %%
 # Skewed earnings whose spread depends on the predictors - the case where
 #   LightGBM's quantile models help. We keep the true values to compare.
-set_seed(20261221)
-rng = RandomNumberGenerator()
-n = 6_000
+rd = (
+    RandomData(n_rows=6_000, seed=20261221)
+    .index("id")
+    .integer("age", 18, 64)
+    .normal("x")
+    .normal("z")
+    .np_distribution(
+        "earnings", "lognormal", sigma=0.3 + 0.3 * (pl.col("x") > 0).cast(pl.Float64) + 0.004 * (pl.col("age") - 18)
+    )
+    .with_columns(earnings=(30_000 * (1 + 0.3 * pl.col("x").clip(-2)) * pl.col("earnings")).round())
+    .missing("earnings", 0.3)
+)
+df = rd.to_df(compress=False)
+truth = rd.to_df(compress=False, missing=False)
+missing = df["earnings"].is_null()
 
-age = rng.integers(18, 65, size=n)
-x = rng.normal(size=n)
-z = rng.normal(size=n)
-spread = 0.3 + 0.3 * (x > 0) + 0.004 * (age - 18)
-earnings = (30_000 * (1 + 0.3 * x.clip(-2)) * rng.lognormal(sigma=spread, size=n)).round()
-
-truth = pl.DataFrame({"id": range(n), "age": age, "x": x, "z": z, "earnings": earnings})
-missing = pl.Series(rng.random(n) < 0.3)
-df = truth.with_columns(pl.when(missing).then(None).otherwise(pl.col("earnings")).alias("earnings"))
 
 
 def impute(name: str, parameters: dict) -> pl.DataFrame:

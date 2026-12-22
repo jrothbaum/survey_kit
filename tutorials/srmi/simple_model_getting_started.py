@@ -3,49 +3,28 @@ import polars as pl
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.utilities.dataframe import summary
 from survey_kit import logger, config
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 
 
 # %%
-# Draw some random data with a few variables missing
-
-n_rows = 5_000
-set_seed(20260913)
-rng = RandomNumberGenerator()
-
-x1 = rng.normal(size=n_rows)
-x2 = rng.normal(size=n_rows)
-
-income_latent = 40_000 + 8_000 * x1 - 3_000 * x2 + rng.normal(scale=5_000, size=n_rows)
-has_disability = (rng.normal(size=n_rows) + 0.5 * x1 > 1.0).astype(int)
-
-df = pl.DataFrame(
-    dict(
-        person_id=range(n_rows),
-        age=rng.integers(18, 90, size=n_rows),
-        education_years=rng.integers(8, 20, size=n_rows),
-        income=income_latent,
-        has_disability=has_disability,
-    )
+# Random data: income and has_disability have missing values
+df = (
+    RandomData(n_rows=5_000, seed=20260913)
+    .index("person_id")
+    .integer("age", 18, 89)
+    .integer("education_years", 8, 19)
+    .normal("x1")
+    .normal("x2")
+    .normal("income", mean=40_000 + 8_000 * pl.col("x1") - 3_000 * pl.col("x2"), sd=5_000)
+    .normal("u", mean=0.5 * pl.col("x1"))
+    .with_columns(has_disability=(pl.col("u") > 1.0).cast(pl.Int64))
+    .drop("x1", "x2", "u")
+    .missing("income", 0.2)
+    .missing("has_disability", 0.15)
+    .to_df(compress=False)
 )
+logger.info(df.null_count())
 
-#   Punch some holes in the two variables we want imputed
-missing_income = rng.random(n_rows) < 0.2
-missing_disability = rng.random(n_rows) < 0.15
-df = df.with_columns(
-    [
-        pl.when(pl.Series(missing_income)).then(None).otherwise(pl.col("income")).alias(
-            "income"
-        ),
-        pl.when(pl.Series(missing_disability))
-        .then(None)
-        .otherwise(pl.col("has_disability"))
-        .alias("has_disability"),
-    ]
-)
-
-logger.info(f"Missing income:      {missing_income.sum()} of {n_rows} rows")
-logger.info(f"Missing disability:  {missing_disability.sum()} of {n_rows} rows")
 
 # %%
 logger.info("That's it - point SRMI.simple_model() at the dataframe and an id column")

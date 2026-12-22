@@ -1,60 +1,38 @@
-import numpy as np
 import polars as pl
 
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
 from survey_kit import logger, config
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 
 
 # %%
-# Draw data with one of each variable "shape": continuous, binary
-# (auto-detected), and both kinds of categorical (which always need to be
-# declared - there's no way to guess category order, or that a column of
-# text is really a fixed set of categories, just by looking at the data)
-
-n_rows = 4_000
-set_seed(20260913)
-rng = RandomNumberGenerator()
-
-x1 = rng.normal(size=n_rows)
-x2 = rng.normal(size=n_rows)
-
-income = 40_000 + 8_000 * x1 + rng.normal(scale=5_000, size=n_rows)
-employed = (rng.normal(size=n_rows) + 0.5 * x1 > 0.5).astype(int)
-
+# One variable of each kind: continuous (income), binary (employed), and
+#   the two kinds of categories, which have to be declared: nothing in the
+#   data says what order education's levels go in, or that region's text
+#   is a fixed set of categories
 education_levels = ["less_than_hs", "hs_grad", "some_college", "bachelors_plus"]
-education_score = 0.7 * x1 + rng.normal(scale=1.0, size=n_rows)
-education_idx = np.clip(
-    (education_score - education_score.min())
-    / np.ptp(education_score)
-    * len(education_levels),
-    0,
-    len(education_levels) - 0.001,
-).astype(int)
-education = [education_levels[i] for i in education_idx]
-
-region_levels = ["northeast", "midwest", "south", "west"]
-region = rng.choice(region_levels, size=n_rows)
-
-df = pl.DataFrame(
-    dict(
-        person_id=range(n_rows),
-        x1=x1,
-        x2=x2,
-        income=income,
-        employed=employed,
-        education=education,
-        region=region,
+df = (
+    RandomData(n_rows=4_000, seed=20260913)
+    .index("person_id")
+    .normal("x1")
+    .normal("x2")
+    .normal("income", mean=40_000 + 8_000 * pl.col("x1"), sd=5_000)
+    .normal("u", mean=0.5 * pl.col("x1"))
+    .normal("education_score", mean=0.7 * pl.col("x1"))
+    .choice("region", ["northeast", "midwest", "south", "west"])
+    .with_columns(
+        employed=(pl.col("u") > 0.5).cast(pl.Int64),
+        education=pl.col("education_score").qcut(4, labels=education_levels).cast(pl.String),
     )
+    .drop("u", "education_score")
+    .missing("income", 0.2)
+    .missing("employed", 0.15)
+    .missing(["education", "region"], 0.2)
+    .to_df(compress=False)
 )
 
-for col, share in [("income", 0.2), ("employed", 0.15), ("education", 0.2), ("region", 0.2)]:
-    missing = rng.random(n_rows) < share
-    df = df.with_columns(
-        pl.when(pl.Series(missing)).then(None).otherwise(pl.col(col)).alias(col)
-    )
 
 # %%
 logger.info("Declare the two categorical variables explicitly")

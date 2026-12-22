@@ -1,12 +1,11 @@
 import narwhals as nw
-import numpy as np
 import polars as pl
 
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.groups import detect_shared_values
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 from survey_kit import logger, config
 
 
@@ -15,46 +14,37 @@ from survey_kit import logger, config
 #   others. Spouses' earnings are related, half of couples with interest
 #   hold one joint account (the same amount), and SNAP is asked once per
 #   household
-set_seed(20261221)
-rng = RandomNumberGenerator()
-n_hh = 5_000
-
-married = rng.random(n_hh) < 0.6
-size = 1 + married + rng.integers(0, 3, size=n_hh)
-hh_id = np.repeat(np.arange(n_hh), size)
-line = np.concatenate([np.arange(1, s + 1) for s in size])
-spouse = np.where(married[hh_id] & (line <= 2), 3 - line, 0)
-n = len(hh_id)
-
-x = rng.normal(size=n)
-hh_effect = rng.normal(size=n_hh)[hh_id]
-earnings = np.exp(10.3 + 0.5 * x + 0.5 * hh_effect + 0.4 * rng.normal(size=n)).round()
-has_interest = x + hh_effect + rng.normal(size=n) > 0.5
-own_interest = np.exp(6 + 0.8 * rng.normal(size=n)).round()
-
-df = pl.DataFrame(
-    {"hh_id": hh_id, "line": line, "spouse": spouse, "x": x, "earnings": earnings,
-     "has_interest": has_interest, "own_interest": own_interest,
-     "joint": rng.random(n_hh)[hh_id] < 0.5}
-)
 c = pl.col
-couple = (c("spouse") > 0) & (c("has_interest").cast(pl.Int8).sum().over("hh_id") >= 2)
-df = df.with_columns(
-    interest=pl.when(~c("has_interest")).then(0.0)
-    .when(couple & c("joint")).then(c("own_interest").filter(c("line") == 1).first().over("hh_id"))
-    .otherwise(c("own_interest"))
-).with_columns(
-    snap=(c("earnings").sum().over("hh_id") < 40_000) | pl.Series(rng.random(n_hh)[hh_id] < 0.03)
-).drop("has_interest", "own_interest", "joint")
-
-missing_hh = pl.Series(rng.random(n_hh) < 0.25)[hh_id]
-df = df.with_columns(
-    pl.when(pl.Series(rng.random(n) < 0.25)).then(None).otherwise(c("earnings")).alias("earnings"),
-    pl.when(pl.Series(rng.random(n) < 0.25)).then(None).otherwise(c("interest")).alias("interest"),
+couple_with_interest = (c("spouse") > 0) & (c("has_interest").cast(pl.Int8).sum().over("hh_id") >= 2)
+df = (
+    RandomData.households(n_households=5_000, seed=20261221, spouse_share=0.6, others=(0, 2))
+    .normal("x")
+    .normal("hh_effect", by="hh_id")
+    .normal("earnings", mean=10.3 + 0.5 * c("x") + 0.5 * c("hh_effect"), sd=0.4)
+    .normal("has_interest", mean=c("x") + c("hh_effect"))
+    .np_distribution("interest", "lognormal", mean=6, sigma=0.8)
+    .bernoulli("joint", 0.5, by="hh_id")
+    .bernoulli("snap_anyway", 0.03, by="hh_id")
+    .with_columns(
+        earnings=c("earnings").exp().round(),
+        has_interest=c("has_interest") > 0.5,
+        interest=c("interest").round(),
+    )
+    .with_columns(
+        interest=pl.when(~c("has_interest")).then(0.0)
+        .when(couple_with_interest & c("joint"))
+        .then(c("interest").filter(c("line") == 1).first().over("hh_id"))
+        .otherwise(c("interest")),
+        snap=(c("earnings").sum().over("hh_id") < 40_000) | c("snap_anyway"),
+    )
+    .drop("hh_effect", "has_interest", "joint", "snap_anyway")
+    .missing(["earnings", "interest"], 0.25)
     #   A household item is missing for the whole household
-    pl.when(missing_hh).then(None).otherwise(c("snap")).alias("snap"),
+    .missing("snap", 0.25, by="hh_id")
+    .to_df(compress=False)
 )
-logger.info(f"{n:,} people in {n_hh:,} households")
+logger.info(f"{df.height:,} people in {df['hh_id'].n_unique():,} households")
+
 
 # %%
 logger.info("Groups: rows that belong together. Each source variable v gets features from")

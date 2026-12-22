@@ -1,52 +1,33 @@
-import numpy as np
 import narwhals as nw
 import polars as pl
 
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.utilities.dataframe import summary
 from survey_kit import logger, config
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 
 
 # %%
-# A semicontinuous ("two-part"/hurdle) variable: most people have $0 of
-# self-employment income (they don't have any), and everyone else has some
-# genuinely continuous positive amount. Modeling that as one plain
-# continuous variable fights itself - the "is it zero" and "how much, given
-# it's not zero" questions are really two different models.
-
-n_rows = 4_000
-set_seed(20260913)
-rng = RandomNumberGenerator()
-
-x1 = rng.normal(size=n_rows)
-
-has_self_employment_income = (rng.normal(size=n_rows) + 0.4 * x1 > 0.8).astype(int)
-self_employment_income = np.where(
-    has_self_employment_income == 1,
-    15_000 + 6_000 * x1 + rng.normal(scale=4_000, size=n_rows),
-    0.0,
-)
-
-df = pl.DataFrame(
-    dict(
-        person_id=range(n_rows),
-        x1=x1,
-        has_self_employment_income=has_self_employment_income,
-        self_employment_income=self_employment_income,
+# A semicontinuous ("two-part") variable: most people have $0 of
+#   self-employment income, everyone else some positive amount. "Is it
+#   zero?" and "how much, if not?" are two different models
+df = (
+    RandomData(n_rows=4_000, seed=20260913)
+    .index("person_id")
+    .normal("x1")
+    .normal("u", mean=0.4 * pl.col("x1"))
+    .normal("amount", mean=15_000 + 6_000 * pl.col("x1"), sd=4_000)
+    .with_columns(
+        has_self_employment_income=(pl.col("u") > 0.8).cast(pl.Int64),
+        self_employment_income=pl.when(pl.col("u") > 0.8).then("amount").otherwise(0.0),
     )
+    .drop("u", "amount")
+    #   Only the amount is missing: people usually say whether they have an
+    #       income source even when they skip how much
+    .missing("self_employment_income", 0.2)
+    .to_df(compress=False)
 )
 
-#   Only the dollar amount has missingness here - the yes/no flag is fully
-#       observed, a common real-world pattern (people usually answer "do
-#       you have this income source" even when they skip the amount)
-missing_amount = rng.random(n_rows) < 0.2
-df = df.with_columns(
-    pl.when(pl.Series(missing_amount))
-    .then(None)
-    .otherwise(pl.col("self_employment_income"))
-    .alias("self_employment_income")
-)
 
 # %%
 logger.info(

@@ -4,56 +4,36 @@ from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.utilities.dataframe import summary
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 from survey_kit import logger, config
 
 
 # %%
-# Some data: four variables with missing values
-set_seed(20261221)
-rng = RandomNumberGenerator()
-n = 3_000
-
-age = rng.integers(18, 80, size=n)
-x = rng.normal(size=n)
-region = rng.integers(1, 5, size=n)
-employed = x + rng.normal(size=n) > -0.3
-hours = (40 + 5 * x + rng.normal(scale=6, size=n)).clip(1, 80).round()
-earnings = (2_000 * hours * (1 + 0.1 * x) * rng.lognormal(sigma=0.4, size=n)).round()
-education = (rng.integers(1, 5, size=n) + (x > 0.5)).clip(1, 4)
-
-df = pl.DataFrame(
-    {
-        "id": range(n),
-        "age": age,
-        "x": x,
-        "region": region,
-        "employed": employed,
-        "hours": hours,
-        "earnings": earnings,
-        "education": education,
-    }
-).with_columns(
-    #   Hours and earnings exist only for the employed
-    hours=pl.when("employed").then("hours").otherwise(0.0),
-    earnings=pl.when("employed").then("earnings").otherwise(0.0),
-)
-
-
-def punch_holes(df: pl.DataFrame, column: str, share: float) -> pl.DataFrame:
-    missing = pl.Series(rng.random(df.height) < share)
-    return df.with_columns(pl.when(missing).then(None).otherwise(pl.col(column)).alias(column))
-
-
-for column in ["employed", "hours", "earnings", "education"]:
-    df = punch_holes(df, column, 0.2)
-
-#   A missing "employed" means hours and earnings are unknown too
-df = df.with_columns(
-    pl.when(pl.col("employed").is_null()).then(None).otherwise(pl.col(c)).alias(c)
-    for c in ["hours", "earnings"]
+# Some data: four variables with missing values. Hours and earnings exist
+#   only for the employed, and are unknown when "employed" is missing
+df = (
+    RandomData(n_rows=3_000, seed=20261221)
+    .index("id")
+    .integer("age", 18, 79)
+    .normal("x")
+    .integer("region", 1, 4)
+    .integer("education", 1, 4)
+    .normal("u", mean=pl.col("x"))
+    .normal("hours", mean=40 + 5 * pl.col("x"), sd=6)
+    .np_distribution("pay", "lognormal", sigma=0.4)
+    .with_columns(
+        employed=pl.col("u") > -0.3,
+        hours=pl.when(pl.col("u") > -0.3).then(pl.col("hours").clip(1, 80).round()).otherwise(0.0),
+        earnings=(2_000 * pl.col("hours") * (1 + 0.1 * pl.col("x")) * pl.col("pay")).round(),
+        education=(pl.col("education") + (pl.col("x") > 0.5).cast(pl.Int64)).clip(1, 4),
+    )
+    .drop("u", "pay")
+    .missing(["employed", "education"], 0.2)
+    .missing(["hours", "earnings"], 0.2, follow="employed")
+    .to_df(compress=False)
 )
 _ = summary(df)
+
 
 # %%
 logger.info("One Variable per column to impute: its model, and how to draw values")

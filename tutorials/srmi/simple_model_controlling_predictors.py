@@ -1,48 +1,32 @@
-import numpy as np
 import polars as pl
 
 from survey_kit.imputation.srmi import SRMI
 from survey_kit import logger, config
-from survey_kit.utilities.random import RandomNumberGenerator, set_seed
+from survey_kit.utilities.random import RandomData
 
 
 # %%
-# A common real-world trap: "hours worked last week" is downstream of
-# "employed" in the survey's own logic (you can't have hours worked if
-# you're not employed), so it would be circular to use it - or anything
-# derived from it - as a predictor when imputing an earnings flag that's
-# really asking the same underlying question.
-
-n_rows = 4_000
-set_seed(20260913)
-rng = RandomNumberGenerator()
-
-x1 = rng.normal(size=n_rows)
-
-employed = (rng.normal(size=n_rows) + 0.5 * x1 > 0.3).astype(int)
-hours_worked = np.where(employed == 1, 35 + rng.normal(scale=5, size=n_rows), 0.0)
-#   Derived from hours_worked - if it leaked in as a predictor for
-#       "employed", the model would just be reading the answer off the
-#       column it's supposed to help predict
-full_time = (hours_worked >= 35).astype(int)
-
-income = 40_000 + 8_000 * x1 + rng.normal(scale=5_000, size=n_rows)
-
-df = pl.DataFrame(
-    dict(
-        person_id=range(n_rows),
-        x1=x1,
-        employed=employed,
-        hours_worked=hours_worked,
-        full_time=full_time,
-        income=income,
+# A common trap: hours worked only exist for the employed, so using hours
+#   (or anything built from them) to impute "employed" reads the answer
+#   off the column that's supposed to help predict it
+df = (
+    RandomData(n_rows=4_000, seed=20260913)
+    .index("person_id")
+    .normal("x1")
+    .normal("u", mean=0.5 * pl.col("x1"))
+    .normal("hours", mean=35, sd=5)
+    .normal("income", mean=40_000 + 8_000 * pl.col("x1"), sd=5_000)
+    .with_columns(
+        employed=(pl.col("u") > 0.3).cast(pl.Int64),
+        hours_worked=pl.when(pl.col("u") > 0.3).then(pl.col("hours")).otherwise(0.0),
+        full_time=(pl.col("hours_worked") >= 35).cast(pl.Int64),
     )
+    .drop("u", "hours")
+    .missing("employed", 0.15)
+    .missing("income", 0.2)
+    .to_df(compress=False)
 )
-for col, share in [("employed", 0.15), ("income", 0.2)]:
-    missing = rng.random(n_rows) < share
-    df = df.with_columns(
-        pl.when(pl.Series(missing)).then(None).otherwise(pl.col(col)).alias(col)
-    )
+
 
 # %%
 logger.info("exclude={var: [...]} keeps a predictor out of just ONE variable's model")
