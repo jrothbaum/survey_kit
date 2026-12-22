@@ -1,0 +1,292 @@
+"""
+Continuing and combining SRMI runs, and columns saved alongside implicates.
+
+    1. SRMI.load_to_continue_prior(): impute more variables on top of a
+       finished run. Each new implicate starts from the matching prior
+       implicate, so the new models see the prior's imputed values, and the
+       prior run on disk isn't touched.
+    2. load_to_continue_prior(path_append=..., append_condition=...,
+       append_to_index=...): stack another finished run's rows (here a
+       second year) onto the prior's before continuing.
+    3. SRMI.load_with_continued(): read the prior run back with the
+       continued run's variables merged in, implicate by implicate.
+    4. Implicate.save_appended_cols_to_implicate() +
+       SRMI.df_implicates_with_appended_cols / df_implicates_by_index(...,
+       with_appended_cols=True): statistics computed from each implicate
+       (e.g. a poverty measure) saved next to it and read back with it.
+"""
+
+import os
+
+import numpy as np
+import polars as pl
+
+from survey_kit.imputation.variable import Variable
+from survey_kit.imputation.parameters import Parameters
+from survey_kit.imputation.srmi import SRMI
+from survey_kit import logger, config
+
+path_scratch = config.path_temp_files
+N_IMPLICATES = 2
+
+
+def make_data(n: int, year: int, seed: int) -> pl.DataFrame:
+    """
+    x drives y1, y1 drives y2 (and y2 barely depends on x once y1 is
+    known), so a y2 model that sees the imputed y1 recovers y1's draws.
+    """
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=n)
+    y1 = 0.5 * x + rng.normal(scale=1.0, size=n)
+    y2 = 3.0 * y1 + rng.normal(scale=0.3, size=n)
+    missing1 = rng.random(n) < 0.3
+    missing2 = rng.random(n) < 0.3
+    return pl.DataFrame(
+        {
+            "id": np.arange(n),
+            "year": year,
+            "x": x,
+            "y1": np.where(missing1, np.nan, y1),
+            "y2": np.where(missing2, np.nan, y2),
+        }
+    ).with_columns(pl.col("y1", "y2").fill_nan(None))
+
+
+def pmm(var: str, model: list[str]) -> Variable:
+    return Variable(
+        impute_var=var,
+        model=model,
+        modeltype=Variable.ModelType.Regression,
+        parameters=Parameters.Regression(),
+    )
+
+
+def run_first(df: pl.DataFrame, path: str) -> SRMI:
+    srmi = SRMI(
+        df=df,
+        variables=[pmm("y1", ["x"])],
+        index=["id"],
+        replication=SRMI.Replication(n_implicates=N_IMPLICATES, n_iterations=1, seed=11),
+        parallel=SRMI.Parallel(enabled=False),
+        storage=SRMI.Storage(path_model=path, force_start=True),
+    )
+    srmi.run()
+    return srmi
+
+
+def implicate_values(srmi: SRMI, columns: list[str]) -> list[pl.DataFrame]:
+    return [df.lazy().collect().select(columns).sort(columns[0]) for df in srmi.df_implicates]
+
+
+#   ============================================================
+#   1. load_to_continue_prior: impute y2 on top of the y1 run
+#   ============================================================
+df_2023 = make_data(n=2000, year=2023, seed=1)
+path_prior = f"{path_scratch}/py_srmi_continue_prior"
+path_next = f"{path_scratch}/py_srmi_continue_next"
+
+prior = run_first(df_2023, path_prior)
+prior_y1 = implicate_values(prior, ["id", "y1"])
+assert all(d["y1"].null_count() == 0 for d in prior_y1)
+#   Different implicates drew different values
+assert not prior_y1[0].equals(prior_y1[1])
+
+#   path_model_new must differ from the prior's path, with or without
+#   the ".srmi" SRMI.Storage adds
+for path_a, path_b in [
+    (path_prior, path_prior),
+    (path_prior, f"{path_prior}.srmi"),
+    (f"{path_prior}.srmi", path_prior),
+]:
+    try:
+        SRMI.load_to_continue_prior(
+            path=path_a,
+            path_model_new=path_b,
+            path_append=None,
+            append_condition=None,
+            append_to_index=None,
+        )
+        raised = False
+    except Exception as e:
+        assert "cannot equal" in str(e), e
+        raised = True
+    assert raised, f"path={path_a}, path_model_new={path_b} should raise"
+
+cont = SRMI.load_to_continue_prior(
+    path=path_prior,
+    path_model_new=path_next,
+    path_append=None,
+    append_condition=None,
+    append_to_index=None,
+    seed=5,
+)
+assert cont.is_continuing_srmi
+assert cont.continuing_cols == ["y1"]
+assert cont.variables == []
+assert cont.storage.path_model == f"{path_next}.srmi"
+assert cont.replication.seed == 5
+
+cont.AddVariable(pmm("y2", ["x", "y1"]))
+cont.run()
+
+cont_vals = implicate_values(cont, ["id", "y1", "y2"])
+for i in range(N_IMPLICATES):
+    #   Implicate i continues from prior implicate i: y1 unchanged
+    assert cont_vals[i].select("id", "y1").equals(prior_y1[i]), f"implicate {i + 1}: y1 changed"
+    assert cont_vals[i]["y2"].null_count() == 0
+
+#   y2's model saw implicate i's own y1 draws: where both were missing,
+#   y2 tracks that implicate's y1 much more closely than the other's
+both_missing = df_2023.filter(pl.col("y1").is_null() & pl.col("y2").is_null())["id"]
+assert both_missing.len() > 20
+for i in range(N_IMPLICATES):
+    other = 1 - i
+    rows = cont_vals[i].filter(pl.col("id").is_in(both_missing.implode()))
+    rows_other = prior_y1[other].filter(pl.col("id").is_in(both_missing.implode()))
+    corr_own = np.corrcoef(rows["y1"], rows["y2"])[0, 1]
+    corr_other = np.corrcoef(rows_other["y1"], rows["y2"])[0, 1]
+    logger.info(f"implicate {i + 1}: corr(y2, own y1) {corr_own:.3f}, other implicate's y1 {corr_other:.3f}")
+    assert corr_own > 0.5
+    assert corr_own > corr_other + 0.3
+
+#   The prior run on disk is untouched: no y2 imputed there
+reloaded_prior = SRMI.load(path_prior)
+for i, d in enumerate(implicate_values(reloaded_prior, ["id", "y1"])):
+    assert d.equals(prior_y1[i])
+assert [v.impute_var for v in reloaded_prior.variables] == ["y1"]
+#   ... and the continued run reloads from its own path
+reloaded_next = SRMI.load(f"{path_next}.srmi")
+for i, d in enumerate(implicate_values(reloaded_next, ["id", "y1", "y2"])):
+    assert d.equals(cont_vals[i])
+logger.info("load_to_continue_prior passed")
+
+
+#   ============================================================
+#   3. load_with_continued: prior run + the continued run's y2
+#   ============================================================
+combined = SRMI.load_with_continued(
+    path=path_prior,
+    srmi_continue=[SRMI.SRMIContinueLoad(path=f"{path_next}.srmi", varlist=["y2"])],
+    filter_cond=None,
+)
+for i, d in enumerate(implicate_values(combined, ["id", "y1", "y2"])):
+    assert d.equals(cont_vals[i]), f"implicate {i + 1}: combined != continued"
+
+#   filter_cond keeps the continued values for some rows only, and
+#   fill_null fills the rest
+combined_f = SRMI.load_with_continued(
+    path=path_prior,
+    srmi_continue=[
+        SRMI.SRMIContinueLoad(path=f"{path_next}.srmi", varlist=["y2"], fill_null=-1.0)
+    ],
+    filter_cond=pl.col("id") < 100,
+)
+d = implicate_values(combined_f, ["id", "y2"])[0]
+assert (d.filter(pl.col("id") >= 100)["y2"] == -1.0).all()
+assert d.filter(pl.col("id") < 100)["y2"].equals(cont_vals[0].filter(pl.col("id") < 100)["y2"])
+logger.info("load_with_continued passed")
+
+
+#   ============================================================
+#   2. load_to_continue_prior with path_append: stack 2024's run
+#   ============================================================
+df_2024 = make_data(n=500, year=2024, seed=2)
+path_2024 = f"{path_scratch}/py_srmi_continue_2024"
+run_2024 = run_first(df_2024, path_2024)
+y1_2024 = implicate_values(run_2024, ["id", "y1"])
+
+#   A false append_condition appends nothing
+cont_none = SRMI.load_to_continue_prior(
+    path=path_prior,
+    path_model_new=f"{path_scratch}/py_srmi_continue_none",
+    path_append=[path_2024],
+    append_condition=pl.col("year").max() == 2030,
+    append_to_index=None,
+)
+for container in cont_none.df_containers:
+    assert container.df.lazy().collect().height == df_2023.height
+
+#   id repeats across years, so year joins the index
+cont_both = SRMI.load_to_continue_prior(
+    path=path_prior,
+    path_model_new=f"{path_scratch}/py_srmi_continue_both",
+    path_append=[path_2024],
+    append_condition=pl.col("year").max() == 2024,
+    append_to_index="year",
+)
+assert cont_both.index[0] == "id" and cont_both.index[-1] == "year"
+for container in cont_both.df_containers:
+    assert container.df.lazy().collect().height == df_2023.height + df_2024.height
+
+cont_both.AddVariable(pmm("y2", ["x", "y1"]))
+cont_both.run()
+both_vals = [
+    d.lazy().collect().select("year", "id", "y1", "y2").sort("year", "id")
+    for d in cont_both.df_implicates
+]
+for i in range(N_IMPLICATES):
+    d = both_vals[i]
+    assert d.height == df_2023.height + df_2024.height
+    assert d["y2"].null_count() == 0
+    #   Each year's y1 is that year's own run's implicate i
+    assert d.filter(pl.col("year") == 2023).select("id", "y1").equals(prior_y1[i])
+    assert d.filter(pl.col("year") == 2024).select("id", "y1").equals(y1_2024[i])
+logger.info("load_to_continue_prior with path_append passed")
+
+
+#   ============================================================
+#   4. Columns saved alongside each implicate
+#   ============================================================
+#   E.g. a statistic built from each completed implicate
+for impi, df_i in zip(prior.implicates, prior.df_implicates):
+    df_i = df_i.lazy().collect().with_columns(
+        (pl.col("y1") > 0).alias("y1_positive"),
+        (pl.col("y1") * 10).alias("stat_y1_x10"),
+    )
+    #   A "stat_" prefix already on the column is dropped before saving,
+    #   then added back (as the file name's prefix) when loading
+    impi.save_appended_cols_to_implicate(
+        df=df_i, columns=["y1_positive", "stat_y1_x10"], name="stat"
+    )
+
+for impi in prior.implicates:
+    path_file = f"{impi.path_appended_stat}/stat.parquet"
+    assert os.path.isfile(path_file)
+    assert path_file in impi.paths_full
+    saved = pl.read_parquet(path_file)
+    assert sorted(saved.columns) == sorted(["id", "___rownumber", "y1_positive", "y1_x10"])
+
+appended = prior.df_implicates_with_appended_cols
+for i, d in enumerate(appended):
+    d = d.lazy().collect().sort("id")
+    assert {"stat_y1_positive", "stat_y1_x10"} <= set(d.columns)
+    assert d["stat_y1_x10"].equals((prior_y1[i]["y1"] * 10).alias("stat_y1_x10"))
+    assert d["stat_y1_positive"].equals((prior_y1[i]["y1"] > 0).alias("stat_y1_positive"))
+    #   Every original column is still there
+    assert set(df_2023.columns) <= set(d.columns)
+
+#   Without the flag the saved columns stay out
+for d in prior.df_implicates:
+    assert not any(c.startswith("stat_") for c in d.lazy().collect().columns)
+
+#   df_implicates_by_index(i, with_appended_cols=True) and a reload see them too
+one = prior.df_implicates_by_index(1, with_appended_cols=True).lazy().collect().sort("id")
+assert one["stat_y1_x10"].equals((prior_y1[1]["y1"] * 10).alias("stat_y1_x10"))
+reloaded = SRMI.load(path_prior)
+d = reloaded.df_implicates_with_appended_cols[0].lazy().collect().sort("id")
+assert d["stat_y1_x10"].equals((prior_y1[0]["y1"] * 10).alias("stat_y1_x10"))
+
+#   A second saved set gets its own prefix
+for impi in prior.implicates:
+    impi.save_appended_cols_to_implicate(
+        df=pl.DataFrame({"id": np.arange(df_2023.height), "flag": impi.number}),
+        columns=["flag"],
+        name="other",
+    )
+for i, d in enumerate(prior.df_implicates_with_appended_cols):
+    d = d.lazy().collect()
+    assert (d["other_flag"] == i + 1).all()
+    assert "stat_y1_x10" in d.columns
+logger.info("appended columns passed")
+
+logger.info("srmi_continue.py: ALL OK")

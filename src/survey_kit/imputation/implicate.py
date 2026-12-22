@@ -892,11 +892,44 @@ class Implicate(Serializable):
         if len(rename):
             df = df.rename(rename)
 
+        df = self._with_row_number(df)
         save_cols = columns_from_list(df=df, columns=self.parent.index + append_cols)
         create_folders_if_needed([self.path_appended_stat], quietly=True)
         save_path = f"{self.path_appended_stat}/{name}.parquet"
 
         (nw.from_native(df).select(save_cols).lazy().sink_parquet(save_path))
+
+    def _with_row_number(self, df: IntoFrameT) -> IntoFrameT:
+        """
+        Add SRMI's internal row number back to a completed implicate (as
+        df_implicates returns it, without the row number), from the index
+        columns the caller gave SRMI, so saved columns merge back 1:1.
+        """
+        index = self.parent.index
+        if "___rownumber" not in index or "___rownumber" in safe_columns(df):
+            return df
+
+        on = [c for c in index if c != "___rownumber"]
+        if not on:
+            message = (
+                "save_appended_cols_to_implicate: df has no ___rownumber and "
+                "SRMI(index=...) names no columns to find it from - pass "
+                "SRMI(index=...) or a df that still has ___rownumber"
+            )
+            logger.error(message)
+            raise ValueError(message)
+
+        df_pl = nw.from_native(df).lazy().collect().to_polars()
+        row_map = nw.from_native(self.parent.df).lazy().select(index).collect().to_polars()
+        try:
+            return df_pl.join(row_map, on=on, how="left", validate="1:1")
+        except pl.exceptions.ComputeError as e:
+            message = (
+                f"save_appended_cols_to_implicate: {on} must identify each "
+                f"row once to match df back to the implicate ({e})"
+            )
+            logger.error(message)
+            raise ValueError(message) from e
 
     def _groups(self) -> dict:
         return getattr(self.parent, "groups", None) or {}

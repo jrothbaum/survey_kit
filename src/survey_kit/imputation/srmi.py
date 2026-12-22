@@ -1528,7 +1528,10 @@ class SRMI(Serializable):
         if not path_model_new.endswith(".srmi"):
             path_model_new = path_model_new + ".srmi"
 
-        if path == path_model_new:
+        #   Compare with ".srmi" on both, as SRMI.Storage adds it: "run"
+        #       and "run.srmi" are the same directory
+        path_prior = path if path.endswith(".srmi") else path + ".srmi"
+        if os.path.normpath(path_prior) == os.path.normpath(path_model_new):
             message = (
                 "To avoid overwriting the prior SRMI, path cannot equal path_model_new"
             )
