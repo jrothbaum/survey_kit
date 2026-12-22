@@ -1644,6 +1644,83 @@ class Impute:
     ##########################################################
     ##########################################################
 
+    def _lightgbm_cross_fit(
+        self,
+        lgbm_model: kit_lightgbm,
+        df_model: IntoFrameT,
+        df_impute: IntoFrameT,
+        cv_folds: int,
+        predict,
+        init_score: np.ndarray | None = None,
+    ) -> tuple[CrossFit, np.ndarray, np.ndarray, pl.DataFrame]:
+        """
+        cv_folds fold models trained like lgbm_model (see CrossFit): returns
+        (cross_fit, donor predictions, recipient predictions, mean feature
+        importance). predict(model, rows) -> a numpy array of predictions;
+        init_score, if any, is the donors' fixed offset (group intercepts).
+        """
+        self.logging.info(f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models")
+        df_model_cv = NarwhalsType(df_model).to_polars().lazy().collect()
+        df_impute_cv = NarwhalsType(df_impute).to_polars().lazy().collect()
+        cross_fit = CrossFit(cv_folds, df_model_cv.height, df_impute_cv, self.index)
+
+        def _fit_fold(train_mask):
+            fold_lgbm = kit_lightgbm(
+                df=df_model_cv.filter(train_mask),
+                y=self.variable.impute_var,
+                formula=self.variable.model,
+                weight=self.weight,
+                parameters=lgbm_model.model_parameters(),
+                init_score=None if init_score is None else init_score[train_mask],
+            )
+            fold_lgbm.parameters["seed"] = generate_seed()
+            fold_lgbm.train(show_eval=False)
+            return fold_lgbm
+
+        p_model, p_impute = cross_fit.fit(
+            _fit_fold,
+            lambda m, mask: predict(m, df_model_cv.filter(mask)),
+            lambda m, mask: predict(m, df_impute_cv.filter(mask)),
+        )
+        return cross_fit, p_model, p_impute, mean_importance(cross_fit.models)
+
+    def _log_feature_table(
+        self,
+        df_importance: IntoFrameT,
+        df_model: IntoFrameT,
+        df_impute: IntoFrameT,
+        cols_feature: list[str],
+    ) -> None:
+        """Log each feature's importance beside its share missing and mean, for donors and recipients."""
+        statistics = Statistics(stats=["share|missing", "mean"], columns=cols_feature)
+        stats_model = StatCalculator(
+            df=df_model, statistics=statistics, display=False, round_output=True
+        )
+        stats_impute = StatCalculator(
+            df=df_impute, statistics=statistics, display=False, round_output=True
+        )
+
+        def _prefixed(df_estimates, prefix: str):
+            return (
+                nw.from_native(df_estimates)
+                .rename({vari: f"{prefix}\n{vari}" for vari in safe_columns(df_estimates)})
+                .rename({f"{prefix}\nVariable": "Feature"})
+                .to_native()
+            )
+
+        print_longer_table(
+            df=join_list(
+                [
+                    df_importance,
+                    _prefixed(stats_model.df_estimates, "Model"),
+                    _prefixed(stats_impute.df_estimates, "Impute"),
+                ],
+                how="left",
+                on=["Feature"],
+            ),
+            logging=self.logging,
+        )
+
     def _lightgbm_simple(
         self,
         lgbm_model: kit_lightgbm,
@@ -1675,30 +1752,14 @@ class Impute:
         )
         cross_fit = None
         if cv_folds and cv_folds > 1:
-            self.logging.info(f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models")
-            df_model_cv = NarwhalsType(df_model).to_polars().lazy().collect()
-            df_impute_cv = NarwhalsType(df_impute).to_polars().lazy().collect()
-            cross_fit = CrossFit(cv_folds, df_model_cv.height, df_impute_cv, self.index)
-
-            def _fit_fold(train_mask):
-                fold_lgbm = kit_lightgbm(
-                    df=df_model_cv.filter(train_mask),
-                    y=self.variable.impute_var,
-                    formula=self.variable.model,
-                    weight=self.weight,
-                    parameters=lgbm_model.model_parameters(),
-                    init_score=None if u_prior is None else u_prior[train_mask],
-                )
-                fold_lgbm.parameters["seed"] = generate_seed()
-                fold_lgbm.train(show_eval=False)
-                return fold_lgbm
-
-            p_model, p_impute = cross_fit.fit(
-                _fit_fold,
-                lambda m, mask: _predict_np(m, df_model_cv.filter(mask)),
-                lambda m, mask: _predict_np(m, df_impute_cv.filter(mask)),
+            cross_fit, p_model, p_impute, df_importance = self._lightgbm_cross_fit(
+                lgbm_model=lgbm_model,
+                df_model=df_model,
+                df_impute=df_impute,
+                cv_folds=cv_folds,
+                predict=_predict_np,
+                init_score=u_prior,
             )
-            df_importance = mean_importance(cross_fit.models)
         else:
             lgbm_model.parameters["seed"] = generate_seed()
             lgbm_model.train(show_eval=False)
@@ -1706,14 +1767,6 @@ class Impute:
 
         cols_feature = (
             nw.from_native(df_importance).lazy().collect()["Feature"].to_list()
-        )
-
-        statistics = Statistics(
-            stats=[
-                "share|missing",
-                "mean",
-            ],
-            columns=cols_feature,
         )
 
         if safe_height(df_importance) == 0:
@@ -1762,48 +1815,7 @@ class Impute:
 
             return df
 
-        stats_model = StatCalculator(
-            df=df_model, statistics=statistics, display=False, round_output=True
-        )
-        stats_impute = StatCalculator(
-            df=df_impute, statistics=statistics, display=False, round_output=True
-        )
-        print_longer_table(
-            df=(
-                join_list(
-                    [
-                        df_importance,
-                        (
-                            nw.from_native(stats_model.df_estimates)
-                            .rename(
-                                {
-                                    vari: f"Model\n{vari}"
-                                    for vari in safe_columns(stats_model.df_estimates)
-                                }
-                            )
-                            .rename({"Model\nVariable": "Feature"})
-                            .to_native()
-                        ),
-                        (
-                            nw.from_native(stats_impute.df_estimates)
-                            .rename(
-                                {
-                                    vari: f"Impute\n{vari}"
-                                    for vari in safe_columns(stats_model.df_estimates)
-                                }
-                            )
-                            .rename({"Impute\nVariable": "Feature"})
-                        ),
-                    ],
-                    how="left",
-                    on=["Feature"],
-                )
-            ),
-            logging=self.logging,
-        )
-
-        del stats_model
-        del stats_impute
+        self._log_feature_table(df_importance, df_model, df_impute, cols_feature)
         del df_importance
 
         if cross_fit is not None:
@@ -1879,18 +1891,6 @@ class Impute:
             )
 
         self.logging.info("Predictions")
-
-        self.logging.info(
-            pl.concat(
-                [
-                    predict_model.rename({"___prediction": "Model (yhat)"}).describe(),
-                    predict_impute.rename({"___prediction": "Imputed (yhat)"})
-                    .describe()
-                    .select("Imputed (yhat)"),
-                ],
-                how="horizontal",
-            )
-        )
         self.logging.info(
             pl.concat(
                 [
@@ -2298,34 +2298,18 @@ class Impute:
                 self.variable.parameters.get("cv_folds", 0), df_model, self.variable.impute_var
             )
             if cv_folds and cv_folds > 1:
-                self.logging.info(
-                    f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models"
-                )
-                df_model_cv = NarwhalsType(df_model).to_polars().lazy().collect()
-                df_impute_cv = NarwhalsType(df_impute).to_polars().lazy().collect()
-                cross_fit = CrossFit(cv_folds, df_model_cv.height, df_impute_cv, self.index)
-
-                def _fit_fold(train_mask):
-                    fold_lgbm = kit_lightgbm(
-                        df=df_model_cv.filter(train_mask),
-                        y=self.variable.impute_var,
-                        formula=self.variable.model,
-                        weight=self.weight,
-                        parameters=lgbm_model_pmm.model_parameters(),
+                cross_fit, p_model_cv, p_impute_cv, df_importance = (
+                    self._lightgbm_cross_fit(
+                        lgbm_model=lgbm_model_pmm,
+                        df_model=df_model,
+                        df_impute=df_impute,
+                        cv_folds=cv_folds,
+                        predict=_yhat,
                     )
-                    fold_lgbm.parameters["seed"] = generate_seed()
-                    fold_lgbm.train(show_eval=False)
-                    return fold_lgbm
-
-                p_model_cv, p_impute_cv = cross_fit.fit(
-                    _fit_fold,
-                    lambda m, mask: _yhat(m, df_model_cv.filter(mask)),
-                    lambda m, mask: _yhat(m, df_impute_cv.filter(mask)),
                 )
                 p_impute = NarwhalsType(df_impute).from_polars(
                     pl.DataFrame({"___yhat": p_impute_cv})
                 )
-                df_importance = mean_importance(cross_fit.models)
             else:
                 lgbm_model_pmm.train(show_eval=False)
                 mean_booster = lgbm_model_pmm.model
@@ -2338,61 +2322,7 @@ class Impute:
             )
             #   No features: the mean model made no splits (too few rows)
             if cols_feature:
-                statistics = Statistics(
-                    stats=[
-                        "share|missing",
-                        "mean",
-                    ],
-                    columns=cols_feature,
-                )
-                stats_model = StatCalculator(
-                    df=df_model, statistics=statistics, display=False, round_output=True
-                )
-                stats_impute = StatCalculator(
-                    df=df_impute, statistics=statistics, display=False, round_output=True
-                )
-
-                print_longer_table(
-                    df=(
-                        join_list(
-                            [
-                                df_importance,
-                                (
-                                    nw.from_native(stats_model.df_estimates)
-                                    .rename(
-                                        {
-                                            vari: f"Model\n{vari}"
-                                            for vari in safe_columns(
-                                                stats_model.df_estimates
-                                            )
-                                        }
-                                    )
-                                    .rename({"Model\nVariable": "Feature"})
-                                    .to_native()
-                                ),
-                                (
-                                    nw.from_native(stats_impute.df_estimates)
-                                    .rename(
-                                        {
-                                            vari: f"Impute\n{vari}"
-                                            for vari in safe_columns(
-                                                stats_model.df_estimates
-                                            )
-                                        }
-                                    )
-                                    .rename({"Impute\nVariable": "Feature"})
-                                    .to_native()
-                                ),
-                            ],
-                            how="left",
-                            on=["Feature"],
-                        )
-                    ),
-                    logging=self.logging,
-                )
-
-                del stats_model
-                del stats_impute
+                self._log_feature_table(df_importance, df_model, df_impute, cols_feature)
             else:
                 self.logging.info("     The mean model made no splits")
             del df_importance
