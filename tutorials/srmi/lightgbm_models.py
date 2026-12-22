@@ -4,29 +4,20 @@ from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.utilities.tuning import Tuner, HyperparameterSpace, IntRange, FloatRange
-from survey_kit.utilities.random import RandomData
+from survey_kit.tutorials.data import synthetic_survey
 from survey_kit import logger, config
 
 
 # %%
-# Skewed earnings whose spread depends on the predictors - the case where
-#   LightGBM's quantile models help. We keep the true values to compare.
-rd = (
-    RandomData(n_rows=6_000, seed=20261221)
-    .index("id")
-    .integer("age", 18, 64)
-    .normal("x")
-    .normal("z")
-    .np_distribution(
-        "earnings", "lognormal", sigma=0.3 + 0.3 * (pl.col("x") > 0).cast(pl.Float64) + 0.004 * (pl.col("age") - 18)
-    )
-    .with_columns(earnings=(30_000 * (1 + 0.3 * pl.col("x").clip(-2)) * pl.col("earnings")).round())
-    .missing("earnings", 0.3)
-)
-df = rd.to_df(compress=False)
-truth = rd.to_df(compress=False, missing=False)
-missing = df["earnings"].is_null()
-
+# Earnings among workers: skewed, with a spread that grows with age and
+#   self-employment - the case where quantile models help. We make our own
+#   missing values here and keep the true ones to compare
+rd = synthetic_survey(missing=False).missing("ern_val", 0.3, where=pl.col("ern_yn"))
+df = rd.to_df(compress=False).filter("ern_yn")
+truth = rd.to_df(compress=False, missing=False).filter("ern_yn")
+missing = df["ern_val"].is_null()
+n_donors = df.height - missing.sum()
+predictors = ["a_age", "a_sex", "a_hga", "gereg", "ern_se", "hrswk"]
 
 
 def impute(name: str, parameters: dict) -> pl.DataFrame:
@@ -34,13 +25,13 @@ def impute(name: str, parameters: dict) -> pl.DataFrame:
         df=df,
         variables=[
             Variable(
-                impute_var="earnings",
-                model=["age", "x", "z"],
+                impute_var="ern_val",
+                model=predictors,
                 modeltype=Variable.ModelType.LightGBM,
                 parameters=parameters,
             )
         ],
-        index="id",
+        index=["h_seq", "a_lineno"],
         replication=SRMI.Replication(n_implicates=1, n_iterations=1),
         parallel=SRMI.Parallel(enabled=False),
         storage=SRMI.Storage(path_model=f"{config.path_temp_files}/tutorial_lightgbm_{name}", force_start=True),
@@ -51,14 +42,14 @@ def impute(name: str, parameters: dict) -> pl.DataFrame:
 
 def compare(name: str, completed: pl.DataFrame) -> pl.DataFrame:
     """The imputed values against the true ones, on the rows that were missing."""
-    both = completed.filter(missing).select("earnings").with_columns(
-        true=truth.filter(missing)["earnings"]
+    both = completed.filter(missing).select("ern_val").with_columns(
+        true=truth.filter(missing)["ern_val"]
     )
     return both.select(
         pl.lit(name).alias("model"),
-        pl.corr("earnings", "true", method="spearman").alias("rank_corr_with_truth"),
+        pl.corr("ern_val", "true", method="spearman").alias("rank_corr_with_truth"),
         *[
-            (pl.col("earnings").quantile(q) / pl.col("true").quantile(q)).alias(f"p{int(q * 100)}_ratio")
+            (pl.col("ern_val").quantile(q) / pl.col("true").quantile(q)).alias(f"p{int(q * 100)}_ratio")
             for q in (0.1, 0.5, 0.9)
         ],
     )
@@ -70,7 +61,7 @@ logger.info("value of one of the 10 donors with the closest predictions")
 logger.info("Predictions for the donors are out-of-fold (cross-fitting): the donors are split into")
 logger.info("folds, and each donor's prediction comes from a model that didn't see it, so donors")
 logger.info("aren't matched on overfit predictions. cv_folds='auto' (the default) uses 3 folds")
-logger.info("with 5,000+ informative donors and 5 below that (4,200 donors here, so 5)")
+logger.info(f"with 5,000+ informative donors and 5 below that ({n_donors:,} donors here, so {3 if n_donors >= 5_000 else 5})")
 results = [compare("regression + pmm", impute("regression", Parameters.LightGBM()))]
 
 # %%

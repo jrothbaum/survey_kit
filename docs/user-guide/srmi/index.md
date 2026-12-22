@@ -128,7 +128,8 @@ The pages below take each piece in turn.
 - [Semicontinuous Variables](semicontinuous-variables.md) - a y/n plus an amount
 - [Controlling Predictors](controlling-predictors.md) - keeping columns out of models
 
-**Building an imputation yourself**
+**Building an imputation yourself** - these tutorials share one synthetic CPS ASEC-like file
+(`survey_kit.tutorials.data.synthetic_survey()`), and each adds one piece
 
 - [Variables and Models](variables-and-models.md) - one `Variable` per column, any model
 - [Parents and Universes](universes.md) - follow-up questions that depend on earlier answers

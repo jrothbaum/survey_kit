@@ -38,6 +38,12 @@
         show_root_full_path: false
         heading_level: 2
 
+::: survey_kit.tutorials.data.synthetic_survey
+    options:
+        show_root_heading: true
+        show_root_full_path: false
+        heading_level: 2
+
 ::: survey_kit.utilities.formula_builder.FormulaBuilder
     options:
         show_root_heading: true
