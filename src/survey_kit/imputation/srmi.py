@@ -1210,7 +1210,7 @@ class SRMI(Serializable):
     def _initialize_implicates(self) -> None:
         if self.is_continuing_srmi:
             #   Less processing for continuing srmi
-            keep_vars = self.vars_implicate + self.continuing_cols
+            keep_vars = list(dict.fromkeys(self.vars_implicate + self.continuing_cols))
 
             for impi in self.implicates:
                 impi.df = nw.from_native(impi.df).select(keep_vars).to_native()
@@ -1544,6 +1544,16 @@ class SRMI(Serializable):
         if srmi_prior.replication.seed > 0:
             set_seed(srmi_prior.replication.seed)
 
+        #   Columns saved with each implicate (save_appended_cols_to_implicate)
+        #       come along: joined into that implicate's data, so the new
+        #       variables can use them and they come back with the
+        #       continued run. Read before storage.path_model moves to
+        #       path_model_new, as the files are under the prior run's path.
+        appended_cols = []
+        for impi in srmi_prior.implicates:
+            (impi.df, names) = impi.df_with_appended_cols()
+            appended_cols.extend(names)
+
         if path_append is not None:
             srmis_to_append = []
             for pathi in path_append:
@@ -1563,6 +1573,9 @@ class SRMI(Serializable):
                         .item(0, 0)
                     )
                 if do_append:
+                    for impi in srmi_other.implicates:
+                        (impi.df, names) = impi.df_with_appended_cols()
+                        appended_cols.extend(names)
                     srmis_to_append.append(srmi_other)
             if len(srmis_to_append):
                 for i in range(0, srmi_prior.replication.n_implicates + 1):
@@ -1589,7 +1602,15 @@ class SRMI(Serializable):
 
         srmi_prior.is_continuing_srmi = True
         srmi_prior.setup_complete = False
-        srmi_prior.continuing_cols = srmi_prior.vars_imputed.copy()
+        #   Everything already in the implicates: an earlier continuation's
+        #       columns, this run's imputed variables, and the saved columns
+        srmi_prior.continuing_cols = list(
+            dict.fromkeys(
+                (srmi_prior.continuing_cols or [])
+                + srmi_prior.vars_imputed
+                + appended_cols
+            )
+        )
         srmi_prior.storage.path_model = path_model_new
 
         srmi_prior.variables = []

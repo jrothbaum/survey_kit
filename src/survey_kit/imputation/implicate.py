@@ -810,36 +810,7 @@ class Implicate(Serializable):
         appended_data = []
         appended_prefixes = []
         if with_appended_cols:
-            path_glob = f"{self.path_appended_stat}/*.parquet"
-
-            file_list = glob(path_glob)
-            if len(file_list):
-                #   logger.info(f"Load files and merge on {self.parent.index}")
-                d_file_prefix = asterisk_matched_substring(
-                    pattern=path_glob, input_list=file_list
-                )
-
-                logger.info("Loading the following additional file(s):")
-                for filei in file_list:
-                    logger.info(f"     {d_file_prefix[filei]}")
-                    appended_prefixes.append(f"{d_file_prefix[filei]}_")
-
-                #   These were written by save_appended_cols_to_implicate()
-                #   via a plain sink_parquet() - not through Serializable's
-                #   save/load (no engine metadata recorded alongside), so
-                #   there's no "original type" to restore for them
-                #   specifically. Load as polars, matching self.df/
-                #   self.parent.df, which are themselves polars internally
-                #   (see SRMI.__init__) - join_list needs actual
-                #   dataframes here, not the raw path strings glob() gives
-                #   back. The caller's own original type still comes back
-                #   correctly for the join's overall result, converted at
-                #   the SRMI.df_implicates_with_appended_cols property
-                #   boundary, same as every other df_full() caller.
-                appended_data = [
-                    nw.scan_parquet(filei, backend="polars").to_native()
-                    for filei in file_list
-                ]
+            (appended_data, appended_prefixes) = self._appended_files()
 
         return join_list(
             [
@@ -854,6 +825,57 @@ class Implicate(Serializable):
             how="left",
             prefixes=["", ""] + appended_prefixes,
         )
+
+    def _appended_files(self) -> tuple[list, list[str]]:
+        """
+        The column sets saved with save_appended_cols_to_implicate(), as
+        lazy frames, and the prefix each gets when merged ("{name}_").
+        """
+        path_glob = f"{self.path_appended_stat}/*.parquet"
+        file_list = sorted(glob(path_glob))
+        if not len(file_list):
+            return ([], [])
+
+        d_file_prefix = asterisk_matched_substring(
+            pattern=path_glob, input_list=file_list
+        )
+        logger.info("Loading the following additional file(s):")
+        prefixes = []
+        for filei in file_list:
+            logger.info(f"     {d_file_prefix[filei]}")
+            prefixes.append(f"{d_file_prefix[filei]}_")
+
+        #   Written by save_appended_cols_to_implicate() via a plain
+        #   sink_parquet(), not Serializable's save/load, so there's no
+        #   original type to restore - load as polars, matching self.df and
+        #   self.parent.df (polars internally, see SRMI.__init__)
+        data = [nw.scan_parquet(filei, backend="polars").to_native() for filei in file_list]
+        return (data, prefixes)
+
+    def df_with_appended_cols(self) -> tuple[IntoFrameT, list[str]]:
+        """
+        This implicate's data with its saved columns joined in, and the
+        names those columns get - used by SRMI.load_to_continue_prior() to
+        carry them into the continued run.
+        """
+        (appended_data, appended_prefixes) = self._appended_files()
+        if not len(appended_data):
+            return (self.df, [])
+
+        names = []
+        for dfi, prefixi in zip(appended_data, appended_prefixes):
+            names.extend(
+                f"{prefixi}{coli}"
+                for coli in safe_columns(dfi)
+                if coli not in self.parent.index
+            )
+        df = join_list(
+            [drop_if_exists(df=self.df, columns=names)] + appended_data,
+            on=self.parent.index,
+            how="left",
+            prefixes=[""] + appended_prefixes,
+        )
+        return (df, names)
 
     def save_appended_cols_to_implicate(
         self, df: IntoFrameT, columns: list[str], name: str

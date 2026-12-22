@@ -318,4 +318,76 @@ for i, d in enumerate(combined.df_implicates_with_appended_cols):
     assert d["y2"].equals(cont_vals[i]["y2"])
 logger.info("appended columns passed")
 
+
+
+#   ============================================================
+#   5. load_to_continue_prior brings the saved columns along
+#   ============================================================
+path_with = f"{path_scratch}/py_srmi_continue_with_appended"
+cont_app = SRMI.load_to_continue_prior(
+    path=path_prior,
+    path_model_new=path_with,
+    path_append=None,
+    append_condition=None,
+    append_to_index=None,
+    seed=9,
+)
+assert {"y1", "stat_y1_positive", "stat_y1_x10", "other_flag"} <= set(cont_app.continuing_cols)
+
+#   A saved column as a predictor: y2 modeled on stat_y1_x10 (10 * that
+#   implicate's y1) and not y1 itself
+cont_app.AddVariable(pmm("y2", ["x", "stat_y1_x10"]))
+cont_app.run()
+
+app_vals = [d.lazy().collect().sort("id") for d in cont_app.df_implicates_with_appended_cols]
+for i in range(N_IMPLICATES):
+    d = app_vals[i]
+    assert d.select("id", "y1").equals(prior_y1[i])
+    assert d["y2"].null_count() == 0
+    #   Implicate i's own saved values, not another implicate's
+    assert d["stat_y1_x10"].equals((prior_y1[i]["y1"] * 10).alias("stat_y1_x10"))
+    assert d["other_flag"].to_list() == [i + 1] * d.height
+    #   The predictor carried implicate i's y1 into y2
+    rows = d.filter(pl.col("id").is_in(both_missing.implode()))
+    rows_other = prior_y1[1 - i].filter(pl.col("id").is_in(both_missing.implode()))
+    corr_own = np.corrcoef(rows["y1"], rows["y2"])[0, 1]
+    corr_other = np.corrcoef(rows_other["y1"], rows["y2"])[0, 1]
+    logger.info(f"implicate {i + 1} via stat_y1_x10: corr(y2, own y1) {corr_own:.3f}, other {corr_other:.3f}")
+    assert corr_own > 0.5 and corr_own > corr_other + 0.3
+    #   ... and they're part of the continued run's data
+    plain = cont_app.df_implicates[i].lazy().collect()
+    assert {"stat_y1_x10", "other_flag"} <= set(plain.columns)
+
+#   A fresh load of the continued run has them, and continuing from it
+#   again keeps y1, the saved columns and y2
+reloaded_app = SRMI.load(f"{path_with}.srmi")
+for i, d in enumerate(reloaded_app.df_implicates_with_appended_cols):
+    assert d.lazy().collect().sort("id").select(app_vals[i].columns).equals(app_vals[i])
+cont_again = SRMI.load_to_continue_prior(
+    path=f"{path_with}.srmi",
+    path_model_new=f"{path_scratch}/py_srmi_continue_again",
+    path_append=None,
+    append_condition=None,
+    append_to_index=None,
+)
+assert {"y1", "y2", "stat_y1_x10", "other_flag"} <= set(cont_again.continuing_cols)
+
+#   With path_append, each run's own saved columns come along for its rows
+cont_app_both = SRMI.load_to_continue_prior(
+    path=path_prior,
+    path_model_new=f"{path_scratch}/py_srmi_continue_with_appended_both",
+    path_append=[path_2024],
+    append_condition=None,
+    append_to_index="year",
+)
+cont_app_both.AddVariable(pmm("y2", ["x", "y1"]))
+cont_app_both.run()
+for i, d in enumerate(cont_app_both.df_implicates):
+    d = d.lazy().collect()
+    d_2023 = d.filter(pl.col("year") == 2023).sort("id")
+    assert d_2023["stat_y1_x10"].equals((prior_y1[i]["y1"] * 10).alias("stat_y1_x10"))
+    #   2024's run saved none, so its rows have none
+    assert d.filter(pl.col("year") == 2024)["stat_y1_x10"].null_count() == df_2024.height
+logger.info("load_to_continue_prior with saved columns passed")
+
 logger.info("srmi_continue.py: ALL OK")
