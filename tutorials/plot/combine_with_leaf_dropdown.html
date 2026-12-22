@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=e4efd119">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=cb315ae9">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7536,7 +7536,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1421a7ee">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4058e164">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7606,22 +7606,22 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬────────┬──────────────┬──────────────┬──────────────┬──────────────┬──────────────┐
-│ Variable ┆   year ┆          q10 ┆          q25 ┆          q50 ┆          q75 ┆          q90 │
-╞══════════╪════════╪══════════════╪══════════════╪══════════════╪══════════════╪══════════════╡
-│   income ┆ 2016.0 ┆      9,599.0 ┆     28,261.0 ┆     51,202.0 ┆     77,154.0 ┆     89,786.0 │
-│          ┆        ┆ 1,712.466277 ┆ 1,440.592066 ┆   980.295611 ┆ 1,637.390526 ┆ 1,712.694911 │
-│   income ┆ 2017.0 ┆      7,272.0 ┆     19,205.0 ┆     45,434.0 ┆     67,892.0 ┆     84,161.0 │
-│          ┆        ┆   792.596041 ┆ 1,235.018921 ┆ 2,035.704408 ┆ 1,955.839681 ┆ 1,573.253853 │
-│   income ┆ 2018.0 ┆      8,682.0 ┆     22,857.0 ┆     51,063.0 ┆     73,704.0 ┆     89,148.0 │
-│          ┆        ┆   470.953007 ┆ 1,981.895869 ┆ 2,847.335726 ┆ 3,180.107467 ┆ 1,078.183593 │
-└──────────┴────────┴──────────────┴──────────────┴──────────────┴──────────────┴──────────────┘
+<pre>┌──────────┬──────┬──────────────┬──────────────┬──────────────┬──────────────┬──────────────┐
+│ Variable ┆ year ┆          q10 ┆          q25 ┆          q50 ┆          q75 ┆          q90 │
+╞══════════╪══════╪══════════════╪══════════════╪══════════════╪══════════════╪══════════════╡
+│   income ┆ 2016 ┆      9,599.0 ┆     28,261.0 ┆     51,202.0 ┆     77,154.0 ┆     89,786.0 │
+│          ┆      ┆ 1,712.466277 ┆ 1,440.592066 ┆   980.295611 ┆ 1,637.390526 ┆ 1,712.694911 │
+│   income ┆ 2017 ┆      7,272.0 ┆     19,205.0 ┆     45,434.0 ┆     67,892.0 ┆     84,161.0 │
+│          ┆      ┆   792.596041 ┆ 1,235.018921 ┆ 2,035.704408 ┆ 1,955.839681 ┆ 1,573.253853 │
+│   income ┆ 2018 ┆      8,682.0 ┆     22,857.0 ┆     51,063.0 ┆     73,704.0 ┆     89,148.0 │
+│          ┆      ┆   470.953007 ┆ 1,981.895869 ┆ 2,847.335726 ┆ 3,180.107467 ┆ 1,078.183593 │
+└──────────┴──────┴──────────────┴──────────────┴──────────────┴──────────────┴──────────────┘
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=5ebbb91c">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=e928f3b8">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7639,9 +7639,9 @@ a.anchor-link {
 <span class="n">fig_multi_group</span> <span class="o">=</span> <span class="n">plot</span><span class="o">.</span><span class="n">quantiles</span><span class="p">(</span>
     <span class="n">sc</span><span class="p">,</span>
     <span class="n">rename</span><span class="o">=</span><span class="p">{</span>
-        <span class="s2">"income / 2016.0"</span><span class="p">:</span> <span class="s2">"2016:income"</span><span class="p">,</span>
-        <span class="s2">"income / 2017.0"</span><span class="p">:</span> <span class="s2">"2017:income"</span><span class="p">,</span>
-        <span class="s2">"income / 2018.0"</span><span class="p">:</span> <span class="s2">"2018:income"</span><span class="p">,</span>
+        <span class="s2">"income / 2016"</span><span class="p">:</span> <span class="s2">"2016:income"</span><span class="p">,</span>
+        <span class="s2">"income / 2017"</span><span class="p">:</span> <span class="s2">"2017:income"</span><span class="p">,</span>
+        <span class="s2">"income / 2018"</span><span class="p">:</span> <span class="s2">"2018:income"</span><span class="p">,</span>
     <span class="p">},</span>
     <span class="n">group_by</span><span class="o">=</span><span class="s2">":"</span><span class="p">,</span>
     <span class="n">group_first</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
@@ -7672,7 +7672,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=9e8310a0">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=65072122">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7713,7 +7713,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>survey_kit\src\survey_kit\..\..\docs\tutorials\plot\figures\combine_with_leaf_dropdown.html
+<pre>survey_kit/src/survey_kit/../../docs/tutorials/plot/figures/combine_with_leaf_dropdown.html
 </pre>
 </div>
 </div>

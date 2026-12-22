@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=2e7c3f19">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=8d7ec2b8">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7523,13 +7523,13 @@ a.anchor-link {
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span><span class="p">,</span> <span class="n">config</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomNumberGenerator</span><span class="p">,</span> <span class="n">set_seed</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomData</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=7cc124d7">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=6696c606">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7537,22 +7537,18 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Two "does this look right" diagnostics, both answering a different</span>
-<span class="c1"># question from convergence: not "did the chain settle down" but "do the</span>
-<span class="c1"># imputed values themselves look plausible"</span>
-
-<span class="n">n_rows</span> <span class="o">=</span> <span class="mi">3_000</span>
-<span class="n">set_seed</span><span class="p">(</span><span class="mi">20260913</span><span class="p">)</span>
-<span class="n">rng</span> <span class="o">=</span> <span class="n">RandomNumberGenerator</span><span class="p">()</span>
-
-<span class="n">x1</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-<span class="n">y</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">x1</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-
-<span class="n">df</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">row_id</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="n">n_rows</span><span class="p">),</span> <span class="n">x1</span><span class="o">=</span><span class="n">x1</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">))</span>
-<span class="n">missing</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n_rows</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.25</span>
-<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
-    <span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">missing</span><span class="p">))</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span><span class="o">.</span><span class="n">otherwise</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"y"</span><span class="p">))</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">"y"</span><span class="p">)</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Two "does this look right" diagnostics, answering a different question</span>
+<span class="c1">#   from convergence: not "did the chains settle" but "do the imputed</span>
+<span class="c1">#   values themselves look plausible"</span>
+<span class="n">df</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">RandomData</span><span class="p">(</span><span class="n">n_rows</span><span class="o">=</span><span class="mi">3_000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">20260913</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"row_id"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"y"</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">))</span>
+    <span class="o">.</span><span class="n">missing</span><span class="p">(</span><span class="s2">"y"</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="p">)</span>
+
 
 <span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span>
     <span class="n">df</span><span class="o">=</span><span class="n">df</span><span class="p">,</span>
@@ -7590,7 +7586,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi
 </pre>
 </div>
 </div>
@@ -7618,21 +7614,21 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/3.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/3.srmi.implicate
 </pre>
 </div>
 </div>
@@ -7711,7 +7707,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>        Excluding subsequent variables from first pass: []
+<pre>        Excluding from the first pass: []
 </pre>
 </div>
 </div>
@@ -7725,14 +7721,189 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 4022713675}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2792258970}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3619927283}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 699094662}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3364790560}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2010166475}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
 </pre>
 </div>
 </div>
@@ -7794,13 +7965,13 @@ a.anchor-link {
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.008976     ┆ -0.036127      │
-│ std        ┆ 2.21206   ┆ 2.031978     ┆ 2.023488       │
-│ min        ┆ -7.382531 ┆ -5.021534    ┆ -5.021534      │
-│ 25%        ┆ -1.498302 ┆ -1.296581    ┆ -1.279476      │
-│ 50%        ┆ 0.061909  ┆ 0.140317     ┆ 0.050475       │
-│ 75%        ┆ 1.4614    ┆ 1.226108     ┆ 1.230312       │
-│ max        ┆ 7.317121  ┆ 5.250639     ┆ 5.250639       │
+│ mean       ┆ 0.0111    ┆ 0.021222     ┆ -0.012513      │
+│ std        ┆ 2.21206   ┆ 1.988723     ┆ 1.95832        │
+│ min        ┆ -7.382531 ┆ -4.194588    ┆ -4.194588      │
+│ 25%        ┆ -1.498302 ┆ -1.258069    ┆ -1.275401      │
+│ 50%        ┆ 0.061909  ┆ 0.023898     ┆ 0.003023       │
+│ 75%        ┆ 1.4614    ┆ 1.246016     ┆ 1.364927       │
+│ max        ┆ 7.317121  ┆ 4.872373     ┆ 4.872373       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -7816,13 +7987,13 @@ a.anchor-link {
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.008976     ┆ -0.036127      │
-│ std        ┆ 2.21206   ┆ 2.031978     ┆ 2.023488       │
-│ min        ┆ -7.382531 ┆ -5.021534    ┆ -5.021534      │
-│ 25%        ┆ -1.498302 ┆ -1.296581    ┆ -1.279476      │
-│ 50%        ┆ 0.061909  ┆ 0.140317     ┆ 0.050475       │
-│ 75%        ┆ 1.4614    ┆ 1.226108     ┆ 1.230312       │
-│ max        ┆ 7.317121  ┆ 5.250639     ┆ 5.250639       │
+│ mean       ┆ 0.0111    ┆ 0.021222     ┆ -0.012513      │
+│ std        ┆ 2.21206   ┆ 1.988723     ┆ 1.95832        │
+│ min        ┆ -7.382531 ┆ -4.194588    ┆ -4.194588      │
+│ 25%        ┆ -1.498302 ┆ -1.258069    ┆ -1.275401      │
+│ 50%        ┆ 0.061909  ┆ 0.023898     ┆ 0.003023       │
+│ 75%        ┆ 1.4614    ┆ 1.246016     ┆ 1.364927       │
+│ max        ┆ 7.317121  ┆ 4.872373     ┆ 4.872373       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -7864,11 +8035,11 @@ a.anchor-link {
 │ ---    ┆ ---          ┆ ---     │
 │ i16    ┆ i16          ┆ i8      │
 ╞════════╪══════════════╪═════════╡
-│ 673    ┆ 673          ┆ 3       │
-│ 1250   ┆ 1250         ┆ 3       │
-│ 1678   ┆ 1678         ┆ 3       │
-│ 1757   ┆ 1757         ┆ 3       │
-│ 2294   ┆ 2294         ┆ 3       │
+│ 735    ┆ 735          ┆ 4       │
+│ 2468   ┆ 2468         ┆ 4       │
+│ 230    ┆ 230          ┆ 3       │
+│ 261    ┆ 261          ┆ 3       │
+│ 537    ┆ 537          ┆ 3       │
 └────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -7906,13 +8077,13 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬──────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞══════════╪═════════╪══════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│        y ┆         ┆ 3000 ┆         3000 ┆ -0.008435 ┆ 2.205 ┆    -0.008435 ┆       2.205 ┆      -2.863 ┆      -1.516 ┆     0.02663 ┆        1.47 ┆       2.799 ┆      -7.383 ┆       7.317 │
-│        y ┆       0 ┆ 2249 ┆         2249 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       1 ┆  751 ┆          751 ┆  -0.06694 ┆ 2.184 ┆     -0.06694 ┆       2.184 ┆      -2.816 ┆      -1.573 ┆     -0.1075 ┆       1.476 ┆       2.738 ┆      -6.722 ┆       6.969 │
-└──────────┴─────────┴──────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌──────────┬─────────┬──────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞══════════╪═════════╪══════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│        y ┆         ┆ 3000 ┆         3000 ┆ -0.01919 ┆ 2.218 ┆     -0.01919 ┆       2.218 ┆      -2.939 ┆      -1.525 ┆     0.01913 ┆       1.453 ┆       2.842 ┆      -7.383 ┆       7.317 │
+│        y ┆       0 ┆ 2249 ┆         2249 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│        y ┆       1 ┆  751 ┆          751 ┆  -0.1099 ┆ 2.236 ┆      -0.1099 ┆       2.236 ┆      -3.083 ┆      -1.611 ┆     -0.1554 ┆       1.447 ┆       2.825 ┆      -7.383 ┆       6.913 │
+└──────────┴─────────┴──────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -7968,14 +8139,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.008435 ┆ 2.205 ┆    -0.008435 ┆       2.205 ┆      -2.863 ┆      -1.516 ┆     0.02663 ┆        1.47 ┆       2.799 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.06694 ┆ 2.184 ┆     -0.06694 ┆       2.184 ┆      -2.816 ┆      -1.573 ┆     -0.1075 ┆       1.476 ┆       2.738 ┆      -6.722 ┆       6.969 │
-│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.008435 ┆ 2.205 ┆    -0.008435 ┆       2.205 ┆      -2.863 ┆      -1.516 ┆     0.02663 ┆        1.47 ┆       2.799 ┆      -7.383 ┆       7.317 │
-└─────┴──────────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.01919 ┆ 2.218 ┆     -0.01919 ┆       2.218 ┆      -2.939 ┆      -1.525 ┆     0.01913 ┆       1.453 ┆       2.842 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.1099 ┆ 2.236 ┆      -0.1099 ┆       2.236 ┆      -3.083 ┆      -1.611 ┆     -0.1554 ┆       1.447 ┆       2.825 ┆      -7.383 ┆       6.913 │
+│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.01919 ┆ 2.218 ┆     -0.01919 ┆       2.218 ┆      -2.939 ┆      -1.525 ┆     0.01913 ┆       1.453 ┆       2.842 ┆      -7.383 ┆       7.317 │
+└─────┴──────────┴─────────┴────────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -8017,7 +8188,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
@@ -8096,14 +8267,189 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 1363224785}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4089264296}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3518093196}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1788408941}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2551300391}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 780104783}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
 </pre>
 </div>
 </div>
@@ -8165,13 +8511,13 @@ a.anchor-link {
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.009111     ┆ -0.009418      │
-│ std        ┆ 2.21206   ┆ 2.01838      ┆ 2.034719       │
-│ min        ┆ -7.382531 ┆ -5.371474    ┆ -5.371474      │
-│ 25%        ┆ -1.498302 ┆ -1.273481    ┆ -1.273481      │
-│ 50%        ┆ 0.061909  ┆ -0.015691    ┆ -0.178906      │
-│ 75%        ┆ 1.4614    ┆ 1.217655     ┆ 1.333563       │
-│ max        ┆ 7.317121  ┆ 5.484163     ┆ 5.484163       │
+│ mean       ┆ 0.0111    ┆ -0.0019      ┆ -0.050776      │
+│ std        ┆ 2.21206   ┆ 1.965272     ┆ 1.931533       │
+│ min        ┆ -7.382531 ┆ -4.632884    ┆ -4.632884      │
+│ 25%        ┆ -1.498302 ┆ -1.107936    ┆ -1.107936      │
+│ 50%        ┆ 0.061909  ┆ -0.058206    ┆ -0.126617      │
+│ 75%        ┆ 1.4614    ┆ 1.259272     ┆ 1.295446       │
+│ max        ┆ 7.317121  ┆ 4.710163     ┆ 4.710163       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8187,13 +8533,13 @@ a.anchor-link {
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.009111     ┆ -0.009418      │
-│ std        ┆ 2.21206   ┆ 2.01838      ┆ 2.034719       │
-│ min        ┆ -7.382531 ┆ -5.371474    ┆ -5.371474      │
-│ 25%        ┆ -1.498302 ┆ -1.273481    ┆ -1.273481      │
-│ 50%        ┆ 0.061909  ┆ -0.015691    ┆ -0.178906      │
-│ 75%        ┆ 1.4614    ┆ 1.217655     ┆ 1.333563       │
-│ max        ┆ 7.317121  ┆ 5.484163     ┆ 5.484163       │
+│ mean       ┆ 0.0111    ┆ -0.0019      ┆ -0.050776      │
+│ std        ┆ 2.21206   ┆ 1.965272     ┆ 1.931533       │
+│ min        ┆ -7.382531 ┆ -4.632884    ┆ -4.632884      │
+│ 25%        ┆ -1.498302 ┆ -1.107936    ┆ -1.107936      │
+│ 50%        ┆ 0.061909  ┆ -0.058206    ┆ -0.126617      │
+│ 75%        ┆ 1.4614    ┆ 1.259272     ┆ 1.295446       │
+│ max        ┆ 7.317121  ┆ 4.710163     ┆ 4.710163       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8235,11 +8581,11 @@ a.anchor-link {
 │ ---    ┆ ---          ┆ ---     │
 │ i16    ┆ i16          ┆ i8      │
 ╞════════╪══════════════╪═════════╡
-│ 2750   ┆ 2750         ┆ 4       │
-│ 35     ┆ 35           ┆ 3       │
-│ 276    ┆ 276          ┆ 3       │
-│ 387    ┆ 387          ┆ 3       │
-│ 483    ┆ 483          ┆ 3       │
+│ 26     ┆ 26           ┆ 4       │
+│ 431    ┆ 431          ┆ 4       │
+│ 1137   ┆ 1137         ┆ 4       │
+│ 196    ┆ 196          ┆ 3       │
+│ 470    ┆ 470          ┆ 3       │
 └────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -8277,13 +8623,13 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬──────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞══════════╪═════════╪══════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│        y ┆         ┆ 3000 ┆         3000 ┆ 0.001525 ┆  2.21 ┆     0.001525 ┆        2.21 ┆      -2.854 ┆      -1.515 ┆     0.04193 ┆       1.453 ┆       2.841 ┆      -7.383 ┆       7.317 │
-│        y ┆       0 ┆ 2249 ┆         2249 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       1 ┆  751 ┆          751 ┆ -0.02715 ┆ 2.207 ┆     -0.02715 ┆       2.207 ┆      -2.816 ┆      -1.525 ┆     0.01777 ┆       1.435 ┆       2.831 ┆      -7.383 ┆       6.969 │
-└──────────┴─────────┴──────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌──────────┬─────────┬──────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞══════════╪═════════╪══════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│        y ┆         ┆ 3000 ┆         3000 ┆ -0.004774 ┆ 2.225 ┆    -0.004774 ┆       2.225 ┆      -2.923 ┆      -1.516 ┆     0.02367 ┆       1.462 ┆        2.86 ┆      -7.383 ┆       7.317 │
+│        y ┆       0 ┆ 2249 ┆         2249 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│        y ┆       1 ┆  751 ┆          751 ┆  -0.05231 ┆ 2.265 ┆     -0.05231 ┆       2.265 ┆      -3.047 ┆      -1.555 ┆    -0.06665 ┆       1.464 ┆       2.946 ┆      -7.383 ┆       7.317 │
+└──────────┴─────────┴──────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -8339,14 +8685,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.001525 ┆  2.21 ┆     0.001525 ┆        2.21 ┆      -2.854 ┆      -1.515 ┆     0.04193 ┆       1.453 ┆       2.841 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆ -0.02715 ┆ 2.207 ┆     -0.02715 ┆       2.207 ┆      -2.816 ┆      -1.525 ┆     0.01777 ┆       1.435 ┆       2.831 ┆      -7.383 ┆       6.969 │
-│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.001525 ┆  2.21 ┆     0.001525 ┆        2.21 ┆      -2.854 ┆      -1.515 ┆     0.04193 ┆       1.453 ┆       2.841 ┆      -7.383 ┆       7.317 │
-└─────┴──────────┴─────────┴────────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.004774 ┆ 2.225 ┆    -0.004774 ┆       2.225 ┆      -2.923 ┆      -1.516 ┆     0.02367 ┆       1.462 ┆        2.86 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.05231 ┆ 2.265 ┆     -0.05231 ┆       2.265 ┆      -3.047 ┆      -1.555 ┆    -0.06665 ┆       1.464 ┆       2.946 ┆      -7.383 ┆       7.317 │
+│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.004774 ┆ 2.225 ┆    -0.004774 ┆       2.225 ┆      -2.923 ┆      -1.516 ┆     0.02367 ┆       1.462 ┆        2.86 ┆      -7.383 ┆       7.317 │
+└─────┴──────────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -8388,7 +8734,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
@@ -8467,14 +8813,189 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 4184775297}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2357483895}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3000546506}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 408669136}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3502030460}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2885214906}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
 </pre>
 </div>
 </div>
@@ -8536,13 +9057,13 @@ a.anchor-link {
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.013554     ┆ -0.022361      │
-│ std        ┆ 2.21206   ┆ 1.994223     ┆ 2.005629       │
-│ min        ┆ -7.382531 ┆ -5.135117    ┆ -5.135117      │
-│ 25%        ┆ -1.498302 ┆ -1.237022    ┆ -1.237022      │
-│ 50%        ┆ 0.061909  ┆ -0.012901    ┆ -0.11747       │
-│ 75%        ┆ 1.4614    ┆ 1.280872     ┆ 1.297474       │
-│ max        ┆ 7.317121  ┆ 5.500777     ┆ 5.500777       │
+│ mean       ┆ 0.0111    ┆ 0.007963     ┆ -0.043051      │
+│ std        ┆ 2.21206   ┆ 1.922128     ┆ 1.90362        │
+│ min        ┆ -7.382531 ┆ -4.44419     ┆ -4.44419       │
+│ 25%        ┆ -1.498302 ┆ -1.040986    ┆ -1.029578      │
+│ 50%        ┆ 0.061909  ┆ -0.046533    ┆ -0.080433      │
+│ 75%        ┆ 1.4614    ┆ 1.255191     ┆ 1.283842       │
+│ max        ┆ 7.317121  ┆ 4.517892     ┆ 4.517892       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8558,13 +9079,13 @@ a.anchor-link {
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.013554     ┆ -0.022361      │
-│ std        ┆ 2.21206   ┆ 1.994223     ┆ 2.005629       │
-│ min        ┆ -7.382531 ┆ -5.135117    ┆ -5.135117      │
-│ 25%        ┆ -1.498302 ┆ -1.237022    ┆ -1.237022      │
-│ 50%        ┆ 0.061909  ┆ -0.012901    ┆ -0.11747       │
-│ 75%        ┆ 1.4614    ┆ 1.280872     ┆ 1.297474       │
-│ max        ┆ 7.317121  ┆ 5.500777     ┆ 5.500777       │
+│ mean       ┆ 0.0111    ┆ 0.007963     ┆ -0.043051      │
+│ std        ┆ 2.21206   ┆ 1.922128     ┆ 1.90362        │
+│ min        ┆ -7.382531 ┆ -4.44419     ┆ -4.44419       │
+│ 25%        ┆ -1.498302 ┆ -1.040986    ┆ -1.029578      │
+│ 50%        ┆ 0.061909  ┆ -0.046533    ┆ -0.080433      │
+│ 75%        ┆ 1.4614    ┆ 1.255191     ┆ 1.283842       │
+│ max        ┆ 7.317121  ┆ 4.517892     ┆ 4.517892       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8606,11 +9127,11 @@ a.anchor-link {
 │ ---    ┆ ---          ┆ ---     │
 │ i16    ┆ i16          ┆ i8      │
 ╞════════╪══════════════╪═════════╡
-│ 70     ┆ 70           ┆ 3       │
-│ 339    ┆ 339          ┆ 3       │
-│ 805    ┆ 805          ┆ 3       │
-│ 854    ┆ 854          ┆ 3       │
-│ 1261   ┆ 1261         ┆ 3       │
+│ 671    ┆ 671          ┆ 4       │
+│ 1614   ┆ 1614         ┆ 4       │
+│ 78     ┆ 78           ┆ 3       │
+│ 187    ┆ 187          ┆ 3       │
+│ 222    ┆ 222          ┆ 3       │
 └────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -8648,13 +9169,13 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬──────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞══════════╪═════════╪══════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│        y ┆         ┆ 3000 ┆         3000 ┆ 0.008577 ┆ 2.222 ┆     0.008577 ┆       2.222 ┆      -2.869 ┆      -1.501 ┆     0.03965 ┆       1.461 ┆       2.867 ┆      -7.383 ┆       7.317 │
-│        y ┆       0 ┆ 2249 ┆         2249 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       1 ┆  751 ┆          751 ┆ 0.001019 ┆ 2.253 ┆     0.001019 ┆       2.253 ┆      -2.869 ┆       -1.52 ┆    -0.01838 ┆       1.461 ┆       2.946 ┆       -6.99 ┆       7.317 │
-└──────────┴─────────┴──────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌──────────┬─────────┬──────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞══════════╪═════════╪══════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│        y ┆         ┆ 3000 ┆         3000 ┆ -0.006359 ┆ 2.193 ┆    -0.006359 ┆       2.193 ┆      -2.844 ┆      -1.522 ┆      0.0268 ┆       1.434 ┆       2.831 ┆      -7.383 ┆       7.317 │
+│        y ┆       0 ┆ 2249 ┆         2249 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│        y ┆       1 ┆  751 ┆          751 ┆  -0.05865 ┆ 2.135 ┆     -0.05865 ┆       2.135 ┆      -2.749 ┆      -1.576 ┆    -0.01909 ┆       1.333 ┆       2.799 ┆      -7.383 ┆       6.838 │
+└──────────┴─────────┴──────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -8710,14 +9231,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.008577 ┆ 2.222 ┆     0.008577 ┆       2.222 ┆      -2.869 ┆      -1.501 ┆     0.03965 ┆       1.461 ┆       2.867 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆ 0.001019 ┆ 2.253 ┆     0.001019 ┆       2.253 ┆      -2.869 ┆       -1.52 ┆    -0.01838 ┆       1.461 ┆       2.946 ┆       -6.99 ┆       7.317 │
-│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.008577 ┆ 2.222 ┆     0.008577 ┆       2.222 ┆      -2.869 ┆      -1.501 ┆     0.03965 ┆       1.461 ┆       2.867 ┆      -7.383 ┆       7.317 │
-└─────┴──────────┴─────────┴────────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.006359 ┆ 2.193 ┆    -0.006359 ┆       2.193 ┆      -2.844 ┆      -1.522 ┆      0.0268 ┆       1.434 ┆       2.831 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.05865 ┆ 2.135 ┆     -0.05865 ┆       2.135 ┆      -2.749 ┆      -1.576 ┆    -0.01909 ┆       1.333 ┆       2.799 ┆      -7.383 ┆       6.838 │
+│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.006359 ┆ 2.193 ┆    -0.006359 ┆       2.193 ┆      -2.844 ┆      -1.522 ┆      0.0268 ┆       1.434 ┆       2.831 ┆      -7.383 ┆       7.317 │
+└─────┴──────────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -8771,15 +9292,15 @@ y
 <pre>┌───────────┬─────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.008435 ┆ 2.205 ┆    -0.008435 ┆       2.205 ┆      -2.863 ┆      -1.516 ┆     0.02663 ┆        1.47 ┆       2.799 ┆      -7.383 ┆       7.317 │
+│       1.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆  -0.01919 ┆ 2.218 ┆     -0.01919 ┆       2.218 ┆      -2.939 ┆      -1.525 ┆     0.01913 ┆       1.453 ┆       2.842 ┆      -7.383 ┆       7.317 │
 │           ┆     ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.06694 ┆ 2.184 ┆     -0.06694 ┆       2.184 ┆      -2.816 ┆      -1.573 ┆     -0.1075 ┆       1.476 ┆       2.738 ┆      -6.722 ┆       6.969 │
-│       2.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆  0.001525 ┆  2.21 ┆     0.001525 ┆        2.21 ┆      -2.854 ┆      -1.515 ┆     0.04193 ┆       1.453 ┆       2.841 ┆      -7.383 ┆       7.317 │
+│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆   -0.1099 ┆ 2.236 ┆      -0.1099 ┆       2.236 ┆      -3.083 ┆      -1.611 ┆     -0.1554 ┆       1.447 ┆       2.825 ┆      -7.383 ┆       6.913 │
+│       2.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.004774 ┆ 2.225 ┆    -0.004774 ┆       2.225 ┆      -2.923 ┆      -1.516 ┆     0.02367 ┆       1.462 ┆        2.86 ┆      -7.383 ┆       7.317 │
 │           ┆     ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.02715 ┆ 2.207 ┆     -0.02715 ┆       2.207 ┆      -2.816 ┆      -1.525 ┆     0.01777 ┆       1.435 ┆       2.831 ┆      -7.383 ┆       6.969 │
-│       3.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆  0.008577 ┆ 2.222 ┆     0.008577 ┆       2.222 ┆      -2.869 ┆      -1.501 ┆     0.03965 ┆       1.461 ┆       2.867 ┆      -7.383 ┆       7.317 │
+│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.05231 ┆ 2.265 ┆     -0.05231 ┆       2.265 ┆      -3.047 ┆      -1.555 ┆    -0.06665 ┆       1.464 ┆       2.946 ┆      -7.383 ┆       7.317 │
+│       3.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.006359 ┆ 2.193 ┆    -0.006359 ┆       2.193 ┆      -2.844 ┆      -1.522 ┆      0.0268 ┆       1.434 ┆       2.831 ┆      -7.383 ┆       7.317 │
 │           ┆     ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  0.001019 ┆ 2.253 ┆     0.001019 ┆       2.253 ┆      -2.869 ┆       -1.52 ┆    -0.01838 ┆       1.461 ┆       2.946 ┆       -6.99 ┆       7.317 │
+│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.05865 ┆ 2.135 ┆     -0.05865 ┆       2.135 ┆      -2.749 ┆      -1.576 ┆    -0.01909 ┆       1.333 ┆       2.799 ┆      -7.383 ┆       6.838 │
 └───────────┴─────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8799,9 +9320,9 @@ Final Estimates by Iteration
 <pre>┌───────────┬──────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆ Variable ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪══════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆        y ┆       3000.0 ┆ -0.008435 ┆ 2.205 ┆    -0.008435 ┆       2.205 ┆      -2.863 ┆      -1.516 ┆     0.02663 ┆        1.47 ┆       2.799 ┆      -7.383 ┆       7.317 │
-│       2.0 ┆        y ┆       3000.0 ┆  0.001525 ┆  2.21 ┆     0.001525 ┆        2.21 ┆      -2.854 ┆      -1.515 ┆     0.04193 ┆       1.453 ┆       2.841 ┆      -7.383 ┆       7.317 │
-│       3.0 ┆        y ┆       3000.0 ┆  0.008577 ┆ 2.222 ┆     0.008577 ┆       2.222 ┆      -2.869 ┆      -1.501 ┆     0.03965 ┆       1.461 ┆       2.867 ┆      -7.383 ┆       7.317 │
+│       1.0 ┆        y ┆       3000.0 ┆  -0.01919 ┆ 2.218 ┆     -0.01919 ┆       2.218 ┆      -2.939 ┆      -1.525 ┆     0.01913 ┆       1.453 ┆       2.842 ┆      -7.383 ┆       7.317 │
+│       2.0 ┆        y ┆       3000.0 ┆ -0.004774 ┆ 2.225 ┆    -0.004774 ┆       2.225 ┆      -2.923 ┆      -1.516 ┆     0.02367 ┆       1.462 ┆        2.86 ┆      -7.383 ┆       7.317 │
+│       3.0 ┆        y ┆       3000.0 ┆ -0.006359 ┆ 2.193 ┆    -0.006359 ┆       2.193 ┆      -2.844 ┆      -1.522 ┆      0.0268 ┆       1.434 ┆       2.831 ┆      -7.383 ┆       7.317 │
 └───────────┴──────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8809,7 +9330,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
@@ -8888,7 +9409,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>        Excluding subsequent variables from first pass: []
+<pre>        Excluding from the first pass: []
 </pre>
 </div>
 </div>
@@ -8902,14 +9423,189 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 2014633434}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2306437145}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3523826466}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2748500135}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4201731651}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 40665606}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
 </pre>
 </div>
 </div>
@@ -8971,13 +9667,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.008072     ┆ -0.021933      │
-│ std        ┆ 2.21206   ┆ 1.96798      ┆ 1.960674       │
-│ min        ┆ -7.382531 ┆ -4.76505     ┆ -4.76505       │
-│ 25%        ┆ -1.498302 ┆ -1.238927    ┆ -1.247949      │
-│ 50%        ┆ 0.061909  ┆ -0.027522    ┆ -0.182493      │
-│ 75%        ┆ 1.4614    ┆ 1.153469     ┆ 1.191639       │
-│ max        ┆ 7.317121  ┆ 5.430151     ┆ 5.430151       │
+│ mean       ┆ 0.0111    ┆ 0.001637     ┆ -0.042938      │
+│ std        ┆ 2.21206   ┆ 1.910947     ┆ 1.900618       │
+│ min        ┆ -7.382531 ┆ -4.25424     ┆ -4.25424       │
+│ 25%        ┆ -1.498302 ┆ -1.244973    ┆ -1.280594      │
+│ 50%        ┆ 0.061909  ┆ -0.042337    ┆ -0.211545      │
+│ 75%        ┆ 1.4614    ┆ 1.196551     ┆ 1.243841       │
+│ max        ┆ 7.317121  ┆ 4.240668     ┆ 4.240668       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8993,13 +9689,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.008072     ┆ -0.021933      │
-│ std        ┆ 2.21206   ┆ 1.96798      ┆ 1.960674       │
-│ min        ┆ -7.382531 ┆ -4.76505     ┆ -4.76505       │
-│ 25%        ┆ -1.498302 ┆ -1.238927    ┆ -1.247949      │
-│ 50%        ┆ 0.061909  ┆ -0.027522    ┆ -0.182493      │
-│ 75%        ┆ 1.4614    ┆ 1.153469     ┆ 1.191639       │
-│ max        ┆ 7.317121  ┆ 5.430151     ┆ 5.430151       │
+│ mean       ┆ 0.0111    ┆ 0.001637     ┆ -0.042938      │
+│ std        ┆ 2.21206   ┆ 1.910947     ┆ 1.900618       │
+│ min        ┆ -7.382531 ┆ -4.25424     ┆ -4.25424       │
+│ 25%        ┆ -1.498302 ┆ -1.244973    ┆ -1.280594      │
+│ 50%        ┆ 0.061909  ┆ -0.042337    ┆ -0.211545      │
+│ 75%        ┆ 1.4614    ┆ 1.196551     ┆ 1.243841       │
+│ max        ┆ 7.317121  ┆ 4.240668     ┆ 4.240668       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -9041,11 +9737,11 @@ Final Estimates by Iteration
 │ ---    ┆ ---          ┆ ---     │
 │ i16    ┆ i16          ┆ i8      │
 ╞════════╪══════════════╪═════════╡
-│ 24     ┆ 24           ┆ 4       │
-│ 1112   ┆ 1112         ┆ 4       │
-│ 1966   ┆ 1966         ┆ 4       │
-│ 51     ┆ 51           ┆ 3       │
-│ 87     ┆ 87           ┆ 3       │
+│ 79     ┆ 79           ┆ 4       │
+│ 1834   ┆ 1834         ┆ 4       │
+│ 2404   ┆ 2404         ┆ 4       │
+│ 84     ┆ 84           ┆ 3       │
+│ 692    ┆ 692          ┆ 3       │
 └────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -9083,13 +9779,13 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬──────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞══════════╪═════════╪══════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│        y ┆         ┆ 3000 ┆         3000 ┆ -0.006724 ┆ 2.205 ┆    -0.006724 ┆       2.205 ┆       -2.91 ┆      -1.516 ┆      0.0268 ┆       1.437 ┆       2.831 ┆      -7.383 ┆       7.317 │
-│        y ┆       0 ┆ 2249 ┆         2249 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       1 ┆  751 ┆          751 ┆   -0.0601 ┆ 2.184 ┆      -0.0601 ┆       2.184 ┆      -2.983 ┆      -1.537 ┆    -0.08362 ┆       1.417 ┆       2.789 ┆      -7.383 ┆       6.224 │
-└──────────┴─────────┴──────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌──────────┬─────────┬──────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞══════════╪═════════╪══════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│        y ┆         ┆ 3000 ┆         3000 ┆ 0.008559 ┆ 2.218 ┆     0.008559 ┆       2.218 ┆       -2.89 ┆      -1.501 ┆     0.06049 ┆        1.47 ┆       2.867 ┆      -7.383 ┆       7.317 │
+│        y ┆       0 ┆ 2249 ┆         2249 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│        y ┆       1 ┆  751 ┆          751 ┆  0.00095 ┆ 2.236 ┆      0.00095 ┆       2.236 ┆      -2.894 ┆      -1.515 ┆     0.03942 ┆       1.488 ┆       2.948 ┆       -6.99 ┆       6.193 │
+└──────────┴─────────┴──────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -9145,14 +9841,14 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.006724 ┆ 2.205 ┆    -0.006724 ┆       2.205 ┆       -2.91 ┆      -1.516 ┆      0.0268 ┆       1.437 ┆       2.831 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆   -0.0601 ┆ 2.184 ┆      -0.0601 ┆       2.184 ┆      -2.983 ┆      -1.537 ┆    -0.08362 ┆       1.417 ┆       2.789 ┆      -7.383 ┆       6.224 │
-│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.006724 ┆ 2.205 ┆    -0.006724 ┆       2.205 ┆       -2.91 ┆      -1.516 ┆      0.0268 ┆       1.437 ┆       2.831 ┆      -7.383 ┆       7.317 │
-└─────┴──────────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.008559 ┆ 2.218 ┆     0.008559 ┆       2.218 ┆       -2.89 ┆      -1.501 ┆     0.06049 ┆        1.47 ┆       2.867 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆  0.00095 ┆ 2.236 ┆      0.00095 ┆       2.236 ┆      -2.894 ┆      -1.515 ┆     0.03942 ┆       1.488 ┆       2.948 ┆       -6.99 ┆       6.193 │
+│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.008559 ┆ 2.218 ┆     0.008559 ┆       2.218 ┆       -2.89 ┆      -1.501 ┆     0.06049 ┆        1.47 ┆       2.867 ┆      -7.383 ┆       7.317 │
+└─────┴──────────┴─────────┴────────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -9194,7 +9890,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
@@ -9273,14 +9969,189 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 2449013766}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 137734007}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2458092869}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2038409222}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3485404986}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3975605666}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
 </pre>
 </div>
 </div>
@@ -9342,13 +10213,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.016968     ┆ -0.007641      │
-│ std        ┆ 2.21206   ┆ 2.016076     ┆ 2.039108       │
-│ min        ┆ -7.382531 ┆ -4.92671     ┆ -4.92671       │
-│ 25%        ┆ -1.498302 ┆ -1.332236    ┆ -1.342674      │
-│ 50%        ┆ 0.061909  ┆ 0.017184     ┆ -0.117849      │
-│ 75%        ┆ 1.4614    ┆ 1.44715      ┆ 1.47028        │
-│ max        ┆ 7.317121  ┆ 5.401492     ┆ 5.401492       │
+│ mean       ┆ 0.0111    ┆ -0.02003     ┆ -0.058435      │
+│ std        ┆ 2.21206   ┆ 1.941879     ┆ 1.91393        │
+│ min        ┆ -7.382531 ┆ -4.325678    ┆ -4.325678      │
+│ 25%        ┆ -1.498302 ┆ -1.217503    ┆ -1.217503      │
+│ 50%        ┆ 0.061909  ┆ -0.006875    ┆ -0.108824      │
+│ 75%        ┆ 1.4614    ┆ 1.22653      ┆ 1.244724       │
+│ max        ┆ 7.317121  ┆ 4.461673     ┆ 4.461673       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -9364,13 +10235,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.016968     ┆ -0.007641      │
-│ std        ┆ 2.21206   ┆ 2.016076     ┆ 2.039108       │
-│ min        ┆ -7.382531 ┆ -4.92671     ┆ -4.92671       │
-│ 25%        ┆ -1.498302 ┆ -1.332236    ┆ -1.342674      │
-│ 50%        ┆ 0.061909  ┆ 0.017184     ┆ -0.117849      │
-│ 75%        ┆ 1.4614    ┆ 1.44715      ┆ 1.47028        │
-│ max        ┆ 7.317121  ┆ 5.401492     ┆ 5.401492       │
+│ mean       ┆ 0.0111    ┆ -0.02003     ┆ -0.058435      │
+│ std        ┆ 2.21206   ┆ 1.941879     ┆ 1.91393        │
+│ min        ┆ -7.382531 ┆ -4.325678    ┆ -4.325678      │
+│ 25%        ┆ -1.498302 ┆ -1.217503    ┆ -1.217503      │
+│ 50%        ┆ 0.061909  ┆ -0.006875    ┆ -0.108824      │
+│ 75%        ┆ 1.4614    ┆ 1.22653      ┆ 1.244724       │
+│ max        ┆ 7.317121  ┆ 4.461673     ┆ 4.461673       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -9412,11 +10283,11 @@ Final Estimates by Iteration
 │ ---    ┆ ---          ┆ ---     │
 │ i16    ┆ i16          ┆ i8      │
 ╞════════╪══════════════╪═════════╡
-│ 202    ┆ 202          ┆ 4       │
-│ 2023   ┆ 2023         ┆ 4       │
-│ 2180   ┆ 2180         ┆ 4       │
-│ 2271   ┆ 2271         ┆ 4       │
-│ 125    ┆ 125          ┆ 3       │
+│ 1964   ┆ 1964         ┆ 4       │
+│ 223    ┆ 223          ┆ 3       │
+│ 863    ┆ 863          ┆ 3       │
+│ 1303   ┆ 1303         ┆ 3       │
+│ 1477   ┆ 1477         ┆ 3       │
 └────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -9454,13 +10325,13 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬──────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞══════════╪═════════╪══════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│        y ┆         ┆ 3000 ┆         3000 ┆ -0.001231 ┆ 2.205 ┆    -0.001231 ┆       2.205 ┆      -2.873 ┆      -1.516 ┆     0.02711 ┆       1.471 ┆       2.828 ┆      -7.383 ┆       7.317 │
-│        y ┆       0 ┆ 2249 ┆         2249 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       1 ┆  751 ┆          751 ┆  -0.03816 ┆ 2.183 ┆     -0.03816 ┆       2.183 ┆      -2.873 ┆      -1.573 ┆    -0.06966 ┆       1.511 ┆       2.777 ┆      -5.575 ┆       7.317 │
-└──────────┴─────────┴──────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌──────────┬─────────┬──────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞══════════╪═════════╪══════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│        y ┆         ┆ 3000 ┆         3000 ┆ -0.00705 ┆ 2.202 ┆     -0.00705 ┆       2.202 ┆      -2.894 ┆      -1.508 ┆     0.03942 ┆       1.417 ┆        2.83 ┆      -7.383 ┆       7.317 │
+│        y ┆       0 ┆ 2249 ┆         2249 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│        y ┆       1 ┆  751 ┆          751 ┆  -0.0614 ┆ 2.172 ┆      -0.0614 ┆       2.172 ┆      -2.906 ┆      -1.509 ┆    -0.01838 ┆       1.328 ┆       2.705 ┆        -6.5 ┆       6.969 │
+└──────────┴─────────┴──────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -9516,14 +10387,14 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.001231 ┆ 2.205 ┆    -0.001231 ┆       2.205 ┆      -2.873 ┆      -1.516 ┆     0.02711 ┆       1.471 ┆       2.828 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.03816 ┆ 2.183 ┆     -0.03816 ┆       2.183 ┆      -2.873 ┆      -1.573 ┆    -0.06966 ┆       1.511 ┆       2.777 ┆      -5.575 ┆       7.317 │
-│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.001231 ┆ 2.205 ┆    -0.001231 ┆       2.205 ┆      -2.873 ┆      -1.516 ┆     0.02711 ┆       1.471 ┆       2.828 ┆      -7.383 ┆       7.317 │
-└─────┴──────────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.00705 ┆ 2.202 ┆     -0.00705 ┆       2.202 ┆      -2.894 ┆      -1.508 ┆     0.03942 ┆       1.417 ┆        2.83 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.0614 ┆ 2.172 ┆      -0.0614 ┆       2.172 ┆      -2.906 ┆      -1.509 ┆    -0.01838 ┆       1.328 ┆       2.705 ┆        -6.5 ┆       6.969 │
+│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.00705 ┆ 2.202 ┆     -0.00705 ┆       2.202 ┆      -2.894 ┆      -1.508 ┆     0.03942 ┆       1.417 ┆        2.83 ┆      -7.383 ┆       7.317 │
+└─────┴──────────┴─────────┴────────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -9565,7 +10436,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
@@ -9644,14 +10515,189 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 3529849657}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2252025785}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1239465680}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1588269107}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1359092943}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2652736500}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
 </pre>
 </div>
 </div>
@@ -9713,13 +10759,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.033465     ┆ -0.021091      │
-│ std        ┆ 2.21206   ┆ 1.991971     ┆ 1.986961       │
-│ min        ┆ -7.382531 ┆ -4.920531    ┆ -4.920531      │
-│ 25%        ┆ -1.498302 ┆ -1.248612    ┆ -1.249407      │
-│ 50%        ┆ 0.061909  ┆ -0.030777    ┆ -0.285095      │
-│ 75%        ┆ 1.4614    ┆ 1.308164     ┆ 1.417695       │
-│ max        ┆ 7.317121  ┆ 5.364792     ┆ 5.364792       │
+│ mean       ┆ 0.0111    ┆ 0.030631     ┆ -0.011612      │
+│ std        ┆ 2.21206   ┆ 1.932105     ┆ 1.91355        │
+│ min        ┆ -7.382531 ┆ -4.496845    ┆ -4.496845      │
+│ 25%        ┆ -1.498302 ┆ -1.152318    ┆ -1.153359      │
+│ 50%        ┆ 0.061909  ┆ 0.051297     ┆ 0.000702       │
+│ 75%        ┆ 1.4614    ┆ 1.239154     ┆ 1.242133       │
+│ max        ┆ 7.317121  ┆ 4.587178     ┆ 4.587178       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -9735,13 +10781,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.033465     ┆ -0.021091      │
-│ std        ┆ 2.21206   ┆ 1.991971     ┆ 1.986961       │
-│ min        ┆ -7.382531 ┆ -4.920531    ┆ -4.920531      │
-│ 25%        ┆ -1.498302 ┆ -1.248612    ┆ -1.249407      │
-│ 50%        ┆ 0.061909  ┆ -0.030777    ┆ -0.285095      │
-│ 75%        ┆ 1.4614    ┆ 1.308164     ┆ 1.417695       │
-│ max        ┆ 7.317121  ┆ 5.364792     ┆ 5.364792       │
+│ mean       ┆ 0.0111    ┆ 0.030631     ┆ -0.011612      │
+│ std        ┆ 2.21206   ┆ 1.932105     ┆ 1.91355        │
+│ min        ┆ -7.382531 ┆ -4.496845    ┆ -4.496845      │
+│ 25%        ┆ -1.498302 ┆ -1.152318    ┆ -1.153359      │
+│ 50%        ┆ 0.061909  ┆ 0.051297     ┆ 0.000702       │
+│ 75%        ┆ 1.4614    ┆ 1.239154     ┆ 1.242133       │
+│ max        ┆ 7.317121  ┆ 4.587178     ┆ 4.587178       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -9783,11 +10829,11 @@ Final Estimates by Iteration
 │ ---    ┆ ---          ┆ ---     │
 │ i16    ┆ i16          ┆ i8      │
 ╞════════╪══════════════╪═════════╡
-│ 1117   ┆ 1117         ┆ 4       │
-│ 271    ┆ 271          ┆ 3       │
-│ 445    ┆ 445          ┆ 3       │
-│ 587    ┆ 587          ┆ 3       │
-│ 598    ┆ 598          ┆ 3       │
+│ 1608   ┆ 1608         ┆ 4       │
+│ 2357   ┆ 2357         ┆ 4       │
+│ 148    ┆ 148          ┆ 3       │
+│ 649    ┆ 649          ┆ 3       │
+│ 735    ┆ 735          ┆ 3       │
 └────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -9825,13 +10871,13 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬──────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞══════════╪═════════╪══════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│        y ┆         ┆ 3000 ┆         3000 ┆  0.00163 ┆ 2.208 ┆      0.00163 ┆       2.208 ┆      -2.873 ┆      -1.516 ┆     0.02693 ┆       1.447 ┆       2.861 ┆      -7.383 ┆       7.317 │
-│        y ┆       0 ┆ 2249 ┆         2249 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       1 ┆  751 ┆          751 ┆ -0.02673 ┆ 2.198 ┆     -0.02673 ┆       2.198 ┆      -2.878 ┆      -1.576 ┆    -0.02465 ┆       1.417 ┆       3.001 ┆      -6.003 ┆       6.913 │
-└──────────┴─────────┴──────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌──────────┬─────────┬──────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞══════════╪═════════╪══════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│        y ┆         ┆ 3000 ┆         3000 ┆ -0.009961 ┆  2.21 ┆    -0.009961 ┆        2.21 ┆      -2.844 ┆      -1.528 ┆     0.05342 ┆       1.385 ┆       2.842 ┆      -7.383 ┆       7.317 │
+│        y ┆       0 ┆ 2249 ┆         2249 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│        y ┆       1 ┆  751 ┆          751 ┆  -0.07303 ┆ 2.205 ┆     -0.07303 ┆       2.205 ┆      -2.738 ┆      -1.611 ┆      0.0137 ┆       1.307 ┆       2.841 ┆      -7.383 ┆       7.317 │
+└──────────┴─────────┴──────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -9887,14 +10933,14 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆  0.00163 ┆ 2.208 ┆      0.00163 ┆       2.208 ┆      -2.873 ┆      -1.516 ┆     0.02693 ┆       1.447 ┆       2.861 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆ -0.02673 ┆ 2.198 ┆     -0.02673 ┆       2.198 ┆      -2.878 ┆      -1.576 ┆    -0.02465 ┆       1.417 ┆       3.001 ┆      -6.003 ┆       6.913 │
-│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆  0.00163 ┆ 2.208 ┆      0.00163 ┆       2.208 ┆      -2.873 ┆      -1.516 ┆     0.02693 ┆       1.447 ┆       2.861 ┆      -7.383 ┆       7.317 │
-└─────┴──────────┴─────────┴────────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.009961 ┆  2.21 ┆    -0.009961 ┆        2.21 ┆      -2.844 ┆      -1.528 ┆     0.05342 ┆       1.385 ┆       2.842 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.07303 ┆ 2.205 ┆     -0.07303 ┆       2.205 ┆      -2.738 ┆      -1.611 ┆      0.0137 ┆       1.307 ┆       2.841 ┆      -7.383 ┆       7.317 │
+│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.009961 ┆  2.21 ┆    -0.009961 ┆        2.21 ┆      -2.844 ┆      -1.528 ┆     0.05342 ┆       1.385 ┆       2.842 ┆      -7.383 ┆       7.317 │
+└─────┴──────────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -9948,15 +10994,15 @@ y
 <pre>┌───────────┬─────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.006724 ┆ 2.205 ┆    -0.006724 ┆       2.205 ┆       -2.91 ┆      -1.516 ┆      0.0268 ┆       1.437 ┆       2.831 ┆      -7.383 ┆       7.317 │
+│       1.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆  0.008559 ┆ 2.218 ┆     0.008559 ┆       2.218 ┆       -2.89 ┆      -1.501 ┆     0.06049 ┆        1.47 ┆       2.867 ┆      -7.383 ┆       7.317 │
 │           ┆     ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆   -0.0601 ┆ 2.184 ┆      -0.0601 ┆       2.184 ┆      -2.983 ┆      -1.537 ┆    -0.08362 ┆       1.417 ┆       2.789 ┆      -7.383 ┆       6.224 │
-│       2.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.001231 ┆ 2.205 ┆    -0.001231 ┆       2.205 ┆      -2.873 ┆      -1.516 ┆     0.02711 ┆       1.471 ┆       2.828 ┆      -7.383 ┆       7.317 │
+│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆   0.00095 ┆ 2.236 ┆      0.00095 ┆       2.236 ┆      -2.894 ┆      -1.515 ┆     0.03942 ┆       1.488 ┆       2.948 ┆       -6.99 ┆       6.193 │
+│       2.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆  -0.00705 ┆ 2.202 ┆     -0.00705 ┆       2.202 ┆      -2.894 ┆      -1.508 ┆     0.03942 ┆       1.417 ┆        2.83 ┆      -7.383 ┆       7.317 │
 │           ┆     ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.03816 ┆ 2.183 ┆     -0.03816 ┆       2.183 ┆      -2.873 ┆      -1.573 ┆    -0.06966 ┆       1.511 ┆       2.777 ┆      -5.575 ┆       7.317 │
-│       3.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆   0.00163 ┆ 2.208 ┆      0.00163 ┆       2.208 ┆      -2.873 ┆      -1.516 ┆     0.02693 ┆       1.447 ┆       2.861 ┆      -7.383 ┆       7.317 │
+│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆   -0.0614 ┆ 2.172 ┆      -0.0614 ┆       2.172 ┆      -2.906 ┆      -1.509 ┆    -0.01838 ┆       1.328 ┆       2.705 ┆        -6.5 ┆       6.969 │
+│       3.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.009961 ┆  2.21 ┆    -0.009961 ┆        2.21 ┆      -2.844 ┆      -1.528 ┆     0.05342 ┆       1.385 ┆       2.842 ┆      -7.383 ┆       7.317 │
 │           ┆     ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.02673 ┆ 2.198 ┆     -0.02673 ┆       2.198 ┆      -2.878 ┆      -1.576 ┆    -0.02465 ┆       1.417 ┆       3.001 ┆      -6.003 ┆       6.913 │
+│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.07303 ┆ 2.205 ┆     -0.07303 ┆       2.205 ┆      -2.738 ┆      -1.611 ┆      0.0137 ┆       1.307 ┆       2.841 ┆      -7.383 ┆       7.317 │
 └───────────┴─────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -9976,9 +11022,9 @@ Final Estimates by Iteration
 <pre>┌───────────┬──────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆ Variable ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪══════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆        y ┆       3000.0 ┆ -0.006724 ┆ 2.205 ┆    -0.006724 ┆       2.205 ┆       -2.91 ┆      -1.516 ┆      0.0268 ┆       1.437 ┆       2.831 ┆      -7.383 ┆       7.317 │
-│       2.0 ┆        y ┆       3000.0 ┆ -0.001231 ┆ 2.205 ┆    -0.001231 ┆       2.205 ┆      -2.873 ┆      -1.516 ┆     0.02711 ┆       1.471 ┆       2.828 ┆      -7.383 ┆       7.317 │
-│       3.0 ┆        y ┆       3000.0 ┆   0.00163 ┆ 2.208 ┆      0.00163 ┆       2.208 ┆      -2.873 ┆      -1.516 ┆     0.02693 ┆       1.447 ┆       2.861 ┆      -7.383 ┆       7.317 │
+│       1.0 ┆        y ┆       3000.0 ┆  0.008559 ┆ 2.218 ┆     0.008559 ┆       2.218 ┆       -2.89 ┆      -1.501 ┆     0.06049 ┆        1.47 ┆       2.867 ┆      -7.383 ┆       7.317 │
+│       2.0 ┆        y ┆       3000.0 ┆  -0.00705 ┆ 2.202 ┆     -0.00705 ┆       2.202 ┆      -2.894 ┆      -1.508 ┆     0.03942 ┆       1.417 ┆        2.83 ┆      -7.383 ┆       7.317 │
+│       3.0 ┆        y ┆       3000.0 ┆ -0.009961 ┆  2.21 ┆    -0.009961 ┆        2.21 ┆      -2.844 ┆      -1.528 ┆     0.05342 ┆       1.385 ┆       2.842 ┆      -7.383 ┆       7.317 │
 └───────────┴──────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -9986,7 +11032,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
@@ -10065,7 +11111,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>        Excluding subsequent variables from first pass: []
+<pre>        Excluding from the first pass: []
 </pre>
 </div>
 </div>
@@ -10079,14 +11125,189 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 2654477944}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2156406870}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3958059223}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2317473944}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3492106102}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2799253559}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
 </pre>
 </div>
 </div>
@@ -10148,13 +11369,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.002373     ┆ -0.049182      │
-│ std        ┆ 2.21206   ┆ 1.985406     ┆ 1.980485       │
-│ min        ┆ -7.382531 ┆ -4.98582     ┆ -4.98582       │
-│ 25%        ┆ -1.498302 ┆ -1.380611    ┆ -1.405609      │
-│ 50%        ┆ 0.061909  ┆ -0.012971    ┆ -0.065301      │
-│ 75%        ┆ 1.4614    ┆ 1.293476     ┆ 1.293476       │
-│ max        ┆ 7.317121  ┆ 5.920734     ┆ 5.920734       │
+│ mean       ┆ 0.0111    ┆ 0.003447     ┆ -0.045191      │
+│ std        ┆ 2.21206   ┆ 1.949482     ┆ 1.924594       │
+│ min        ┆ -7.382531 ┆ -4.448332    ┆ -4.448332      │
+│ 25%        ┆ -1.498302 ┆ -1.290474    ┆ -1.291366      │
+│ 50%        ┆ 0.061909  ┆ 0.024896     ┆ -0.053865      │
+│ 75%        ┆ 1.4614    ┆ 1.2877       ┆ 1.358536       │
+│ max        ┆ 7.317121  ┆ 4.900038     ┆ 4.900038       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -10170,13 +11391,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.002373     ┆ -0.049182      │
-│ std        ┆ 2.21206   ┆ 1.985406     ┆ 1.980485       │
-│ min        ┆ -7.382531 ┆ -4.98582     ┆ -4.98582       │
-│ 25%        ┆ -1.498302 ┆ -1.380611    ┆ -1.405609      │
-│ 50%        ┆ 0.061909  ┆ -0.012971    ┆ -0.065301      │
-│ 75%        ┆ 1.4614    ┆ 1.293476     ┆ 1.293476       │
-│ max        ┆ 7.317121  ┆ 5.920734     ┆ 5.920734       │
+│ mean       ┆ 0.0111    ┆ 0.003447     ┆ -0.045191      │
+│ std        ┆ 2.21206   ┆ 1.949482     ┆ 1.924594       │
+│ min        ┆ -7.382531 ┆ -4.448332    ┆ -4.448332      │
+│ 25%        ┆ -1.498302 ┆ -1.290474    ┆ -1.291366      │
+│ 50%        ┆ 0.061909  ┆ 0.024896     ┆ -0.053865      │
+│ 75%        ┆ 1.4614    ┆ 1.2877       ┆ 1.358536       │
+│ max        ┆ 7.317121  ┆ 4.900038     ┆ 4.900038       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -10218,10 +11439,10 @@ Final Estimates by Iteration
 │ ---    ┆ ---          ┆ ---     │
 │ i16    ┆ i16          ┆ i8      │
 ╞════════╪══════════════╪═════════╡
-│ 266    ┆ 266          ┆ 5       │
-│ 641    ┆ 641          ┆ 4       │
-│ 863    ┆ 863          ┆ 4       │
-│ 276    ┆ 276          ┆ 3       │
+│ 2722   ┆ 2722         ┆ 4       │
+│ 23     ┆ 23           ┆ 3       │
+│ 120    ┆ 120          ┆ 3       │
+│ 537    ┆ 537          ┆ 3       │
 │ 541    ┆ 541          ┆ 3       │
 └────────┴──────────────┴─────────┘
 </pre>
@@ -10260,13 +11481,13 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬──────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞══════════╪═════════╪══════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│        y ┆         ┆ 3000 ┆         3000 ┆ 0.0008088 ┆ 2.214 ┆    0.0008088 ┆       2.214 ┆      -2.854 ┆      -1.515 ┆     0.01913 ┆       1.476 ┆       2.853 ┆      -7.383 ┆       7.317 │
-│        y ┆       0 ┆ 2249 ┆         2249 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       1 ┆  751 ┆          751 ┆  -0.03001 ┆ 2.222 ┆     -0.03001 ┆       2.222 ┆      -2.844 ┆      -1.554 ┆    -0.09479 ┆        1.52 ┆       2.867 ┆       -6.99 ┆       6.838 │
-└──────────┴─────────┴──────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌──────────┬─────────┬──────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞══════════╪═════════╪══════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│        y ┆         ┆ 3000 ┆         3000 ┆ 0.001465 ┆ 2.222 ┆     0.001465 ┆       2.222 ┆      -2.906 ┆      -1.538 ┆     0.03843 ┆       1.479 ┆        2.86 ┆      -7.383 ┆       7.317 │
+│        y ┆       0 ┆ 2249 ┆         2249 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│        y ┆       1 ┆  751 ┆          751 ┆ -0.02739 ┆ 2.253 ┆     -0.02739 ┆       2.253 ┆      -3.013 ┆      -1.618 ┆   -0.009329 ┆       1.557 ┆       2.948 ┆       -6.99 ┆       7.317 │
+└──────────┴─────────┴──────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -10322,14 +11543,14 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.0008088 ┆ 2.214 ┆    0.0008088 ┆       2.214 ┆      -2.854 ┆      -1.515 ┆     0.01913 ┆       1.476 ┆       2.853 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.03001 ┆ 2.222 ┆     -0.03001 ┆       2.222 ┆      -2.844 ┆      -1.554 ┆    -0.09479 ┆        1.52 ┆       2.867 ┆       -6.99 ┆       6.838 │
-│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.0008088 ┆ 2.214 ┆    0.0008088 ┆       2.214 ┆      -2.854 ┆      -1.515 ┆     0.01913 ┆       1.476 ┆       2.853 ┆      -7.383 ┆       7.317 │
-└─────┴──────────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.001465 ┆ 2.222 ┆     0.001465 ┆       2.222 ┆      -2.906 ┆      -1.538 ┆     0.03843 ┆       1.479 ┆        2.86 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆ -0.02739 ┆ 2.253 ┆     -0.02739 ┆       2.253 ┆      -3.013 ┆      -1.618 ┆   -0.009329 ┆       1.557 ┆       2.948 ┆       -6.99 ┆       7.317 │
+│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.001465 ┆ 2.222 ┆     0.001465 ┆       2.222 ┆      -2.906 ┆      -1.538 ┆     0.03843 ┆       1.479 ┆        2.86 ┆      -7.383 ┆       7.317 │
+└─────┴──────────┴─────────┴────────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -10371,7 +11592,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/3.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/3.srmi.implicate
 </pre>
 </div>
 </div>
@@ -10450,14 +11671,189 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 1754786215}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2008564283}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 978710744}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3081589469}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 315997958}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2618678311}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
 </pre>
 </div>
 </div>
@@ -10519,13 +11915,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ -0.004625    ┆ -0.051861      │
-│ std        ┆ 2.21206   ┆ 2.028327     ┆ 2.031297       │
-│ min        ┆ -7.382531 ┆ -4.989665    ┆ -4.989665      │
-│ 25%        ┆ -1.498302 ┆ -1.254346    ┆ -1.254346      │
-│ 50%        ┆ 0.061909  ┆ -0.080279    ┆ -0.270336      │
-│ 75%        ┆ 1.4614    ┆ 1.371407     ┆ 1.398528       │
-│ max        ┆ 7.317121  ┆ 5.152618     ┆ 5.152618       │
+│ mean       ┆ 0.0111    ┆ 0.006204     ┆ -0.047426      │
+│ std        ┆ 2.21206   ┆ 1.968838     ┆ 1.948471       │
+│ min        ┆ -7.382531 ┆ -4.614173    ┆ -4.614173      │
+│ 25%        ┆ -1.498302 ┆ -1.19635     ┆ -1.23939       │
+│ 50%        ┆ 0.061909  ┆ -0.01065     ┆ -0.164223      │
+│ 75%        ┆ 1.4614    ┆ 1.220902     ┆ 1.235654       │
+│ max        ┆ 7.317121  ┆ 4.8348       ┆ 4.8348         │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -10541,13 +11937,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ -0.004625    ┆ -0.051861      │
-│ std        ┆ 2.21206   ┆ 2.028327     ┆ 2.031297       │
-│ min        ┆ -7.382531 ┆ -4.989665    ┆ -4.989665      │
-│ 25%        ┆ -1.498302 ┆ -1.254346    ┆ -1.254346      │
-│ 50%        ┆ 0.061909  ┆ -0.080279    ┆ -0.270336      │
-│ 75%        ┆ 1.4614    ┆ 1.371407     ┆ 1.398528       │
-│ max        ┆ 7.317121  ┆ 5.152618     ┆ 5.152618       │
+│ mean       ┆ 0.0111    ┆ 0.006204     ┆ -0.047426      │
+│ std        ┆ 2.21206   ┆ 1.968838     ┆ 1.948471       │
+│ min        ┆ -7.382531 ┆ -4.614173    ┆ -4.614173      │
+│ 25%        ┆ -1.498302 ┆ -1.19635     ┆ -1.23939       │
+│ 50%        ┆ 0.061909  ┆ -0.01065     ┆ -0.164223      │
+│ 75%        ┆ 1.4614    ┆ 1.220902     ┆ 1.235654       │
+│ max        ┆ 7.317121  ┆ 4.8348       ┆ 4.8348         │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -10589,11 +11985,11 @@ Final Estimates by Iteration
 │ ---    ┆ ---          ┆ ---     │
 │ i16    ┆ i16          ┆ i8      │
 ╞════════╪══════════════╪═════════╡
-│ 1981   ┆ 1981         ┆ 4       │
-│ 179    ┆ 179          ┆ 3       │
-│ 266    ┆ 266          ┆ 3       │
-│ 833    ┆ 833          ┆ 3       │
-│ 1112   ┆ 1112         ┆ 3       │
+│ 212    ┆ 212          ┆ 4       │
+│ 457    ┆ 457          ┆ 4       │
+│ 1928   ┆ 1928         ┆ 4       │
+│ 13     ┆ 13           ┆ 3       │
+│ 330    ┆ 330          ┆ 3       │
 └────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -10631,13 +12027,13 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬──────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞══════════╪═════════╪══════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│        y ┆         ┆ 3000 ┆         3000 ┆ -0.01452 ┆ 2.225 ┆     -0.01452 ┆       2.225 ┆      -2.906 ┆      -1.537 ┆     0.02711 ┆       1.437 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       0 ┆ 2249 ┆         2249 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       1 ┆  751 ┆          751 ┆ -0.09125 ┆ 2.263 ┆     -0.09125 ┆       2.263 ┆      -2.976 ┆      -1.664 ┆    -0.01027 ┆       1.397 ┆       2.849 ┆      -5.459 ┆       6.969 │
-└──────────┴─────────┴──────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌──────────┬─────────┬──────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞══════════╪═════════╪══════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│        y ┆         ┆ 3000 ┆         3000 ┆ -0.003105 ┆ 2.218 ┆    -0.003105 ┆       2.218 ┆       -2.91 ┆      -1.501 ┆     0.02711 ┆       1.461 ┆       2.828 ┆      -7.383 ┆       7.317 │
+│        y ┆       0 ┆ 2249 ┆         2249 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│        y ┆       1 ┆  751 ┆          751 ┆  -0.04564 ┆ 2.236 ┆     -0.04564 ┆       2.236 ┆      -2.981 ┆      -1.515 ┆    -0.07712 ┆       1.464 ┆       2.705 ┆       -6.99 ┆       6.838 │
+└──────────┴─────────┴──────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -10693,14 +12089,14 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.01452 ┆ 2.225 ┆     -0.01452 ┆       2.225 ┆      -2.906 ┆      -1.537 ┆     0.02711 ┆       1.437 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆ -0.09125 ┆ 2.263 ┆     -0.09125 ┆       2.263 ┆      -2.976 ┆      -1.664 ┆    -0.01027 ┆       1.397 ┆       2.849 ┆      -5.459 ┆       6.969 │
-│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.01452 ┆ 2.225 ┆     -0.01452 ┆       2.225 ┆      -2.906 ┆      -1.537 ┆     0.02711 ┆       1.437 ┆       2.849 ┆      -7.383 ┆       7.317 │
-└─────┴──────────┴─────────┴────────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.003105 ┆ 2.218 ┆    -0.003105 ┆       2.218 ┆       -2.91 ┆      -1.501 ┆     0.02711 ┆       1.461 ┆       2.828 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.04564 ┆ 2.236 ┆     -0.04564 ┆       2.236 ┆      -2.981 ┆      -1.515 ┆    -0.07712 ┆       1.464 ┆       2.705 ┆       -6.99 ┆       6.838 │
+│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.003105 ┆ 2.218 ┆    -0.003105 ┆       2.218 ┆       -2.91 ┆      -1.501 ┆     0.02711 ┆       1.461 ┆       2.828 ┆      -7.383 ┆       7.317 │
+└─────┴──────────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -10742,7 +12138,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/3.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/3.srmi.implicate
 </pre>
 </div>
 </div>
@@ -10821,14 +12217,189 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 879569026}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3010781453}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2150499897}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 389322750}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3116774130}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     y=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4131798825}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        44
 </pre>
 </div>
 </div>
@@ -10890,13 +12461,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.025938     ┆ -0.029886      │
-│ std        ┆ 2.21206   ┆ 2.001174     ┆ 1.996666       │
-│ min        ┆ -7.382531 ┆ -4.947496    ┆ -4.947496      │
-│ 25%        ┆ -1.498302 ┆ -1.125612    ┆ -1.151705      │
-│ 50%        ┆ 0.061909  ┆ 0.058215     ┆ -0.075436      │
-│ 75%        ┆ 1.4614    ┆ 1.299749     ┆ 1.316757       │
-│ max        ┆ 7.317121  ┆ 5.084881     ┆ 5.084881       │
+│ mean       ┆ 0.0111    ┆ 0.024477     ┆ -0.022264      │
+│ std        ┆ 2.21206   ┆ 1.950474     ┆ 1.938515       │
+│ min        ┆ -7.382531 ┆ -4.411543    ┆ -4.411543      │
+│ 25%        ┆ -1.498302 ┆ -1.222113    ┆ -1.229602      │
+│ 50%        ┆ 0.061909  ┆ -0.018838    ┆ -0.226966      │
+│ 75%        ┆ 1.4614    ┆ 1.256662     ┆ 1.29883        │
+│ max        ┆ 7.317121  ┆ 4.685667     ┆ 4.685667       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -10912,13 +12483,13 @@ Final Estimates by Iteration
 ╞════════════╪═══════════╪══════════════╪════════════════╡
 │ count      ┆ 2249.0    ┆ 2249.0       ┆ 751.0          │
 │ null_count ┆ 0.0       ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 0.0111    ┆ 0.025938     ┆ -0.029886      │
-│ std        ┆ 2.21206   ┆ 2.001174     ┆ 1.996666       │
-│ min        ┆ -7.382531 ┆ -4.947496    ┆ -4.947496      │
-│ 25%        ┆ -1.498302 ┆ -1.125612    ┆ -1.151705      │
-│ 50%        ┆ 0.061909  ┆ 0.058215     ┆ -0.075436      │
-│ 75%        ┆ 1.4614    ┆ 1.299749     ┆ 1.316757       │
-│ max        ┆ 7.317121  ┆ 5.084881     ┆ 5.084881       │
+│ mean       ┆ 0.0111    ┆ 0.024477     ┆ -0.022264      │
+│ std        ┆ 2.21206   ┆ 1.950474     ┆ 1.938515       │
+│ min        ┆ -7.382531 ┆ -4.411543    ┆ -4.411543      │
+│ 25%        ┆ -1.498302 ┆ -1.222113    ┆ -1.229602      │
+│ 50%        ┆ 0.061909  ┆ -0.018838    ┆ -0.226966      │
+│ 75%        ┆ 1.4614    ┆ 1.256662     ┆ 1.29883        │
+│ max        ┆ 7.317121  ┆ 4.685667     ┆ 4.685667       │
 └────────────┴───────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -10960,11 +12531,11 @@ Final Estimates by Iteration
 │ ---    ┆ ---          ┆ ---     │
 │ i16    ┆ i16          ┆ i8      │
 ╞════════╪══════════════╪═════════╡
-│ 261    ┆ 261          ┆ 4       │
-│ 497    ┆ 497          ┆ 4       │
-│ 1066   ┆ 1066         ┆ 4       │
-│ 1099   ┆ 1099         ┆ 4       │
-│ 240    ┆ 240          ┆ 3       │
+│ 177    ┆ 177          ┆ 3       │
+│ 300    ┆ 300          ┆ 3       │
+│ 373    ┆ 373          ┆ 3       │
+│ 726    ┆ 726          ┆ 3       │
+│ 1384   ┆ 1384         ┆ 3       │
 └────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -11002,13 +12573,13 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬──────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞══════════╪═════════╪══════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│        y ┆         ┆ 3000 ┆         3000 ┆ -0.01116 ┆ 2.214 ┆     -0.01116 ┆       2.214 ┆      -2.893 ┆      -1.522 ┆     0.03843 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       0 ┆ 2249 ┆         2249 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│        y ┆       1 ┆  751 ┆          751 ┆ -0.07781 ┆ 2.219 ┆     -0.07781 ┆       2.219 ┆      -2.943 ┆      -1.571 ┆   -0.006631 ┆       1.461 ┆        2.86 ┆       -6.99 ┆       6.969 │
-└──────────┴─────────┴──────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌──────────┬─────────┬──────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Variable ┆ Imputed ┆    n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞══════════╪═════════╪══════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│        y ┆         ┆ 3000 ┆         3000 ┆  0.007961 ┆ 2.211 ┆     0.007961 ┆       2.211 ┆      -2.873 ┆      -1.498 ┆      0.0639 ┆       1.453 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│        y ┆       0 ┆ 2249 ┆         2249 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│        y ┆       1 ┆  751 ┆          751 ┆ -0.001442 ┆ 2.209 ┆    -0.001442 ┆       2.209 ┆      -2.873 ┆      -1.474 ┆     0.06491 ┆       1.435 ┆       2.849 ┆      -6.722 ┆       6.193 │
+└──────────┴─────────┴──────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -11064,14 +12635,14 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬──────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆     mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.01116 ┆ 2.214 ┆     -0.01116 ┆       2.214 ┆      -2.893 ┆      -1.522 ┆     0.03843 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆   0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆ -0.07781 ┆ 2.219 ┆     -0.07781 ┆       2.219 ┆      -2.943 ┆      -1.571 ┆   -0.006631 ┆       1.461 ┆        2.86 ┆       -6.99 ┆       6.969 │
-│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.01116 ┆ 2.214 ┆     -0.01116 ┆       2.214 ┆      -2.893 ┆      -1.522 ┆     0.03843 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-└─────┴──────────┴─────────┴────────┴──────────────┴──────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+<pre>┌─────┬──────────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆  0.007961 ┆ 2.211 ┆     0.007961 ┆       2.211 ┆      -2.873 ┆      -1.498 ┆      0.0639 ┆       1.453 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│     ┆          ┆     1.0 ┆  751.0 ┆        751.0 ┆ -0.001442 ┆ 2.209 ┆    -0.001442 ┆       2.209 ┆      -2.873 ┆      -1.474 ┆     0.06491 ┆       1.435 ┆       2.849 ┆      -6.722 ┆       6.193 │
+│     ┆        y ┆         ┆ 3000.0 ┆       3000.0 ┆  0.007961 ┆ 2.211 ┆     0.007961 ┆       2.211 ┆      -2.873 ┆      -1.498 ┆      0.0639 ┆       1.453 ┆       2.849 ┆      -7.383 ┆       7.317 │
+└─────┴──────────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
 </div>
@@ -11125,15 +12696,15 @@ y
 <pre>┌───────────┬─────┬─────────┬────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆ 0.0008088 ┆ 2.214 ┆    0.0008088 ┆       2.214 ┆      -2.854 ┆      -1.515 ┆     0.01913 ┆       1.476 ┆       2.853 ┆      -7.383 ┆       7.317 │
+│       1.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆  0.001465 ┆ 2.222 ┆     0.001465 ┆       2.222 ┆      -2.906 ┆      -1.538 ┆     0.03843 ┆       1.479 ┆        2.86 ┆      -7.383 ┆       7.317 │
 │           ┆     ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.03001 ┆ 2.222 ┆     -0.03001 ┆       2.222 ┆      -2.844 ┆      -1.554 ┆    -0.09479 ┆        1.52 ┆       2.867 ┆       -6.99 ┆       6.838 │
-│       2.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆  -0.01452 ┆ 2.225 ┆     -0.01452 ┆       2.225 ┆      -2.906 ┆      -1.537 ┆     0.02711 ┆       1.437 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.02739 ┆ 2.253 ┆     -0.02739 ┆       2.253 ┆      -3.013 ┆      -1.618 ┆   -0.009329 ┆       1.557 ┆       2.948 ┆       -6.99 ┆       7.317 │
+│       2.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆ -0.003105 ┆ 2.218 ┆    -0.003105 ┆       2.218 ┆       -2.91 ┆      -1.501 ┆     0.02711 ┆       1.461 ┆       2.828 ┆      -7.383 ┆       7.317 │
 │           ┆     ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.09125 ┆ 2.263 ┆     -0.09125 ┆       2.263 ┆      -2.976 ┆      -1.664 ┆    -0.01027 ┆       1.397 ┆       2.849 ┆      -5.459 ┆       6.969 │
-│       3.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆  -0.01116 ┆ 2.214 ┆     -0.01116 ┆       2.214 ┆      -2.893 ┆      -1.522 ┆     0.03843 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.04564 ┆ 2.236 ┆     -0.04564 ┆       2.236 ┆      -2.981 ┆      -1.515 ┆    -0.07712 ┆       1.464 ┆       2.705 ┆       -6.99 ┆       6.838 │
+│       3.0 ┆ 1.0 ┆         ┆ 3000.0 ┆       3000.0 ┆  0.007961 ┆ 2.211 ┆     0.007961 ┆       2.211 ┆      -2.873 ┆      -1.498 ┆      0.0639 ┆       1.453 ┆       2.849 ┆      -7.383 ┆       7.317 │
 │           ┆     ┆     0.0 ┆ 2249.0 ┆       2249.0 ┆    0.0111 ┆ 2.212 ┆       0.0111 ┆       2.212 ┆      -2.873 ┆      -1.498 ┆     0.06191 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆  -0.07781 ┆ 2.219 ┆     -0.07781 ┆       2.219 ┆      -2.943 ┆      -1.571 ┆   -0.006631 ┆       1.461 ┆        2.86 ┆       -6.99 ┆       6.969 │
+│           ┆     ┆     1.0 ┆  751.0 ┆        751.0 ┆ -0.001442 ┆ 2.209 ┆    -0.001442 ┆       2.209 ┆      -2.873 ┆      -1.474 ┆     0.06491 ┆       1.435 ┆       2.849 ┆      -6.722 ┆       6.193 │
 └───────────┴─────┴─────────┴────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -11153,9 +12724,9 @@ Final Estimates by Iteration
 <pre>┌───────────┬──────────┬──────────────┬───────────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆ Variable ┆ n (not null) ┆      mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪══════════╪══════════════╪═══════════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆        y ┆       3000.0 ┆ 0.0008088 ┆ 2.214 ┆    0.0008088 ┆       2.214 ┆      -2.854 ┆      -1.515 ┆     0.01913 ┆       1.476 ┆       2.853 ┆      -7.383 ┆       7.317 │
-│       2.0 ┆        y ┆       3000.0 ┆  -0.01452 ┆ 2.225 ┆     -0.01452 ┆       2.225 ┆      -2.906 ┆      -1.537 ┆     0.02711 ┆       1.437 ┆       2.849 ┆      -7.383 ┆       7.317 │
-│       3.0 ┆        y ┆       3000.0 ┆  -0.01116 ┆ 2.214 ┆     -0.01116 ┆       2.214 ┆      -2.893 ┆      -1.522 ┆     0.03843 ┆       1.461 ┆       2.849 ┆      -7.383 ┆       7.317 │
+│       1.0 ┆        y ┆       3000.0 ┆  0.001465 ┆ 2.222 ┆     0.001465 ┆       2.222 ┆      -2.906 ┆      -1.538 ┆     0.03843 ┆       1.479 ┆        2.86 ┆      -7.383 ┆       7.317 │
+│       2.0 ┆        y ┆       3000.0 ┆ -0.003105 ┆ 2.218 ┆    -0.003105 ┆       2.218 ┆       -2.91 ┆      -1.501 ┆     0.02711 ┆       1.461 ┆       2.828 ┆      -7.383 ┆       7.317 │
+│       3.0 ┆        y ┆       3000.0 ┆  0.007961 ┆ 2.211 ┆     0.007961 ┆       2.211 ┆      -2.873 ┆      -1.498 ┆      0.0639 ┆       1.453 ┆       2.849 ┆      -7.383 ┆       7.317 │
 └───────────┴──────────┴──────────────┴───────────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -11163,13 +12734,13 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_diagnostics_quality_propensity.srmi/3.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_diagnostics_quality_propensity.srmi/3.srmi.implicate
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=343d9ca8">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1bec1f7e">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -11203,7 +12774,7 @@ Final Estimates by Iteration
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=92a00331">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=83c426ee">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -11241,7 +12812,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'binary', 'metric': 'binary_logloss', 'num_leaves': 15, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'seed': 196759964}
+<pre>Running lightgbm model with parameters: {'objective': 'binary', 'metric': 'binary_logloss', 'num_leaves': 15, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 2477476410}
 </pre>
 </div>
 </div>
@@ -11276,7 +12847,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'seed': 3396429397}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 2623597529}
 </pre>
 </div>
 </div>
@@ -11311,7 +12882,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'seed': 423295770}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 1109535802}
 </pre>
 </div>
 </div>
@@ -11346,7 +12917,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'seed': 4227317140}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 3124389013}
 </pre>
 </div>
 </div>
@@ -11381,7 +12952,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'seed': 2294767884}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 1894279415}
 </pre>
 </div>
 </div>
@@ -11416,7 +12987,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'seed': 2114408488}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 3745139997}
 </pre>
 </div>
 </div>
@@ -11451,7 +13022,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'seed': 3373686632}
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 355059231}
 </pre>
 </div>
 </div>

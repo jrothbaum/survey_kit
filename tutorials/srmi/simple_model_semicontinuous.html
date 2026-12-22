@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=928a75ba">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=f0c08136">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7518,20 +7518,19 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [1]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.dataframe</span><span class="w"> </span><span class="kn">import</span> <span class="n">summary</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span><span class="p">,</span> <span class="n">config</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomNumberGenerator</span><span class="p">,</span> <span class="n">set_seed</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomData</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=d3dc2650">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=115c3d99">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7539,50 +7538,31 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># A semicontinuous ("two-part"/hurdle) variable: most people have $0 of</span>
-<span class="c1"># self-employment income (they don't have any), and everyone else has some</span>
-<span class="c1"># genuinely continuous positive amount. Modeling that as one plain</span>
-<span class="c1"># continuous variable fights itself - the "is it zero" and "how much, given</span>
-<span class="c1"># it's not zero" questions are really two different models.</span>
-
-<span class="n">n_rows</span> <span class="o">=</span> <span class="mi">4_000</span>
-<span class="n">set_seed</span><span class="p">(</span><span class="mi">20260913</span><span class="p">)</span>
-<span class="n">rng</span> <span class="o">=</span> <span class="n">RandomNumberGenerator</span><span class="p">()</span>
-
-<span class="n">x1</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-
-<span class="n">has_self_employment_income</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.4</span> <span class="o">*</span> <span class="n">x1</span> <span class="o">&gt;</span> <span class="mf">0.8</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
-<span class="n">self_employment_income</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
-    <span class="n">has_self_employment_income</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-    <span class="mi">15_000</span> <span class="o">+</span> <span class="mi">6_000</span> <span class="o">*</span> <span class="n">x1</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mi">4_000</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">),</span>
-    <span class="mf">0.0</span><span class="p">,</span>
-<span class="p">)</span>
-
-<span class="n">df</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">person_id</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="n">n_rows</span><span class="p">),</span>
-        <span class="n">x1</span><span class="o">=</span><span class="n">x1</span><span class="p">,</span>
-        <span class="n">has_self_employment_income</span><span class="o">=</span><span class="n">has_self_employment_income</span><span class="p">,</span>
-        <span class="n">self_employment_income</span><span class="o">=</span><span class="n">self_employment_income</span><span class="p">,</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># A semicontinuous ("two-part") variable: most people have $0 of</span>
+<span class="c1">#   self-employment income, everyone else some positive amount. "Is it</span>
+<span class="c1">#   zero?" and "how much, if not?" are two different models</span>
+<span class="n">df</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">RandomData</span><span class="p">(</span><span class="n">n_rows</span><span class="o">=</span><span class="mi">4_000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">20260913</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"person_id"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"u"</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mf">0.4</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">))</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"amount"</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mi">15_000</span> <span class="o">+</span> <span class="mi">6_000</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">),</span> <span class="n">sd</span><span class="o">=</span><span class="mi">4_000</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
+        <span class="n">has_self_employment_income</span><span class="o">=</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"u"</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">0.8</span><span class="p">)</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int64</span><span class="p">),</span>
+        <span class="n">self_employment_income</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"u"</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">0.8</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="s2">"amount"</span><span class="p">)</span><span class="o">.</span><span class="n">otherwise</span><span class="p">(</span><span class="mf">0.0</span><span class="p">),</span>
     <span class="p">)</span>
-<span class="p">)</span>
-
-<span class="c1">#   Only the dollar amount has missingness here - the yes/no flag is fully</span>
-<span class="c1">#       observed, a common real-world pattern (people usually answer "do</span>
-<span class="c1">#       you have this income source" even when they skip the amount)</span>
-<span class="n">missing_amount</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n_rows</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.2</span>
-<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
-    <span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">missing_amount</span><span class="p">))</span>
-    <span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">otherwise</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"self_employment_income"</span><span class="p">))</span>
-    <span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">"self_employment_income"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s2">"u"</span><span class="p">,</span> <span class="s2">"amount"</span><span class="p">)</span>
+    <span class="c1">#   Only the amount is missing: people usually say whether they have an</span>
+    <span class="c1">#       income source even when they skip how much</span>
+    <span class="o">.</span><span class="n">missing</span><span class="p">(</span><span class="s2">"self_employment_income"</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1fb25b07">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4ae78f2f">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7636,7 +7616,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_semicontinuous.srmi
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_semicontinuous.srmi
 </pre>
 </div>
 </div>
@@ -7649,7 +7629,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=a9890517">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1167d549">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7678,6 +7658,13 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     self_employment_income: excluding universe relatives ['has_self_employment_income']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>Variable selection before SRMI run, if necessary
 </pre>
 </div>
@@ -7699,14 +7686,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_semicontinuous.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_semicontinuous.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_semicontinuous.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_semicontinuous.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
@@ -7794,7 +7781,7 @@ Calling _two_part_value_consistency
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>        Excluding subsequent variables from first pass: []
+<pre>        Excluding from the first pass: []
 </pre>
 </div>
 </div>
@@ -7808,21 +7795,196 @@ Calling _two_part_value_consistency
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 4022713675}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2792258970}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     self_employment_income=f(x1, has_self_employment_income)
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3619927283}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 699094662}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3364790560}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2010166475}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
 </pre>
 </div>
 </div>
@@ -7877,13 +8039,13 @@ Calling _two_part_value_consistency
 ╞════════════╪════════════════════════╪══════════════╪════════════════╡
 │ count      ┆ 783.0                  ┆ 783.0        ┆ 190.0          │
 │ null_count ┆ 0.0                    ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 17738.740328           ┆ 17861.245303 ┆ 17995.069865   │
-│ std        ┆ 6742.331737            ┆ 5573.508627  ┆ 6113.379022    │
-│ min        ┆ -6646.637152           ┆ 2556.205811  ┆ 2556.205811    │
-│ 25%        ┆ 13423.679493           ┆ 14471.591292 ┆ 14556.340929   │
-│ 50%        ┆ 17762.521723           ┆ 17686.19005  ┆ 18065.97374    │
-│ 75%        ┆ 22447.48573            ┆ 21707.119764 ┆ 22129.600721   │
-│ max        ┆ 39696.378064           ┆ 30767.685601 ┆ 30767.685601   │
+│ mean       ┆ 17738.740328           ┆ 17879.729741 ┆ 17912.931378   │
+│ std        ┆ 6742.331737            ┆ 5039.771311  ┆ 5608.465513    │
+│ min        ┆ -6646.637152           ┆ 7388.935983  ┆ 7388.935983    │
+│ 25%        ┆ 13423.679493           ┆ 14555.123332 ┆ 14363.243548   │
+│ 50%        ┆ 17762.521723           ┆ 18547.405435 ┆ 18803.78595    │
+│ 75%        ┆ 22447.48573            ┆ 21052.278521 ┆ 21401.830263   │
+│ max        ┆ 39696.378064           ┆ 28134.542693 ┆ 28134.542693   │
 └────────────┴────────────────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -7899,13 +8061,13 @@ Calling _two_part_value_consistency
 ╞════════════╪════════════════════════╪══════════════╪════════════════╡
 │ count      ┆ 783.0                  ┆ 783.0        ┆ 190.0          │
 │ null_count ┆ 0.0                    ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 17738.740328           ┆ 17861.245303 ┆ 17995.069865   │
-│ std        ┆ 6742.331737            ┆ 5573.508627  ┆ 6113.379022    │
-│ min        ┆ -6646.637152           ┆ 2556.205811  ┆ 2556.205811    │
-│ 25%        ┆ 13423.679493           ┆ 14471.591292 ┆ 14556.340929   │
-│ 50%        ┆ 17762.521723           ┆ 17686.19005  ┆ 18065.97374    │
-│ 75%        ┆ 22447.48573            ┆ 21707.119764 ┆ 22129.600721   │
-│ max        ┆ 39696.378064           ┆ 30767.685601 ┆ 30767.685601   │
+│ mean       ┆ 17738.740328           ┆ 17879.729741 ┆ 17912.931378   │
+│ std        ┆ 6742.331737            ┆ 5039.771311  ┆ 5608.465513    │
+│ min        ┆ -6646.637152           ┆ 7388.935983  ┆ 7388.935983    │
+│ 25%        ┆ 13423.679493           ┆ 14555.123332 ┆ 14363.243548   │
+│ 50%        ┆ 17762.521723           ┆ 18547.405435 ┆ 18803.78595    │
+│ 75%        ┆ 22447.48573            ┆ 21052.278521 ┆ 21401.830263   │
+│ max        ┆ 39696.378064           ┆ 28134.542693 ┆ 28134.542693   │
 └────────────┴────────────────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -7947,11 +8109,11 @@ Calling _two_part_value_consistency
 │ ---       ┆ ---          ┆ ---     │
 │ i16       ┆ i16          ┆ i8      │
 ╞═══════════╪══════════════╪═════════╡
-│ 689       ┆ 689          ┆ 3       │
-│ 972       ┆ 972          ┆ 3       │
-│ 2263      ┆ 2263         ┆ 3       │
-│ 2368      ┆ 2368         ┆ 3       │
-│ 205       ┆ 205          ┆ 2       │
+│ 263       ┆ 263          ┆ 2       │
+│ 493       ┆ 493          ┆ 2       │
+│ 1097      ┆ 1097         ┆ 2       │
+│ 1121      ┆ 1121         ┆ 2       │
+│ 1236      ┆ 1236         ┆ 2       │
 └───────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -7992,9 +8154,9 @@ Calling _two_part_value_consistency
 <pre>┌────────────────────────┬─────────┬─────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │               Variable ┆ Imputed ┆   n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞════════════════════════╪═════════╪═════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ self_employment_income ┆         ┆ 973 ┆          973 ┆ 17790.0 ┆ 6860.0 ┆      17790.0 ┆      6860.0 ┆      9670.0 ┆     13450.0 ┆     17730.0 ┆     22530.0 ┆     26210.0 ┆     -6647.0 ┆     39700.0 │
+│ self_employment_income ┆         ┆ 973 ┆          973 ┆ 17790.0 ┆ 6877.0 ┆      17790.0 ┆      6877.0 ┆      9454.0 ┆     13410.0 ┆     17790.0 ┆     22630.0 ┆     26210.0 ┆     -6647.0 ┆     39700.0 │
 │ self_employment_income ┆       0 ┆ 783 ┆          783 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│ self_employment_income ┆       1 ┆ 190 ┆          190 ┆ 18020.0 ┆ 7341.0 ┆      18020.0 ┆      7341.0 ┆      9299.0 ┆     13840.0 ┆     17650.0 ┆     22980.0 ┆     26440.0 ┆     -6647.0 ┆     35410.0 │
+│ self_employment_income ┆       1 ┆ 190 ┆          190 ┆ 18010.0 ┆ 7421.0 ┆      18010.0 ┆      7421.0 ┆      7751.0 ┆     13140.0 ┆     17800.0 ┆     23460.0 ┆     26440.0 ┆     -3171.0 ┆     34850.0 │
 └────────────────────────┴─────────┴─────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8054,10 +8216,10 @@ Calling _two_part_value_consistency
 <pre>┌─────┬────────────────────────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │   # ┆               Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═════╪════════════════════════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆ self_employment_income ┆         ┆  973.0 ┆        973.0 ┆ 17790.0 ┆ 6860.0 ┆      17790.0 ┆      6860.0 ┆      9670.0 ┆     13450.0 ┆     17730.0 ┆     22530.0 ┆     26210.0 ┆     -6647.0 ┆     39700.0 │
+│ 1.0 ┆ self_employment_income ┆         ┆  973.0 ┆        973.0 ┆ 17790.0 ┆ 6877.0 ┆      17790.0 ┆      6877.0 ┆      9454.0 ┆     13410.0 ┆     17790.0 ┆     22630.0 ┆     26210.0 ┆     -6647.0 ┆     39700.0 │
 │     ┆                        ┆     0.0 ┆  783.0 ┆        783.0 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│     ┆                        ┆     1.0 ┆  190.0 ┆        190.0 ┆ 18020.0 ┆ 7341.0 ┆      18020.0 ┆      7341.0 ┆      9299.0 ┆     13840.0 ┆     17650.0 ┆     22980.0 ┆     26440.0 ┆     -6647.0 ┆     35410.0 │
-│     ┆ self_employment_income ┆         ┆ 4000.0 ┆       4000.0 ┆  4329.0 ┆ 8351.0 ┆      17790.0 ┆      6860.0 ┆      9670.0 ┆     13450.0 ┆     17730.0 ┆     22530.0 ┆     26210.0 ┆     -6647.0 ┆     39700.0 │
+│     ┆                        ┆     1.0 ┆  190.0 ┆        190.0 ┆ 18010.0 ┆ 7421.0 ┆      18010.0 ┆      7421.0 ┆      7751.0 ┆     13140.0 ┆     17800.0 ┆     23460.0 ┆     26440.0 ┆     -3171.0 ┆     34850.0 │
+│     ┆ self_employment_income ┆         ┆ 4000.0 ┆       4000.0 ┆  4328.0 ┆ 8353.0 ┆      17790.0 ┆      6877.0 ┆      9454.0 ┆     13410.0 ┆     17790.0 ┆     22630.0 ┆     26210.0 ┆     -6647.0 ┆     39700.0 │
 └─────┴────────────────────────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8100,7 +8262,7 @@ Calling _two_part_value_consistency
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_semicontinuous.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_semicontinuous.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
@@ -8188,21 +8350,196 @@ Calling _two_part_value_consistency
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 1363224785}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4089264296}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     self_employment_income=f(x1, has_self_employment_income)
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3518093196}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1788408941}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2551300391}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 780104783}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
 </pre>
 </div>
 </div>
@@ -8257,13 +8594,13 @@ Calling _two_part_value_consistency
 ╞════════════╪════════════════════════╪══════════════╪════════════════╡
 │ count      ┆ 783.0                  ┆ 783.0        ┆ 190.0          │
 │ null_count ┆ 0.0                    ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 17738.740328           ┆ 17916.558845 ┆ 18050.755113   │
-│ std        ┆ 6742.331737            ┆ 5488.198587  ┆ 6123.735928    │
-│ min        ┆ -6646.637152           ┆ 6187.92734   ┆ 6369.569595    │
-│ 25%        ┆ 13423.679493           ┆ 14253.985074 ┆ 14253.985074   │
-│ 50%        ┆ 17762.521723           ┆ 18035.624808 ┆ 18101.44657    │
-│ 75%        ┆ 22447.48573            ┆ 21340.587303 ┆ 21561.779236   │
-│ max        ┆ 39696.378064           ┆ 30660.990178 ┆ 30660.990178   │
+│ mean       ┆ 17738.740328           ┆ 17842.590691 ┆ 17832.588076   │
+│ std        ┆ 6742.331737            ┆ 4925.486124  ┆ 5393.445372    │
+│ min        ┆ -6646.637152           ┆ 7272.430881  ┆ 7272.430881    │
+│ 25%        ┆ 13423.679493           ┆ 14617.683767 ┆ 14621.159801   │
+│ 50%        ┆ 17762.521723           ┆ 18190.657791 ┆ 18463.427443   │
+│ 75%        ┆ 22447.48573            ┆ 21191.845468 ┆ 21212.449569   │
+│ max        ┆ 39696.378064           ┆ 27225.797249 ┆ 27225.797249   │
 └────────────┴────────────────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8279,13 +8616,13 @@ Calling _two_part_value_consistency
 ╞════════════╪════════════════════════╪══════════════╪════════════════╡
 │ count      ┆ 783.0                  ┆ 783.0        ┆ 190.0          │
 │ null_count ┆ 0.0                    ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 17738.740328           ┆ 17916.558845 ┆ 18050.755113   │
-│ std        ┆ 6742.331737            ┆ 5488.198587  ┆ 6123.735928    │
-│ min        ┆ -6646.637152           ┆ 6187.92734   ┆ 6369.569595    │
-│ 25%        ┆ 13423.679493           ┆ 14253.985074 ┆ 14253.985074   │
-│ 50%        ┆ 17762.521723           ┆ 18035.624808 ┆ 18101.44657    │
-│ 75%        ┆ 22447.48573            ┆ 21340.587303 ┆ 21561.779236   │
-│ max        ┆ 39696.378064           ┆ 30660.990178 ┆ 30660.990178   │
+│ mean       ┆ 17738.740328           ┆ 17842.590691 ┆ 17832.588076   │
+│ std        ┆ 6742.331737            ┆ 4925.486124  ┆ 5393.445372    │
+│ min        ┆ -6646.637152           ┆ 7272.430881  ┆ 7272.430881    │
+│ 25%        ┆ 13423.679493           ┆ 14617.683767 ┆ 14621.159801   │
+│ 50%        ┆ 17762.521723           ┆ 18190.657791 ┆ 18463.427443   │
+│ 75%        ┆ 22447.48573            ┆ 21191.845468 ┆ 21212.449569   │
+│ max        ┆ 39696.378064           ┆ 27225.797249 ┆ 27225.797249   │
 └────────────┴────────────────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8327,11 +8664,11 @@ Calling _two_part_value_consistency
 │ ---       ┆ ---          ┆ ---     │
 │ i16       ┆ i16          ┆ i8      │
 ╞═══════════╪══════════════╪═════════╡
-│ 2372      ┆ 2372         ┆ 4       │
-│ 926       ┆ 926          ┆ 3       │
-│ 1519      ┆ 1519         ┆ 3       │
-│ 114       ┆ 114          ┆ 2       │
-│ 435       ┆ 435          ┆ 2       │
+│ 2369      ┆ 2369         ┆ 3       │
+│ 3461      ┆ 3461         ┆ 3       │
+│ 86        ┆ 86           ┆ 2       │
+│ 311       ┆ 311          ┆ 2       │
+│ 504       ┆ 504          ┆ 2       │
 └───────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -8372,9 +8709,9 @@ Calling _two_part_value_consistency
 <pre>┌────────────────────────┬─────────┬─────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │               Variable ┆ Imputed ┆   n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞════════════════════════╪═════════╪═════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ self_employment_income ┆         ┆ 973 ┆          973 ┆ 17720.0 ┆ 6963.0 ┆      17720.0 ┆      6963.0 ┆      9463.0 ┆     13340.0 ┆     17630.0 ┆     22450.0 ┆     26170.0 ┆     -6647.0 ┆     39700.0 │
+│ self_employment_income ┆         ┆ 973 ┆          973 ┆ 17770.0 ┆ 6845.0 ┆      17770.0 ┆      6845.0 ┆      9463.0 ┆     13380.0 ┆     17810.0 ┆     22570.0 ┆     26060.0 ┆     -6647.0 ┆     39700.0 │
 │ self_employment_income ┆       0 ┆ 783 ┆          783 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│ self_employment_income ┆       1 ┆ 190 ┆          190 ┆ 17630.0 ┆ 7826.0 ┆      17630.0 ┆      7826.0 ┆      7730.0 ┆     12550.0 ┆     17290.0 ┆     22470.0 ┆     26490.0 ┆     -6647.0 ┆     39700.0 │
+│ self_employment_income ┆       1 ┆ 190 ┆          190 ┆ 17910.0 ┆ 7268.0 ┆      17910.0 ┆      7268.0 ┆      8749.0 ┆     13030.0 ┆     17870.0 ┆     22980.0 ┆     26060.0 ┆      -674.6 ┆     35410.0 │
 └────────────────────────┴─────────┴─────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8434,10 +8771,10 @@ Calling _two_part_value_consistency
 <pre>┌─────┬────────────────────────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │   # ┆               Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═════╪════════════════════════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆ self_employment_income ┆         ┆  973.0 ┆        973.0 ┆ 17720.0 ┆ 6963.0 ┆      17720.0 ┆      6963.0 ┆      9463.0 ┆     13340.0 ┆     17630.0 ┆     22450.0 ┆     26170.0 ┆     -6647.0 ┆     39700.0 │
+│ 1.0 ┆ self_employment_income ┆         ┆  973.0 ┆        973.0 ┆ 17770.0 ┆ 6845.0 ┆      17770.0 ┆      6845.0 ┆      9463.0 ┆     13380.0 ┆     17810.0 ┆     22570.0 ┆     26060.0 ┆     -6647.0 ┆     39700.0 │
 │     ┆                        ┆     0.0 ┆  783.0 ┆        783.0 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│     ┆                        ┆     1.0 ┆  190.0 ┆        190.0 ┆ 17630.0 ┆ 7826.0 ┆      17630.0 ┆      7826.0 ┆      7730.0 ┆     12550.0 ┆     17290.0 ┆     22470.0 ┆     26490.0 ┆     -6647.0 ┆     39700.0 │
-│     ┆ self_employment_income ┆         ┆ 4000.0 ┆       4000.0 ┆  4310.0 ┆ 8341.0 ┆      17720.0 ┆      6963.0 ┆      9463.0 ┆     13340.0 ┆     17630.0 ┆     22450.0 ┆     26170.0 ┆     -6647.0 ┆     39700.0 │
+│     ┆                        ┆     1.0 ┆  190.0 ┆        190.0 ┆ 17910.0 ┆ 7268.0 ┆      17910.0 ┆      7268.0 ┆      8749.0 ┆     13030.0 ┆     17870.0 ┆     22980.0 ┆     26060.0 ┆      -674.6 ┆     35410.0 │
+│     ┆ self_employment_income ┆         ┆ 4000.0 ┆       4000.0 ┆  4323.0 ┆ 8339.0 ┆      17770.0 ┆      6845.0 ┆      9463.0 ┆     13380.0 ┆     17810.0 ┆     22570.0 ┆     26060.0 ┆     -6647.0 ┆     39700.0 │
 └─────┴────────────────────────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8492,12 +8829,12 @@ self_employment_income
 <pre>┌───────────┬─────┬─────────┬───────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆     n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪═══════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 973.0 ┆        973.0 ┆ 17790.0 ┆ 6860.0 ┆      17790.0 ┆      6860.0 ┆      9670.0 ┆     13450.0 ┆     17730.0 ┆     22530.0 ┆     26210.0 ┆     -6647.0 ┆     39700.0 │
+│       1.0 ┆ 1.0 ┆         ┆ 973.0 ┆        973.0 ┆ 17790.0 ┆ 6877.0 ┆      17790.0 ┆      6877.0 ┆      9454.0 ┆     13410.0 ┆     17790.0 ┆     22630.0 ┆     26210.0 ┆     -6647.0 ┆     39700.0 │
 │           ┆     ┆     0.0 ┆ 783.0 ┆        783.0 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│           ┆     ┆     1.0 ┆ 190.0 ┆        190.0 ┆ 18020.0 ┆ 7341.0 ┆      18020.0 ┆      7341.0 ┆      9299.0 ┆     13840.0 ┆     17650.0 ┆     22980.0 ┆     26440.0 ┆     -6647.0 ┆     35410.0 │
-│       2.0 ┆ 1.0 ┆         ┆ 973.0 ┆        973.0 ┆ 17720.0 ┆ 6963.0 ┆      17720.0 ┆      6963.0 ┆      9463.0 ┆     13340.0 ┆     17630.0 ┆     22450.0 ┆     26170.0 ┆     -6647.0 ┆     39700.0 │
+│           ┆     ┆     1.0 ┆ 190.0 ┆        190.0 ┆ 18010.0 ┆ 7421.0 ┆      18010.0 ┆      7421.0 ┆      7751.0 ┆     13140.0 ┆     17800.0 ┆     23460.0 ┆     26440.0 ┆     -3171.0 ┆     34850.0 │
+│       2.0 ┆ 1.0 ┆         ┆ 973.0 ┆        973.0 ┆ 17770.0 ┆ 6845.0 ┆      17770.0 ┆      6845.0 ┆      9463.0 ┆     13380.0 ┆     17810.0 ┆     22570.0 ┆     26060.0 ┆     -6647.0 ┆     39700.0 │
 │           ┆     ┆     0.0 ┆ 783.0 ┆        783.0 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│           ┆     ┆     1.0 ┆ 190.0 ┆        190.0 ┆ 17630.0 ┆ 7826.0 ┆      17630.0 ┆      7826.0 ┆      7730.0 ┆     12550.0 ┆     17290.0 ┆     22470.0 ┆     26490.0 ┆     -6647.0 ┆     39700.0 │
+│           ┆     ┆     1.0 ┆ 190.0 ┆        190.0 ┆ 17910.0 ┆ 7268.0 ┆      17910.0 ┆      7268.0 ┆      8749.0 ┆     13030.0 ┆     17870.0 ┆     22980.0 ┆     26060.0 ┆      -674.6 ┆     35410.0 │
 └───────────┴─────┴─────────┴───────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8517,8 +8854,8 @@ Final Estimates by Iteration
 <pre>┌───────────┬────────────────────────┬──────────────┬────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆               Variable ┆ n (not null) ┆   mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪════════════════════════╪══════════════╪════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ self_employment_income ┆       4000.0 ┆ 4329.0 ┆ 8351.0 ┆      17790.0 ┆      6860.0 ┆      9670.0 ┆     13450.0 ┆     17730.0 ┆     22530.0 ┆     26210.0 ┆     -6647.0 ┆     39700.0 │
-│       2.0 ┆ self_employment_income ┆       4000.0 ┆ 4310.0 ┆ 8341.0 ┆      17720.0 ┆      6963.0 ┆      9463.0 ┆     13340.0 ┆     17630.0 ┆     22450.0 ┆     26170.0 ┆     -6647.0 ┆     39700.0 │
+│       1.0 ┆ self_employment_income ┆       4000.0 ┆ 4328.0 ┆ 8353.0 ┆      17790.0 ┆      6877.0 ┆      9454.0 ┆     13410.0 ┆     17790.0 ┆     22630.0 ┆     26210.0 ┆     -6647.0 ┆     39700.0 │
+│       2.0 ┆ self_employment_income ┆       4000.0 ┆ 4323.0 ┆ 8339.0 ┆      17770.0 ┆      6845.0 ┆      9463.0 ┆     13380.0 ┆     17810.0 ┆     22570.0 ┆     26060.0 ┆     -6647.0 ┆     39700.0 │
 └───────────┴────────────────────────┴──────────────┴────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8526,7 +8863,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_semicontinuous.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_semicontinuous.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
@@ -8614,7 +8951,7 @@ Calling _two_part_value_consistency
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>        Excluding subsequent variables from first pass: []
+<pre>        Excluding from the first pass: []
 </pre>
 </div>
 </div>
@@ -8628,21 +8965,196 @@ Calling _two_part_value_consistency
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 2014633434}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2306437145}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     self_employment_income=f(x1, has_self_employment_income)
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3523826466}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2748500135}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4201731651}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 40665606}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
 </pre>
 </div>
 </div>
@@ -8697,13 +9209,13 @@ Calling _two_part_value_consistency
 ╞════════════╪════════════════════════╪══════════════╪════════════════╡
 │ count      ┆ 783.0                  ┆ 783.0        ┆ 190.0          │
 │ null_count ┆ 0.0                    ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 17738.740328           ┆ 17799.923966 ┆ 17882.490915   │
-│ std        ┆ 6742.331737            ┆ 5695.518749  ┆ 6320.069156    │
-│ min        ┆ -6646.637152           ┆ 3635.970914  ┆ 3635.970914    │
-│ 25%        ┆ 13423.679493           ┆ 14190.248887 ┆ 14095.556841   │
-│ 50%        ┆ 17762.521723           ┆ 17702.854953 ┆ 18031.425264   │
-│ 75%        ┆ 22447.48573            ┆ 21365.543174 ┆ 21730.290331   │
-│ max        ┆ 39696.378064           ┆ 29476.26138  ┆ 29476.26138    │
+│ mean       ┆ 17738.740328           ┆ 17718.398355 ┆ 17719.647181   │
+│ std        ┆ 6742.331737            ┆ 5155.736719  ┆ 5673.020609    │
+│ min        ┆ -6646.637152           ┆ 7062.854759  ┆ 7062.854759    │
+│ 25%        ┆ 13423.679493           ┆ 14216.098952 ┆ 14216.098952   │
+│ 50%        ┆ 17762.521723           ┆ 17888.155797 ┆ 17934.951536   │
+│ 75%        ┆ 22447.48573            ┆ 20660.88786  ┆ 20471.690489   │
+│ max        ┆ 39696.378064           ┆ 28328.002083 ┆ 28328.002083   │
 └────────────┴────────────────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8719,13 +9231,13 @@ Calling _two_part_value_consistency
 ╞════════════╪════════════════════════╪══════════════╪════════════════╡
 │ count      ┆ 783.0                  ┆ 783.0        ┆ 190.0          │
 │ null_count ┆ 0.0                    ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 17738.740328           ┆ 17799.923966 ┆ 17882.490915   │
-│ std        ┆ 6742.331737            ┆ 5695.518749  ┆ 6320.069156    │
-│ min        ┆ -6646.637152           ┆ 3635.970914  ┆ 3635.970914    │
-│ 25%        ┆ 13423.679493           ┆ 14190.248887 ┆ 14095.556841   │
-│ 50%        ┆ 17762.521723           ┆ 17702.854953 ┆ 18031.425264   │
-│ 75%        ┆ 22447.48573            ┆ 21365.543174 ┆ 21730.290331   │
-│ max        ┆ 39696.378064           ┆ 29476.26138  ┆ 29476.26138    │
+│ mean       ┆ 17738.740328           ┆ 17718.398355 ┆ 17719.647181   │
+│ std        ┆ 6742.331737            ┆ 5155.736719  ┆ 5673.020609    │
+│ min        ┆ -6646.637152           ┆ 7062.854759  ┆ 7062.854759    │
+│ 25%        ┆ 13423.679493           ┆ 14216.098952 ┆ 14216.098952   │
+│ 50%        ┆ 17762.521723           ┆ 17888.155797 ┆ 17934.951536   │
+│ 75%        ┆ 22447.48573            ┆ 20660.88786  ┆ 20471.690489   │
+│ max        ┆ 39696.378064           ┆ 28328.002083 ┆ 28328.002083   │
 └────────────┴────────────────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8767,11 +9279,11 @@ Calling _two_part_value_consistency
 │ ---       ┆ ---          ┆ ---     │
 │ i16       ┆ i16          ┆ i8      │
 ╞═══════════╪══════════════╪═════════╡
-│ 166       ┆ 166          ┆ 2       │
-│ 263       ┆ 263          ┆ 2       │
-│ 375       ┆ 375          ┆ 2       │
-│ 397       ┆ 397          ┆ 2       │
-│ 504       ┆ 504          ┆ 2       │
+│ 1866      ┆ 1866         ┆ 3       │
+│ 486       ┆ 486          ┆ 2       │
+│ 518       ┆ 518          ┆ 2       │
+│ 721       ┆ 721          ┆ 2       │
+│ 813       ┆ 813          ┆ 2       │
 └───────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -8812,9 +9324,9 @@ Calling _two_part_value_consistency
 <pre>┌────────────────────────┬─────────┬─────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │               Variable ┆ Imputed ┆   n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞════════════════════════╪═════════╪═════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ self_employment_income ┆         ┆ 973 ┆          973 ┆ 17750.0 ┆ 6805.0 ┆      17750.0 ┆      6805.0 ┆      9454.0 ┆     13350.0 ┆     17730.0 ┆     22650.0 ┆     25940.0 ┆     -6647.0 ┆     39700.0 │
+│ self_employment_income ┆         ┆ 973 ┆          973 ┆ 17700.0 ┆ 6949.0 ┆      17700.0 ┆      6949.0 ┆      9376.0 ┆     13300.0 ┆     17730.0 ┆     22480.0 ┆     26250.0 ┆     -6647.0 ┆     39700.0 │
 │ self_employment_income ┆       0 ┆ 783 ┆          783 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│ self_employment_income ┆       1 ┆ 190 ┆          190 ┆ 17780.0 ┆ 7073.0 ┆      17780.0 ┆      7073.0 ┆      8926.0 ┆     13010.0 ┆     17500.0 ┆     23460.0 ┆     25850.0 ┆       575.8 ┆     37480.0 │
+│ self_employment_income ┆       1 ┆ 190 ┆          190 ┆ 17560.0 ┆ 7762.0 ┆      17560.0 ┆      7762.0 ┆      7730.0 ┆     12830.0 ┆     17630.0 ┆     22860.0 ┆     26750.0 ┆     -1409.0 ┆     39700.0 │
 └────────────────────────┴─────────┴─────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8874,10 +9386,10 @@ Calling _two_part_value_consistency
 <pre>┌─────┬────────────────────────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │   # ┆               Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═════╪════════════════════════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆ self_employment_income ┆         ┆  973.0 ┆        973.0 ┆ 17750.0 ┆ 6805.0 ┆      17750.0 ┆      6805.0 ┆      9454.0 ┆     13350.0 ┆     17730.0 ┆     22650.0 ┆     25940.0 ┆     -6647.0 ┆     39700.0 │
+│ 1.0 ┆ self_employment_income ┆         ┆  973.0 ┆        973.0 ┆ 17700.0 ┆ 6949.0 ┆      17700.0 ┆      6949.0 ┆      9376.0 ┆     13300.0 ┆     17730.0 ┆     22480.0 ┆     26250.0 ┆     -6647.0 ┆     39700.0 │
 │     ┆                        ┆     0.0 ┆  783.0 ┆        783.0 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│     ┆                        ┆     1.0 ┆  190.0 ┆        190.0 ┆ 17780.0 ┆ 7073.0 ┆      17780.0 ┆      7073.0 ┆      8926.0 ┆     13010.0 ┆     17500.0 ┆     23460.0 ┆     25850.0 ┆       575.8 ┆     37480.0 │
-│     ┆ self_employment_income ┆         ┆ 4000.0 ┆       4000.0 ┆  4317.0 ┆ 8321.0 ┆      17750.0 ┆      6805.0 ┆      9454.0 ┆     13350.0 ┆     17730.0 ┆     22650.0 ┆     25940.0 ┆     -6647.0 ┆     39700.0 │
+│     ┆                        ┆     1.0 ┆  190.0 ┆        190.0 ┆ 17560.0 ┆ 7762.0 ┆      17560.0 ┆      7762.0 ┆      7730.0 ┆     12830.0 ┆     17630.0 ┆     22860.0 ┆     26750.0 ┆     -1409.0 ┆     39700.0 │
+│     ┆ self_employment_income ┆         ┆ 4000.0 ┆       4000.0 ┆  4307.0 ┆ 8334.0 ┆      17700.0 ┆      6949.0 ┆      9376.0 ┆     13300.0 ┆     17730.0 ┆     22480.0 ┆     26250.0 ┆     -6647.0 ┆     39700.0 │
 └─────┴────────────────────────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8920,7 +9432,7 @@ Calling _two_part_value_consistency
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_semicontinuous.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_semicontinuous.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
@@ -9008,21 +9520,196 @@ Calling _two_part_value_consistency
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 2449013766}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 137734007}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     self_employment_income=f(x1, has_self_employment_income)
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2458092869}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2038409222}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3485404986}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 11, 'learning_rate': 0.1, 'min_data_in_leaf': 39, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3975605666}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        30
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     self_employment_income=f(x1)
 </pre>
 </div>
 </div>
@@ -9077,13 +9764,13 @@ Calling _two_part_value_consistency
 ╞════════════╪════════════════════════╪══════════════╪════════════════╡
 │ count      ┆ 783.0                  ┆ 783.0        ┆ 190.0          │
 │ null_count ┆ 0.0                    ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 17738.740328           ┆ 17631.05298  ┆ 17669.263209   │
-│ std        ┆ 6742.331737            ┆ 5659.764464  ┆ 6166.870786    │
-│ min        ┆ -6646.637152           ┆ -56.633699   ┆ -56.633699     │
-│ 25%        ┆ 13423.679493           ┆ 14261.233071 ┆ 14241.704391   │
-│ 50%        ┆ 17762.521723           ┆ 18129.681116 ┆ 18433.232371   │
-│ 75%        ┆ 22447.48573            ┆ 21024.411597 ┆ 21079.938095   │
-│ max        ┆ 39696.378064           ┆ 29729.373467 ┆ 29729.373467   │
+│ mean       ┆ 17738.740328           ┆ 17733.316181 ┆ 17611.060765   │
+│ std        ┆ 6742.331737            ┆ 5265.864196  ┆ 5789.80055     │
+│ min        ┆ -6646.637152           ┆ 6723.285646  ┆ 6723.285646    │
+│ 25%        ┆ 13423.679493           ┆ 14514.37478  ┆ 14343.979836   │
+│ 50%        ┆ 17762.521723           ┆ 18047.246698 ┆ 18315.186003   │
+│ 75%        ┆ 22447.48573            ┆ 20813.754357 ┆ 20723.079683   │
+│ max        ┆ 39696.378064           ┆ 28263.68948  ┆ 28263.68948    │
 └────────────┴────────────────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -9099,13 +9786,13 @@ Calling _two_part_value_consistency
 ╞════════════╪════════════════════════╪══════════════╪════════════════╡
 │ count      ┆ 783.0                  ┆ 783.0        ┆ 190.0          │
 │ null_count ┆ 0.0                    ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 17738.740328           ┆ 17631.05298  ┆ 17669.263209   │
-│ std        ┆ 6742.331737            ┆ 5659.764464  ┆ 6166.870786    │
-│ min        ┆ -6646.637152           ┆ -56.633699   ┆ -56.633699     │
-│ 25%        ┆ 13423.679493           ┆ 14261.233071 ┆ 14241.704391   │
-│ 50%        ┆ 17762.521723           ┆ 18129.681116 ┆ 18433.232371   │
-│ 75%        ┆ 22447.48573            ┆ 21024.411597 ┆ 21079.938095   │
-│ max        ┆ 39696.378064           ┆ 29729.373467 ┆ 29729.373467   │
+│ mean       ┆ 17738.740328           ┆ 17733.316181 ┆ 17611.060765   │
+│ std        ┆ 6742.331737            ┆ 5265.864196  ┆ 5789.80055     │
+│ min        ┆ -6646.637152           ┆ 6723.285646  ┆ 6723.285646    │
+│ 25%        ┆ 13423.679493           ┆ 14514.37478  ┆ 14343.979836   │
+│ 50%        ┆ 17762.521723           ┆ 18047.246698 ┆ 18315.186003   │
+│ 75%        ┆ 22447.48573            ┆ 20813.754357 ┆ 20723.079683   │
+│ max        ┆ 39696.378064           ┆ 28263.68948  ┆ 28263.68948    │
 └────────────┴────────────────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -9147,11 +9834,11 @@ Calling _two_part_value_consistency
 │ ---       ┆ ---          ┆ ---     │
 │ i16       ┆ i16          ┆ i8      │
 ╞═══════════╪══════════════╪═════════╡
-│ 1702      ┆ 1702         ┆ 3       │
-│ 125       ┆ 125          ┆ 2       │
-│ 158       ┆ 158          ┆ 2       │
-│ 340       ┆ 340          ┆ 2       │
-│ 689       ┆ 689          ┆ 2       │
+│ 315       ┆ 315          ┆ 3       │
+│ 972       ┆ 972          ┆ 3       │
+│ 1562      ┆ 1562         ┆ 3       │
+│ 3393      ┆ 3393         ┆ 3       │
+│ 3530      ┆ 3530         ┆ 3       │
 └───────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -9192,9 +9879,9 @@ Calling _two_part_value_consistency
 <pre>┌────────────────────────┬─────────┬─────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │               Variable ┆ Imputed ┆   n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞════════════════════════╪═════════╪═════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ self_employment_income ┆         ┆ 973 ┆          973 ┆ 17810.0 ┆ 6857.0 ┆      17810.0 ┆      6857.0 ┆      9463.0 ┆     13370.0 ┆     17880.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
+│ self_employment_income ┆         ┆ 973 ┆          973 ┆ 17670.0 ┆ 6873.0 ┆      17670.0 ┆      6873.0 ┆      9299.0 ┆     13190.0 ┆     17670.0 ┆     22470.0 ┆     26170.0 ┆     -6647.0 ┆     39700.0 │
 │ self_employment_income ┆       0 ┆ 783 ┆          783 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│ self_employment_income ┆       1 ┆ 190 ┆          190 ┆ 18090.0 ┆ 7322.0 ┆      18090.0 ┆      7322.0 ┆      8648.0 ┆     13190.0 ┆     18340.0 ┆     22450.0 ┆     25940.0 ┆       130.3 ┆     39700.0 │
+│ self_employment_income ┆       1 ┆ 190 ┆          190 ┆ 17410.0 ┆ 7402.0 ┆      17410.0 ┆      7402.0 ┆      8007.0 ┆     12700.0 ┆     17500.0 ┆     22690.0 ┆     27070.0 ┆     -1409.0 ┆     35410.0 │
 └────────────────────────┴─────────┴─────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -9254,10 +9941,10 @@ Calling _two_part_value_consistency
 <pre>┌─────┬────────────────────────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │   # ┆               Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═════╪════════════════════════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆ self_employment_income ┆         ┆  973.0 ┆        973.0 ┆ 17810.0 ┆ 6857.0 ┆      17810.0 ┆      6857.0 ┆      9463.0 ┆     13370.0 ┆     17880.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
+│ 1.0 ┆ self_employment_income ┆         ┆  973.0 ┆        973.0 ┆ 17670.0 ┆ 6873.0 ┆      17670.0 ┆      6873.0 ┆      9299.0 ┆     13190.0 ┆     17670.0 ┆     22470.0 ┆     26170.0 ┆     -6647.0 ┆     39700.0 │
 │     ┆                        ┆     0.0 ┆  783.0 ┆        783.0 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│     ┆                        ┆     1.0 ┆  190.0 ┆        190.0 ┆ 18090.0 ┆ 7322.0 ┆      18090.0 ┆      7322.0 ┆      8648.0 ┆     13190.0 ┆     18340.0 ┆     22450.0 ┆     25940.0 ┆       130.3 ┆     39700.0 │
-│     ┆ self_employment_income ┆         ┆ 4000.0 ┆       4000.0 ┆  4332.0 ┆ 8356.0 ┆      17810.0 ┆      6857.0 ┆      9463.0 ┆     13370.0 ┆     17880.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
+│     ┆                        ┆     1.0 ┆  190.0 ┆        190.0 ┆ 17410.0 ┆ 7402.0 ┆      17410.0 ┆      7402.0 ┆      8007.0 ┆     12700.0 ┆     17500.0 ┆     22690.0 ┆     27070.0 ┆     -1409.0 ┆     35410.0 │
+│     ┆ self_employment_income ┆         ┆ 4000.0 ┆       4000.0 ┆  4299.0 ┆ 8307.0 ┆      17670.0 ┆      6873.0 ┆      9299.0 ┆     13190.0 ┆     17670.0 ┆     22470.0 ┆     26170.0 ┆     -6647.0 ┆     39700.0 │
 └─────┴────────────────────────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -9312,12 +9999,12 @@ self_employment_income
 <pre>┌───────────┬─────┬─────────┬───────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆     n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪═══════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 973.0 ┆        973.0 ┆ 17750.0 ┆ 6805.0 ┆      17750.0 ┆      6805.0 ┆      9454.0 ┆     13350.0 ┆     17730.0 ┆     22650.0 ┆     25940.0 ┆     -6647.0 ┆     39700.0 │
+│       1.0 ┆ 1.0 ┆         ┆ 973.0 ┆        973.0 ┆ 17700.0 ┆ 6949.0 ┆      17700.0 ┆      6949.0 ┆      9376.0 ┆     13300.0 ┆     17730.0 ┆     22480.0 ┆     26250.0 ┆     -6647.0 ┆     39700.0 │
 │           ┆     ┆     0.0 ┆ 783.0 ┆        783.0 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│           ┆     ┆     1.0 ┆ 190.0 ┆        190.0 ┆ 17780.0 ┆ 7073.0 ┆      17780.0 ┆      7073.0 ┆      8926.0 ┆     13010.0 ┆     17500.0 ┆     23460.0 ┆     25850.0 ┆       575.8 ┆     37480.0 │
-│       2.0 ┆ 1.0 ┆         ┆ 973.0 ┆        973.0 ┆ 17810.0 ┆ 6857.0 ┆      17810.0 ┆      6857.0 ┆      9463.0 ┆     13370.0 ┆     17880.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
+│           ┆     ┆     1.0 ┆ 190.0 ┆        190.0 ┆ 17560.0 ┆ 7762.0 ┆      17560.0 ┆      7762.0 ┆      7730.0 ┆     12830.0 ┆     17630.0 ┆     22860.0 ┆     26750.0 ┆     -1409.0 ┆     39700.0 │
+│       2.0 ┆ 1.0 ┆         ┆ 973.0 ┆        973.0 ┆ 17670.0 ┆ 6873.0 ┆      17670.0 ┆      6873.0 ┆      9299.0 ┆     13190.0 ┆     17670.0 ┆     22470.0 ┆     26170.0 ┆     -6647.0 ┆     39700.0 │
 │           ┆     ┆     0.0 ┆ 783.0 ┆        783.0 ┆ 17740.0 ┆ 6742.0 ┆      17740.0 ┆      6742.0 ┆      9688.0 ┆     13410.0 ┆     17760.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
-│           ┆     ┆     1.0 ┆ 190.0 ┆        190.0 ┆ 18090.0 ┆ 7322.0 ┆      18090.0 ┆      7322.0 ┆      8648.0 ┆     13190.0 ┆     18340.0 ┆     22450.0 ┆     25940.0 ┆       130.3 ┆     39700.0 │
+│           ┆     ┆     1.0 ┆ 190.0 ┆        190.0 ┆ 17410.0 ┆ 7402.0 ┆      17410.0 ┆      7402.0 ┆      8007.0 ┆     12700.0 ┆     17500.0 ┆     22690.0 ┆     27070.0 ┆     -1409.0 ┆     35410.0 │
 └───────────┴─────┴─────────┴───────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -9337,8 +10024,8 @@ Final Estimates by Iteration
 <pre>┌───────────┬────────────────────────┬──────────────┬────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆               Variable ┆ n (not null) ┆   mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪════════════════════════╪══════════════╪════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ self_employment_income ┆       4000.0 ┆ 4317.0 ┆ 8321.0 ┆      17750.0 ┆      6805.0 ┆      9454.0 ┆     13350.0 ┆     17730.0 ┆     22650.0 ┆     25940.0 ┆     -6647.0 ┆     39700.0 │
-│       2.0 ┆ self_employment_income ┆       4000.0 ┆ 4332.0 ┆ 8356.0 ┆      17810.0 ┆      6857.0 ┆      9463.0 ┆     13370.0 ┆     17880.0 ┆     22450.0 ┆     26050.0 ┆     -6647.0 ┆     39700.0 │
+│       1.0 ┆ self_employment_income ┆       4000.0 ┆ 4307.0 ┆ 8334.0 ┆      17700.0 ┆      6949.0 ┆      9376.0 ┆     13300.0 ┆     17730.0 ┆     22480.0 ┆     26250.0 ┆     -6647.0 ┆     39700.0 │
+│       2.0 ┆ self_employment_income ┆       4000.0 ┆ 4299.0 ┆ 8307.0 ┆      17670.0 ┆      6873.0 ┆      9299.0 ┆     13190.0 ┆     17670.0 ┆     22470.0 ┆     26170.0 ┆     -6647.0 ┆     39700.0 │
 └───────────┴────────────────────────┴──────────────┴────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -9346,13 +10033,13 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_semicontinuous.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_semicontinuous.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=e5181f04">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=87b9a6f6">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
