@@ -151,7 +151,19 @@ def main():
     )
     with open(f"{path}/0.pids") as f:
         pids = json.load(f)
-    alive = [pid for pid in pids if psutil.pid_exists(pid)]
+    #   The kill takes a moment to finish: wait up to 10 seconds for the
+    #       processes to exit (an exited, not yet reaped one counts as gone)
+    def _running(pid):
+        try:
+            return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+        except psutil.NoSuchProcess:
+            return False
+
+    deadline = time.time() + 10
+    alive = [pid for pid in pids if _running(pid)]
+    while alive and time.time() < deadline:
+        time.sleep(0.2)
+        alive = [pid for pid in alive if _running(pid)]
     status = jobs[0].call_status
     logger.info(f"6) enforce_mem: state {status.state}, stderr {status.stderr[:80]!r}, left running {alive}")
     check(status.state == State.FAILED, f"over-memory job not failed: {status.state}")
