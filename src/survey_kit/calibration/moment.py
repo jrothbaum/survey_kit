@@ -95,7 +95,7 @@ class Moment(Serializable):
     >>>     "weight": [1.0] * 100
     >>> })
     >>>
-    >>> moment = Moment(df=df, formula="C(gender)", weight="weight")
+    >>> moment = Moment(df=df, formula="~C(gender)", weight="weight")
 
     Moment with continuous and categorical variables:
 
@@ -108,7 +108,7 @@ class Moment(Serializable):
     >>>
     >>> moment = Moment(
     >>>     df=df,
-    >>>     formula="age + C(education)",
+    >>>     formula="~age + C(education)",
     >>>     weight="weight"
     >>> )
 
@@ -116,8 +116,8 @@ class Moment(Serializable):
 
     >>> moment = Moment(
     >>>     df=df,
-    >>>     formula="age",
-    >>>     by="C(education)",
+    >>>     formula="~age",
+    >>>     by=["education"],
     >>>     weight="weight",
     >>>     equalize_by=True
     >>> )

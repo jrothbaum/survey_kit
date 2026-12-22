@@ -15,7 +15,7 @@ from ..utilities.dataframe import (
     join_wrapper,
     concat_wrapper,
     fill_missing,
-    columns_from_list,
+    column_names,
     NarwhalsType,
 )
 
@@ -236,16 +236,26 @@ def calculate_by(
             df_out[bynamei] = nw_type_original.from_polars(df_out[bynamei])
 
     if no_suffix:
-        for bynamei, byi in by_for_loop.items():
-            for coli in list(column_stats.keys()):
-                cols_thesevars = columns_from_list(df_out[bynamei], f"{coli}_*")
+        #   A column with one statistic gets its own name back. By exact name,
+        #       not a "{column}_*" pattern: "age_*" also matches age_sq's, and
+        #       the parentheses in "C(sex)1" are special in a pattern
+        renames = {}
+        for coli, stats_to_calculate in column_stats.items():
+            stats_to_calculate = list_input(stats_to_calculate)
+            if len(stats_to_calculate) == 1:
+                output_name = _summary_by_column_stat(
+                    column=coli, statistic=stats_to_calculate[0], weight=weight
+                ).output_name
+                if output_name.startswith(f"{coli}_"):
+                    renames[output_name] = coli
 
-                if len(cols_thesevars) == 1:
-                    df_out[bynamei] = (
-                        nw.from_native(df_out[bynamei])
-                        .rename({cols_thesevars[0]: coli})
-                        .to_native()
-                    )
+        for bynamei, df_byi in df_out.items():
+            names = column_names(df_byi)
+            df_out[bynamei] = (
+                nw.from_native(df_byi)
+                .rename({old: new for old, new in renames.items() if old in names})
+                .to_native()
+            )
     if len(df_out) == 1 and not always_return_as_collection:
         return next(iter(df_out.values()))
     else:

@@ -73,10 +73,17 @@ class Calibration(Serializable):
         Column names to use as unique identifiers for observations. If None,
         a row number index will be created. Default is None.
     weight : str, optional
-        Column name containing base weights. If empty string, uniform weights
+        Column name containing base weights: calibrated weights stay as close
+        to these as the targets allow. If empty string, uniform weights
         of 1 will be created. Default is "".
     initial_guess : str, optional
-        Column name for initial weight guesses to improve convergence. Default is "".
+        Column name with a guess at the calibrated weights (positive, any
+        scale), where the solver starts. It changes the speed, not the
+        solution, which stays the closest to `weight`. For example, start a
+        replicate weight from its base weight times the full sample's
+        calibrated / base ratio. Used in the first pass only; later
+        sequential or trimming passes start from the current weights.
+        Default is "" (start at the base weights).
     final_weight : str, optional
         Column name for output calibrated weights. If empty, defaults to
         "___final_weight". Default is "".
@@ -136,7 +143,7 @@ class Calibration(Serializable):
     >>> })
     >>>
     >>> # Define target moments
-    >>> age_moment = Moment(df=df, formula="C(age_group)", weight="base_weight")
+    >>> age_moment = Moment(df=df, formula="~C(age_group)", weight="base_weight")
     >>>
     >>> # Run calibration
     >>> c = Calibration(df=df, moments=[age_moment], weight="base_weight")
@@ -147,7 +154,7 @@ class Calibration(Serializable):
 
     Multiple moments with sequential calibration:
 
-    >>> region_moment = Moment(df=df, formula="C(region)", weight="base_weight")
+    >>> region_moment = Moment(df=df, formula="~C(region)", weight="base_weight")
     >>> c = Calibration(
     >>>     df=df,
     >>>     moments=[age_moment, region_moment],
@@ -266,6 +273,21 @@ class Calibration(Serializable):
             weight = "___ones"
             self.df = self.df.with_columns(nw.lit(1).alias(weight))
         self.weight = weight
+
+        if initial_guess != "":
+            c_guess = nw.col(initial_guess).cast(nw.Float64)
+            n_invalid = safe_height(
+                self.df.select(c_guess).filter(
+                    ~((c_guess > 0) & c_guess.is_finite()) | c_guess.is_null()
+                )
+            )
+            if n_invalid:
+                message = (
+                    f"initial_guess ({initial_guess}) must be positive - "
+                    f"{n_invalid} value(s) are missing, zero, negative or infinite"
+                )
+                logger.error(message)
+                raise ValueError(message)
         self.initial_guess = initial_guess
 
         if final_weight == "":
@@ -358,6 +380,7 @@ class Calibration(Serializable):
         Do the variables match across source and weighting moments?
            Won't if a value doesn't exist in one data set that does in the other
            If don't match, set to the intersection of variables - can only weight to the things in both samples
+           (with a warning that lists the targets dropped)
 
         Parameters
         ----------
@@ -383,6 +406,25 @@ class Calibration(Serializable):
             #   string hash randomization, breaking determinism/
             #   replicability across runs).
             m_weight.columns = [c for c in cols_target if c in cols_weight]
+
+            #   Say so if a target can't be used (all-zero ones don't matter)
+            dropped = [c for c in cols_target if c not in cols_weight]
+            if len(dropped) and m_target.non_zero is not None:
+                n_target = (
+                    nw.from_native(m_target.non_zero)
+                    .lazy()
+                    .select(dropped)
+                    .collect()
+                    .row(0)
+                )
+                dropped = [c for c, n in zip(dropped, n_target) if n]
+            if len(dropped):
+                group = "".join(f" ({w})" for w in m_target.by_where_strings[:1])
+                logger.warning(
+                    f"Calibration{group}: {len(dropped)} target(s) dropped, with no "
+                    f"matching values in the data being weighted: {dropped[:20]}"
+                    + (" ..." if len(dropped) > 20 else "")
+                )
 
     def combine_moments(self, all: bool = False, sub_moments: bool = True) -> None:
         """
@@ -786,6 +828,8 @@ class Calibration(Serializable):
                 #   Clone this and create a version with the moments combined
                 self.c_combined = deepcopy_with_fallback(self)
                 self.c_combined.aggregation = "Combined"
+                #   It starts from the sequential passes' weights
+                self.c_combined.initial_guess = ""
                 # Do not trim within the combined calibration (handled in self)
                 #   self.c_combined.Trimmed = False
 
@@ -821,7 +865,9 @@ class Calibration(Serializable):
             if n_loops > 1:
                 logger.info("\n\n\n\nRunning loop #" + str(iLoop + 1))
 
-            diagnostics = self._run_one_loop(trim=trim, **additional_params)
+            diagnostics = self._run_one_loop(
+                trim=trim, first_loop=iLoop == 0, **additional_params
+            )
             converged = diagnostics["converged"]
 
             if "diagnostics" not in list(diagnostics.keys()):
@@ -979,7 +1025,9 @@ class Calibration(Serializable):
                 pl.col(nonzero_cols.lazy().collect_schema().names()[1]) >= min_obs
             )[nonzero_cols.lazy().collect_schema().names()[0]].to_list()
 
-    def _run_one_loop(self, trim: Trim | None = None, **additional_params):
+    def _run_one_loop(
+        self, trim: Trim | None = None, first_loop: bool = False, **additional_params
+    ):
         if additional_params is None:
             additional_params = {}
 
@@ -1018,17 +1066,23 @@ class Calibration(Serializable):
         diagnostics = None
 
         if self.aggregation == "Combined":
-            converged = self._run_combined(fCalibrate=fCalibrate, **additional_params)
+            converged = self._run_combined(
+                fCalibrate=fCalibrate, first_loop=first_loop, **additional_params
+            )
 
         elif self.aggregation == "Sequential":
-            self._run_sequential(fCalibrate=fCalibrate, **additional_params)
+            self._run_sequential(
+                fCalibrate=fCalibrate, first_loop=first_loop, **additional_params
+            )
 
             #   This is just passed, convergence is checked later
             #       through the diagnostics
             converged = True
 
         elif self.aggregation == "Both":
-            self._run_sequential(fCalibrate=fCalibrate, **additional_params)
+            self._run_sequential(
+                fCalibrate=fCalibrate, first_loop=first_loop, **additional_params
+            )
             diagnostics = self.diagnostics()
 
             if diagnostics["max_diff"] > self.tolerance:
@@ -1072,33 +1126,39 @@ class Calibration(Serializable):
 
         return diagnostics
 
-    def _run_combined(self, fCalibrate=None, **additional_params):
+    def _run_combined(self, fCalibrate=None, first_loop=False, **additional_params):
         m = self.moments[0]
 
         if m.model_matrix is not None:
             logger.info("     Calibration using combined moments")
-            converged = fCalibrate(m=m, **additional_params)
+            converged = fCalibrate(m=m, use_guess=first_loop, **additional_params)
 
         return converged
 
-    def _run_sequential(self, fCalibrate=None, **additional_params):
+    def _run_sequential(self, fCalibrate=None, first_loop=False, **additional_params):
         for i_moment, m in enumerate(self.moments):
+            #   After the first moment, start from the current weights
+            use_guess = first_loop and i_moment == 0
             logger.info(f"    Moment: {i_moment + 1}")
 
             if m.model_matrix is not None:
-                converged = fCalibrate(m=m, sequential=True, **additional_params)
+                converged = fCalibrate(
+                    m=m, sequential=True, use_guess=use_guess, **additional_params
+                )
 
             for i_sub, subi in enumerate(m.sub_moments):
                 logger.info(f"    Moment: {i_moment}.{i_sub + 1}")
 
                 if subi.model_matrix is not None:
-                    converged = fCalibrate(m=subi, sequential=True, **additional_params)
+                    converged = fCalibrate(
+                        m=subi, sequential=True, use_guess=use_guess, **additional_params
+                    )
 
         return converged
 
-    def _legacy_ebw(self, m: Moment = None, sequential=False):
+    def _legacy_ebw(self, m: Moment = None, sequential=False, use_guess=False):
         [initial_guess, base_weight, xi, targetsi, tol_adj] = self._moment_inputs(
-            m=m, sequential=sequential
+            m=m, sequential=sequential, use_guess=use_guess
         )
 
         nw_type = NarwhalsType(xi)
@@ -1109,8 +1169,6 @@ class Calibration(Serializable):
                 nw.from_native(initial_guess).lazy().collect().to_numpy().ravel()
             )
             initial_guess = None
-
-            #   aebw_options["initial_ratio_guess"] = base_weight
         else:
             base_weight = (
                 nw.from_native(base_weight).lazy().collect().to_numpy().ravel()
@@ -1118,8 +1176,6 @@ class Calibration(Serializable):
             initial_guess = (
                 nw.from_native(initial_guess).lazy().collect().to_numpy().ravel()
             )
-
-            #   aebw_options["initial_ratio_guess"] = initial_guess
 
         xi = (
             nw.from_native(xi)
@@ -1178,6 +1234,7 @@ class Calibration(Serializable):
         self,
         m: Moment,
         sequential: bool = False,
+        use_guess: bool = False,
         dense: bool = True,
         bounds: tuple[float, float] | None = None,
         #  eta=None,
@@ -1197,6 +1254,9 @@ class Calibration(Serializable):
             Moment to be calibrated to
         sequential : TYPE, optional
             Is this part of a sequential optimization. The default is False.
+        use_guess : bool, optional
+            Start the solver at self.initial_guess, if there is one.
+            The default is False.
         dense : bool, optional
             Dense matrix (vs. sparse). The default is True.
         bounds : tuple(float,float) | None, optional
@@ -1244,7 +1304,7 @@ class Calibration(Serializable):
             np.concat = np.concatenate
 
         [initial_guess, base_weight, xi, targetsi, tol_adj] = self._moment_inputs(
-            m=m, sequential=sequential
+            m=m, sequential=sequential, use_guess=use_guess
         )
 
         nw_type = NarwhalsType(xi)
@@ -1270,8 +1330,6 @@ class Calibration(Serializable):
                 nw.from_native(initial_guess).lazy().collect().to_numpy().ravel()
             )
             initial_guess = None
-
-            #   aebw_options["initial_ratio_guess"] = base_weight
         else:
             base_weight = (
                 nw.from_native(base_weight).lazy().collect().to_numpy().ravel()
@@ -1279,8 +1337,6 @@ class Calibration(Serializable):
             initial_guess = (
                 nw.from_native(initial_guess).lazy().collect().to_numpy().ravel()
             )
-
-            #   aebw_options["initial_ratio_guess"] = initial_guess
 
         xi = (
             nw.from_native(xi)
@@ -1348,6 +1404,7 @@ class Calibration(Serializable):
                 anchor=base_weight,
                 metric=metric_weight,
                 options=aebw_options,
+                guess=initial_guess,
             )
 
             #   Make sure the print log goes with the code that executed it (rather than at the end of the log)
@@ -1371,7 +1428,10 @@ class Calibration(Serializable):
             )
 
         ratio = None
-        if check_bounds:
+        if check_bounds and w_out is None:
+            #   No exact solution: bounds give the closest one
+            rerun_with_bounds = True
+        elif check_bounds:
             #   It converged, but are we finished?
             df_base_weight = nw.from_arrow(
                 pl.from_numpy(base_weight, schema={"base": pl.Float64}).to_arrow(),
@@ -1436,6 +1496,7 @@ class Calibration(Serializable):
                 anchor=base_weight,
                 metric=metric_weight,
                 options=aebw_options,
+                guess=initial_guess,
             )
 
             b_converged = results.converged
@@ -1516,6 +1577,7 @@ class Calibration(Serializable):
         anchor: np.ndarray,
         metric: np.ndarray | None,
         options: dict,
+        guess: np.ndarray | None = None,
     ):
         """
         Call weighting_routines.weight, separating anchor and metric for GREG.
@@ -1532,7 +1594,8 @@ class Calibration(Serializable):
         only scalar ratio bounds, which would become per-row bounds under
         the shift. That needs positive current weights.
 
-        metric and anchor must already be on the same scale (same total).
+        metric and anchor must already be on the same scale (same total), and
+        so must guess, the weights to start from (None: weight()'s default).
         """
         options = translate_options(options)
         bounded = bool(options.get("bounds"))
@@ -1544,6 +1607,16 @@ class Calibration(Serializable):
                     "non-positive value(s) from an earlier unbounded quadratic pass. "
                     "Pass bounds with a positive lower bound on every pass, or none."
                 )
+            if guess is not None:
+                ratio = guess / anchor
+                if bounded:
+                    #   The solver has to start strictly inside the bounds
+                    lower, upper = options["bounds"]
+                    if lower is not None:
+                        ratio = np.maximum(ratio, lower + 0.01 * (1 - lower))
+                    if upper is not None:
+                        ratio = np.minimum(ratio, upper - 0.01 * (upper - 1))
+                options["initial_ratio_guess"] = ratio
             return aebw_weight(
                 method=method,
                 mean_population_moments=targets,
@@ -1552,6 +1625,8 @@ class Calibration(Serializable):
                 options=options,
             )
 
+        #   Unbounded quadratic: solved in a step or two from anywhere, so
+        #       guess isn't needed
         shift = anchor - metric
         results = aebw_weight(
             method=method,
@@ -1565,10 +1640,13 @@ class Calibration(Serializable):
             results.failure_weights = shift + results.failure_weights
         return results
 
-    def _moment_inputs(self, m: Moment = None, sequential=False, add_intercept=True):
+    def _moment_inputs(
+        self, m: Moment = None, sequential=False, add_intercept=True, use_guess=False
+    ):
         #   Initial weights
+        use_guess = use_guess and self.initial_guess != ""
         cols_weights = [self.final_weight]
-        if self.initial_guess != "":
+        if use_guess:
             cols_weights.append(self.initial_guess)
         cols_df = self.index + cols_weights
 
@@ -1592,7 +1670,7 @@ class Calibration(Serializable):
             .to_native()
         )
 
-        if self.initial_guess != "":
+        if use_guess:
             qi_base = nw.from_native(qi).select(self.final_weight).to_native()
             qi = nw.from_native(qi).select(self.initial_guess).to_native()
 
