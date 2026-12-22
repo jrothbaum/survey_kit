@@ -27,28 +27,42 @@ from .. import logger
 
 
 class Variable(Serializable):
+    """
+    One column to impute, and how: its model, predictors, universe and
+    any steps around it.
+
+    Related settings are grouped into option objects: Variable.Sample
+    (which rows), Variable.Transforms (your own steps before and after),
+    Variable.Predictors (keeping columns in or out of the model).
+    Variable.two_part() and Variable.shared_value() build several
+    Variables at once for amounts with many zeros and for values a couple
+    often holds jointly.
+
+    Examples
+    --------
+    >>> Variable(
+    ...     impute_var="earnings",
+    ...     model=["age", "x", "hours"],
+    ...     parent="employed",
+    ...     modeltype=Variable.ModelType.LightGBM,
+    ...     parameters=Parameters.LightGBM(),
+    ... )
+    """
+
     _save_suffix = "srmi.variable"
 
-    """
-    Defines a variable to be imputed and its imputation specifications.
-
-    This class encapsulates all settings for imputing a single variable,
-    including model type, formula, selection methods, and conditions.
-    Construction groups related settings into sub-objects - see __init__
-    for the full parameter list:
-
-    impute_var, header, model, modelfunction, modeltype, parameters,
-    selection, preselection, By : flat, core settings
-    sample : Variable.Sample - which rows this variable's imputation applies to
-        (Where / Where_impute / Where_predict / Where_predict_only_when_not_imputed /
-        bimpute_if_missing)
-    transforms : Variable.Transforms - pre/post-imputation operations
-        (pre / post / pre_initialize / post_finalize)
-    predictors : Variable.Predictors - predictor inclusion/exclusion control
-        (exclude / exclude_first_iteration / require / joint)
-    """
-
     class ModelType(Enum):
+        """
+        The model that imputes a variable. Pair each with its Parameters
+        function: Regression with Parameters.Regression(), LightGBM with
+        Parameters.LightGBM(), pmm with Parameters.pmm(), HotDeck with
+        Parameters.HotDeck(), StatMatch with Parameters.StatMatch(),
+        RandomForest, XGBoost, CatBoost and SklearnModel with the
+        Parameters function of the same name, Multinomial and
+        OrderedCategorical with theirs, and TwoSampleRegression with
+        Parameters.TwoSampleRegression().
+        """
+
         #   Predicted mean matching - Parameters.pmm()'s own fixed
         #       model/error choice. Routes through the same
         #       Impute.regression() every other regression-shaped
@@ -544,8 +558,10 @@ class Variable(Serializable):
             Variable to be imputed
         header : str, optional
             Just a header to write to the log when this variable comes up. The default is "".
-        model : str, optional
-            R string formula, Override the "parent" SRMI model?. The default is "" (no).
+        model : str | list[str], optional
+            The predictors: a list of column names or an R-style formula
+            ("~age + x + C(region)"). By default "", which uses
+            SRMI.Defaults(model=...).
         modelfunction : function delegate, optional
             Override modeltype completely and just run a custom imputation function, optional
             The function arguments are
@@ -555,21 +571,23 @@ class Variable(Serializable):
                 weight:str - weight variable?
                 sub_log:logging - to write the imputation output to a separate file in the
                     implicate folder
-        modeltype : ModelType, optional
-            Override the "parent" SRMI modeltype?. The default is "" (no).
-        parameters : dict, optional
-            Override the "parent" SRMI model parameters?. The default is "" (no).
+        modeltype : Variable.ModelType, optional
+            The model, e.g. Variable.ModelType.LightGBM. By default None,
+            which uses SRMI.Defaults(modeltype=...).
+        parameters : Parameters, optional
+            The model's settings, from the Parameters function that
+            matches modeltype (Parameters.LightGBM(), Parameters.Regression(),
+            ...). By default None, which uses SRMI.Defaults(parameters=...).
         selection : Selection, optional
-            Override the "parent" SRMI selection used?
-            If variable selection is used within the imputation, this class
-                handles it.  The default is no selection
+            Variable selection run within each imputation (e.g. lasso). By
+            default None, which uses SRMI.Defaults(selection=...).
         preselection : Selection, optional
-            Override the "parent" SRMI selection used?
-            If variable selection is done before the SRMI starts
-                to pre-prune the inputs, this class handles it.
-                The default is no selection
-        By : list, optional
-            Variable list for by groups
+            Variable selection run once, before the first iteration, to
+            prune the predictors. By default None, which uses
+            SRMI.Defaults(preselection=...).
+        By : list[str], optional
+            Fit separate models within each combination of these columns
+            (e.g. ["state"]).
         sample : Variable.Sample, optional
             Which rows this variable's imputation applies to. The default is Variable.Sample().
         transforms : Variable.Transforms, optional
@@ -581,7 +599,7 @@ class Variable(Serializable):
             representative. Fit and drawn on the representatives' rows only,
             then copied to every member. The default is None (row-level).
         within_unit : bool | str, optional
-            Within-unit rounds (see groups.py). None (default): automatic -
+            Member-by-member draws within a group. None (default): automatic -
             when this variable's own group features are in its model, its
             recipients are drawn member by member over the largest of those
             groups. False: draw everyone at once. A group name: rounds over
@@ -597,11 +615,6 @@ class Variable(Serializable):
         no_value : optional
             The value where the parent is "no". The default (None) is False
             for a boolean variable and 0 for a numeric one.
-
-        Returns
-        -------
-        None.
-
         """
 
         self.impute_var = impute_var
@@ -726,8 +739,37 @@ class Variable(Serializable):
     @staticmethod
     def shared_value(df, variable, groups, group, **kwargs):
         """
-        Split variable into draws for a value pair members often share - see
-        groups.shared_value. Returns (df, [first, same, rest]).
+        Split a variable that couples often hold at the same value (a joint
+        account) into three Variables: the first member's value, whether
+        the second member's value is the same, and the second member's
+        value when it isn't.
+
+        Parameters
+        ----------
+        df : IntoFrameT
+            The data (the roles come from which values are missing).
+        variable : Variable
+            The variable to split, e.g. the amount from two_part().
+        groups : dict[str, SRMI.Group]
+            The groups you pass to SRMI.
+        group : str
+            The pair group (from SRMI.Group.pairs()), with the variable
+            in its sources.
+        **kwargs
+            eq_model, eq_modeltype, eq_parameters: the model for "is it the
+            same?". See groups.shared_value.
+
+        Returns
+        -------
+        tuple[IntoFrameT, list[Variable]]
+            df with role columns added (pass this df to SRMI), and the
+            three Variables to put in the variable list.
+
+        Examples
+        --------
+        >>> df, (v_yn, v_amount) = Variable.two_part(df, "interest", ...)
+        >>> df, interest_draws = Variable.shared_value(df, v_amount, groups, "couple")
+        >>> variables = [v_yn, *interest_draws]
         """
         from .groups import shared_value
 

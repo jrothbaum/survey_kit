@@ -86,6 +86,10 @@ plugins:
               - "!^_"  # Hide private members by default
           inherited_members: false
           docstring_style: numpy
+          #   The "!^_" filter hides __init__, so without this no
+          #   constructor's parameters (Variable, Group, SRMI.Replication,
+          #   Tuner, ...) appear in the API reference
+          merge_init_into_class: true
     enable_inventory: true
 
 markdown_extensions:

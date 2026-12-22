@@ -70,29 +70,59 @@ class SRMI(Serializable):
     This class manages the complete SRMI process including variable setup, model configuration,
     parallel execution, and result management across multiple implicates and iterations.
 
-    Construction groups related settings into sub-objects - see __init__ for the full
-    parameter list:
+    Related settings are grouped into option objects (SRMI.Replication,
+    SRMI.Parallel, SRMI.Storage, SRMI.Bootstrap, SRMI.Defaults); each is
+    documented below. For a quick start without building Variables, see
+    SRMI.simple_model().
 
-    df, variables, index, imputation_stats : flat, core settings
-    replication : SRMI.Replication - n_implicates / n_iterations / seed
-    parallel : SRMI.Parallel - enabled / variables_per_job / call_inputs / testing
-        (or just True/False, or a CallInputs such as CallInputs.budget(...))
-    storage : SRMI.Storage - path_model / model_name / force_start /
-        save_every_variable / save_every_iteration
-    bootstrap : SRMI.Bootstrap - enabled / index / where
-    defaults : SRMI.Defaults - weight / model / joint / selection / preselection /
-        modeltype / parameters / ordered_categorical (fallback values applied to each
-        Variable added via AddVariable() when that Variable doesn't specify its own;
-        weight is the survey weight for every Variable)
-    groups : dict[str, SRMI.Group] - rows that belong together (households,
-        couples, families): features from the other members' values, unit-level
-        variables (Variable(unit=name)) and within-unit draws - see groups.py
+    Parameters
+    ----------
+    df : IntoFrameT
+        The data to impute, in any form narwhals supports (polars, pandas,
+        pyarrow, DuckDB, ...). Results come back in the same form.
+    variables : list[Variable]
+        The variables to impute, in the order they are imputed. Each
+        iteration runs the whole list. A variable with parent= must come
+        after its parent.
+    index : str | list[str], optional
+        Columns that identify rows, used in logs and to join results back.
+        They needn't be unique (a row number is always added). With groups,
+        pass the unit and line columns, e.g. ["h_seq", "a_lineno"].
+    imputation_stats : list[str], optional
+        Summary statistics saved for each imputed variable after each
+        imputation (used by convergence()). By default n, n|notmissing,
+        mean, std and their |not0 versions, among others.
+    replication : SRMI.Replication, optional
+        Number of implicates and iterations, and the seed. By default
+        SRMI.Replication().
+    parallel : SRMI.Parallel | bool | CallInputs, optional
+        How implicates run: True or False, a CallInputs such as
+        CallInputs.budget(max_cpus=..., max_mem_in_mb=..., mem_per_job_mb=...),
+        or an SRMI.Parallel. By default the implicates run in parallel,
+        sharing the whole machine.
+    storage : SRMI.Storage, optional
+        Where the run is saved (path_model; ".srmi" is added), so it can
+        be resumed with SRMI.load() and run() or extended with extend().
+        Without a path_model, a temporary folder under
+        config.path_temp_files is used, which is hard to resume.
+    bootstrap : SRMI.Bootstrap, optional
+        The Bayesian bootstrap each implicate draws to carry parameter
+        uncertainty. On by default.
+    defaults : SRMI.Defaults, optional
+        Fallback settings for any Variable that doesn't set its own
+        (model, modeltype, parameters, selection, ...), and the survey
+        weight, which applies to every variable.
+    groups : dict[str, SRMI.Group], optional
+        Rows that belong together (households, couples, families). Each
+        group adds features built from the other members' values
+        ({group}_oth_{v}, {group}_tot_{v}, {group}_n_oth), and makes
+        unit-level variables (Variable(unit=name)) and member-by-member
+        draws possible. See the Households and Couples guide.
 
     Raises
     ------
     Exception
-        If replication.n_implicates < 1 or replication.n_iterations < 1
-        If path equals path_model_new in load_to_continue_prior
+        If replication.n_implicates < 1 or replication.n_iterations < 1.
 
     Examples
     --------
@@ -741,20 +771,16 @@ class SRMI(Serializable):
         bootstrap: SRMI.Bootstrap = None,
     ) -> SRMI:
         """
-        survey_kit's equivalent of mice's `mice(data, m=5)` one-liner
-        on-ramp - point it at a dataframe and get back a ready-to-.run()
-        SRMI with sensible per-variable defaults picked for you, that
-        you can inspect/tweak on .variables before calling .run()
-        yourself. This is a thin wrapper: all the actual defaulting
-        logic (which columns need imputing, binary vs. continuous,
-        ModelType/Parameters per Class, categorical-predictor handling,
-        yn_pairs via Variable.two_part()) lives in
-        utilities/auto_detect.py's build_simple_model_variables() - see
-        its own docstring and this module's docstring for the full
-        design rationale. Nothing here does anything Variable/
-        Parameters/SRMI couldn't already do by hand - for anything this
-        doesn't cover, hand-build a Variable and pass it via
-        SRMI(variables=[...]) directly instead.
+        Build an SRMI with a model picked for every column that has
+        missing values - survey_kit's version of mice's `mice(data, m=5)`.
+
+        It finds the columns to impute, decides whether each is binary or
+        continuous (or a category, if you say so in classes=), and picks a
+        model for each (LightGBM by default). The result is an ordinary
+        SRMI: check its choices with simple_model_summary(), change
+        anything on .variables, then call run(). For anything this
+        doesn't cover, build the Variables yourself and pass them to
+        SRMI(variables=[...]).
 
         Parameters
         ----------
@@ -2881,6 +2907,25 @@ class SRMI(Serializable):
     def load(
         cls, path_model: str = "", implicate_number: int = 0, **df_kwargs
     ) -> SRMI | None:
+        """
+        Load a saved run from its storage path, to resume it with run(),
+        add iterations with extend(), or read df_implicates and the
+        diagnostics.
+
+        Parameters
+        ----------
+        path_model : str
+            The run's SRMI.Storage(path_model=...).
+        implicate_number : int, optional
+            Load only this implicate's data (1, 2, ...). By default 0, all
+            of them.
+        **df_kwargs
+            Passed on when the saved data are read.
+
+        Returns
+        -------
+        SRMI
+        """
         if isinstance(cls, SRMI) and path_model == "":
             path_model = cls.storage.path_model
         else:

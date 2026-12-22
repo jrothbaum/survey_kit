@@ -84,10 +84,21 @@ class Group(Serializable):
         whose pointer names each other's line number. A row whose pointer
         is missing or not positive is a group of one.
 
-        unit : the unit both are in (e.g. the household id)
-        line : the row's line number within the unit
-        pointer : the line number of its pair
-        kwargs : passed to Group (sources, members, ...)
+        Parameters
+        ----------
+        unit : str | list[str]
+            The unit both are in (e.g. the household id).
+        line : str
+            The row's line number within the unit.
+        pointer : str
+            The line number of its pair (e.g. the spouse's line).
+        **kwargs
+            Passed to Group (sources, members, ...).
+
+        Examples
+        --------
+        >>> SRMI.Group.pairs(unit="h_seq", line="a_lineno", pointer="a_spouse",
+        ...                  sources=["ern_val"])
         """
         unit = unit if isinstance(unit, list) else [unit]
         paired = nw.col(pointer).fill_null(0) > 0
@@ -454,8 +465,28 @@ def detect_shared_values(
     value: the share identical, against chance (two reported values drawn
     at random being equal - high for heaped values like 1000).
 
-    Returns a polars frame: variable, pairs, share_same, chance, excess
-    (share_same - chance), shared (pairs >= min_pairs and excess >= threshold).
+    Parameters
+    ----------
+    df : IntoFrameT
+        The data, before imputation.
+    groups : dict[str, Group]
+        The groups you pass to SRMI.
+    group : str
+        The pair group to check (from Group.pairs()).
+    variables : list[str]
+        The amounts to check.
+    threshold : float, optional
+        How far share_same must exceed chance to count as shared. By
+        default 0.2.
+    min_pairs : int, optional
+        The fewest pairs needed to call a variable shared. By default 30.
+
+    Returns
+    -------
+    pl.DataFrame
+        One row per variable: pairs, share_same, chance, excess
+        (share_same - chance) and shared (pairs >= min_pairs and
+        excess >= threshold).
     """
     g = groups[group]
     idx = g.index_columns(group)

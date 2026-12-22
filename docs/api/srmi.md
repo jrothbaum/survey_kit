@@ -8,6 +8,7 @@
         show_source: false
         members:
             - simple_model
+            - simple_model_summary
             - run
             - extend
             - load
@@ -30,7 +31,15 @@
         show_root_full_path: false
         heading_level: 2
         show_source: false
-        
+        members:
+            - ModelType
+            - Class
+            - Sample
+            - Transforms
+            - Predictors
+            - PrePost
+            - two_part
+            - shared_value
 
 ::: survey_kit.imputation.groups
     options:
@@ -63,6 +72,14 @@
         show_root_full_path: false
         heading_level: 2
         show_source: false
+        members:
+            - Tuner
+            - HyperparameterSpace
+            - IntRange
+            - FloatRange
+            - Categorical
+            - Objective
+            - load_tuned_params
 
 ::: survey_kit.imputation.evaluation.missingness.Missingness
     options:

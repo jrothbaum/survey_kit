@@ -175,6 +175,27 @@ class Tuner:
       hyperparameters; fit/score however you need to, inside your own
       closure. run_lightgbm/run_estimator are themselves just score_fn
       closures built for you and passed to this same method.
+
+    Parameters
+    ----------
+    space : HyperparameterSpace
+        The ranges to search, e.g. num_leaves=IntRange(4, 64, log=True).
+    n_trials : int, optional
+        Trials per variable. By default 50.
+    direction : str, optional
+        "minimize" or "maximize". By default "maximize" for
+        Objective.binary_accuracy and "minimize" otherwise.
+    objective : Objective, optional
+        What a LightGBM trial is scored on. By default Objective.mae.
+    seed : int, optional
+        Seed for the sampler. By default 0, a new random seed.
+    sampler : optuna.samplers.BaseSampler, optional
+        By default optuna's TPE sampler.
+    path_save_dir : str, optional
+        Where each variable's results are saved and read back by later
+        runs. By default "" (not saved).
+    overwrite : bool, optional
+        Tune again even when saved results exist. By default False.
     """
 
     def __init__(
