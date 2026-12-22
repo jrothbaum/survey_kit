@@ -404,23 +404,19 @@ class Implicate(Serializable):
 
                 self._call_pre_post_functions(vari.transforms.pre)
 
-                #   If first, iteration, exclude all subsequent variables from this imputation
+                #   First iteration: leave out variables not imputed yet (and
+                #       their group features), plus anything the user names
                 if iterationi == 1:
-                    if len(vari.predictors.exclude_first_iteration):
-                        self.logging.info(
-                            f"        Overriding default exclusion list on first pass: {vari.predictors.exclude_first_iteration}"
+                    exclude_list = list(
+                        dict.fromkeys(
+                            self._subsequent_variables(variable_index=variable_index - 1)
+                            + self._pending_group_features(variable_index - 1)
+                            + list(vari.predictors.exclude_first_iteration)
                         )
-                        exclude_list = list(
-                            vari.predictors.exclude_first_iteration
-                        ) + self._pending_group_features(variable_index - 1)
-                    else:
-                        exclude_list = self._subsequent_variables(
-                            variable_index=variable_index - 1
-                        ) + self._pending_group_features(variable_index - 1)
-
-                        self.logging.info(
-                            f"        Excluding subsequent variables from first pass: {exclude_list}"
-                        )
+                    )
+                    self.logging.info(
+                        f"        Excluding from the first pass: {exclude_list}"
+                    )
 
                     if len(exclude_list) > 0:
                         vari = deepcopy(vari)

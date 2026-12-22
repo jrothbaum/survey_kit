@@ -205,6 +205,14 @@ class Replicates(Serializable):
 
 
 class ReplicateStats(Serializable):
+    """
+    Estimates with replicate-weight standard errors: df_estimates and df_ses
+    (one row per estimate), and optionally each replicate's estimates and the
+    variance-covariance matrix. StatCalculator keeps one as
+    .replicate_stats; MultipleImputation combines a list of them, one per
+    implicate.
+    """
+
     _save_suffix = "replicate_stats"
 
     def __init__(

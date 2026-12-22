@@ -146,5 +146,6 @@ The pages below take each piece in turn.
 - [Imputation Quality & Propensity](diagnostics-quality-propensity.md) - do the imputed values
   look plausible?
 
-**[Example: A Household Survey](household-survey.md)** - all of it together on a synthetic
-ASEC-like file, through to estimates with standard errors
+**[Putting It All Together](putting-it-together.md)** - all of it on a synthetic CPS
+ASEC-like file, through to estimates with standard errors: how the pieces combine, and an
+"I want to..." table

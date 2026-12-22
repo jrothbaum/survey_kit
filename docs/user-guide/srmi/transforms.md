@@ -35,8 +35,7 @@ that changes it, and every later model sees the new values. With
 - `exclude_first_iteration=[...]` - leave columns out of iteration 1 only. In iteration 1,
   imputed variables that haven't been imputed yet are left out automatically. A derived column
   built from one of them (like `log_earnings` above) isn't known to be pending, so list it
-  here. The list **replaces** the automatic one for this variable, so include any pending
-  imputed variables in the model too.
+  here. It adds to the automatic list.
 - `require=[...]` - always keep these, whatever variable selection decides.
 
 [`parent=`](universes.md) and [groups](households.md) do their own exclusions.

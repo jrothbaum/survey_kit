@@ -485,8 +485,9 @@ class Variable(Serializable):
             exclude : list, optional
                 What to exclude from the model. The default is None.
             exclude_first_iteration : list, optional
-                The first iteration, it will exclude downstream variables
-                by default, use this to override the default. The default is None.
+                More predictors to leave out of the first iteration only (say,
+                a column derived from a variable not imputed yet). Variables
+                not imputed yet are left out automatically. The default is None.
             require : list, optional
                 What to include no matter what. The default is None.
             """

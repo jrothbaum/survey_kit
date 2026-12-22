@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=2b63ae52">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=3bcb663d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7518,18 +7518,17 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [1]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span><span class="p">,</span> <span class="n">config</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomNumberGenerator</span><span class="p">,</span> <span class="n">set_seed</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomData</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=9908b826">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=9a09eaa4">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7537,48 +7536,32 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># A common real-world trap: "hours worked last week" is downstream of</span>
-<span class="c1"># "employed" in the survey's own logic (you can't have hours worked if</span>
-<span class="c1"># you're not employed), so it would be circular to use it - or anything</span>
-<span class="c1"># derived from it - as a predictor when imputing an earnings flag that's</span>
-<span class="c1"># really asking the same underlying question.</span>
-
-<span class="n">n_rows</span> <span class="o">=</span> <span class="mi">4_000</span>
-<span class="n">set_seed</span><span class="p">(</span><span class="mi">20260913</span><span class="p">)</span>
-<span class="n">rng</span> <span class="o">=</span> <span class="n">RandomNumberGenerator</span><span class="p">()</span>
-
-<span class="n">x1</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-
-<span class="n">employed</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">x1</span> <span class="o">&gt;</span> <span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
-<span class="n">hours_worked</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">employed</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">35</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
-<span class="c1">#   Derived from hours_worked - if it leaked in as a predictor for</span>
-<span class="c1">#       "employed", the model would just be reading the answer off the</span>
-<span class="c1">#       column it's supposed to help predict</span>
-<span class="n">full_time</span> <span class="o">=</span> <span class="p">(</span><span class="n">hours_worked</span> <span class="o">&gt;=</span> <span class="mi">35</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
-
-<span class="n">income</span> <span class="o">=</span> <span class="mi">40_000</span> <span class="o">+</span> <span class="mi">8_000</span> <span class="o">*</span> <span class="n">x1</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mi">5_000</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-
-<span class="n">df</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">person_id</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="n">n_rows</span><span class="p">),</span>
-        <span class="n">x1</span><span class="o">=</span><span class="n">x1</span><span class="p">,</span>
-        <span class="n">employed</span><span class="o">=</span><span class="n">employed</span><span class="p">,</span>
-        <span class="n">hours_worked</span><span class="o">=</span><span class="n">hours_worked</span><span class="p">,</span>
-        <span class="n">full_time</span><span class="o">=</span><span class="n">full_time</span><span class="p">,</span>
-        <span class="n">income</span><span class="o">=</span><span class="n">income</span><span class="p">,</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># A common trap: hours worked only exist for the employed, so using hours</span>
+<span class="c1">#   (or anything built from them) to impute "employed" reads the answer</span>
+<span class="c1">#   off the column that's supposed to help predict it</span>
+<span class="n">df</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">RandomData</span><span class="p">(</span><span class="n">n_rows</span><span class="o">=</span><span class="mi">4_000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">20260913</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"person_id"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"u"</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mf">0.5</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">))</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"hours"</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mi">35</span><span class="p">,</span> <span class="n">sd</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"income"</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mi">40_000</span> <span class="o">+</span> <span class="mi">8_000</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">),</span> <span class="n">sd</span><span class="o">=</span><span class="mi">5_000</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
+        <span class="n">employed</span><span class="o">=</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"u"</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int64</span><span class="p">),</span>
+        <span class="n">hours_worked</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"u"</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">0.3</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"hours"</span><span class="p">))</span><span class="o">.</span><span class="n">otherwise</span><span class="p">(</span><span class="mf">0.0</span><span class="p">),</span>
+        <span class="n">full_time</span><span class="o">=</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"hours_worked"</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">35</span><span class="p">)</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int64</span><span class="p">),</span>
     <span class="p">)</span>
+    <span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s2">"u"</span><span class="p">,</span> <span class="s2">"hours"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">missing</span><span class="p">(</span><span class="s2">"employed"</span><span class="p">,</span> <span class="mf">0.15</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">missing</span><span class="p">(</span><span class="s2">"income"</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="p">)</span>
-<span class="k">for</span> <span class="n">col</span><span class="p">,</span> <span class="n">share</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"employed"</span><span class="p">,</span> <span class="mf">0.15</span><span class="p">),</span> <span class="p">(</span><span class="s2">"income"</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)]:</span>
-    <span class="n">missing</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n_rows</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">share</span>
-    <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
-        <span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">missing</span><span class="p">))</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span><span class="o">.</span><span class="n">otherwise</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="n">col</span><span class="p">))</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="n">col</span><span class="p">)</span>
-    <span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=295ce86b">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=67776d7a">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7618,13 +7601,6 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>auto_detect: 'employed' -&gt; class=binary, modeltype=LightGBM, predictors=['x1', 'income']
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>auto_detect: 'income' -&gt; class=continuous, modeltype=LightGBM, predictors=['x1', 'employed', 'hours_worked', 'full_time']
 </pre>
 </div>
@@ -7632,7 +7608,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  employed predictors: ['x1', 'income']
+<pre>auto_detect: 'employed' -&gt; class=binary, modeltype=LightGBM, predictors=['x1', 'income']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_predictors_exclude.srmi
 </pre>
 </div>
 </div>
@@ -7643,9 +7626,16 @@ a.anchor-link {
 </pre>
 </div>
 </div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  employed predictors: ['x1', 'income']
+</pre>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=e7d27a30">
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0fa5b843">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7689,13 +7679,6 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>auto_detect: 'employed' -&gt; class=binary, modeltype=LightGBM, predictors=['x1', 'income']
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>auto_detect: 'income' -&gt; class=continuous, modeltype=LightGBM, predictors=['x1', 'employed']
 </pre>
 </div>
@@ -7703,7 +7686,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  employed predictors: ['x1', 'income']
+<pre>auto_detect: 'employed' -&gt; class=binary, modeltype=LightGBM, predictors=['x1', 'income']
 </pre>
 </div>
 </div>
@@ -7714,9 +7697,16 @@ a.anchor-link {
 </pre>
 </div>
 </div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  employed predictors: ['x1', 'income']
+</pre>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=f6b22a25">
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3acbf930">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7772,7 +7762,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=5d96b78e">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=40793057">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7808,14 +7798,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     employed: Method.No
+<pre>     income: Method.No
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     income: Method.No
+<pre>     employed: Method.No
 </pre>
 </div>
 </div>
@@ -7896,7 +7886,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>............</pre>
+<pre>........</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -7904,7 +7894,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_xocebdkw.py
+    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_9urs6vt_.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -7917,34 +7907,34 @@ Iteration #1
 
 #########################################################
      Variable: 1.1
-     Name:     employed
-        Excluding subsequent variables from first pass: ['income']
-Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2792258970}
-     Iterations:                        100
-Model:     employed=f(x1)
+     Name:     income
+        Excluding from the first pass: ['employed']
+Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2792258970}
+     Iterations:                        50
+Model:     income=f(x1, hours_worked, full_time)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3619927283}
-     Iterations:                        100
-Model:     employed=f(x1)
+Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3619927283}
+     Iterations:                        50
+Model:     income=f(x1, hours_worked, full_time)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 699094662}
-     Iterations:                        100
-Model:     employed=f(x1)
+Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 699094662}
+     Iterations:                        50
+Model:     income=f(x1, hours_worked, full_time)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3364790560}
-     Iterations:                        100
-Model:     employed=f(x1)
+Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3364790560}
+     Iterations:                        50
+Model:     income=f(x1, hours_worked, full_time)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2010166475}
-     Iterations:                        100
-Model:     employed=f(x1)
+Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2010166475}
+     Iterations:                        50
+Model:     income=f(x1, hours_worked, full_time)
 Weight:    bbweight__1
 Categorical features: []
-     END:      employed
+     END:      income
 #########################################################
 
 
@@ -7959,34 +7949,34 @@ Categorical features: []
 
 #########################################################
      Variable: 1.2
-     Name:     income
-        Excluding subsequent variables from first pass: []
-Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4089264296}
-     Iterations:                        100
-Model:     income=f(x1, hours_worked, full_time, employed)
+     Name:     employed
+        Excluding from the first pass: []
+Running lightgbm model with parameters: {'num_leaves': 14, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4089264296}
+     Iterations:                        37
+Model:     employed=f(x1, income)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3518093196}
-     Iterations:                        100
-Model:     income=f(x1, hours_worked, full_time, employed)
+Running lightgbm model with parameters: {'num_leaves': 14, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3518093196}
+     Iterations:                        37
+Model:     employed=f(x1, income)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1788408941}
-     Iterations:                        100
-Model:     income=f(x1, hours_worked, full_time, employed)
+Running lightgbm model with parameters: {'num_leaves': 14, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1788408941}
+     Iterations:                        37
+Model:     employed=f(x1, income)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2551300391}
-     Iterations:                        100
-Model:     income=f(x1, hours_worked, full_time, employed)
+Running lightgbm model with parameters: {'num_leaves': 14, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2551300391}
+     Iterations:                        37
+Model:     employed=f(x1, income)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 780104783}
-     Iterations:                        100
-Model:     income=f(x1, hours_worked, full_time, employed)
+Running lightgbm model with parameters: {'num_leaves': 14, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 780104783}
+     Iterations:                        37
+Model:     employed=f(x1, income)
 Weight:    bbweight__1
 Categorical features: []
-     END:      income
+     END:      employed
 #########################################################
 
 
@@ -8003,14 +7993,14 @@ Imputation statistics after iteration #1
 ┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆ employed ┆         ┆ 4000.0 ┆       4000.0 ┆  0.4143 ┆ 0.4927 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 3391.0 ┆       3391.0 ┆  0.4134 ┆ 0.4925 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  609.0 ┆        609.0 ┆  0.4187 ┆ 0.4938 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│ 2.0 ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 39750.0 ┆ 9256.0 ┆      39750.0 ┆      9256.0 ┆     27600.0 ┆     33500.0 ┆     39920.0 ┆     45940.0 ┆     51460.0 ┆     12110.0 ┆     74670.0 │
+│ 1.0 ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 39760.0 ┆ 9329.0 ┆      39760.0 ┆      9329.0 ┆     27620.0 ┆     33450.0 ┆     39840.0 ┆     46020.0 ┆     51740.0 ┆     12110.0 ┆     74670.0 │
 │     ┆          ┆     0.0 ┆ 3220.0 ┆       3220.0 ┆ 39720.0 ┆ 9306.0 ┆      39720.0 ┆      9306.0 ┆     27610.0 ┆     33370.0 ┆     39880.0 ┆     45950.0 ┆     51540.0 ┆     12110.0 ┆     74670.0 │
-│     ┆          ┆     1.0 ┆  780.0 ┆        780.0 ┆ 39900.0 ┆ 9051.0 ┆      39900.0 ┆      9051.0 ┆     27470.0 ┆     33870.0 ┆     40100.0 ┆     45820.0 ┆     50850.0 ┆     13540.0 ┆     74670.0 │
-│     ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 39750.0 ┆ 9256.0 ┆      39750.0 ┆      9256.0 ┆     27600.0 ┆     33500.0 ┆     39920.0 ┆     45940.0 ┆     51460.0 ┆     12110.0 ┆     74670.0 │
-│     ┆ employed ┆         ┆ 4000.0 ┆       4000.0 ┆  0.4143 ┆ 0.4927 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     1.0 ┆  780.0 ┆        780.0 ┆ 39940.0 ┆ 9428.0 ┆      39940.0 ┆      9428.0 ┆     27760.0 ┆     33680.0 ┆     39700.0 ┆     46220.0 ┆     52620.0 ┆     15590.0 ┆     73460.0 │
+│ 2.0 ┆ employed ┆         ┆ 4000.0 ┆       4000.0 ┆  0.4128 ┆ 0.4924 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     0.0 ┆ 3391.0 ┆       3391.0 ┆  0.4134 ┆ 0.4925 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     1.0 ┆  609.0 ┆        609.0 ┆  0.4089 ┆  0.492 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 39760.0 ┆ 9329.0 ┆      39760.0 ┆      9329.0 ┆     27620.0 ┆     33450.0 ┆     39840.0 ┆     46020.0 ┆     51740.0 ┆     12110.0 ┆     74670.0 │
+│     ┆ employed ┆         ┆ 4000.0 ┆       4000.0 ┆  0.4128 ┆ 0.4924 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 └─────┴──────────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 *********************************************************
 *********************************************************
@@ -8019,32 +8009,32 @@ END: Iteration #1
 *********************************************************
 
 
-employed
-┌───────────┬─────┬─────────┬────────┬──────────────┬────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆   mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 4000.0 ┆       4000.0 ┆ 0.4143 ┆ 0.4927 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     0.0 ┆ 3391.0 ┆       3391.0 ┆ 0.4134 ┆ 0.4925 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     1.0 ┆  609.0 ┆        609.0 ┆ 0.4187 ┆ 0.4938 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
 income
 ┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 2.0 ┆         ┆ 4000.0 ┆       4000.0 ┆ 39750.0 ┆ 9256.0 ┆      39750.0 ┆      9256.0 ┆     27600.0 ┆     33500.0 ┆     39920.0 ┆     45940.0 ┆     51460.0 ┆     12110.0 ┆     74670.0 │
+│       1.0 ┆ 1.0 ┆         ┆ 4000.0 ┆       4000.0 ┆ 39760.0 ┆ 9329.0 ┆      39760.0 ┆      9329.0 ┆     27620.0 ┆     33450.0 ┆     39840.0 ┆     46020.0 ┆     51740.0 ┆     12110.0 ┆     74670.0 │
 │           ┆     ┆     0.0 ┆ 3220.0 ┆       3220.0 ┆ 39720.0 ┆ 9306.0 ┆      39720.0 ┆      9306.0 ┆     27610.0 ┆     33370.0 ┆     39880.0 ┆     45950.0 ┆     51540.0 ┆     12110.0 ┆     74670.0 │
-│           ┆     ┆     1.0 ┆  780.0 ┆        780.0 ┆ 39900.0 ┆ 9051.0 ┆      39900.0 ┆      9051.0 ┆     27470.0 ┆     33870.0 ┆     40100.0 ┆     45820.0 ┆     50850.0 ┆     13540.0 ┆     74670.0 │
+│           ┆     ┆     1.0 ┆  780.0 ┆        780.0 ┆ 39940.0 ┆ 9428.0 ┆      39940.0 ┆      9428.0 ┆     27760.0 ┆     33680.0 ┆     39700.0 ┆     46220.0 ┆     52620.0 ┆     15590.0 ┆     73460.0 │
 └───────────┴─────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+
+
+employed
+┌───────────┬─────┬─────────┬────────┬──────────────┬────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆   mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═══════════╪═════╪═════════╪════════╪══════════════╪════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│       1.0 ┆ 2.0 ┆         ┆ 4000.0 ┆       4000.0 ┆ 0.4128 ┆ 0.4924 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│           ┆     ┆     0.0 ┆ 3391.0 ┆       3391.0 ┆ 0.4134 ┆ 0.4925 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│           ┆     ┆     1.0 ┆  609.0 ┆        609.0 ┆ 0.4089 ┆  0.492 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+└───────────┴─────┴─────────┴────────┴──────────────┴────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 
 
 Final Estimates by Iteration
 ┌───────────┬──────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪══════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ employed ┆       4000.0 ┆  0.4143 ┆ 0.4927 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       1.0 ┆   income ┆       4000.0 ┆ 39750.0 ┆ 9256.0 ┆      39750.0 ┆      9256.0 ┆     27600.0 ┆     33500.0 ┆     39920.0 ┆     45940.0 ┆     51460.0 ┆     12110.0 ┆     74670.0 │
+│       1.0 ┆   income ┆       4000.0 ┆ 39760.0 ┆ 9329.0 ┆      39760.0 ┆      9329.0 ┆     27620.0 ┆     33450.0 ┆     39840.0 ┆     46020.0 ┆     51740.0 ┆     12110.0 ┆     74670.0 │
+│       1.0 ┆ employed ┆       4000.0 ┆  0.4128 ┆ 0.4924 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 └───────────┴──────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_predictors_exclude.srmi/1.srmi.implicate
 SHELL LOG/ERROR END

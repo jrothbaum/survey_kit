@@ -24,7 +24,7 @@ nav:
         - Weights, Parallel, Saving: user-guide/srmi/running-and-reviewing.md
         - Convergence: user-guide/srmi/diagnostics-convergence.md
         - Imputation Quality & Propensity: user-guide/srmi/diagnostics-quality-propensity.md
-      - "Example: A Household Survey": user-guide/srmi/household-survey.md
+      - "Putting It All Together": user-guide/srmi/putting-it-together.md
     - Statistics/Standard Errors: user-guide/statistics.md
     - Regression Adapters: user-guide/adapters.md
     - Plotting: user-guide/plot.md

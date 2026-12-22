@@ -2,7 +2,7 @@
 A synthetic household survey for the tutorials, shaped like the CPS ASEC.
 
 Every "build it yourself" imputation tutorial starts from the same file and
-adds one piece, ending with the full imputation in household_survey.py.
+adds one piece, ending with the full imputation in putting_it_together.py.
 """
 
 from __future__ import annotations
