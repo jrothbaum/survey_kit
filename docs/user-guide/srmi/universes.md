@@ -33,7 +33,7 @@ y/n's child, and `parent=` makes the y/n itself a child of something else:
 
 ```python
 df, wage_variables = Variable.two_part(
-    df, "wages", model=predictors, modeltype=Variable.ModelType.LightGBM,
+    df, "wages", model=["age", "sex", "education"], modeltype=Variable.ModelType.LightGBM,
     parameters=Parameters.LightGBM(), parent="worked",
 )
 ```

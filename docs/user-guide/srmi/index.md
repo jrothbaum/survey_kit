@@ -92,9 +92,21 @@ df_imputed = srmi.df_implicates
 
 Survey data usually needs more control, and building the variables yourself gives it. Here
 earnings exist only for people who worked, couples are drawn one spouse at a time, and SNAP is
-imputed once per household:
+imputed once per household. `df` has one row per person, with a household id (`h_seq`), a line
+number within the household (`line`) and the spouse's line number (`spouse`, 0 for none):
 
 ```python
+import narwhals as nw
+from survey_kit.imputation.parameters import Parameters
+from survey_kit.imputation.srmi import SRMI
+from survey_kit.imputation.variable import Variable
+
+#   The columns that predict each variable - these have no missing values
+demographics = ["age", "sex", "education"]
+
+#   Adds columns built from other people's values: couple_oth_earnings (the
+#       spouse's), hh_tot_earnings (the household's) and hh_n_oth (how many
+#       other people are in the household)
 groups = {
     "hh": SRMI.Group(index="h_seq", sources=["earnings"], representative=nw.col("line") == 1, total=True),
     "couple": SRMI.Group.pairs(unit="h_seq", line="line", pointer="spouse", sources=["earnings"]),
@@ -113,6 +125,9 @@ srmi = SRMI(df=df, variables=variables, index=["h_seq", "line"], groups=groups,
             replication=SRMI.Replication(n_implicates=5, n_iterations="auto"))
 srmi.run()
 ```
+
+`model=` is the list of columns that predict the variable (or an R-style formula). The group
+columns are kept up to date as people's earnings are imputed.
 
 The pages below take each piece in turn.
 
