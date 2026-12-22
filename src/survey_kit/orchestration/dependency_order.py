@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import igraph as ig
-
 from .utilities import UpdateParams
 from .function import Function
 from .need_to_run import update_need_to_run, RunBecause
@@ -120,6 +118,10 @@ class FunctionDependencyOrder:
             for outputi in fi.outputs:
                 if outputi in consumers:
                     fi.child_functions.extend(consumers[outputi])
+
+        #   Imported here: igraph takes about 0.5s to import, which every
+        #       process importing survey_kit (each parallel worker) paid
+        import igraph as ig
 
         g = ig.Graph(directed=True)
         g.add_vertices(function_list)

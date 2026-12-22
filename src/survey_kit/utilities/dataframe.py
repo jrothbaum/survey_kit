@@ -313,8 +313,9 @@ def join_list(
     for i, dfi in enumerate(df_others):
         if on_left_right:
             oni = None
+            #   on[0] is the first frame's keys, on[i + 1] this one's
             left_on = on[0]
-            right_on = on[i]
+            right_on = on[i + 1]
         else:
             oni = on
             left_on = None
