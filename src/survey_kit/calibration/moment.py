@@ -558,22 +558,18 @@ class Moment(Serializable):
         #       masked sum per group instead made one full-length pass (and
         #       mask) per group - 4 GB of RAM for 510 groups of 1M rows.
         need_targets = not self.equalize_by
-        model_matrix = self.model_matrix
-        df_main = nw.from_native(self.df).select([self.weight] + self.index + self.byvars)
-        if self.nw_type.backend not in ("polars", "duckdb"):
-            #   Narwhals' eager backends (pyarrow in particular) only take
-            #       plain aggregations in a group_by, not the weighted mean,
-            #       so group in polars - from Arrow data, close to zero-copy.
-            #       The results go back to this Moment's backend below.
-            to_polars = lambda df: nw.from_native(  # noqa: E731
-                NarwhalsType(nw.from_native(df).to_native()).to_polars()
-            )
-            model_matrix = to_polars(model_matrix).lazy()
-            df_main = to_polars(df_main).lazy()
-            df_by = to_polars(df_by).lazy()
+        #   Grouped in polars whatever the backend (narwhals' pyarrow
+        #       backend takes only plain aggregations in a group_by, not the
+        #       weighted mean); _group_row hands each group's results back
+        #       in this Moment's own backend.
+        model_matrix = NarwhalsType(self.model_matrix).to_polars()
+        df_main = NarwhalsType(
+            nw.from_native(self.df).select([self.weight] + self.index + self.byvars)
+        ).to_polars()
+        df_by = nw.from_native(NarwhalsType(df_by).to_polars()).lazy()
         df_targets_all = join_wrapper(
-            nw.from_native(model_matrix).to_native(),
-            nw.from_native(df_main).to_native(),
+            model_matrix,
+            df_main,
             on=self.index,
             how="left",
         )
