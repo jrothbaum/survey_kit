@@ -102,7 +102,7 @@ def generate_seed(power_of_2_limit: int = 32):
     Returns
     -------
     int
-        Random integer between 1 and 2^power_of_2_limit - 1.
+        Random integer from 1 to 2^power_of_2_limit - 2.
 
     Examples
     --------
@@ -279,7 +279,7 @@ class RandomData:
 
     def index(self, name: str) -> RandomData:
         """
-        Create an index column (i.e. 0-n_rows-1)
+        Create an index column (0 to n_rows - 1)
 
         Parameters
         ----------
@@ -288,7 +288,7 @@ class RandomData:
 
         Returns
         -------
-        RandomData object (so you can chain 's)
+        RandomData object (so you can chain calls)
         """
         self._data[name] = range(0, self.n_rows)
 
@@ -296,7 +296,8 @@ class RandomData:
 
     def boolean(self, name: str) -> RandomData:
         """
-        Create an boolean column
+        Create a True/False column, each equally likely (see bernoulli for
+        another probability)
 
         Parameters
         ----------
@@ -305,10 +306,10 @@ class RandomData:
 
         Returns
         -------
-        RandomData object (so you can chain 's)
+        RandomData object (so you can chain calls)
         """
 
-        self._data[name] = np.ceil(self.rng.uniform(low=-1, high=1, size=self.n_rows))
+        self._data[name] = self.rng.uniform(low=-1, high=1, size=self.n_rows) > 0
 
         return self
 
@@ -332,7 +333,7 @@ class RandomData:
 
         Returns
         -------
-        RandomData object (so you can chain 's)
+        RandomData object (so you can chain calls)
         """
 
         self._data[name] = self._draw(
@@ -361,7 +362,7 @@ class RandomData:
 
         Returns
         -------
-        RandomData object (so you can chain 's)
+        RandomData object (so you can chain calls)
         """
 
         self._data[name] = self._draw(
@@ -385,11 +386,10 @@ class RandomData:
 
         Returns
         -------
-        RandomData object (so you can chain 's)
+        RandomData object (so you can chain calls)
         """
-        self._data[name] = pl.date_range(start, end, "1d", eager=True).sample(
-            n=self.n_rows, with_replacement=True
-        )
+        dates = pl.date_range(start, end, "1d", eager=True)
+        self._data[name] = dates.gather(self.rng.integers(len(dates), size=self.n_rows))
 
         return self
 
@@ -397,7 +397,7 @@ class RandomData:
         self, name: str, start: datetime | date, end: datetime | date
     ) -> RandomData:
         """
-        Create a datetime column in [start,end]
+        Create a datetime column in [start,end], to the minute
 
         Parameters
         ----------
@@ -410,12 +410,11 @@ class RandomData:
 
         Returns
         -------
-        RandomData object (so you can chain 's)
+        RandomData object (so you can chain calls)
         """
 
-        self._data[name] = pl.datetime_range(start, end, "1m", eager=True).sample(
-            n=self.n_rows, with_replacement=True
-        )
+        times = pl.datetime_range(start, end, "1m", eager=True)
+        self._data[name] = times.gather(self.rng.integers(len(times), size=self.n_rows))
 
         return self
 

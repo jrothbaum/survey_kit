@@ -7,6 +7,8 @@ when they ran (and their thread limit). From those intervals:
   1. memory-bound: 100 MB jobs under a 300 MB budget - 3 at a time, never more
   2. CPU-bound: 4-CPU jobs under an 8-CPU budget - 2 at a time; each job
      sees n_cpu as its thread limit
+     (2b: with no budget, jobs that each want every CPU run one at a time -
+     their process limit rounded down to 0, which meant no limit)
   3. mixed sizes (per-function call inputs): the declared memory running at
      once never exceeds the budget
   4. a job bigger than the whole budget raises instead of waiting forever
@@ -112,6 +114,11 @@ def main():
     logger.info(f"2) CPU-bound: {peak(records)} at once, threads {[r['threads'] for r in records]}")
     check(peak(records) == 2, f"CPU-bound: {peak(records)} at once, expected 2")
     check(all(r["threads"] == "4" for r in records), "jobs don't see n_cpu=4 as their thread limit")
+
+    #   2b) no budget, every CPU for each job
+    records = run([(50, config.cpus)] * 2, CallInputs(call_type=CallTypes.shell, mem_in_mb=50, n_cpu=config.cpus))
+    logger.info(f"2b) whole-machine jobs: {peak(records)} at once")
+    check(peak(records) == 1, f"whole-machine jobs: {peak(records)} at once, expected 1")
 
     #   3) mixed sizes
     sizes = [(200, 1), (50, 1), (50, 1), (150, 1), (100, 1), (50, 1)]

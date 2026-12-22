@@ -8,7 +8,6 @@ from narwhals.typing import IntoFrameT
 from ..utilities.dataframe import (
     concat_wrapper,
     join_list,
-    columns_from_list,
 )
 
 from ..utilities.inputs import list_input
@@ -22,19 +21,22 @@ from ..serializable import Serializable
 
 class DataFrameList(Serializable):
     """
-    A light wrapper around Lazy/DataFrames
-    that can be used like a list, mostly, (append, extend, +)
-    and also can be used like the underlying LazyFrame or DataFrame
-    where a narwhals operation is applied to all items in the list.
+    A list of dataframes that also works like one dataframe.
+
+    Index, loop over, append and add to it like a list. Any narwhals method
+    (filter, with_columns, select, ...) runs on every dataframe and returns
+    the results as a new DataFrameList. SRMI.df_implicates is one.
+
+    Parameters
+    ----------
+    df_list : list[IntoFrameT]
+        The dataframes.
 
     Examples
     --------
     >>> df_list = DataFrameList([df1, df2])
-    >>> df_list = df_list.filter(nw.col("a") == 1)
-
-    This would apply the filter to df1 and df2 and return a DataFrameList with
-    the filtered data.
-
+    >>> adults = df_list.filter(nw.col("age") >= 18)   # both dataframes
+    >>> adults[0]                                      # the first one
     """
 
     _save_suffix = "df_list"
@@ -52,21 +54,18 @@ class DataFrameList(Serializable):
         return len(self._df_list)
 
     def append(self, df: IntoFrameT):
+        """Add a dataframe to the end of the list."""
         self._df_list.append(df)
 
     def extend(self, iterable: DataFrameList | list[IntoFrameT]):
+        """Add several dataframes to the end of the list."""
         if type(iterable) is DataFrameList:
             self._df_list.extend(iterable._df_list)
         else:
             self._df_list.extend(iterable)
 
     def __add__(self, other: DataFrameList | list[IntoFrameT]):
-        if type(other) is DataFrameList:
-            self._df_list = self._df_list + other._df_list
-            return self
-        else:
-            self._df_list = self._df_list + other
-            return self
+        return DataFrameList(self._df_list + list(other))
 
     def __repr__(self):
         #   Mimic how lists of polars tables are displayed
@@ -81,6 +80,10 @@ class DataFrameList(Serializable):
             Determines lazy/data based on df_list object 0
 
         """
+        if attr.startswith("_"):
+            #   Not a dataframe method (copy and pickle ask for these before
+            #       _df_list exists)
+            raise AttributeError(attr)
 
         if hasattr(nw.from_native(self._df_list[0]), attr):
             this_attr = getattr(nw.from_native(self._df_list[0]), attr)
@@ -117,6 +120,25 @@ class DataFrameList(Serializable):
         suffixes: list[str] | None = None,
         prefixes: list[str] | None = None,
     ) -> DataFrameList:
+        """
+        Join the same dataframes onto each one in the list (in place).
+
+        Parameters
+        ----------
+        df_join : list[IntoFrameT]
+            The dataframes to join on.
+        on : list[str]
+            The columns to join by.
+        how : str
+            The kind of join, e.g. "left".
+        suffixes, prefixes : list[str], optional
+            One for each dataframe in df_join, added to its column names.
+
+        Returns
+        -------
+        DataFrameList
+            This list.
+        """
         prefixes = list_input(prefixes)
         suffixes = list_input(suffixes)
 
@@ -136,6 +158,10 @@ class DataFrameList(Serializable):
         return self
 
     def append_list(self, df_append: list[IntoFrameT]) -> DataFrameList:
+        """
+        Add the rows of the same dataframes to each one in the list (in
+        place). Columns that only some have are filled with nulls.
+        """
         for i in range(0, len(self._df_list)):
             self._df_list[i] = concat_wrapper(
                 df_list=[self._df_list[i]] + df_append, how="diagonal"
@@ -148,64 +174,72 @@ class DataFrameList(Serializable):
         statistics: list[Statistics] | Statistics | None = None,
         weight: str = "",
         scale_wgts_to: float = 0.0,
-        summarize_by: dict[str, list[str]] | None = None,
+        by: dict[str, list[str]] | None = None,
         display: bool = True,
         display_all_vars: bool = True,
         display_max_vars: int = 20,
         round_output: bool | int = True,
     ) -> DataFrameList:
-        def stats_for_one(df: IntoFrameT):
-            sc = StatCalculator(
-                df=df,
-                statistics=statistics,
-                weight=weight,
-                scale_wgts_to=scale_wgts_to,
-                summarize_by=summarize_by,
-                display=display,
-                display_all_vars=display_all_vars,
-                display_max_vars=display_max_vars,
-                round_output=round_output,
-            )
+        """
+        The same statistics for each dataframe.
 
-            return sc.df_estimates
+        The arguments are StatCalculator's. For estimates and standard errors
+        across implicates, use mi_ses_from_function instead.
 
-        return self.pipe(stats_for_one)
+        Returns
+        -------
+        DataFrameList
+            Each dataframe's table of estimates.
+        """
+        return DataFrameList(
+            [
+                StatCalculator(
+                    df=dfi,
+                    statistics=statistics,
+                    weight=weight,
+                    scale_wgts_to=scale_wgts_to,
+                    by=by,
+                    display=display,
+                    display_all_vars=display_all_vars,
+                    display_max_vars=display_max_vars,
+                    round_output=round_output,
+                ).df_estimates
+                for dfi in self._df_list
+            ]
+        )
 
     def calculate_stats_average(
         self,
         statistics: list[Statistics] | Statistics | None = None,
         weight: str = "",
         scale_wgts_to: float = 0.0,
-        summarize_by: dict[str, list[str]] | None = None,
+        by: dict[str, list[str]] | None = None,
         display: bool = True,
         display_all_vars: bool = True,
         display_max_vars: int = 20,
         round_output: bool | int = True,
     ) -> StatCalculator:
-        df_list = self.calculate_stats(
-            statistics=statistics,
-            weight=weight,
-            scale_wgts_to=scale_wgts_to,
-            summarize_by=summarize_by,
-            display=False,
-            display_all_vars=display_all_vars,
-            display_max_vars=display_max_vars,
-            round_output=round_output,
-        )
+        """
+        calculate_stats(), averaged over the dataframes.
 
-        sc = StatCalculator(
-            df=self[0],
+        Returns
+        -------
+        StatCalculator
+            With the averages as its estimates (and no standard errors).
+        """
+        args = dict(
             statistics=statistics,
             weight=weight,
             scale_wgts_to=scale_wgts_to,
-            summarize_by=summarize_by,
+            by=by,
             display=False,
             display_all_vars=display_all_vars,
             display_max_vars=display_max_vars,
             round_output=round_output,
-            calculate=False,
         )
-        sc.df_estimates = df_list.average()
+        average = self.calculate_stats(**args).average()
+        sc = StatCalculator(df=self[0], calculate=False, **args)
+        sc.df_estimates = average
 
         if display:
             sc.print()
@@ -213,37 +247,48 @@ class DataFrameList(Serializable):
         return sc
 
     def average(self, order_by: list[str] | str | None = None) -> IntoFrameT:
+        """
+        One dataframe with the mean of each numeric column, row by row.
+
+        Row 1 is the average of every dataframe's row 1, and so on, so they
+        need the same rows in the same order. Other columns come from the
+        first dataframe.
+
+        Parameters
+        ----------
+        order_by : list[str] | str, optional
+            Columns that identify a row, such as an id: each dataframe is
+            sorted by them first, and they aren't averaged. Default is None
+            (use the order the rows are in).
+
+        Returns
+        -------
+        IntoFrameT
+        """
         index = "__df_average_row_index__"
         order_by = list_input(order_by)
-        if len(order_by) == 0:
-            df_list = [
-                nw.from_native(dfi).lazy().collect().with_row_index(name=index)
-                for dfi in self._df_list
-            ]
-        else:
-            df_list = [
-                nw.from_native(dfi).lazy().with_row_index(name=index, order_by=order_by)
-                for dfi in self._df_list
-            ]
-        df = concat_wrapper(df_list, how="diagonal")
+        lazy = isinstance(nw.from_native(self._df_list[0]), nw.LazyFrame)
 
-        all_cols = df.collect_schema().names()
+        df_list = []
+        for dfi in self._df_list:
+            dfi = nw.from_native(dfi).lazy().collect()
+            if len(order_by):
+                dfi = dfi.sort(order_by)
+            df_list.append(dfi.with_row_index(name=index))
+        df = nw.from_native(concat_wrapper(df_list, how="diagonal"))
 
-        order_by_full = order_by + [index]
-        cols_numeric = (
-            df.select(cs.numeric() | cs.boolean())
-            .drop(order_by + [index])
-            .collect_schema()
-            .names()
-        )
-        cols_first = columns_from_list(
-            df, columns="*", exclude=cols_numeric + order_by_full
-        )
+        all_cols = df.columns
+        cols_numeric = [
+            c for c in df.select(cs.numeric() | cs.boolean()).columns if c not in order_by + [index]
+        ]
+        cols_first = [c for c in all_cols if c not in cols_numeric + [index]]
 
-        with_agg = []
+        df_out = df.group_by(index).agg(nw.col(cols_numeric).mean()) if cols_numeric else df.select(index).unique()
         if len(cols_first):
-            with_agg.append(nw.col(cols_first).first())
-        with_agg.append(nw.col(cols_numeric).mean())
-        df_out = nw.from_native(df).lazy().group_by(order_by_full).agg(with_agg)
+            df_out = df_list[0].select([index] + cols_first).join(df_out, on=index, how="left")
+        df_out = df_out.sort(index).select([c for c in all_cols if c != index])
+        return (df_out.lazy() if lazy else df_out).to_native()
 
-        return df_out.select(all_cols).sort(order_by_full).drop(index).to_native()
+    @classmethod
+    def _init_from_dict(cls, data: dict, init_kwargs: dict | None = None, **kwargs):
+        return cls(data["_df_list"])

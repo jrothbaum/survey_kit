@@ -17,51 +17,42 @@ def compress_df(
     no_boolean: bool = False,
 ) -> IntoFrameT:
     """
-    Optimize DataFrame by downcasting numeric types to smallest possible representation.
+    Store each column in the smallest type that holds its values exactly.
 
-    Analyzes numeric columns and casts them to the smallest data type that can
-    accommodate all values, reducing memory usage and file sizes.
-    Has some optional parameters to handle figuring out the optimal compress
-    for stata
+    Integers shrink to the smallest of Int8 to Int64. Floats that are all
+    whole numbers become integers; other floats aren't changed. A numeric
+    column with only 0 and 1 becomes Boolean (see no_boolean).
 
     Parameters
     ----------
     df : IntoFrameT
-        Input data
+        The data.
     cols : list[str], optional
-        Specific columns to compress (default: all)
-    check_string : bool
-        Attempt to convert string columns to numeric
-    check_string_only : bool
-        Only check string conversions
-    cast_all_null_to_int8 : bool
-        Cast all-null columns to Int8 (rather than leaving them at a wider
-        default type). Int8 rather than Boolean since polars doesn't
-        auto-promote Boolean to numeric on relaxed appends/concats.
-    check_date_time : bool
-        Optimize datetime columns
-    no_boolean : bool
-        Skip boolean type casting (and leave as int8)
+        Numeric and string columns to check. Default is all of them.
+    check_string : bool, optional
+        Convert string columns that hold only numbers. Leading zeros are
+        lost, so leave out ids and codes. Default is False.
+    check_string_only : bool, optional
+        With check_string, stop after converting the strings (to Float64).
+        Default is False.
+    cast_all_null_to_int8 : bool, optional
+        Make numeric columns with only missing values Int8. Default is True.
+    check_date_time : bool, optional
+        Turn datetime columns with no time of day into dates (in every
+        column, whatever cols is). Default is True.
+    no_boolean : bool, optional
+        Make 0/1 columns Int8 instead of Boolean. Default is False.
 
     Returns
     -------
     IntoFrameT
-        Compressed DataFrame with optimized data types
+        The data in the same kind of dataframe.
 
     Examples
     --------
-    Basic compression:
-
-    >>> compressed_df = compress_df(df)
-
-    String to numeric conversion:
-
-    >>> compressed_df = compress_df(df, check_string=True)
-
-    Notes
-    -----
-    Automatically detects the smallest integer type that can hold all values
-    in each column, considering ranges like Int8 (-128 to 127), Int16, etc.
+    >>> df = pl.DataFrame({"age": [34.0, 61.0], "worked": [0, 1], "wage": [20.5, 31.0]})
+    >>> compress_df(df).schema
+    Schema({'age': Int8, 'worked': Boolean, 'wage': Float64})
     """
 
     nw_type = NarwhalsType(df)

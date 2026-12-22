@@ -101,78 +101,62 @@ class CallInputs(Serializable):
         enforce_mem: bool = False,
     ):
         """
-        Configuration for function execution including resource allocation and timing.
+        How to run jobs: where, how many at once, and with what resources.
 
-        CallInputs specifies how functions should be executed, including the execution
-        method, resource requirements, and monitoring parameters. This class provides
-        a unified interface for configuring both local and PBS Pro cluster-based execution.
+        For work split over one machine, CallInputs.budget() is simpler: it
+        works out how many jobs run at once and how many CPUs each gets.
 
         Parameters
         ----------
         call_type : CallTypes, optional
-            Execution method (PBS, shell, multiprocessing, in_process).
-            Default is CallTypes.shell.
+            Where each job runs: CallTypes.shell (its own Python process, the
+            default), CallTypes.multiprocessing, CallTypes.in_process (one
+            after another in this process) or CallTypes.PBS (a PBS Pro
+            cluster job).
         check_every_x_seconds : float, optional
-            Frequency for checking job completion status. Lower values for quick jobs,
-            higher for slow ones. Default is 0.2 seconds.
+            How often to check whether jobs have finished. Default is 0.2.
         total_wait_seconds : int, optional
-            Maximum time to wait for jobs to complete (0 = no timeout).
-            Default is 0 (wait indefinitely).
+            Stop waiting after this long and return. No new jobs start, but
+            ones already running aren't stopped. Default is 0 (wait until
+            everything has finished).
         mem_in_mb : int, optional
-            Memory allocation in MB for PBS Pro jobs. Default is 5000.
+            Memory each job needs. A PBS job requests it; for other jobs it
+            only matters with max_mem_in_mb (what the job counts for in the
+            budget) or enforce_mem (what it may use). Default is 5000.
         n_cpu : int, optional
-            Number of CPU cores to request. Auto-configured based on call_type if -1:
-            - PBS: 4 cores
-            - shell/multiprocessing/in_process: 1 core
-            Default is -1 (auto-configure).
+            CPUs for each job, which is also its thread limit. The default,
+            -1, is 4 for PBS and 1 otherwise. 0 with max_cpus gives each job
+            an equal share of max_cpus, as budget() does.
         process_limit : int, optional
-            Maximum number of parallel processes to spawn simultaneously.
-            0 means use system defaults. Default is 0.
+            Most jobs to run at once. The default, 0, is as many as fit the
+            budget (max_mem_in_mb, max_cpus) if there is one, and otherwise
+            (Config().cpus - 1) // n_cpu, at least 1. PBS jobs are limited
+            to about 10 at once, whatever this is.
         max_mem_in_mb, max_cpus : int, optional
-            A budget for everything the tracker runs at once (any call type,
-            PBS included): a job starts only when the running jobs'
-            mem_in_mb / n_cpu plus its own fit. 0 = no limit (the default).
-            Declared, not enforced - unless enforce_mem.
+            A budget for all the jobs running at once, PBS included: a job
+            starts only when its mem_in_mb and n_cpu fit in what the running
+            jobs leave. A job bigger than the whole budget is an error.
+            Default is 0 (no limit).
         enforce_mem : bool, optional
-            Kill a shell job (and everything it started) whose resident
-            memory passes its mem_in_mb - checked on each status check
-            (check_every_x_seconds), so a fast spike can slip past. Memory
-            is the summed resident memory of the job's processes:
-            approximate (shared pages count in each process; macOS and
-            Windows can undercount). PBS enforces its own. Default False.
-
-        Attributes
-        ----------
-        call_type : CallTypes
-            The execution method being used.
-        check_every_x_seconds : float
-            Job status check frequency.   You should leave this as is.
-        total_wait_seconds : int
-            Maximum wait time for completion. 0 = wait forever...
-        mem_in_mb : int
-            Memory allocation for PBS jobs.
-        n_cpu : int
-            Number of CPU cores allocated.
-        process_limit : int
-            Process concurrency limit.  You should leave this as is.
+            Kill a shell job, and everything it started, when it uses more
+            than its mem_in_mb. Checked every check_every_x_seconds, so a
+            short spike can be missed, and approximate: memory shared between
+            processes counts in each. Without it mem_in_mb is only a promise
+            (PBS does its own enforcing). Default is False.
 
         Examples
         --------
-        Basic shell execution:
+        Share 8 GB among jobs that need up to 2.5 GB each (3 at once):
 
-        >>> call_input = CallInputs(call_type=CallTypes.shell)
+        >>> CallInputs.budget(max_mem_in_mb=8000, mem_per_job_mb=2500)
 
-        High-memory PBS job:
+        Shell jobs with 2 CPUs each, at most 3 at once:
 
-        >>> call_input = CallInputs(
-        ...     call_type=CallTypes.PBS,
-        ...     mem_in_mb=100000,
-        ...     n_cpu=8,
-        ... )
+        >>> CallInputs(n_cpu=2, process_limit=3)
 
-        Notes
-        -----
-        - Memory allocation (mem_in_mb) only applies to PBS Pro jobs
+        A large PBS job:
+
+        >>> CallInputs(call_type=CallTypes.PBS, mem_in_mb=100_000, n_cpu=8)
         """
 
         self.call_type = call_type
@@ -209,11 +193,11 @@ class CallInputs(Serializable):
         enforce_mem: bool | None = None,
     ) -> CallInputs:
         """
-        A machine budget, split among the jobs when they run.
+        Split this machine's CPUs and memory among the jobs.
 
-        run_function_list runs min(jobs that can start together, max_cpus,
-        max_mem_in_mb // mem_per_job_mb) at a time, each with
-        max_cpus // that many CPUs (its thread limit, via Config().cpus).
+        As many jobs run at once as fit: no more than there are jobs, than
+        max_cpus, or than max_mem_in_mb // mem_per_job_mb. The CPUs are split
+        evenly among them, and each job's share is its thread limit.
 
         Parameters
         ----------
@@ -226,11 +210,13 @@ class CallInputs(Serializable):
         call_type : CallTypes, optional
             How jobs run. Default shell.
         enforce_mem : bool | None, optional
-            Kill a job over mem_per_job_mb. Default: on when
-            mem_per_job_mb is given.
+            Kill a shell job that uses more than mem_per_job_mb. The default,
+            None, does so when mem_per_job_mb is given.
 
         Examples
         --------
+        On 16 CPUs, 3 jobs at once with 5 CPUs each:
+
         >>> CallInputs.budget(max_mem_in_mb=8000, mem_per_job_mb=2500)
         """
         if max_mem_in_mb and not mem_per_job_mb:

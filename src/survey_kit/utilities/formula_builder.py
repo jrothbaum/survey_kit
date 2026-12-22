@@ -37,6 +37,26 @@ def get_model_frame(formula: str, df: IntoFrameT) -> IntoFrameT:
     always carries column names, same as this). survey_kit_formula's ModelSpec
     is polars-only, so df is converted to polars around the call and the
     result converted back to df's original backend.
+
+    Parameters
+    ----------
+    formula : str
+        The formula, e.g. "y~1+age+C(region)". The left side is ignored.
+    df : IntoFrameT
+        The data.
+
+    Returns
+    -------
+    IntoFrameT
+        One column for each term (one per level for a factor, leaving out the
+        first when there's an intercept), with an "(Intercept)" column unless
+        the formula has ~0.
+
+    Examples
+    --------
+    >>> df = pl.DataFrame({"age": [30, 40, 50], "region": ["a", "b", "a"]})
+    >>> get_model_frame("~1+age+C(region)", df).columns
+    ['(Intercept)', 'age', 'C(region)b']
     """
     nw_type = NarwhalsType(df)
     df_polars = nw_type.to_polars()
@@ -87,7 +107,7 @@ class FormulaBuilder:
     --------
     Basic formula construction:
 
-    >>> from survey_kit.utilities.formula import FormulaBuilder
+    >>> from survey_kit.utilities.formula_builder import FormulaBuilder
     >>>
     >>> fb = FormulaBuilder(df=df, lhs="income", constant=True)
     >>> fb += "age + education"
@@ -150,7 +170,8 @@ class FormulaBuilder:
 
     The FormulaBuilder can be used in two modes:
     1. Object mode: Create instance and chain methods
-    2. Static mode: Call methods with self=None for one-off operations
+    2. Static mode: Call methods on the class for one-off operations, e.g.
+       `FormulaBuilder.rhs(formula="y~a+b")`. They return a string.
 
     FormulaBuilder only builds and manipulates the formula string itself -
     it doesn't touch data. To actually expand a finished formula into a
@@ -261,7 +282,7 @@ class FormulaBuilder:
         columns = list_input(columns)
 
         #   Dataframe to look for columns in
-        if df is None:
+        if df is None and self is not None:
             df = self.df
 
         if clause != "":
@@ -393,8 +414,8 @@ class FormulaBuilder:
             columns=columns,
             clause=clause,
             case_insensitive=case_insensitive,
-            prefix=f"{{{operator_before}",
-            suffix=f"{operator_after_final}}}",
+            prefix=operator_before,
+            suffix=operator_after_final,
         )
 
     def scale(
@@ -430,7 +451,7 @@ class FormulaBuilder:
         Examples
         --------
         >>> fb.scale(columns="age")  # Standardize
-        >>> fb.scale(columns="income", standardize=False)  # Center only
+        >>> fb.scale(columns="income", standardize=False)  # center(income)
         """
         if self is None:
             caller = FormulaBuilder
@@ -598,29 +619,15 @@ class FormulaBuilder:
                     case_insensitive=case_insensitive,
                 )
         else:
-            subformula = ""
-
-            for power in range(1, degree + 1):
-                operator_before = "poly("
-                if center:
-                    operator_after = f",degree={degree},raw=False)"
-                else:
-                    operator_after = f",degree={degree},raw=True)"
-
-                subformula += FormulaBuilder.function(
-                    df=df,
-                    columns=columns,
-                    clause=clause,
-                    operator_before=operator_before,
-                    operator_after=operator_after,
-                    case_insensitive=case_insensitive,
-                )
-
-            if self is None:
-                return subformula
-            else:
-                self.add_to_formula(subformula, False)
-                return self
+            #   One poly() term makes a column for each power
+            return caller.any_wrapper(
+                df=df,
+                columns=columns,
+                clause=clause,
+                case_insensitive=case_insensitive,
+                prefix="poly(",
+                suffix=f",degree={degree},raw={not center})",
+            )
 
     def simple_interaction(
         self=None,
@@ -762,7 +769,8 @@ class FormulaBuilder:
         clause : str, optional
             Pre-constructed clause. Default is "".
         reference : str | int | None, optional
-            Reference level for treatment coding. Default is None (use first level).
+            The level to leave out: its name (with df=), or its position in
+            sorted order, starting from 1. Default is None (the first level).
         case_insensitive : bool, optional
             Case-insensitive matching. Default is False.
 
@@ -777,7 +785,9 @@ class FormulaBuilder:
         >>> print(fb.formula)
         'y~1+C(region)'
 
-        >>> fb.factor(columns="education", reference="high_school")
+        A reference level given by name needs the data, not only its columns:
+
+        >>> fb.factor(df=df, columns="education", reference="high_school")
         >>> print(fb.formula)
         'y~1+C(education, contr.treatment, base=2)'
         """
@@ -1601,7 +1611,7 @@ class FormulaBuilder:
         case_insensitive : bool, optional
             Case-insensitive pattern matching. Default is False.
         append : bool, optional
-            Append to existing formula instead of replacing.
+            Add to the formula instead of replacing all of it.
             Only used when called on instance. Default is False.
 
         Returns
@@ -1612,7 +1622,7 @@ class FormulaBuilder:
         Examples
         --------
         >>> fb = FormulaBuilder(df=df)
-        >>> fb.formula_with_varnames_in_brackets("{income_*} + age")
+        >>> fb.formula_with_varnames_in_brackets("y~1+{income_*}+age")
         >>> print(fb.formula)
         'y~1+income_wages+income_self_employment+age'
         """

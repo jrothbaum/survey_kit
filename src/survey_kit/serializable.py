@@ -22,6 +22,25 @@ if TYPE_CHECKING:
 
 
 class Serializable:
+    """
+    Base class that adds save() and load() to survey-kit's objects (SRMI,
+    StatCalculator, MultipleImputation, Calibration and others).
+
+    save() writes a folder with the object's settings and a parquet file for
+    each dataframe. The folder's name ends in the type of object (for example
+    `run1.srmi`), so a path can leave that off. Settings that can't be stored
+    as JSON are pickled: only load files you trust.
+
+    Examples
+    --------
+    >>> srmi.save("/projects/run1")          # writes /projects/run1.srmi
+    >>> srmi = SRMI.load("/projects/run1")
+
+    Without knowing the type:
+
+    >>> srmi = Serializable.load("/projects/run1")
+    """
+
     _save_exclude_items = []
     _save_suffix = "serial"
     _registry = {}
@@ -96,14 +115,14 @@ class Serializable:
 
     def save(self, path: str, quietly: bool = True) -> None:
         """
-        Save a serializable object to
+        Save the object to a folder, replacing one that's already there.
 
         Parameters
         ----------
-        path : str, optional
-            Path of object.  Can exclude the suffix.
-        quietly: bool, optional
-            No message to console/log
+        path : str
+            The folder, with or without its suffix.
+        quietly : bool, optional
+            Not used.
         """
 
         self.__serializable_n_dfs = 0
@@ -187,6 +206,7 @@ class Serializable:
 
     @classmethod
     def delete(cls, path: str):
+        """Delete a saved object's folder (with or without its suffix)."""
         cls.load(path=path, delete=True, delete_only=True)
 
     @classmethod
@@ -199,23 +219,30 @@ class Serializable:
         **df_kwargs,
     ) -> Serializable | None:
         """
-        Load a serializable object from disk
+        Load a saved object.
+
+        Call it on the object's class, or on Serializable to work out the
+        type from the folder's name. Dataframes are read lazily from the
+        saved files, so keep the folder while you use the object.
 
         Parameters
         ----------
-        path : str, optional
-            Path of object.  Can exclude the suffix.
+        path : str
+            The folder, with or without its suffix.
         delete : bool, optional
-            Delete after load? The default is False.
+            Read everything into memory, then delete the folder. Default is
+            False.
         delete_only : bool, optional
-            Don't load, just delete. The default is False.
+            Delete the folder without loading it. Default is False.
         init_kwargs : dict, optional
-            Arguments to pass to init function
-        df_kwargs : dict, optional
-            Arguments to pass to narwhals scan_parquet for dataframe loading
+            Constructor arguments to use instead of the saved ones.
+        **df_kwargs
+            Passed to narwhals.scan_parquet, e.g. backend="pyarrow".
+
         Returns
         -------
-        Serializable
+        Serializable | None
+            The object, or None with delete_only.
         """
 
         if type(path) is not str:
@@ -282,38 +309,6 @@ class Serializable:
 
         obj = cls.from_dict(d_loaded, init_kwargs=init_kwargs)
         return obj
-
-    @classmethod
-    def load_any(cls, path: str = "", delete: bool = False, delete_only: bool = False):
-        """
-        Pass the root path of a serializable object
-            and this will figure out what it is (from the suffix)
-            and call that object's loader function.
-
-            For cases where multiple objects work, and I don't want to
-            have to do if/else logic by suffix
-
-        Parameters
-        ----------
-        path : str, optional
-            Path of object.  Can exclude the suffix.
-        delete : bool, optional
-            Delete after load? The default is False.
-        delete_only : bool, optional
-            Don't load, just delete. The default is False.
-
-        Returns
-        -------
-        Serializable object of any type
-
-        """
-
-        items = []
-
-        for classi in items:
-            suffixi = classi._save_suffix
-            if path.endswith(suffixi) or os.path.isdir(f"{path}.{suffixi}"):
-                return classi.load(path=path, delete=delete, delete_only=delete_only)
 
     @classmethod
     def _load_dfs(

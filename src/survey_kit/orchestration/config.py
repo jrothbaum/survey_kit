@@ -32,94 +32,54 @@ class TypedEnvVar:
 
 class Config:
     """
-    Global configuration for survey-kit.
+    survey-kit's settings: folders, CPUs and memory.
 
-    Config manages package-wide settings including paths, CPU limits, memory settings,
-    and environment variables. Settings can be configured via environment variables
-    or by directly setting attributes on the config instance.
-
-    The config instance is typically accessed via:
-    ```python
-        from survey_kit import config
-        config.data_root = "/path/to/data"
-        config.cpus = 8
-    ```
+    Use the shared instance, `from survey_kit import config`. Each setting is
+    stored in an environment variable, so processes started from this one get
+    the same values, and setting the variable before Python starts works too.
 
     Attributes
     ----------
-    code_root : str
-        Root directory for code files. Set via environment variable
-        `_survey_kit_code_root_` or directly. Default is "".
     data_root : str
-        Root directory for data files. Set via environment variable
-        `_survey_kit_data_root_` or directly. Default is "".
-    cpus : int
-        Number of CPUs to use for parallel operations. Automatically sets
-        thread limits for Polars, OpenBLAS, MKL, etc. when changed.
-        Set via `_survey_kit_n_cpus_` or directly. Default is os.cpu_count().
-        The underlying thread-limit env vars (POLARS_MAX_THREADS,
-        OMP_NUM_THREADS, etc.) are only synced at import time and whenever
-        `cpus` is set in code — setting one of them directly with
-        `os.environ[...]` after survey_kit has already been imported will
-        not propagate. To configure from outside the process, set the env
-        var before the Python process starts; from inside code, use
-        `config.cpus = N`.
+        Folder for survey-kit's files (`_survey_kit_data_root_`). By default
+        a `.scratch` folder where the package is installed.
     path_temp_files : str
-        Directory for temporary files. Set via `_survey_kit_path_temp_files_`
-        or directly. Default is {data_root}/temp_files.
+        Folder for temporary files (`_survey_kit_path_temp_files_`). Default
+        is `temp_files` in data_root.
+    code_root : str
+        The package's own folder, set on import.
+    cpus : int
+        CPUs to use, which is also the thread limit for polars, numpy,
+        LightGBM and others (`_survey_kit_n_cpus_`). By default the first of
+        POLARS_MAX_THREADS, OMP_NUM_THREADS, NUMEXPR_NUM_THREADS,
+        MKL_NUM_THREADS and OPENBLAS_NUM_THREADS that is set, or else every
+        CPU. Setting it sets all five, but libraries already loaded can keep
+        their old limit (polars does), so set it first or in the environment.
     ram : int
-        Total available RAM in bytes. Set via `_survey_kit_ram_`.
-        Default is system total memory.
-    mem_in_gb : int
-        Available memory in gigabytes (read-only).
-    mem_in_mb : int
-        Available memory in megabytes (read-only).
-    mem_in_kb : int
-        Available memory in kilobytes (read-only).
+        Memory in bytes (`_survey_kit_ram_`). Default is the machine's total.
+    mem_in_gb, mem_in_mb, mem_in_kb : int
+        ram in other units, rounded down (read-only).
     stata_path : str
-        Path to the Stata installation directory used by the Stata adapter
-        (`survey_kit.statistics.adapters.stata_adapter` et al.). Set via
-        `_survey_kit_stata_path_` or directly. Default is "".
+        The Stata installation folder, for the Stata adapters
+        (`_survey_kit_stata_path_`). Default is "".
     stata_edition : str
-        Stata license edition ('be', 'se', or 'mp') used by the Stata
-        adapter. Set via `_survey_kit_stata_edition_` or directly. Default
-        is "".
+        The Stata edition: "be", "se" or "mp" (`_survey_kit_stata_edition_`).
+        Default is "".
+
     Examples
     --------
-    Basic configuration:
-
     >>> from survey_kit import config
     >>> config.data_root = "/projects/data/myproject"
     >>> config.cpus = 16
     >>> print(config.path_temp_files)
-    '/projects/data/myproject/temp_files'
+    /projects/data/myproject/temp_files
 
-    Using environment variables:
+    The same from the shell, before Python starts:
+
     ```bash
-        export _survey_kit_data_root_="/projects/data/myproject"
-        export _survey_kit_n_cpus_=16
+    export _survey_kit_data_root_="/projects/data/myproject"
+    export _survey_kit_n_cpus_=16
     ```
-
-    Memory information:
-
-    >>> print(f"Available RAM: {config.mem_in_gb} GB")
-    >>> print(f"Available RAM: {config.mem_in_mb} MB")
-
-    Temporary files:
-
-    >>> temp_path = config.path_temp_with_random(as_parquet=True)
-    >>> print(temp_path)
-    '/projects/data/myproject/temp_files/abc123xyz.parquet'
-
-    Notes
-    -----
-    Setting `cpus` automatically updates thread limits for multiple libraries:
-    - POLARS_MAX_THREADS
-    - OMP_NUM_THREADS
-    - NUMEXPR_NUM_THREADS
-    - MKL_NUM_THREADS
-    - OPENBLAS_NUM_THREADS
-
     """
 
     # parameter_files : dict
@@ -156,7 +116,7 @@ class Config:
 
     _path_temp_files = TypedEnvVar(_path_temp_files_key, "", str)
     _cpus = TypedEnvVar(_cpus_key, None, int)
-    ram = TypedEnvVar(_ram_key, psutil.virtual_memory().total)
+    ram = TypedEnvVar(_ram_key, psutil.virtual_memory().total, convert=int)
     parameter_files = TypedEnvVar(_parameter_files_key, {}, convert=dict)
     pbs_log_path = TypedEnvVar(_pbs_log_path_key, "", str)
     stata_path = TypedEnvVar(_stata_path_key, default="", convert=str)
@@ -301,7 +261,7 @@ class Config:
         self, as_parquet: bool = False, underscore_prefix: bool = False
     ) -> str:
         """
-        Generate a random temporary file path.
+        A path for a new temporary file in path_temp_files (not created).
 
         Parameters
         ----------
@@ -338,6 +298,14 @@ class Config:
         )
 
     def clean_temp_directory(self, clean_older_than_days: int = 7):
+        """
+        Delete old files from path_temp_files, at most once a day.
+
+        Parameters
+        ----------
+        clean_older_than_days : int, optional
+            Delete files older than this. Default is 7.
+        """
         from .. import logger
 
         try:
@@ -349,7 +317,7 @@ class Config:
         except Exception:
             from .. import logger
 
-            logger.info("Not temp directory to clean")
+            logger.info("No temp directory to clean")
 
 
 class CleanTempDirectory:

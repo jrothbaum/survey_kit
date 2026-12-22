@@ -146,10 +146,12 @@ class FunctionTracker:
                 cpus = Config().cpus
                 if cpus is not None:
                     if self.call_input.n_cpu < 1:
-                        self.call_input.process_limit = int(cpus / 2)
+                        self.call_input.process_limit = max(int(cpus / 2), 1)
                     else:
-                        self.call_input.process_limit = int(
-                            (cpus - 1) / (self.call_input.n_cpu)
+                        #   At least 1: 0 would mean no limit, for jobs that
+                        #       each want the whole machine
+                        self.call_input.process_limit = max(
+                            int((cpus - 1) / (self.call_input.n_cpu)), 1
                         )
                 else:
                     #   No processor count?  Default to 4, I guess
