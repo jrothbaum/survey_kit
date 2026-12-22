@@ -577,25 +577,12 @@ class Moment(Serializable):
         aggregation inside a group_by (e.g. pyarrow) -- the caller falls back
         to _create_sub_moments_looped in that case.
         """
-        #   Weight sum (and row count) for every group in one pass.
-        group_select = []
-        for i, byi in enumerate(self.by_where_expressions):
-            mask = byi.cast(nw.Int64)
-            group_select.append(
-                (nw.col(self.weight) * mask).sum().alias(f"___by_group_weight_{i}")
-            )
-            group_select.append(mask.sum().alias(f"___by_group_obs_{i}"))
-
-        group_stats_row = df_by.select(group_select).collect()
-
-        def _group_weight(i: int) -> float:
-            return group_stats_row.item(0, f"___by_group_weight_{i}")
-
-        def _group_obs(i: int) -> int:
-            return group_stats_row.item(0, f"___by_group_obs_{i}")
-
-        #   Weighted-mean targets and non-zero counts for every group, batched
-        #   by which columns each group's condition depends on.
+        #   Every group's weight sum and row count, weighted-mean targets
+        #       and non-zero counts: one group_by per distinct column-set
+        #       (interaction terms share one; each plain by-column gets its
+        #       own), then each group's row looked up by its values. A
+        #       masked sum per group instead made one full-length pass (and
+        #       mask) per group - 4 GB of RAM for 510 groups of 1M rows.
         need_targets = not self.equalize_by
         df_targets_all = join_wrapper(
             self.model_matrix,
@@ -617,51 +604,74 @@ class Moment(Serializable):
         for i, cols in enumerate(self.by_where_columns):
             indices_by_column_set[cols].append(i)
 
+        def _rows_by_key(df_grouped, cols_list: list[str]):
+            #   (eager) table, and {group values: its row}
+            df_grouped = nw.from_native(df_grouped).lazy().collect()
+            keys = zip(*[df_grouped[coli].to_list() for coli in cols_list])
+            return df_grouped, {key: row for row, key in enumerate(keys)}
+
+        def _group_row(df_grouped, rows, key, cols_list: list[str]):
+            #   A null by-value matches nothing (as a == filter would): no rows
+            row = rows.get(key) if None not in key else None
+            df_out = df_grouped.head(0) if row is None else df_grouped[row : row + 1]
+            return NarwhalsType.lazy(df_out.drop(cols_list), self.nw_type).collect().to_native()
+
+        group_weight_by_index = {}
+        group_obs_by_index = {}
         batched_targets_by_index = {}
         batched_nonzero_by_index = {}
         for cols, indices in indices_by_column_set.items():
             cols_list = list(cols)
 
-            batched_nonzero = nw.from_native(
+            df_sums, rows_sums = _rows_by_key(
+                df_by.group_by(cols_list).agg(
+                    nw.col(self.weight).sum().alias("___by_group_weight"),
+                    nw.len().alias("___by_group_obs"),
+                ),
+                cols_list,
+            )
+            df_nonzero, rows_nonzero = _rows_by_key(
                 calculate_by(
                     df=df_targets_all,
                     column_stats=dict(summary_nonzero),
                     weight=self.weight,
                     by=[cols_list],
                     no_suffix=True,
-                )
-            ).lazy()
+                ),
+                cols_list,
+            )
             if need_targets:
-                batched_targets = nw.from_native(
+                df_targets, rows_targets = _rows_by_key(
                     calculate_by(
                         df=df_targets_all,
                         column_stats=dict(summary_mean),
                         weight=self.weight,
                         by=[cols_list],
                         no_suffix=True,
-                    )
-                ).lazy()
+                    ),
+                    cols_list,
+                )
 
+            weights = df_sums["___by_group_weight"].to_list()
+            obs = df_sums["___by_group_obs"].to_list()
             for i in indices:
-                values_i = self.by_where_values[i]
-                match_expr = None
-                for coli in cols_list:
-                    condi = nw.col(coli) == values_i[coli]
-                    match_expr = condi if match_expr is None else match_expr & condi
-
-                batched_nonzero_by_index[i] = (
-                    batched_nonzero.filter(match_expr)
-                    .drop(cols_list)
-                    .collect()
-                    .to_native()
+                key = tuple(self.by_where_values[i][coli] for coli in cols_list)
+                row = rows_sums.get(key) if None not in key else None
+                group_weight_by_index[i] = 0 if row is None else weights[row]
+                group_obs_by_index[i] = 0 if row is None else obs[row]
+                batched_nonzero_by_index[i] = _group_row(
+                    df_nonzero, rows_nonzero, key, cols_list
                 )
                 if need_targets:
-                    batched_targets_by_index[i] = (
-                        batched_targets.filter(match_expr)
-                        .drop(cols_list)
-                        .collect()
-                        .to_native()
+                    batched_targets_by_index[i] = _group_row(
+                        df_targets, rows_targets, key, cols_list
                     )
+
+        def _group_weight(i: int) -> float:
+            return group_weight_by_index[i]
+
+        def _group_obs(i: int) -> int:
+            return group_obs_by_index[i]
 
         for i_by, byi in enumerate(self.by_where_expressions):
             group_weight = _group_weight(i_by)
