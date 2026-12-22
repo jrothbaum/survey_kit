@@ -40,8 +40,8 @@ from ..utilities.rounding import drb_round_table
 
 from .utilities.draw_from_quantiles import DrawFromQuantileVectors
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
-from .utilities.lightgbm_wrapper import is_binary_objective, mean_importance
-from .utilities.cross_fit import CrossFit, fold_count
+from .utilities.lightgbm_wrapper import is_binary_objective, mean_importance, size_defaults
+from .utilities.cross_fit import CrossFit, fold_count, informative_donors
 from .utilities.tuning import load_tuned_params
 from .utilities.leaf_donor_matching import leaf_cooccurrence_match, extract_leaf_indices
 from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute
@@ -414,8 +414,12 @@ class Impute:
             self.logging.info("No rows to impute")
             return df
 
-        parameters = self.variable.parameters["parameters"]
         tune_hyperparameter_path = self.variable.parameters["tune_hyperparameter_path"]
+        #   Settings scaled to the donors, under anything set or tuned
+        parameters = {
+            **size_defaults(informative_donors(df_model, self.variable.impute_var)),
+            **(self.variable.parameters["parameters"] or {}),
+        }
 
         lgbm_model = kit_lightgbm(
             df=df_model,

@@ -207,12 +207,20 @@ class Parameters:
         Parameters
         ----------
         tune : bool, optional
-            Whether to tune hyperparameters for this run, by default False.
-            No effect if `tuner` is None. Tuning runs once, before the SRMI
-            run, on the observed rows, holding out one cross-fit fold's
-            share (1/cv_folds; 1/5 without cross-fitting) so each tuning
-            fit sees as many donors as an imputation fit. Imputation fits
-            always use every donor (any test_size here is ignored).
+            Tune the hyperparameters, by default False. Untuned, settings
+            not given in `parameters` are scaled to the number of
+            informative donors (lightgbm_wrapper.size_defaults): fast, and
+            better than LightGBM's own defaults for small samples. With no
+            `tuner`, Tuner.default() searches the settings not given in
+            `parameters` (nothing left to search: no tuning). Tuning runs
+            once per variable, before the SRMI run, on the observed rows,
+            holding out one cross-fit fold's share (1/cv_folds; 1/5 without
+            cross-fitting) so each tuning fit sees as many donors as an
+            imputation fit. Imputation fits always use every donor (any
+            test_size here is ignored).
+            Results are saved in the tuner's path_save_dir, or the run's
+            own folder ({path_model}/tuning) if it has none, and reused by
+            later runs from that folder.
         parameters : dict | None, optional
             LightGBM model parameters, by default None
         tuner : Tuner, optional
@@ -220,7 +228,7 @@ class Parameters:
             get cached to disk (Tuner's own path_save_dir/overwrite, since
             the same tuner is typically reused across several variables,
             even across different modeltypes - see utilities.tuning.Tuner /
-            HyperparameterSpace), by default None
+            HyperparameterSpace), by default None (Tuner.default())
         quantiles : list, optional
             Quantiles for quantile regression, by default None
         error : Parameters.ErrorDraw, optional
@@ -278,6 +286,10 @@ class Parameters:
             message = "LightGBM: group_levels isn't available with quantiles"
             logger.error(message)
             raise ValueError(message)
+        if tune and tuner is None:
+            from .utilities.tuning import Tuner
+
+            tuner = Tuner.default(fixed=list(parameters or {}))
 
         return Parameters._tabular_ml_params(
             method_name="LightGBM",

@@ -28,12 +28,16 @@ AUTO_FOLDS_MIN_DONORS = 5000
 def fold_count(cv_folds: int | str, df_model, y: str) -> int:
     """
     The number of folds: cv_folds, or for "auto", 3 when the donors have at
-    least AUTO_FOLDS_MIN_DONORS informative values (nonzero ones; for a y/n,
-    the rarer answer), otherwise 5 - so a small model's fold models train
-    on 80% of its donors rather than 67%.
+    least AUTO_FOLDS_MIN_DONORS informative values, otherwise 5 - so a small
+    model's fold models train on 80% of its donors rather than 67%.
     """
     if cv_folds != "auto":
         return cv_folds
+    return 3 if informative_donors(df_model, y) >= AUTO_FOLDS_MIN_DONORS else 5
+
+
+def informative_donors(df_model, y: str) -> int:
+    """Donors with information about y: nonzero values; for a y/n, the rarer answer."""
     lf = nw.from_native(df_model).lazy()
     dtype = lf.collect_schema()[y]
     if not (dtype == nw.Boolean or dtype.is_numeric()):
@@ -51,7 +55,7 @@ def fold_count(cv_folds: int | str, df_model, y: str) -> int:
             .row(0)
         )
         informative = min(nonzero, n - nonzero) if binary else nonzero
-    return 3 if informative >= AUTO_FOLDS_MIN_DONORS else 5
+    return informative
 
 
 class CrossFit:

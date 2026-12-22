@@ -31,9 +31,9 @@ from ..orchestration.config import Config
 from ..orchestration.from_python import FunctionFromPython
 from ..orchestration.callers import run_function_list
 
-from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
+from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm, size_defaults
 from .utilities.tuning import load_tuned_params
-from .utilities.cross_fit import fold_count
+from .utilities.cross_fit import fold_count, informative_donors
 from .utilities.convergence_diagnostics import (
     convergence_table,
     convergence_long_table,
@@ -1290,6 +1290,17 @@ class SRMI(Serializable):
         #   Once per impute_var: its passes (e.g. shared_value's draws) share
         #       one saved result
         logger.info("Hyperparameter tuning before SRMI run, if necessary")
+        for vari in self.variables:
+            #   A LightGBM tuner without a save folder saves in the run's:
+            #       the imputation fits read tuned parameters from the file
+            if (
+                vari.modeltype == Variable.ModelType.LightGBM
+                and vari.parameters.get("tuner") is not None
+                and vari.parameters.get("tune_hyperparameter_path", "") == ""
+            ):
+                vari.parameters["tune_hyperparameter_path"] = os.path.join(
+                    self.storage.path_model, "tuning"
+                )
         tuned = set()
         for vari in self.variables:
             if vari.impute_var not in tuned:
@@ -1360,7 +1371,10 @@ class SRMI(Serializable):
 
             #   Hold out one fold's share, so tuning fits see as many donors
             #       as the imputation's cross-fit models
-            parameters = dict(variable.parameters["parameters"] or {})
+            parameters = {
+                **size_defaults(informative_donors(df_tune, variable.impute_var)),
+                **(variable.parameters["parameters"] or {}),
+            }
             parameters["test_size"] = 1 / self._tuning_folds(variable, df_tune)
 
             lgbm = kit_lightgbm(

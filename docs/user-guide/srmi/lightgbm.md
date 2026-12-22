@@ -28,7 +28,29 @@ recipient's ever could. `cv_folds="auto"` (the default) uses 3 folds when there 
 5,000 informative donors (nonzero amounts, or the rarer class of a y/n) and 5 below that.
 `cv_folds=0` turns it off.
 
+## Default settings
+
+Untuned, LightGBM's settings are scaled to the number of informative donors: smaller trees and
+fewer rounds for small samples, where LightGBM's own defaults (31 leaves, 100 rounds) fit noise
+and blur weak relationships, and those defaults for large ones. Leaves always hold at least 50
+donors (fewer for tiny samples). The scaling comes from tuned models of CPS ASEC income items;
+it's fast and good enough for most variables. Anything you set in `parameters=` wins.
+
+| Informative donors | Leaves | Rounds |
+|---|---|---|
+| 1,000 | 12 | 33 |
+| 5,000 | 23 | 59 |
+| 20,000+ | 31 | ~100 |
+
 ## Tuning
+
+```python
+Parameters.LightGBM(tune=True)
+```
+
+Searches the settings you didn't set (leaves, leaf size, learning rate, rounds) with optuna:
+20 trials, scored on held-out error (mse for a yes/no, mae for an amount). Slower, and usually
+somewhat better than the defaults. To control the search, pass your own tuner:
 
 ```python
 from survey_kit.imputation.utilities.tuning import Tuner, HyperparameterSpace, IntRange, FloatRange
@@ -46,11 +68,11 @@ tuner = Tuner(
 Parameters.LightGBM(tune=True, tuner=tuner)
 ```
 
-Tuning runs an optuna search once per variable, before the first iteration, on the observed
-values. Each trial holds out one fold's share of the donors, so it trains on as many as a
-cross-fit model will. Results are saved by variable and reused by later runs (and by a
-variable's other passes); `Tuner(overwrite=True)` redoes them. The same tuner can be shared by
-many variables.
+Tuning runs once per variable, before the first iteration, on the observed values. Each trial
+holds out one fold's share of the donors, so it trains on as many as a cross-fit model will.
+Results are saved by variable (in the tuner's `path_save_dir`, or the run's own folder) and
+reused by later runs (and by a variable's other passes); `Tuner(overwrite=True)` redoes them.
+The same tuner can be shared by many variables.
 
 ## Walkthrough
 

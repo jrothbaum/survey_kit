@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Callable
 
+import numpy as np
+
 from ...utilities.inputs import create_folders_if_needed
 from ...utilities.random import generate_seed, RandomNumberGenerator
 from ... import logger
@@ -140,6 +142,12 @@ def _objective_scorers() -> dict:
     return _OBJECTIVE_SCORERS
 
 
+def objective_for(label) -> Objective:
+    """mse (the Brier score) for a 0/1 label, mae otherwise."""
+    binary = set(np.unique(np.asarray(label)).tolist()) <= {0, 1}
+    return Objective.mse if binary else Objective.mae
+
+
 class Tuner:
     """
     One tuner class for every imputation model family - the same instance
@@ -185,8 +193,10 @@ class Tuner:
     direction : str, optional
         "minimize" or "maximize". By default "maximize" for
         Objective.binary_accuracy and "minimize" otherwise.
-    objective : Objective, optional
-        What a LightGBM trial is scored on. By default Objective.mae.
+    objective : Objective | None, optional
+        What a LightGBM trial is scored on. By default Objective.mae. None
+        picks from the labels: mse for a 0/1 variable (the Brier score),
+        mae otherwise.
     seed : int, optional
         Seed for the sampler. By default 0, a new random seed.
     sampler : optuna.samplers.BaseSampler, optional
@@ -203,7 +213,7 @@ class Tuner:
         space: HyperparameterSpace,
         n_trials: int = 50,
         direction: str | None = None,
-        objective: Objective = Objective.mae,
+        objective: Objective | None = Objective.mae,
         seed: int = 0,
         sampler=None,
         path_save_dir: str = "",
@@ -230,6 +240,26 @@ class Tuner:
         self.path_save_dir = path_save_dir
         self.overwrite = overwrite
         self.path_save = ""
+
+    @classmethod
+    def default(cls, fixed: list[str] | None = None) -> Tuner | None:
+        """
+        The tuner Parameters.LightGBM() uses when none is given: 20 trials
+        over tree size, leaf size, learning rate and number of trees, scored
+        on held-out mse for a 0/1 variable and mae otherwise. Settings in
+        `fixed` (the ones the user set) aren't searched; None if that leaves
+        nothing to search.
+        """
+        fields = {
+            "num_leaves": IntRange(2, 64, log=True),
+            "min_data_in_leaf": IntRange(10, 500, log=True),
+            "learning_rate": FloatRange(0.02, 0.2, log=True),
+            "num_iterations": IntRange(50, 500, log=True),
+        }
+        fields = {k: v for k, v in fields.items() if k not in (fixed or [])}
+        if not fields:
+            return None
+        return cls(space=HyperparameterSpace(**fields), n_trials=20, objective=None)
 
     def _new_study(self, direction: str):
         import optuna
@@ -286,6 +316,8 @@ class Tuner:
 
         if objective is None:
             objective = self.objective
+        if objective is None:
+            objective = objective_for(train_data.label)
 
         direction = (
             "maximize" if objective == Objective.binary_accuracy else "minimize"

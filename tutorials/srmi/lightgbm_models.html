@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=3f381877">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=466e3c80">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7524,14 +7524,14 @@ a.anchor-link {
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.variable</span><span class="w"> </span><span class="kn">import</span> <span class="n">Variable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parameters</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.utilities.tuning</span><span class="w"> </span><span class="kn">import</span> <span class="n">Tuner</span><span class="p">,</span> <span class="n">HyperparameterSpace</span><span class="p">,</span> <span class="n">IntRange</span><span class="p">,</span> <span class="n">FloatRange</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomNumberGenerator</span><span class="p">,</span> <span class="n">set_seed</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span><span class="p">,</span> <span class="n">config</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=2ae56dd0">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=6e438a62">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7539,21 +7539,15 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Skewed earnings whose spread depends on the predictors - the case where</span>
-<span class="c1">#   LightGBM's quantile models help. We keep the true values to compare.</span>
-<span class="n">set_seed</span><span class="p">(</span><span class="mi">20261221</span><span class="p">)</span>
-<span class="n">rng</span> <span class="o">=</span> <span class="n">RandomNumberGenerator</span><span class="p">()</span>
-<span class="n">n</span> <span class="o">=</span> <span class="mi">6_000</span>
-
-<span class="n">age</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">18</span><span class="p">,</span> <span class="mi">65</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
-<span class="n">x</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
-<span class="n">z</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
-<span class="n">spread</span> <span class="o">=</span> <span class="mf">0.3</span> <span class="o">+</span> <span class="mf">0.3</span> <span class="o">*</span> <span class="p">(</span><span class="n">x</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.004</span> <span class="o">*</span> <span class="p">(</span><span class="n">age</span> <span class="o">-</span> <span class="mi">18</span><span class="p">)</span>
-<span class="n">earnings</span> <span class="o">=</span> <span class="p">(</span><span class="mi">30_000</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="mf">0.3</span> <span class="o">*</span> <span class="n">x</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span><span class="p">))</span> <span class="o">*</span> <span class="n">rng</span><span class="o">.</span><span class="n">lognormal</span><span class="p">(</span><span class="n">sigma</span><span class="o">=</span><span class="n">spread</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">))</span><span class="o">.</span><span class="n">round</span><span class="p">()</span>
-
-<span class="n">truth</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"id"</span><span class="p">:</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="s2">"age"</span><span class="p">:</span> <span class="n">age</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="s2">"z"</span><span class="p">:</span> <span class="n">z</span><span class="p">,</span> <span class="s2">"earnings"</span><span class="p">:</span> <span class="n">earnings</span><span class="p">})</span>
-<span class="n">missing</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.3</span><span class="p">)</span>
-<span class="n">df</span> <span class="o">=</span> <span class="n">truth</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span><span class="o">.</span><span class="n">otherwise</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"earnings"</span><span class="p">))</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">"earnings"</span><span class="p">))</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Earnings among workers: skewed, with a spread that grows with age and</span>
+<span class="c1">#   self-employment - the case where quantile models help. We make our own</span>
+<span class="c1">#   missing values here and keep the true ones to compare</span>
+<span class="n">rd</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">missing</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">missing</span><span class="p">(</span><span class="s2">"ern_val"</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"ern_yn"</span><span class="p">))</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">rd</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="s2">"ern_yn"</span><span class="p">)</span>
+<span class="n">truth</span> <span class="o">=</span> <span class="n">rd</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="s2">"ern_yn"</span><span class="p">)</span>
+<span class="n">missing</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"ern_val"</span><span class="p">]</span><span class="o">.</span><span class="n">is_null</span><span class="p">()</span>
+<span class="n">n_donors</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">height</span> <span class="o">-</span> <span class="n">missing</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+<span class="n">predictors</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"a_age"</span><span class="p">,</span> <span class="s2">"a_sex"</span><span class="p">,</span> <span class="s2">"a_hga"</span><span class="p">,</span> <span class="s2">"gereg"</span><span class="p">,</span> <span class="s2">"ern_se"</span><span class="p">,</span> <span class="s2">"hrswk"</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">impute</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">parameters</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
@@ -7561,13 +7555,13 @@ a.anchor-link {
         <span class="n">df</span><span class="o">=</span><span class="n">df</span><span class="p">,</span>
         <span class="n">variables</span><span class="o">=</span><span class="p">[</span>
             <span class="n">Variable</span><span class="p">(</span>
-                <span class="n">impute_var</span><span class="o">=</span><span class="s2">"earnings"</span><span class="p">,</span>
-                <span class="n">model</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">,</span> <span class="s2">"z"</span><span class="p">],</span>
+                <span class="n">impute_var</span><span class="o">=</span><span class="s2">"ern_val"</span><span class="p">,</span>
+                <span class="n">model</span><span class="o">=</span><span class="n">predictors</span><span class="p">,</span>
                 <span class="n">modeltype</span><span class="o">=</span><span class="n">Variable</span><span class="o">.</span><span class="n">ModelType</span><span class="o">.</span><span class="n">LightGBM</span><span class="p">,</span>
                 <span class="n">parameters</span><span class="o">=</span><span class="n">parameters</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">],</span>
-        <span class="n">index</span><span class="o">=</span><span class="s2">"id"</span><span class="p">,</span>
+        <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">"h_seq"</span><span class="p">,</span> <span class="s2">"a_lineno"</span><span class="p">],</span>
         <span class="n">replication</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Replication</span><span class="p">(</span><span class="n">n_implicates</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_iterations</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
         <span class="n">parallel</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Parallel</span><span class="p">(</span><span class="n">enabled</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
         <span class="n">storage</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Storage</span><span class="p">(</span><span class="n">path_model</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">config</span><span class="o">.</span><span class="n">path_temp_files</span><span class="si">}</span><span class="s2">/tutorial_lightgbm_</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">force_start</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
@@ -7578,14 +7572,14 @@ a.anchor-link {
 
 <span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">completed</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The imputed values against the true ones, on the rows that were missing."""</span>
-    <span class="n">both</span> <span class="o">=</span> <span class="n">completed</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"earnings"</span><span class="p">)</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
-        <span class="n">true</span><span class="o">=</span><span class="n">truth</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">missing</span><span class="p">)[</span><span class="s2">"earnings"</span><span class="p">]</span>
+    <span class="n">both</span> <span class="o">=</span> <span class="n">completed</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"ern_val"</span><span class="p">)</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
+        <span class="n">true</span><span class="o">=</span><span class="n">truth</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">missing</span><span class="p">)[</span><span class="s2">"ern_val"</span><span class="p">]</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">both</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
         <span class="n">pl</span><span class="o">.</span><span class="n">lit</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">"model"</span><span class="p">),</span>
-        <span class="n">pl</span><span class="o">.</span><span class="n">corr</span><span class="p">(</span><span class="s2">"earnings"</span><span class="p">,</span> <span class="s2">"true"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"spearman"</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">"rank_corr_with_truth"</span><span class="p">),</span>
+        <span class="n">pl</span><span class="o">.</span><span class="n">corr</span><span class="p">(</span><span class="s2">"ern_val"</span><span class="p">,</span> <span class="s2">"true"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"spearman"</span><span class="p">)</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">"rank_corr_with_truth"</span><span class="p">),</span>
         <span class="o">*</span><span class="p">[</span>
-            <span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"earnings"</span><span class="p">)</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span><span class="n">q</span><span class="p">)</span> <span class="o">/</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"true"</span><span class="p">)</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span><span class="n">q</span><span class="p">))</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="sa">f</span><span class="s2">"p</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">q</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">100</span><span class="p">)</span><span class="si">}</span><span class="s2">_ratio"</span><span class="p">)</span>
+            <span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"ern_val"</span><span class="p">)</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span><span class="n">q</span><span class="p">)</span> <span class="o">/</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"true"</span><span class="p">)</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span><span class="n">q</span><span class="p">))</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="sa">f</span><span class="s2">"p</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">q</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">100</span><span class="p">)</span><span class="si">}</span><span class="s2">_ratio"</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">q</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)</span>
         <span class="p">],</span>
     <span class="p">)</span>
@@ -7594,7 +7588,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=d4f4c341">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0589d229">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7604,10 +7598,13 @@ a.anchor-link {
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Default: a regression model, then predicted mean matching - each recipient gets the"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"value of one of the 10 donors with the closest predictions"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Untuned, LightGBM's settings (tree size, rounds, leaf size) scale with the number of"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"informative donors - smaller models for small samples - so the default is fast and"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"doesn't fit noise on a sample this size"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Predictions for the donors are out-of-fold (cross-fitting): the donors are split into"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"folds, and each donor's prediction comes from a model that didn't see it, so donors"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"aren't matched on overfit predictions. cv_folds='auto' (the default) uses 3 folds"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"with 5,000+ informative donors and 5 below that (4,200 donors here, so 5)"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"with 5,000+ informative donors and 5 below that (</span><span class="si">{</span><span class="n">n_donors</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> donors here, so </span><span class="si">{</span><span class="mi">3</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">n_donors</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">5_000</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="mi">5</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
 <span class="n">results</span> <span class="o">=</span> <span class="p">[</span><span class="n">compare</span><span class="p">(</span><span class="s2">"regression + pmm"</span><span class="p">,</span> <span class="n">impute</span><span class="p">(</span><span class="s2">"regression"</span><span class="p">,</span> <span class="n">Parameters</span><span class="o">.</span><span class="n">LightGBM</span><span class="p">()))]</span>
 </pre></div>
 </div>
@@ -7635,6 +7632,27 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Untuned, LightGBM's settings (tree size, rounds, leaf size) scale with the number of
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>informative donors - smaller models for small samples - so the default is fast and
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>doesn't fit noise on a sample this size
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>Predictions for the donors are out-of-fold (cross-fitting): the donors are split into
 </pre>
 </div>
@@ -7656,7 +7674,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>with 5,000+ informative donors and 5 below that (4,200 donors here, so 5)
+<pre>with 5,000+ informative donors and 5 below that (3,496 donors here, so 5)
 </pre>
 </div>
 </div>
@@ -7677,7 +7695,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     earnings: Method.No
+<pre>     ern_val: Method.No
 </pre>
 </div>
 </div>
@@ -7763,7 +7781,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Name:     earnings
+<pre>     Name:     ern_val
 </pre>
 </div>
 </div>
@@ -7791,63 +7809,21 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4275255443}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1163132654}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Weight:    bbweight__1
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Categorical features: []
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 261267995}
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -7875,63 +7851,21 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1561720644}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 176266007}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Weight:    bbweight__1
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Categorical features: []
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2658749890}
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -7959,21 +7893,21 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 828607759}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1026334289}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -8001,14 +7935,101 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────────┬────────┬───────────┬─────────────────┬──────────┬─────────────────┬──────────┐
-│ Feature ┆   Gain ┆ Frequency ┆           Model ┆    Model ┆          Impute ┆   Impute │
-│         ┆        ┆           ┆ share (missing) ┆     mean ┆ share (missing) ┆     mean │
-╞═════════╪════════╪═══════════╪═════════════════╪══════════╪═════════════════╪══════════╡
-│       x ┆ 0.4795 ┆    0.3581 ┆               0 ┆ 0.007638 ┆               0 ┆ -0.02466 │
-│       z ┆ 0.3112 ┆    0.3755 ┆               0 ┆  0.01563 ┆               0 ┆  0.01797 │
-│     age ┆ 0.2094 ┆    0.2664 ┆               0 ┆    40.85 ┆               0 ┆    40.82 │
-└─────────┴────────┴───────────┴─────────────────┴──────────┴─────────────────┴──────────┘
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 7475924}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        52
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 251381506}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        52
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>┌─────────┬──────────┬───────────┬─────────────────┬────────┬─────────────────┬────────┐
+│ Feature ┆     Gain ┆ Frequency ┆           Model ┆  Model ┆          Impute ┆ Impute │
+│         ┆          ┆           ┆ share (missing) ┆   mean ┆ share (missing) ┆   mean │
+╞═════════╪══════════╪═══════════╪═════════════════╪════════╪═════════════════╪════════╡
+│   hrswk ┆   0.5073 ┆    0.3348 ┆               0 ┆  42.73 ┆               0 ┆  42.71 │
+│   a_age ┆   0.3537 ┆    0.4075 ┆               0 ┆  47.19 ┆               0 ┆  47.17 │
+│   a_hga ┆  0.08109 ┆   0.09858 ┆               0 ┆  2.693 ┆               0 ┆  2.697 │
+│   gereg ┆  0.03775 ┆   0.09514 ┆               0 ┆  2.481 ┆               0 ┆  2.442 │
+│   a_sex ┆  0.01564 ┆   0.04534 ┆               0 ┆  1.507 ┆               0 ┆  1.483 │
+│  ern_se ┆ 0.004488 ┆   0.01862 ┆               0 ┆ 0.1281 ┆               0 ┆ 0.1268 │
+└─────────┴──────────┴───────────┴─────────────────┴────────┴─────────────────┴────────┘
 </pre>
 </div>
 </div>
@@ -8024,19 +8045,19 @@ a.anchor-link {
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>shape: (9, 4)
 ┌────────────┬──────────────┬──────────────┬────────────────┐
-│ statistic  ┆ earnings     ┆ Model (yhat) ┆ Imputed (yhat) │
+│ statistic  ┆ ern_val      ┆ Model (yhat) ┆ Imputed (yhat) │
 │ ---        ┆ ---          ┆ ---          ┆ ---            │
 │ str        ┆ f64          ┆ f64          ┆ f64            │
 ╞════════════╪══════════════╪══════════════╪════════════════╡
-│ count      ┆ 4181.0       ┆ 4181.0       ┆ 1819.0         │
+│ count      ┆ 3496.0       ┆ 3496.0       ┆ 1483.0         │
 │ null_count ┆ 0.0          ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 36268.904568 ┆ 36824.714834 ┆ 36315.701231   │
-│ std        ┆ 30846.858096 ┆ 16957.156341 ┆ 17044.151963   │
-│ min        ┆ 3914.0       ┆ 189.464099   ┆ 3006.101348    │
-│ 25%        ┆ 18728.0      ┆ 25475.878418 ┆ 25218.302272   │
-│ 50%        ┆ 27656.0      ┆ 32160.128747 ┆ 31625.104095   │
-│ 75%        ┆ 42886.0      ┆ 44818.381068 ┆ 44101.89307    │
-│ max        ┆ 521447.0     ┆ 173239.20912 ┆ 154064.371598  │
+│ mean       ┆ 69017.281178 ┆ 68922.261284 ┆ 68286.001837   │
+│ std        ┆ 65432.529188 ┆ 36916.130501 ┆ 35979.328738   │
+│ min        ┆ 2821.0       ┆ 9718.295089  ┆ 14399.03238    │
+│ 25%        ┆ 28506.0      ┆ 41825.825894 ┆ 41081.012147   │
+│ 50%        ┆ 49129.0      ┆ 60394.96514  ┆ 60648.308939   │
+│ 75%        ┆ 87896.0      ┆ 86770.692726 ┆ 85920.878176   │
+│ max        ┆ 806484.0     ┆ 270499.00872 ┆ 261809.160069  │
 └────────────┴──────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8046,19 +8067,19 @@ a.anchor-link {
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>shape: (9, 4)
 ┌────────────┬──────────────┬──────────────┬────────────────┐
-│ statistic  ┆ earnings     ┆ Model (yhat) ┆ Imputed (yhat) │
+│ statistic  ┆ ern_val      ┆ Model (yhat) ┆ Imputed (yhat) │
 │ ---        ┆ ---          ┆ ---          ┆ ---            │
 │ str        ┆ f64          ┆ f64          ┆ f64            │
 ╞════════════╪══════════════╪══════════════╪════════════════╡
-│ count      ┆ 4181.0       ┆ 4181.0       ┆ 1819.0         │
+│ count      ┆ 3496.0       ┆ 3496.0       ┆ 1483.0         │
 │ null_count ┆ 0.0          ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 36268.904568 ┆ 36824.714834 ┆ 36315.701231   │
-│ std        ┆ 30846.858096 ┆ 16957.156341 ┆ 17044.151963   │
-│ min        ┆ 3914.0       ┆ 189.464099   ┆ 3006.101348    │
-│ 25%        ┆ 18728.0      ┆ 25475.878418 ┆ 25218.302272   │
-│ 50%        ┆ 27656.0      ┆ 32160.128747 ┆ 31625.104095   │
-│ 75%        ┆ 42886.0      ┆ 44818.381068 ┆ 44101.89307    │
-│ max        ┆ 521447.0     ┆ 173239.20912 ┆ 154064.371598  │
+│ mean       ┆ 69017.281178 ┆ 68922.261284 ┆ 68286.001837   │
+│ std        ┆ 65432.529188 ┆ 36916.130501 ┆ 35979.328738   │
+│ min        ┆ 2821.0       ┆ 9718.295089  ┆ 14399.03238    │
+│ 25%        ┆ 28506.0      ┆ 41825.825894 ┆ 41081.012147   │
+│ 50%        ┆ 49129.0      ┆ 60394.96514  ┆ 60648.308939   │
+│ 75%        ┆ 87896.0      ┆ 86770.692726 ┆ 85920.878176   │
+│ max        ┆ 806484.0     ┆ 270499.00872 ┆ 261809.160069  │
 └────────────┴──────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8066,7 +8087,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     error=pmm: donating observed value(s) ['earnings'] from 10-nearest matched donors
+<pre>     error=pmm: donating observed value(s) ['ern_val'] from 10-nearest matched donors
 </pre>
 </div>
 </div>
@@ -8080,7 +8101,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Randomly picking one and donating ['earnings']
+<pre>     Randomly picking one and donating ['ern_val']
 </pre>
 </div>
 </div>
@@ -8094,18 +8115,18 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (5, 3)
-┌──────┬──────────────┬─────────┐
-│ id   ┆ ___rownumber ┆ nDonors │
-│ ---  ┆ ---          ┆ ---     │
-│ i16  ┆ i16          ┆ i8      │
-╞══════╪══════════════╪═════════╡
-│ 841  ┆ 841          ┆ 6       │
-│ 2341 ┆ 2341         ┆ 4       │
-│ 3344 ┆ 3344         ┆ 4       │
-│ 4233 ┆ 4233         ┆ 4       │
-│ 5128 ┆ 5128         ┆ 4       │
-└──────┴──────────────┴─────────┘
+<pre>shape: (5, 4)
+┌───────┬──────────┬──────────────┬─────────┐
+│ h_seq ┆ a_lineno ┆ ___rownumber ┆ nDonors │
+│ ---   ┆ ---      ┆ ---          ┆ ---     │
+│ i16   ┆ i8       ┆ i16          ┆ i8      │
+╞═══════╪══════════╪══════════════╪═════════╡
+│ 736   ┆ 1        ┆ 904          ┆ 4       │
+│ 1192  ┆ 2        ┆ 1469         ┆ 4       │
+│ 3345  ┆ 1        ┆ 4174         ┆ 4       │
+│ 3678  ┆ 1        ┆ 4565         ┆ 4       │
+│ 3741  ┆ 1        ┆ 4649         ┆ 4       │
+└───────┴──────────┴──────────────┴─────────┘
 </pre>
 </div>
 </div>
@@ -8121,7 +8142,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Post-imputation statistics for ['earnings']
+<pre>Post-imputation statistics for ['ern_val']
 </pre>
 </div>
 </div>
@@ -8135,7 +8156,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>    Where (impute): col(___imp_missing_earnings_1)
+<pre>    Where (impute): col(___imp_missing_ern_val_1)
 </pre>
 </div>
 </div>
@@ -8145,9 +8166,9 @@ a.anchor-link {
 <pre>┌──────────┬─────────┬──────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Variable ┆ Imputed ┆    n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞══════════╪═════════╪══════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ earnings ┆         ┆ 6000 ┆         6000 ┆ 36590.0 ┆ 32250.0 ┆      36590.0 ┆     32250.0 ┆     13440.0 ┆     18730.0 ┆     27600.0 ┆     43430.0 ┆     68470.0 ┆      3914.0 ┆    521400.0 │
-│ earnings ┆       0 ┆ 4181 ┆         4181 ┆ 36270.0 ┆ 30850.0 ┆      36270.0 ┆     30850.0 ┆     13440.0 ┆     18730.0 ┆     27660.0 ┆     42890.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│ earnings ┆       1 ┆ 1819 ┆         1819 ┆ 37330.0 ┆ 35250.0 ┆      37330.0 ┆     35250.0 ┆     13490.0 ┆     18730.0 ┆     27350.0 ┆     44270.0 ┆     69430.0 ┆      6145.0 ┆    521400.0 │
+│  ern_val ┆         ┆ 4979 ┆         4979 ┆ 68740.0 ┆ 66020.0 ┆      68740.0 ┆     66020.0 ┆     17290.0 ┆     28370.0 ┆     48960.0 ┆     87790.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│  ern_val ┆       0 ┆ 3496 ┆         3496 ┆ 69020.0 ┆ 65430.0 ┆      69020.0 ┆     65430.0 ┆     17460.0 ┆     28500.0 ┆     49130.0 ┆     87900.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│  ern_val ┆       1 ┆ 1483 ┆         1483 ┆ 68090.0 ┆ 67410.0 ┆      68090.0 ┆     67410.0 ┆     16860.0 ┆     28030.0 ┆     48570.0 ┆     86620.0 ┆    138800.0 ┆      3840.0 ┆    806500.0 │
 └──────────┴─────────┴──────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8166,7 +8187,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     END:      earnings
+<pre>     END:      ern_val
 </pre>
 </div>
 </div>
@@ -8207,10 +8228,10 @@ a.anchor-link {
 <pre>┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆ earnings ┆         ┆ 6000.0 ┆       6000.0 ┆ 36590.0 ┆ 32250.0 ┆      36590.0 ┆     32250.0 ┆     13440.0 ┆     18730.0 ┆     27600.0 ┆     43430.0 ┆     68470.0 ┆      3914.0 ┆    521400.0 │
-│     ┆          ┆     0.0 ┆ 4181.0 ┆       4181.0 ┆ 36270.0 ┆ 30850.0 ┆      36270.0 ┆     30850.0 ┆     13440.0 ┆     18730.0 ┆     27660.0 ┆     42890.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│     ┆          ┆     1.0 ┆ 1819.0 ┆       1819.0 ┆ 37330.0 ┆ 35250.0 ┆      37330.0 ┆     35250.0 ┆     13490.0 ┆     18730.0 ┆     27350.0 ┆     44270.0 ┆     69430.0 ┆      6145.0 ┆    521400.0 │
-│     ┆ earnings ┆         ┆ 6000.0 ┆       6000.0 ┆ 36590.0 ┆ 32250.0 ┆      36590.0 ┆     32250.0 ┆     13440.0 ┆     18730.0 ┆     27600.0 ┆     43430.0 ┆     68470.0 ┆      3914.0 ┆    521400.0 │
+│ 1.0 ┆  ern_val ┆         ┆ 4979.0 ┆       4979.0 ┆ 68740.0 ┆ 66020.0 ┆      68740.0 ┆     66020.0 ┆     17290.0 ┆     28370.0 ┆     48960.0 ┆     87790.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│     ┆          ┆     0.0 ┆ 3496.0 ┆       3496.0 ┆ 69020.0 ┆ 65430.0 ┆      69020.0 ┆     65430.0 ┆     17460.0 ┆     28500.0 ┆     49130.0 ┆     87900.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│     ┆          ┆     1.0 ┆ 1483.0 ┆       1483.0 ┆ 68090.0 ┆ 67410.0 ┆      68090.0 ┆     67410.0 ┆     16860.0 ┆     28030.0 ┆     48570.0 ┆     86620.0 ┆    138800.0 ┆      3840.0 ┆    806500.0 │
+│     ┆  ern_val ┆         ┆ 4979.0 ┆       4979.0 ┆ 68740.0 ┆ 66020.0 ┆      68740.0 ┆     66020.0 ┆     17290.0 ┆     28370.0 ┆     48960.0 ┆     87790.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
 └─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8255,7 +8276,7 @@ a.anchor-link {
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 
-earnings
+ern_val
 </pre>
 </div>
 </div>
@@ -8265,9 +8286,9 @@ earnings
 <pre>┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 6000.0 ┆       6000.0 ┆ 36590.0 ┆ 32250.0 ┆      36590.0 ┆     32250.0 ┆     13440.0 ┆     18730.0 ┆     27600.0 ┆     43430.0 ┆     68470.0 ┆      3914.0 ┆    521400.0 │
-│           ┆     ┆     0.0 ┆ 4181.0 ┆       4181.0 ┆ 36270.0 ┆ 30850.0 ┆      36270.0 ┆     30850.0 ┆     13440.0 ┆     18730.0 ┆     27660.0 ┆     42890.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│           ┆     ┆     1.0 ┆ 1819.0 ┆       1819.0 ┆ 37330.0 ┆ 35250.0 ┆      37330.0 ┆     35250.0 ┆     13490.0 ┆     18730.0 ┆     27350.0 ┆     44270.0 ┆     69430.0 ┆      6145.0 ┆    521400.0 │
+│       1.0 ┆ 1.0 ┆         ┆ 4979.0 ┆       4979.0 ┆ 68740.0 ┆ 66020.0 ┆      68740.0 ┆     66020.0 ┆     17290.0 ┆     28370.0 ┆     48960.0 ┆     87790.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│           ┆     ┆     0.0 ┆ 3496.0 ┆       3496.0 ┆ 69020.0 ┆ 65430.0 ┆      69020.0 ┆     65430.0 ┆     17460.0 ┆     28500.0 ┆     49130.0 ┆     87900.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│           ┆     ┆     1.0 ┆ 1483.0 ┆       1483.0 ┆ 68090.0 ┆ 67410.0 ┆      68090.0 ┆     67410.0 ┆     16860.0 ┆     28030.0 ┆     48570.0 ┆     86620.0 ┆    138800.0 ┆      3840.0 ┆    806500.0 │
 └───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8287,7 +8308,7 @@ Final Estimates by Iteration
 <pre>┌───────────┬──────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪══════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ earnings ┆       6000.0 ┆ 36590.0 ┆ 32250.0 ┆      36590.0 ┆     32250.0 ┆     13440.0 ┆     18730.0 ┆     27600.0 ┆     43430.0 ┆     68470.0 ┆      3914.0 ┆    521400.0 │
+│       1.0 ┆  ern_val ┆       4979.0 ┆ 68740.0 ┆ 66020.0 ┆      68740.0 ┆     66020.0 ┆     17290.0 ┆     28370.0 ┆     48960.0 ┆     87790.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
 └───────────┴──────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8301,7 +8322,7 @@ Final Estimates by Iteration
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=317de083">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=b1a588cb">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8353,7 +8374,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     earnings: Method.No
+<pre>     ern_val: Method.No
 </pre>
 </div>
 </div>
@@ -8439,7 +8460,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Name:     earnings
+<pre>     Name:     ern_val
 </pre>
 </div>
 </div>
@@ -8474,21 +8495,21 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.1, 'seed': 3127207353}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.1, 'seed': 643268691}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -8516,7 +8537,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and q=0.1 prediction: 0.261
+<pre>     Correlation between ern_val and q=0.1 prediction: 0.503
 </pre>
 </div>
 </div>
@@ -8539,21 +8560,21 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.25, 'seed': 1109921661}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.25, 'seed': 1215649904}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -8581,7 +8602,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and q=0.25 prediction: 0.379
+<pre>     Correlation between ern_val and q=0.25 prediction: 0.525
 </pre>
 </div>
 </div>
@@ -8604,21 +8625,21 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.5, 'seed': 28771134}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.5, 'seed': 2463993624}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -8646,7 +8667,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and q=0.5 prediction: 0.452
+<pre>     Correlation between ern_val and q=0.5 prediction: 0.532
 </pre>
 </div>
 </div>
@@ -8669,21 +8690,21 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.75, 'seed': 417292483}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.75, 'seed': 830690784}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -8711,7 +8732,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and q=0.75 prediction: 0.492
+<pre>     Correlation between ern_val and q=0.75 prediction: 0.555
 </pre>
 </div>
 </div>
@@ -8734,21 +8755,21 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.9, 'seed': 3555840376}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.9, 'seed': 816932309}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -8776,7 +8797,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and q=0.9 prediction: 0.497
+<pre>     Correlation between ern_val and q=0.9 prediction: 0.562
 </pre>
 </div>
 </div>
@@ -8792,20 +8813,20 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬───────┬─────────────┬──────────┬──────────┬──────────┬──────────┬──────────┐
-│ Variable ┆  Sample ┆     n ┆ n (missing) ┆     mean ┆      std ┆      q25 ┆      q50 ┆      q75 │
-╞══════════╪═════════╪═══════╪═════════════╪══════════╪══════════╪══════════╪══════════╪══════════╡
-│     p0.1 ┆   Model ┆ 4,200 ┆           0 ┆ 16,220.0 ┆  3,063.0 ┆ 14,520.0 ┆ 16,690.0 ┆ 18,320.0 │
-│          ┆ Imputed ┆ 1,800 ┆           0 ┆ 16,230.0 ┆  2,988.0 ┆ 14,440.0 ┆ 16,670.0 ┆ 18,280.0 │
-│    p0.25 ┆   Model ┆ 4,200 ┆           0 ┆ 21,590.0 ┆  5,457.0 ┆ 18,270.0 ┆ 21,460.0 ┆ 24,500.0 │
-│          ┆ Imputed ┆ 1,800 ┆           0 ┆ 21,470.0 ┆  5,390.0 ┆ 18,130.0 ┆ 21,280.0 ┆ 24,530.0 │
-│     p0.5 ┆   Model ┆ 4,200 ┆           0 ┆ 30,370.0 ┆ 10,120.0 ┆ 23,630.0 ┆ 29,240.0 ┆ 36,380.0 │
-│          ┆ Imputed ┆ 1,800 ┆           0 ┆ 30,240.0 ┆ 10,030.0 ┆ 23,150.0 ┆ 29,210.0 ┆ 36,470.0 │
-│    p0.75 ┆   Model ┆ 4,200 ┆           0 ┆ 42,000.0 ┆ 16,100.0 ┆ 29,590.0 ┆ 39,870.0 ┆ 52,530.0 │
-│          ┆ Imputed ┆ 1,800 ┆           0 ┆ 41,610.0 ┆ 15,840.0 ┆ 28,930.0 ┆ 39,260.0 ┆ 52,540.0 │
-│     p0.9 ┆   Model ┆ 4,200 ┆           0 ┆ 56,850.0 ┆ 26,530.0 ┆ 35,570.0 ┆ 55,270.0 ┆ 72,780.0 │
-│          ┆ Imputed ┆ 1,800 ┆           0 ┆ 56,130.0 ┆ 25,820.0 ┆ 34,920.0 ┆ 52,190.0 ┆ 73,090.0 │
-└──────────┴─────────┴───────┴─────────────┴──────────┴──────────┴──────────┴──────────┴──────────┘
+<pre>┌──────────┬─────────┬───────┬─────────────┬───────────┬──────────┬──────────┬───────────┬───────────┐
+│ Variable ┆  Sample ┆     n ┆ n (missing) ┆      mean ┆      std ┆      q25 ┆       q50 ┆       q75 │
+╞══════════╪═════════╪═══════╪═════════════╪═══════════╪══════════╪══════════╪═══════════╪═══════════╡
+│     p0.1 ┆   Model ┆ 3,500 ┆           0 ┆  24,530.0 ┆ 10,680.0 ┆ 16,010.0 ┆  23,820.0 ┆  30,670.0 │
+│          ┆ Imputed ┆ 1,500 ┆           0 ┆  24,670.0 ┆ 10,600.0 ┆ 16,430.0 ┆  23,710.0 ┆  30,780.0 │
+│    p0.25 ┆   Model ┆ 3,500 ┆           0 ┆  35,620.0 ┆ 16,070.0 ┆ 23,360.0 ┆  33,000.0 ┆  45,310.0 │
+│          ┆ Imputed ┆ 1,500 ┆           0 ┆  35,770.0 ┆ 16,240.0 ┆ 23,300.0 ┆  32,800.0 ┆  45,430.0 │
+│     p0.5 ┆   Model ┆ 3,500 ┆           0 ┆  55,620.0 ┆ 26,180.0 ┆ 36,030.0 ┆  50,610.0 ┆  71,270.0 │
+│          ┆ Imputed ┆ 1,500 ┆           0 ┆  55,620.0 ┆ 26,580.0 ┆ 35,940.0 ┆  50,270.0 ┆  71,390.0 │
+│    p0.75 ┆   Model ┆ 3,500 ┆           0 ┆  83,640.0 ┆ 39,520.0 ┆ 51,960.0 ┆  78,180.0 ┆ 107,700.0 │
+│          ┆ Imputed ┆ 1,500 ┆           0 ┆  83,680.0 ┆ 40,090.0 ┆ 51,580.0 ┆  78,420.0 ┆ 108,100.0 │
+│     p0.9 ┆   Model ┆ 3,500 ┆           0 ┆ 118,300.0 ┆ 55,620.0 ┆ 76,010.0 ┆ 108,200.0 ┆ 152,900.0 │
+│          ┆ Imputed ┆ 1,500 ┆           0 ┆ 117,700.0 ┆ 56,580.0 ┆ 73,890.0 ┆ 107,100.0 ┆ 152,200.0 │
+└──────────┴─────────┴───────┴─────────────┴───────────┴──────────┴──────────┴───────────┴───────────┘
 </pre>
 </div>
 </div>
@@ -8826,63 +8847,21 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3836030431}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 7685864}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Weight:    bbweight__1
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Categorical features: []
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1525208008}
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -8910,63 +8889,21 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 913198909}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3187305079}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Weight:    bbweight__1
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Categorical features: []
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3394034967}
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -8994,21 +8931,21 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2783933166}
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4241016333}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>     Iterations:                        52
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -9036,14 +8973,101 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────────┬────────┬───────────┬─────────────────┬──────────┬─────────────────┬──────────┐
-│ Feature ┆   Gain ┆ Frequency ┆           Model ┆    Model ┆          Impute ┆   Impute │
-│         ┆        ┆           ┆ share (missing) ┆     mean ┆ share (missing) ┆     mean │
-╞═════════╪════════╪═══════════╪═════════════════╪══════════╪═════════════════╪══════════╡
-│       x ┆ 0.5296 ┆    0.4184 ┆               0 ┆ 0.007638 ┆               0 ┆ -0.02466 │
-│       z ┆ 0.3073 ┆    0.3656 ┆               0 ┆  0.01563 ┆               0 ┆  0.01797 │
-│     age ┆ 0.1631 ┆     0.216 ┆               0 ┆    40.85 ┆               0 ┆    40.82 │
-└─────────┴────────┴───────────┴─────────────────┴──────────┴─────────────────┴──────────┘
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 617289412}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        52
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 20, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1553403465}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        52
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>┌─────────┬──────────┬───────────┬─────────────────┬────────┬─────────────────┬────────┐
+│ Feature ┆     Gain ┆ Frequency ┆           Model ┆  Model ┆          Impute ┆ Impute │
+│         ┆          ┆           ┆ share (missing) ┆   mean ┆ share (missing) ┆   mean │
+╞═════════╪══════════╪═══════════╪═════════════════╪════════╪═════════════════╪════════╡
+│   hrswk ┆   0.4096 ┆    0.3071 ┆               0 ┆  42.73 ┆               0 ┆  42.71 │
+│   a_age ┆   0.3819 ┆    0.4144 ┆               0 ┆  47.19 ┆               0 ┆  47.17 │
+│   a_hga ┆   0.1194 ┆    0.1126 ┆               0 ┆  2.693 ┆               0 ┆  2.697 │
+│   gereg ┆  0.05063 ┆   0.09231 ┆               0 ┆  2.481 ┆               0 ┆  2.442 │
+│   a_sex ┆  0.03044 ┆   0.05101 ┆               0 ┆  1.507 ┆               0 ┆  1.483 │
+│  ern_se ┆ 0.008032 ┆   0.02267 ┆               0 ┆ 0.1281 ┆               0 ┆ 0.1268 │
+└─────────┴──────────┴───────────┴─────────────────┴────────┴─────────────────┴────────┘
 </pre>
 </div>
 </div>
@@ -9063,15 +9087,15 @@ Final Estimates by Iteration
 │ ---        ┆ ---           ┆ ---            │
 │ str        ┆ f64           ┆ f64            │
 ╞════════════╪═══════════════╪════════════════╡
-│ count      ┆ 4181.0        ┆ 1819.0         │
+│ count      ┆ 3496.0        ┆ 1483.0         │
 │ null_count ┆ 0.0           ┆ 0.0            │
-│ mean       ┆ 35757.682026  ┆ 35582.719872   │
-│ std        ┆ 15710.464738  ┆ 16246.381657   │
-│ min        ┆ 5790.512909   ┆ 8797.793569    │
-│ 25%        ┆ 24912.132278  ┆ 24347.712698   │
-│ 50%        ┆ 31833.535638  ┆ 31434.077766   │
-│ 75%        ┆ 43919.656789  ┆ 43849.780586   │
-│ max        ┆ 147961.392625 ┆ 141586.859522  │
+│ mean       ┆ 68406.63378   ┆ 68072.716473   │
+│ std        ┆ 35415.743698  ┆ 35593.267633   │
+│ min        ┆ 13983.358973  ┆ 13899.673187   │
+│ 25%        ┆ 40942.1941    ┆ 40616.710832   │
+│ 50%        ┆ 60950.788022  ┆ 60539.478729   │
+│ 75%        ┆ 88143.256446  ┆ 87331.71665    │
+│ max        ┆ 215987.961594 ┆ 210202.138796  │
 └────────────┴───────────────┴────────────────┘
 </pre>
 </div>
@@ -9079,7 +9103,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and prediction: 0.312
+<pre>     Correlation between ern_val and prediction: 0.474
 </pre>
 </div>
 </div>
@@ -9093,7 +9117,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Randomly picking one and donating ['earnings']
+<pre>     Randomly picking one and donating ['ern_val']
 </pre>
 </div>
 </div>
@@ -9107,18 +9131,18 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (5, 3)
-┌──────┬──────────────┬─────────┐
-│ id   ┆ ___rownumber ┆ nDonors │
-│ ---  ┆ ---          ┆ ---     │
-│ i16  ┆ i16          ┆ i8      │
-╞══════╪══════════════╪═════════╡
-│ 3505 ┆ 3505         ┆ 5       │
-│ 35   ┆ 35           ┆ 4       │
-│ 1723 ┆ 1723         ┆ 4       │
-│ 1827 ┆ 1827         ┆ 4       │
-│ 2745 ┆ 2745         ┆ 4       │
-└──────┴──────────────┴─────────┘
+<pre>shape: (5, 4)
+┌───────┬──────────┬──────────────┬─────────┐
+│ h_seq ┆ a_lineno ┆ ___rownumber ┆ nDonors │
+│ ---   ┆ ---      ┆ ---          ┆ ---     │
+│ i16   ┆ i8       ┆ i16          ┆ i8      │
+╞═══════╪══════════╪══════════════╪═════════╡
+│ 37    ┆ 1        ┆ 40           ┆ 3       │
+│ 64    ┆ 2        ┆ 69           ┆ 3       │
+│ 105   ┆ 3        ┆ 123          ┆ 3       │
+│ 126   ┆ 1        ┆ 147          ┆ 3       │
+│ 213   ┆ 1        ┆ 267          ┆ 3       │
+└───────┴──────────┴──────────────┴─────────┘
 </pre>
 </div>
 </div>
@@ -9134,7 +9158,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Post-imputation statistics for ['earnings']
+<pre>Post-imputation statistics for ['ern_val']
 </pre>
 </div>
 </div>
@@ -9148,7 +9172,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>    Where (impute): col(___imp_missing_earnings_1)
+<pre>    Where (impute): col(___imp_missing_ern_val_1)
 </pre>
 </div>
 </div>
@@ -9158,9 +9182,9 @@ Final Estimates by Iteration
 <pre>┌──────────┬─────────┬──────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Variable ┆ Imputed ┆    n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞══════════╪═════════╪══════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ earnings ┆         ┆ 6000 ┆         6000 ┆ 36230.0 ┆ 31580.0 ┆      36230.0 ┆     31580.0 ┆     13350.0 ┆     18600.0 ┆     27650.0 ┆     42790.0 ┆     68290.0 ┆      3914.0 ┆    521400.0 │
-│ earnings ┆       0 ┆ 4181 ┆         4181 ┆ 36270.0 ┆ 30850.0 ┆      36270.0 ┆     30850.0 ┆     13440.0 ┆     18730.0 ┆     27660.0 ┆     42890.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│ earnings ┆       1 ┆ 1819 ┆         1819 ┆ 36140.0 ┆ 33220.0 ┆      36140.0 ┆     33220.0 ┆     13010.0 ┆     18170.0 ┆     27480.0 ┆     42420.0 ┆     68340.0 ┆      5159.0 ┆    521400.0 │
+│  ern_val ┆         ┆ 4979 ┆         4979 ┆ 68980.0 ┆ 64750.0 ┆      68980.0 ┆     64750.0 ┆     17470.0 ┆     28320.0 ┆     49210.0 ┆     87470.0 ┆    141100.0 ┆      2821.0 ┆    806500.0 │
+│  ern_val ┆       0 ┆ 3496 ┆         3496 ┆ 69020.0 ┆ 65430.0 ┆      69020.0 ┆     65430.0 ┆     17460.0 ┆     28500.0 ┆     49130.0 ┆     87900.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│  ern_val ┆       1 ┆ 1483 ┆         1483 ┆ 68890.0 ┆ 63140.0 ┆      68890.0 ┆     63140.0 ┆     17650.0 ┆     27960.0 ┆     49520.0 ┆     87240.0 ┆    142000.0 ┆      4157.0 ┆    674500.0 │
 └──────────┴─────────┴──────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -9179,7 +9203,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     END:      earnings
+<pre>     END:      ern_val
 </pre>
 </div>
 </div>
@@ -9220,10 +9244,10 @@ Final Estimates by Iteration
 <pre>┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆ earnings ┆         ┆ 6000.0 ┆       6000.0 ┆ 36230.0 ┆ 31580.0 ┆      36230.0 ┆     31580.0 ┆     13350.0 ┆     18600.0 ┆     27650.0 ┆     42790.0 ┆     68290.0 ┆      3914.0 ┆    521400.0 │
-│     ┆          ┆     0.0 ┆ 4181.0 ┆       4181.0 ┆ 36270.0 ┆ 30850.0 ┆      36270.0 ┆     30850.0 ┆     13440.0 ┆     18730.0 ┆     27660.0 ┆     42890.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│     ┆          ┆     1.0 ┆ 1819.0 ┆       1819.0 ┆ 36140.0 ┆ 33220.0 ┆      36140.0 ┆     33220.0 ┆     13010.0 ┆     18170.0 ┆     27480.0 ┆     42420.0 ┆     68340.0 ┆      5159.0 ┆    521400.0 │
-│     ┆ earnings ┆         ┆ 6000.0 ┆       6000.0 ┆ 36230.0 ┆ 31580.0 ┆      36230.0 ┆     31580.0 ┆     13350.0 ┆     18600.0 ┆     27650.0 ┆     42790.0 ┆     68290.0 ┆      3914.0 ┆    521400.0 │
+│ 1.0 ┆  ern_val ┆         ┆ 4979.0 ┆       4979.0 ┆ 68980.0 ┆ 64750.0 ┆      68980.0 ┆     64750.0 ┆     17470.0 ┆     28320.0 ┆     49210.0 ┆     87470.0 ┆    141100.0 ┆      2821.0 ┆    806500.0 │
+│     ┆          ┆     0.0 ┆ 3496.0 ┆       3496.0 ┆ 69020.0 ┆ 65430.0 ┆      69020.0 ┆     65430.0 ┆     17460.0 ┆     28500.0 ┆     49130.0 ┆     87900.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│     ┆          ┆     1.0 ┆ 1483.0 ┆       1483.0 ┆ 68890.0 ┆ 63140.0 ┆      68890.0 ┆     63140.0 ┆     17650.0 ┆     27960.0 ┆     49520.0 ┆     87240.0 ┆    142000.0 ┆      4157.0 ┆    674500.0 │
+│     ┆  ern_val ┆         ┆ 4979.0 ┆       4979.0 ┆ 68980.0 ┆ 64750.0 ┆      68980.0 ┆     64750.0 ┆     17470.0 ┆     28320.0 ┆     49210.0 ┆     87470.0 ┆    141100.0 ┆      2821.0 ┆    806500.0 │
 └─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -9268,7 +9292,7 @@ Final Estimates by Iteration
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 
-earnings
+ern_val
 </pre>
 </div>
 </div>
@@ -9278,9 +9302,9 @@ earnings
 <pre>┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 6000.0 ┆       6000.0 ┆ 36230.0 ┆ 31580.0 ┆      36230.0 ┆     31580.0 ┆     13350.0 ┆     18600.0 ┆     27650.0 ┆     42790.0 ┆     68290.0 ┆      3914.0 ┆    521400.0 │
-│           ┆     ┆     0.0 ┆ 4181.0 ┆       4181.0 ┆ 36270.0 ┆ 30850.0 ┆      36270.0 ┆     30850.0 ┆     13440.0 ┆     18730.0 ┆     27660.0 ┆     42890.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│           ┆     ┆     1.0 ┆ 1819.0 ┆       1819.0 ┆ 36140.0 ┆ 33220.0 ┆      36140.0 ┆     33220.0 ┆     13010.0 ┆     18170.0 ┆     27480.0 ┆     42420.0 ┆     68340.0 ┆      5159.0 ┆    521400.0 │
+│       1.0 ┆ 1.0 ┆         ┆ 4979.0 ┆       4979.0 ┆ 68980.0 ┆ 64750.0 ┆      68980.0 ┆     64750.0 ┆     17470.0 ┆     28320.0 ┆     49210.0 ┆     87470.0 ┆    141100.0 ┆      2821.0 ┆    806500.0 │
+│           ┆     ┆     0.0 ┆ 3496.0 ┆       3496.0 ┆ 69020.0 ┆ 65430.0 ┆      69020.0 ┆     65430.0 ┆     17460.0 ┆     28500.0 ┆     49130.0 ┆     87900.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│           ┆     ┆     1.0 ┆ 1483.0 ┆       1483.0 ┆ 68890.0 ┆ 63140.0 ┆      68890.0 ┆     63140.0 ┆     17650.0 ┆     27960.0 ┆     49520.0 ┆     87240.0 ┆    142000.0 ┆      4157.0 ┆    674500.0 │
 └───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -9300,7 +9324,7 @@ Final Estimates by Iteration
 <pre>┌───────────┬──────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪══════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ earnings ┆       6000.0 ┆ 36230.0 ┆ 31580.0 ┆      36230.0 ┆     31580.0 ┆     13350.0 ┆     18600.0 ┆     27650.0 ┆     42790.0 ┆     68290.0 ┆      3914.0 ┆    521400.0 │
+│       1.0 ┆  ern_val ┆       4979.0 ┆ 68980.0 ┆ 64750.0 ┆      68980.0 ┆     64750.0 ┆     17470.0 ┆     28320.0 ┆     49210.0 ┆     87470.0 ┆    141100.0 ┆      2821.0 ┆    806500.0 │
 └───────────┴──────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -9314,7 +9338,7 @@ Final Estimates by Iteration
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=7dbb8a1b">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=aa0e3723">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9385,7 +9409,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     earnings: Method.No
+<pre>     ern_val: Method.No
 </pre>
 </div>
 </div>
@@ -9409,21 +9433,37 @@ You need to set `feature_pre_filter=false` to dynamically change the `min_data_i
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>[LightGBM] [Fatal] Reducing `min_data_in_leaf` with `feature_pre_filter=true` may cause unexpected behaviour for features that were pre-filtered by the larger `min_data_in_leaf`.
 You need to set `feature_pre_filter=false` to dynamically change the `min_data_in_leaf`.
-Tuner: 15 trials finished
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Tuner: best value = 15935.49045
+<pre>[LightGBM] [Fatal] Reducing `min_data_in_leaf` with `feature_pre_filter=true` may cause unexpected behaviour for features that were pre-filtered by the larger `min_data_in_leaf`.
+You need to set `feature_pre_filter=false` to dynamically change the `min_data_in_leaf`.
+[LightGBM] [Fatal] Reducing `min_data_in_leaf` with `feature_pre_filter=true` may cause unexpected behaviour for features that were pre-filtered by the larger `min_data_in_leaf`.
+You need to set `feature_pre_filter=false` to dynamically change the `min_data_in_leaf`.
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Tuner: best params = {'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'num_iterations': 72}
+<pre>Tuner: 15 trials finished
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Tuner: best value = 34398.73469
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Tuner: best params = {'num_leaves': 19, 'min_data_in_leaf': 195, 'learning_rate': 0.03887527875880474, 'num_iterations': 103}
 </pre>
 </div>
 </div>
@@ -9509,7 +9549,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Name:     earnings
+<pre>     Name:     ern_val
 </pre>
 </div>
 </div>
@@ -9544,21 +9584,21 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'alpha': 0.1, 'seed': 14047529}
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.03887527875880474, 'min_data_in_leaf': 195, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.1, 'seed': 4212579501}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        72
+<pre>     Iterations:                        103
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -9586,7 +9626,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and q=0.1 prediction: 0.287
+<pre>     Correlation between ern_val and q=0.1 prediction: 0.500
 </pre>
 </div>
 </div>
@@ -9609,21 +9649,21 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'alpha': 0.25, 'seed': 1642958576}
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.03887527875880474, 'min_data_in_leaf': 195, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.25, 'seed': 1977448122}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        72
+<pre>     Iterations:                        103
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -9651,7 +9691,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and q=0.25 prediction: 0.370
+<pre>     Correlation between ern_val and q=0.25 prediction: 0.515
 </pre>
 </div>
 </div>
@@ -9674,21 +9714,21 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'alpha': 0.5, 'seed': 1238508369}
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.03887527875880474, 'min_data_in_leaf': 195, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.5, 'seed': 3835297885}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        72
+<pre>     Iterations:                        103
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -9716,7 +9756,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and q=0.5 prediction: 0.394
+<pre>     Correlation between ern_val and q=0.5 prediction: 0.528
 </pre>
 </div>
 </div>
@@ -9739,21 +9779,21 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'alpha': 0.75, 'seed': 2433553937}
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.03887527875880474, 'min_data_in_leaf': 195, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.75, 'seed': 2511110025}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        72
+<pre>     Iterations:                        103
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -9781,7 +9821,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and q=0.75 prediction: 0.404
+<pre>     Correlation between ern_val and q=0.75 prediction: 0.537
 </pre>
 </div>
 </div>
@@ -9804,21 +9844,21 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'alpha': 0.9, 'seed': 51273992}
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.03887527875880474, 'min_data_in_leaf': 195, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'alpha': 0.9, 'seed': 4137266842}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        72
+<pre>     Iterations:                        103
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -9846,7 +9886,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and q=0.9 prediction: 0.402
+<pre>     Correlation between ern_val and q=0.9 prediction: 0.528
 </pre>
 </div>
 </div>
@@ -9862,20 +9902,20 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌──────────┬─────────┬───────┬─────────────┬──────────┬──────────┬──────────┬──────────┬──────────┐
-│ Variable ┆  Sample ┆     n ┆ n (missing) ┆     mean ┆      std ┆      q25 ┆      q50 ┆      q75 │
-╞══════════╪═════════╪═══════╪═════════════╪══════════╪══════════╪══════════╪══════════╪══════════╡
-│     p0.1 ┆   Model ┆ 4,200 ┆           0 ┆ 15,000.0 ┆  1,896.0 ┆ 14,830.0 ┆ 15,210.0 ┆ 15,470.0 │
-│          ┆ Imputed ┆ 1,800 ┆           0 ┆ 14,990.0 ┆  1,912.0 ┆ 14,690.0 ┆ 15,210.0 ┆ 15,470.0 │
-│    p0.25 ┆   Model ┆ 4,200 ┆           0 ┆ 20,350.0 ┆  3,495.0 ┆ 18,800.0 ┆ 21,200.0 ┆ 23,130.0 │
-│          ┆ Imputed ┆ 1,800 ┆           0 ┆ 20,270.0 ┆  3,530.0 ┆ 18,510.0 ┆ 21,140.0 ┆ 23,130.0 │
-│     p0.5 ┆   Model ┆ 4,200 ┆           0 ┆ 29,790.0 ┆  7,237.0 ┆ 24,770.0 ┆ 27,570.0 ┆ 36,020.0 │
-│          ┆ Imputed ┆ 1,800 ┆           0 ┆ 29,550.0 ┆  7,287.0 ┆ 24,770.0 ┆ 27,570.0 ┆ 35,910.0 │
-│    p0.75 ┆   Model ┆ 4,200 ┆           0 ┆ 44,810.0 ┆ 14,110.0 ┆ 33,860.0 ┆ 42,190.0 ┆ 56,730.0 │
-│          ┆ Imputed ┆ 1,800 ┆           0 ┆ 44,380.0 ┆ 14,220.0 ┆ 32,890.0 ┆ 39,720.0 ┆ 56,730.0 │
-│     p0.9 ┆   Model ┆ 4,200 ┆           0 ┆ 63,830.0 ┆ 24,110.0 ┆ 41,960.0 ┆ 69,230.0 ┆ 81,370.0 │
-│          ┆ Imputed ┆ 1,800 ┆           0 ┆ 63,100.0 ┆ 24,060.0 ┆ 41,780.0 ┆ 50,050.0 ┆ 81,370.0 │
-└──────────┴─────────┴───────┴─────────────┴──────────┴──────────┴──────────┴──────────┴──────────┘
+<pre>┌──────────┬─────────┬───────┬─────────────┬───────────┬──────────┬──────────┬───────────┬───────────┐
+│ Variable ┆  Sample ┆     n ┆ n (missing) ┆      mean ┆      std ┆      q25 ┆       q50 ┆       q75 │
+╞══════════╪═════════╪═══════╪═════════════╪═══════════╪══════════╪══════════╪═══════════╪═══════════╡
+│     p0.1 ┆   Model ┆ 3,500 ┆           0 ┆  23,590.0 ┆ 10,260.0 ┆ 15,440.0 ┆  22,020.0 ┆  29,680.0 │
+│          ┆ Imputed ┆ 1,500 ┆           0 ┆  23,670.0 ┆ 10,220.0 ┆ 15,460.0 ┆  22,320.0 ┆  29,770.0 │
+│    p0.25 ┆   Model ┆ 3,500 ┆           0 ┆  35,460.0 ┆ 15,320.0 ┆ 24,500.0 ┆  33,440.0 ┆  44,140.0 │
+│          ┆ Imputed ┆ 1,500 ┆           0 ┆  35,420.0 ┆ 15,180.0 ┆ 24,220.0 ┆  33,550.0 ┆  43,880.0 │
+│     p0.5 ┆   Model ┆ 3,500 ┆           0 ┆  55,380.0 ┆ 25,450.0 ┆ 35,710.0 ┆  50,870.0 ┆  71,060.0 │
+│          ┆ Imputed ┆ 1,500 ┆           0 ┆  55,450.0 ┆ 25,570.0 ┆ 35,490.0 ┆  51,120.0 ┆  70,580.0 │
+│    p0.75 ┆   Model ┆ 3,500 ┆           0 ┆  85,850.0 ┆ 40,320.0 ┆ 55,400.0 ┆  80,460.0 ┆ 108,200.0 │
+│          ┆ Imputed ┆ 1,500 ┆           0 ┆  85,400.0 ┆ 40,130.0 ┆ 54,540.0 ┆  80,650.0 ┆ 107,600.0 │
+│     p0.9 ┆   Model ┆ 3,500 ┆           0 ┆ 124,900.0 ┆ 57,040.0 ┆ 82,090.0 ┆ 112,900.0 ┆ 158,000.0 │
+│          ┆ Imputed ┆ 1,500 ┆           0 ┆ 124,100.0 ┆ 57,140.0 ┆ 81,080.0 ┆ 112,300.0 ┆ 155,200.0 │
+└──────────┴─────────┴───────┴─────────────┴───────────┴──────────┴──────────┴───────────┴───────────┘
 </pre>
 </div>
 </div>
@@ -9896,63 +9936,21 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'seed': 2594790653}
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.03887527875880474, 'min_data_in_leaf': 195, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1732104753}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        72
+<pre>     Iterations:                        103
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Weight:    bbweight__1
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Categorical features: []
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'seed': 2643038451}
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        72
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -9980,63 +9978,21 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'seed': 3879414667}
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.03887527875880474, 'min_data_in_leaf': 195, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 821546050}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        72
+<pre>     Iterations:                        103
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Weight:    bbweight__1
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Categorical features: []
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'seed': 1420949076}
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        72
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -10064,21 +10020,21 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'num_leaves': 4, 'min_data_in_leaf': 12, 'learning_rate': 0.04444477105141982, 'seed': 170945401}
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.03887527875880474, 'min_data_in_leaf': 195, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2266914153}
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        72
+<pre>     Iterations:                        103
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Model:     earnings=f(age, x, z)
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
 </pre>
 </div>
 </div>
@@ -10106,14 +10062,101 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>┌─────────┬────────┬───────────┬─────────────────┬──────────┬─────────────────┬──────────┐
-│ Feature ┆   Gain ┆ Frequency ┆           Model ┆    Model ┆          Impute ┆   Impute │
-│         ┆        ┆           ┆ share (missing) ┆     mean ┆ share (missing) ┆     mean │
-╞═════════╪════════╪═══════════╪═════════════════╪══════════╪═════════════════╪══════════╡
-│       x ┆ 0.8162 ┆      0.65 ┆               0 ┆ 0.007638 ┆               0 ┆ -0.02466 │
-│     age ┆ 0.1113 ┆    0.1907 ┆               0 ┆    40.85 ┆               0 ┆    40.82 │
-│       z ┆ 0.0725 ┆    0.1593 ┆               0 ┆  0.01563 ┆               0 ┆  0.01797 │
-└─────────┴────────┴───────────┴─────────────────┴──────────┴─────────────────┴──────────┘
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.03887527875880474, 'min_data_in_leaf': 195, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 609217542}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        103
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.03887527875880474, 'min_data_in_leaf': 195, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1245418730}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        103
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ern_val=f(a_age, a_sex, a_hga, gereg, ern_se, hrswk)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>┌─────────┬──────────┬───────────┬─────────────────┬────────┬─────────────────┬────────┐
+│ Feature ┆     Gain ┆ Frequency ┆           Model ┆  Model ┆          Impute ┆ Impute │
+│         ┆          ┆           ┆ share (missing) ┆   mean ┆ share (missing) ┆   mean │
+╞═════════╪══════════╪═══════════╪═════════════════╪════════╪═════════════════╪════════╡
+│   hrswk ┆   0.5507 ┆    0.3691 ┆               0 ┆  42.73 ┆               0 ┆  42.71 │
+│   a_age ┆   0.3132 ┆    0.3198 ┆               0 ┆  47.19 ┆               0 ┆  47.17 │
+│   a_hga ┆   0.0924 ┆    0.1543 ┆               0 ┆  2.693 ┆               0 ┆  2.697 │
+│   gereg ┆  0.02594 ┆    0.0897 ┆               0 ┆  2.481 ┆               0 ┆  2.442 │
+│  ern_se ┆  0.01038 ┆    0.0209 ┆               0 ┆ 0.1281 ┆               0 ┆ 0.1268 │
+│   a_sex ┆ 0.007452 ┆    0.0463 ┆               0 ┆  1.507 ┆               0 ┆  1.483 │
+└─────────┴──────────┴───────────┴─────────────────┴────────┴─────────────────┴────────┘
 </pre>
 </div>
 </div>
@@ -10133,15 +10176,15 @@ Tuner: 15 trials finished
 │ ---        ┆ ---          ┆ ---            │
 │ str        ┆ f64          ┆ f64            │
 ╞════════════╪══════════════╪════════════════╡
-│ count      ┆ 4181.0       ┆ 1819.0         │
+│ count      ┆ 3496.0       ┆ 1483.0         │
 │ null_count ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 36362.368868 ┆ 36154.480781   │
-│ std        ┆ 11694.762543 ┆ 11914.696747   │
-│ min        ┆ 17172.24924  ┆ 17172.24924    │
-│ 25%        ┆ 27295.425972 ┆ 27155.802065   │
-│ 50%        ┆ 34601.654454 ┆ 32642.340861   │
-│ 75%        ┆ 44582.985021 ┆ 44582.985021   │
-│ max        ┆ 83396.542241 ┆ 87151.564063   │
+│ mean       ┆ 68761.950588 ┆ 68504.438552   │
+│ std        ┆ 31738.671589 ┆ 31988.204568   │
+│ min        ┆ 13635.491224 ┆ 13968.981143   │
+│ 25%        ┆ 43761.520216 ┆ 43408.699028   │
+│ 50%        ┆ 63580.249297 ┆ 63409.718302   │
+│ 75%        ┆ 89057.828249 ┆ 88139.778308   │
+│ max        ┆ 163548.34209 ┆ 163548.34209   │
 └────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -10149,7 +10192,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Correlation between earnings and prediction: 0.382
+<pre>     Correlation between ern_val and prediction: 0.504
 </pre>
 </div>
 </div>
@@ -10163,7 +10206,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Randomly picking one and donating ['earnings']
+<pre>     Randomly picking one and donating ['ern_val']
 </pre>
 </div>
 </div>
@@ -10177,18 +10220,18 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (5, 3)
-┌──────┬──────────────┬─────────┐
-│ id   ┆ ___rownumber ┆ nDonors │
-│ ---  ┆ ---          ┆ ---     │
-│ i16  ┆ i16          ┆ i8      │
-╞══════╪══════════════╪═════════╡
-│ 1575 ┆ 1575         ┆ 5       │
-│ 750  ┆ 750          ┆ 4       │
-│ 1938 ┆ 1938         ┆ 4       │
-│ 5813 ┆ 5813         ┆ 4       │
-│ 187  ┆ 187          ┆ 3       │
-└──────┴──────────────┴─────────┘
+<pre>shape: (5, 4)
+┌───────┬──────────┬──────────────┬─────────┐
+│ h_seq ┆ a_lineno ┆ ___rownumber ┆ nDonors │
+│ ---   ┆ ---      ┆ ---          ┆ ---     │
+│ i16   ┆ i8       ┆ i16          ┆ i8      │
+╞═══════╪══════════╪══════════════╪═════════╡
+│ 332   ┆ 1        ┆ 402          ┆ 4       │
+│ 906   ┆ 1        ┆ 1110         ┆ 4       │
+│ 1908  ┆ 2        ┆ 2360         ┆ 4       │
+│ 2549  ┆ 1        ┆ 3163         ┆ 4       │
+│ 3548  ┆ 1        ┆ 4401         ┆ 4       │
+└───────┴──────────┴──────────────┴─────────┘
 </pre>
 </div>
 </div>
@@ -10204,7 +10247,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Post-imputation statistics for ['earnings']
+<pre>Post-imputation statistics for ['ern_val']
 </pre>
 </div>
 </div>
@@ -10218,7 +10261,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>    Where (impute): col(___imp_missing_earnings_1)
+<pre>    Where (impute): col(___imp_missing_ern_val_1)
 </pre>
 </div>
 </div>
@@ -10228,9 +10271,9 @@ Tuner: 15 trials finished
 <pre>┌──────────┬─────────┬──────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Variable ┆ Imputed ┆    n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞══════════╪═════════╪══════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ earnings ┆         ┆ 6000 ┆         6000 ┆ 36090.0 ┆ 30590.0 ┆      36090.0 ┆     30590.0 ┆     13390.0 ┆     18710.0 ┆     27530.0 ┆     42690.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│ earnings ┆       0 ┆ 4181 ┆         4181 ┆ 36270.0 ┆ 30850.0 ┆      36270.0 ┆     30850.0 ┆     13440.0 ┆     18730.0 ┆     27660.0 ┆     42890.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│ earnings ┆       1 ┆ 1819 ┆         1819 ┆ 35680.0 ┆ 29980.0 ┆      35680.0 ┆     29980.0 ┆     13290.0 ┆     18600.0 ┆     27140.0 ┆     41960.0 ┆     68130.0 ┆      3914.0 ┆    427800.0 │
+│  ern_val ┆         ┆ 4979 ┆         4979 ┆ 68910.0 ┆ 66520.0 ┆      68910.0 ┆     66520.0 ┆     17210.0 ┆     28310.0 ┆     48930.0 ┆     87930.0 ┆    139300.0 ┆      2821.0 ┆    806500.0 │
+│  ern_val ┆       0 ┆ 3496 ┆         3496 ┆ 69020.0 ┆ 65430.0 ┆      69020.0 ┆     65430.0 ┆     17460.0 ┆     28500.0 ┆     49130.0 ┆     87900.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│  ern_val ┆       1 ┆ 1483 ┆         1483 ┆ 68640.0 ┆ 69020.0 ┆      68640.0 ┆     69020.0 ┆     16740.0 ┆     27740.0 ┆     48450.0 ┆     88070.0 ┆    138800.0 ┆      2821.0 ┆    806500.0 │
 └──────────┴─────────┴──────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -10249,7 +10292,7 @@ Tuner: 15 trials finished
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     END:      earnings
+<pre>     END:      ern_val
 </pre>
 </div>
 </div>
@@ -10290,10 +10333,10 @@ Tuner: 15 trials finished
 <pre>┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆ earnings ┆         ┆ 6000.0 ┆       6000.0 ┆ 36090.0 ┆ 30590.0 ┆      36090.0 ┆     30590.0 ┆     13390.0 ┆     18710.0 ┆     27530.0 ┆     42690.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│     ┆          ┆     0.0 ┆ 4181.0 ┆       4181.0 ┆ 36270.0 ┆ 30850.0 ┆      36270.0 ┆     30850.0 ┆     13440.0 ┆     18730.0 ┆     27660.0 ┆     42890.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│     ┆          ┆     1.0 ┆ 1819.0 ┆       1819.0 ┆ 35680.0 ┆ 29980.0 ┆      35680.0 ┆     29980.0 ┆     13290.0 ┆     18600.0 ┆     27140.0 ┆     41960.0 ┆     68130.0 ┆      3914.0 ┆    427800.0 │
-│     ┆ earnings ┆         ┆ 6000.0 ┆       6000.0 ┆ 36090.0 ┆ 30590.0 ┆      36090.0 ┆     30590.0 ┆     13390.0 ┆     18710.0 ┆     27530.0 ┆     42690.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
+│ 1.0 ┆  ern_val ┆         ┆ 4979.0 ┆       4979.0 ┆ 68910.0 ┆ 66520.0 ┆      68910.0 ┆     66520.0 ┆     17210.0 ┆     28310.0 ┆     48930.0 ┆     87930.0 ┆    139300.0 ┆      2821.0 ┆    806500.0 │
+│     ┆          ┆     0.0 ┆ 3496.0 ┆       3496.0 ┆ 69020.0 ┆ 65430.0 ┆      69020.0 ┆     65430.0 ┆     17460.0 ┆     28500.0 ┆     49130.0 ┆     87900.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│     ┆          ┆     1.0 ┆ 1483.0 ┆       1483.0 ┆ 68640.0 ┆ 69020.0 ┆      68640.0 ┆     69020.0 ┆     16740.0 ┆     27740.0 ┆     48450.0 ┆     88070.0 ┆    138800.0 ┆      2821.0 ┆    806500.0 │
+│     ┆  ern_val ┆         ┆ 4979.0 ┆       4979.0 ┆ 68910.0 ┆ 66520.0 ┆      68910.0 ┆     66520.0 ┆     17210.0 ┆     28310.0 ┆     48930.0 ┆     87930.0 ┆    139300.0 ┆      2821.0 ┆    806500.0 │
 └─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -10338,7 +10381,7 @@ Tuner: 15 trials finished
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 
-earnings
+ern_val
 </pre>
 </div>
 </div>
@@ -10348,9 +10391,9 @@ earnings
 <pre>┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 6000.0 ┆       6000.0 ┆ 36090.0 ┆ 30590.0 ┆      36090.0 ┆     30590.0 ┆     13390.0 ┆     18710.0 ┆     27530.0 ┆     42690.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│           ┆     ┆     0.0 ┆ 4181.0 ┆       4181.0 ┆ 36270.0 ┆ 30850.0 ┆      36270.0 ┆     30850.0 ┆     13440.0 ┆     18730.0 ┆     27660.0 ┆     42890.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
-│           ┆     ┆     1.0 ┆ 1819.0 ┆       1819.0 ┆ 35680.0 ┆ 29980.0 ┆      35680.0 ┆     29980.0 ┆     13290.0 ┆     18600.0 ┆     27140.0 ┆     41960.0 ┆     68130.0 ┆      3914.0 ┆    427800.0 │
+│       1.0 ┆ 1.0 ┆         ┆ 4979.0 ┆       4979.0 ┆ 68910.0 ┆ 66520.0 ┆      68910.0 ┆     66520.0 ┆     17210.0 ┆     28310.0 ┆     48930.0 ┆     87930.0 ┆    139300.0 ┆      2821.0 ┆    806500.0 │
+│           ┆     ┆     0.0 ┆ 3496.0 ┆       3496.0 ┆ 69020.0 ┆ 65430.0 ┆      69020.0 ┆     65430.0 ┆     17460.0 ┆     28500.0 ┆     49130.0 ┆     87900.0 ┆    139600.0 ┆      2821.0 ┆    806500.0 │
+│           ┆     ┆     1.0 ┆ 1483.0 ┆       1483.0 ┆ 68640.0 ┆ 69020.0 ┆      68640.0 ┆     69020.0 ┆     16740.0 ┆     27740.0 ┆     48450.0 ┆     88070.0 ┆    138800.0 ┆      2821.0 ┆    806500.0 │
 └───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -10370,7 +10413,7 @@ Final Estimates by Iteration
 <pre>┌───────────┬──────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪══════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ earnings ┆       6000.0 ┆ 36090.0 ┆ 30590.0 ┆      36090.0 ┆     30590.0 ┆     13390.0 ┆     18710.0 ┆     27530.0 ┆     42690.0 ┆     68130.0 ┆      3914.0 ┆    521400.0 │
+│       1.0 ┆  ern_val ┆       4979.0 ┆ 68910.0 ┆ 66520.0 ┆      68910.0 ┆     66520.0 ┆     17210.0 ┆     28310.0 ┆     48930.0 ┆     87930.0 ┆    139300.0 ┆      2821.0 ┆    806500.0 │
 └───────────┴──────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -10384,7 +10427,7 @@ Final Estimates by Iteration
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=90691071">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=636fb7ce">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -10394,6 +10437,9 @@ Final Estimates by Iteration
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"How close the imputed values are to the truth (ratios of 1 are best)"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="n">results</span><span class="p">))</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Tuning isn't guaranteed to win: it's scored on prediction error, not on how well the"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"imputed values match, the scaled defaults are already reasonable, and one draw is noisy."</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"It's worth its time for large, important variables, or to check the defaults"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -10419,10 +10465,31 @@ Final Estimates by Iteration
 │ ---                   ┆ ---                  ┆ ---       ┆ ---       ┆ ---       │
 │ str                   ┆ f64                  ┆ f64       ┆ f64       ┆ f64       │
 ╞═══════════════════════╪══════════════════════╪═══════════╪═══════════╪═══════════╡
-│ regression + pmm      ┆ 0.222573             ┆ 1.03509   ┆ 0.994184  ┆ 1.078865  │
-│ quantiles + pmm       ┆ 0.261826             ┆ 0.997242  ┆ 0.998946  ┆ 1.062828  │
-│ tuned quantiles + pmm ┆ 0.271032             ┆ 1.018158  ┆ 0.986659  ┆ 1.035279  │
+│ regression + pmm      ┆ 0.301401             ┆ 0.95487   ┆ 1.02451   ┆ 0.962009  │
+│ quantiles + pmm       ┆ 0.352243             ┆ 0.99932   ┆ 1.044569  ┆ 0.984584  │
+│ tuned quantiles + pmm ┆ 0.328339             ┆ 0.947678  ┆ 1.021978  ┆ 0.961759  │
 └───────────────────────┴──────────────────────┴───────────┴───────────┴───────────┘
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Tuning isn't guaranteed to win: it's scored on prediction error, not on how well the
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>imputed values match, the scaled defaults are already reasonable, and one draw is noisy.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>It's worth its time for large, important variables, or to check the defaults
 </pre>
 </div>
 </div>

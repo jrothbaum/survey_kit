@@ -46,6 +46,22 @@ from ... import logger
 BINARY_OBJECTIVES = ("binary", "cross_entropy", "xentropy")
 
 
+def size_defaults(informative: int) -> dict:
+    """
+    LightGBM settings scaled to the informative donors, for when nothing is
+    tuned: smaller trees, fewer rounds and larger leaves than LightGBM's own
+    defaults for small samples, its defaults (with 50-row leaves) for large
+    ones. From the medians of tuned CPS ASEC income models by donor count.
+    """
+    k = max(informative, 1) / 1_000
+    return {
+        "num_leaves": int(min(max(round(12 * k**0.4), 4), 31)),
+        "num_iterations": int(min(max(round(33 * k**0.36), 20), 100)),
+        "learning_rate": 0.1,
+        "min_data_in_leaf": int(min(50, max(10, informative // 20))),
+    }
+
+
 def is_binary_objective(parameters: dict | None) -> bool:
     return (parameters or {}).get("objective") in BINARY_OBJECTIVES
 

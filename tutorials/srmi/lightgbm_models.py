@@ -58,6 +58,9 @@ def compare(name: str, completed: pl.DataFrame) -> pl.DataFrame:
 # %%
 logger.info("Default: a regression model, then predicted mean matching - each recipient gets the")
 logger.info("value of one of the 10 donors with the closest predictions")
+logger.info("Untuned, LightGBM's settings (tree size, rounds, leaf size) scale with the number of")
+logger.info("informative donors - smaller models for small samples - so the default is fast and")
+logger.info("doesn't fit noise on a sample this size")
 logger.info("Predictions for the donors are out-of-fold (cross-fitting): the donors are split into")
 logger.info("folds, and each donor's prediction comes from a model that didn't see it, so donors")
 logger.info("aren't matched on overfit predictions. cv_folds='auto' (the default) uses 3 folds")
@@ -91,3 +94,6 @@ results.append(compare("tuned quantiles + pmm", impute("tuned", tuned)))
 # %%
 logger.info("How close the imputed values are to the truth (ratios of 1 are best)")
 logger.info(pl.concat(results))
+logger.info("Tuning isn't guaranteed to win: it's scored on prediction error, not on how well the")
+logger.info("imputed values match, the scaled defaults are already reasonable, and one draw is noisy.")
+logger.info("It's worth its time for large, important variables, or to check the defaults")

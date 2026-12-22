@@ -88,6 +88,7 @@ srmi.run()
 completed = srmi.df_implicates[0].collect()
 couples = df.filter(c("a_spouse") > 0).group_by("h_seq").agg(
     c("ern_val").is_null().all().alias("both_missing"),
+    c("ern_val").is_null().any().alias("any_missing"),
     c("int_val").is_null().any().alias("any_interest_missing"),
 )
 pairs = (
@@ -110,8 +111,18 @@ def spouse_correlation(d: pl.DataFrame) -> float:
 
 
 logger.info("Spouses' log earnings correlation, couples who both work")
-logger.info(f"  both reported:          {spouse_correlation(pairs.filter(~c('both_missing'))):.2f}")
+logger.info(f"  both reported:          {spouse_correlation(pairs.filter(~c('any_missing'))):.2f}")
 logger.info(f"  both imputed:           {spouse_correlation(pairs.filter(c('both_missing'))):.2f}")
+logger.info("Imputed couples are less alike than reported ones. The setup, not the within-unit")
+logger.info("draws, is why:")
+logger.info("  - ern_val's model is OLS (Parameters.Regression()'s default) on dollars, but spouses'")
+logger.info("    earnings are related in logs, and a spouse who doesn't work enters as 0. A line in")
+logger.info("    dollars captures only part of the relationship")
+logger.info("  - the default draw, pmm, gives each recipient the value of one of the 10 donors with the")
+logger.info("    closest predictions, so imputed values carry only what the model captures")
+logger.info("  - few couples have both spouses missing, and this is one implicate, so it's noisy")
+logger.info("Better: a model that fits the relationship - LightGBM, whose defaults scale to the")
+logger.info("sample (tune=True does somewhat better; see the LightGBM page) - or more predictors")
 both_interest = pairs.filter(c("both_interest"))
 logger.info("Couples who both have interest, holding the same amount")
 logger.info(f"  no interest imputed:    {both_interest.filter(~c('any_interest_missing'))['same_interest'].mean():.2f}")
