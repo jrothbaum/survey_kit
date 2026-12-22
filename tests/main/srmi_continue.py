@@ -287,6 +287,35 @@ for i, d in enumerate(prior.df_implicates_with_appended_cols):
     d = d.lazy().collect()
     assert (d["other_flag"] == i + 1).all()
     assert "stat_y1_x10" in d.columns
+#   A fresh process reads the saved columns back for every implicate
+import subprocess
+import sys
+
+check_fresh = f"""
+import polars as pl
+from survey_kit.imputation.srmi import SRMI
+srmi = SRMI.load({path_prior!r})
+assert len(srmi.df_implicates_with_appended_cols) == {N_IMPLICATES}
+for i, d in enumerate(srmi.df_implicates_with_appended_cols):
+    d = d.lazy().collect().sort("id")
+    assert d["other_flag"].to_list() == [i + 1] * d.height
+    assert d["stat_y1_x10"].null_count() == 0
+    assert (d["stat_y1_x10"] - d["y1"] * 10).abs().max() < 1e-9
+print("FRESH OK")
+"""
+fresh = subprocess.run([sys.executable, "-c", check_fresh], capture_output=True, text=True)
+assert fresh.returncode == 0 and "FRESH OK" in fresh.stdout, fresh.stderr[-2000:]
+
+#   load_with_continued (prior + the continued run's y2) keeps them
+combined = SRMI.load_with_continued(
+    path=path_prior,
+    srmi_continue=[SRMI.SRMIContinueLoad(path=f"{path_next}.srmi", varlist=["y2"])],
+    filter_cond=None,
+)
+for i, d in enumerate(combined.df_implicates_with_appended_cols):
+    d = d.lazy().collect().sort("id")
+    assert d["stat_y1_x10"].equals((prior_y1[i]["y1"] * 10).alias("stat_y1_x10"))
+    assert d["y2"].equals(cont_vals[i]["y2"])
 logger.info("appended columns passed")
 
 logger.info("srmi_continue.py: ALL OK")
