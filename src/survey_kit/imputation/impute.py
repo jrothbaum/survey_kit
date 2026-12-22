@@ -2082,6 +2082,58 @@ class Impute:
             sigma2=fit.sigma2.copy(),
         )
 
+    def _fit_quantile_boosters(self, lgbm_model: kit_lightgbm, quantiles: list) -> dict:
+        """
+        One LightGBM booster per quantile: {q: {"booster", "seed"}}.
+
+        LightGBM's quantile objective gains little from more threads, so the
+        quantiles are fit at the same time instead, within this job's thread
+        budget (num_threads, else config.cpus): as many fits at once as the
+        budget allows, the budget split between them, never more threads in
+        all. The first fit runs alone and builds the binned Dataset the rest
+        share. Seeds are drawn in the same order as fitting one at a time
+        (the first fit reseeds from its own seed when it prepares the
+        parameters), so the boosters - and the imputes - are the same.
+        """
+        from concurrent.futures import ThreadPoolExecutor
+
+        from .. import config
+
+        budget = int(lgbm_model.parameters.get("num_threads") or config.cpus or 1)
+        budget = max(1, budget)
+
+        q_first = quantiles[0]
+        self.logging.info(f"Running LightGBM for q={q_first}")
+        lgbm_model.parameters["alpha"] = q_first
+        lgbm_model.parameters["seed"] = generate_seed()
+        lgbm_model.train(show_eval=False)
+        fitted = {
+            q_first: {"booster": lgbm_model.model, "seed": lgbm_model.parameters["seed"]}
+        }
+
+        rest = quantiles[1:]
+        if not rest:
+            return fitted
+        seeds = {qi: generate_seed() for qi in rest}
+        n_workers = min(budget, len(rest))
+        threads_each = max(1, budget // n_workers)
+        for qi in rest:
+            self.logging.info(f"Running LightGBM for q={qi}")
+        self.logging.info(
+            f"     {n_workers} at a time, {threads_each} thread(s) each"
+        )
+
+        def _fit(qi):
+            return lgbm_model.train_booster(
+                alpha=qi, seed=seeds[qi], num_threads=threads_each
+            )
+
+        with ThreadPoolExecutor(max_workers=n_workers) as pool:
+            boosters = list(pool.map(_fit, rest))
+        for qi, booster in zip(rest, boosters):
+            fitted[qi] = {"booster": booster, "seed": seeds[qi]}
+        return fitted
+
     def _lightgbm_quantiles(
         self,
         lgbm_model: kit_lightgbm,
@@ -2114,12 +2166,12 @@ class Impute:
         def _yhat(model: kit_lightgbm, rows) -> np.ndarray:
             pred = model.predict(df_predict=rows, name="___yhat")
             return nw.from_native(pred).lazy().collect()["___yhat"].to_numpy()
+        fitted = self._fit_quantile_boosters(lgbm_model, quantiles)
         for qi in quantiles:
-            self.logging.info(f"Running LightGBM for q={qi}")
+            self.logging.info(f"Predictions for q={qi}")
             lgbm_model.parameters["alpha"] = qi
-
-            lgbm_model.parameters["seed"] = generate_seed()
-            lgbm_model.train(show_eval=False)
+            lgbm_model.parameters["seed"] = fitted[qi]["seed"]
+            lgbm_model.model = fitted[qi]["booster"]
             boosters[qi] = lgbm_model.model
 
             #   Get the predictions

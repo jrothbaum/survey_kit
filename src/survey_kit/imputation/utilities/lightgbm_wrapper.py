@@ -645,15 +645,7 @@ class Survey_kit_Lightgbm:
         else:
             callbacks = []
 
-        logger.info(f"Running lightgbm model with parameters: {self.parameters}")
-        logger.info(f"     Iterations:                        {self.num_boost_round}")
-        logger.info(f"Model:     {self.y}=f({', '.join(self.features)})")
-        if self.weight != "":
-            logger.info(
-                f"Weight:    {self.weight}"
-                + (" (also a predictor)" if self.weight_is_predictor else "")
-            )
-        logger.info(f"Categorical features: {self.categoricals_by_name}")
+        self._log_training(self.parameters)
 
         if "data_sample_strategy" in self.parameters.keys():
             if self.parameters["data_sample_strategy"] == "goss":
@@ -679,6 +671,38 @@ class Survey_kit_Lightgbm:
             **self.extra_eval,
         )
         print("", flush=True)
+
+    def _log_training(self, parameters: dict):
+        logger.info(f"Running lightgbm model with parameters: {parameters}")
+        logger.info(f"     Iterations:                        {self.num_boost_round}")
+        logger.info(f"Model:     {self.y}=f({', '.join(self.features)})")
+        if self.weight != "":
+            logger.info(
+                f"Weight:    {self.weight}"
+                + (" (also a predictor)" if self.weight_is_predictor else "")
+            )
+        logger.info(f"Categorical features: {self.categoricals_by_name}")
+
+    def train_booster(self, **overrides):
+        """
+        A booster trained on this model's prepared data with its parameters
+        plus overrides (e.g. a different alpha or seed), leaving self.model
+        alone - for fitting several variants at once from threads (LightGBM
+        releases the GIL while it trains). train() must have run first: it
+        prepares the parameters and builds the binned Dataset, which the
+        variants share and must not build concurrently.
+        """
+        import lightgbm as lgb
+
+        parameters = {**self.parameters, **overrides}
+        self._log_training(parameters)
+        return lgb.train(
+            params=parameters,
+            train_set=self.train_data,
+            num_boost_round=self.num_boost_round,
+            keep_training_booster=True,
+            **self.extra_eval,
+        )
 
     def tune(self) -> dict:
         if self.tuner is None:
