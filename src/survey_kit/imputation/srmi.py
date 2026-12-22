@@ -1895,6 +1895,10 @@ class SRMI(Serializable):
         keep_vars = list(dict.fromkeys(keep_vars))
         return keep_vars
 
+    def _completed(self, df: IntoFrameT) -> IntoFrameT:
+        """A completed implicate for the user: no internal row number."""
+        return self._to_original_type(drop_if_exists(df, ["___rownumber"]))
+
     def _to_original_type(self, df: IntoFrameT) -> IntoFrameT:
         #   self.df/Implicate.df run entirely in polars internally (see
         #   __init__) - convert back to whatever backend the caller
@@ -1927,7 +1931,7 @@ class SRMI(Serializable):
         """
         df_out = []
         for impi in self.implicates:
-            df_out.append(self._to_original_type(impi.df_full(drop_flags=True)))
+            df_out.append(self._completed(impi.df_full(drop_flags=True)))
 
         return DataFrameList(df_out)
 
@@ -1948,9 +1952,7 @@ class SRMI(Serializable):
         df_out = []
         for impi in self.implicates:
             df_out.append(
-                self._to_original_type(
-                    impi.df_full(drop_flags=True, with_appended_cols=True)
-                )
+                self._completed(impi.df_full(drop_flags=True, with_appended_cols=True))
             )
 
         return DataFrameList(df_out)

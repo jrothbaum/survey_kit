@@ -10,7 +10,7 @@ imputation. Give it a dataframe and an id column, and it does the rest:
 4. Builds the [Variable](../../api/srmi.md) objects and hands them to `SRMI`, ready to run.
 
 Nothing here is hidden or magic - it's building exactly the same `Variable`/`SRMI` objects
-you'd build by hand (see [Advanced/Manual Construction](advanced-manual-construction.md)), just
+you'd build by hand (see [Variables and Models](variables-and-models.md)), just
 picking sensible defaults for you. You can always inspect what it decided before running
 anything, and override any part of it - later pages in this section show how.
 

@@ -23,18 +23,17 @@ This package was built to handle production-scale multiple imputation for comple
 
 * **Flexible Method Mixing** - Different variables need different approaches. Impute demographic variables via hot deck, income with gradient boosting, and binary indicators with PMM—all in one coherent framework with proper iteration.
 
-* **Complex Dependency Handling** - Real survey data has intricate relationships. For example, you may want to:
+* **Survey structure built in** - Real survey data has intricate relationships, and the package handles them directly:
 
-    * Impute an earnings flag first, then earnings source conditional on that flag (primary earnings from wage and salary, self-employment, or farm self-employment)
-    * Impute by subgroups (wage earners, self-employed, farm self-employed) based on previously imputed variables
-    * Impute spouse 1's income using spouse 2's, then vice versa, then recalculate household totals to use to impute other variables (like interest income, pensions, etc.)
-    
-    This package handles this naturally without requiring you to reshape your data or run totally separate imputation models (which would make it impossible to use SRMI properly).
+    * **Follow-up questions** - impute "worked?", then self-employment only for workers, then their earnings, all consistent with each other ([Parents and Universes](universes.md))
+    * **Households and couples** - use the spouse's and other members' values as predictors, draw spouses one at a time, keep joint accounts shared, and impute household items once per household ([Households and Couples](households.md))
+    * **Point masses at zero** - two-part models for amounts most people don't have ([Semicontinuous Variables](semicontinuous-variables.md))
 
+    No reshaping, and no separate runs that would break SRMI's iteration.
 
-* **Arbitrary Pre/Post Processing** - Execute custom functions at any point in the imputation sequence. Recalculate derived variables, apply business rules, update relationships—- whatever your data requires. Keep your data in its natural structure (person-level, household-level) and use the flexibility of the package make that complexity easy to manage (it's easy to write a function that updates spousal earnings and just call that when you need it).
+* **Arbitrary Pre/Post Processing** - Run your own expressions or functions before or after any variable's imputation: recompute derived variables, apply edits, update household totals ([Transforms and Predictors](transforms.md)).
 
-* **Modern Methods** - Native support for gradient boosting ([LightGBM](https://lightgbm.readthedocs.io/en/stable/)) with hyperparameter tuning, quantile regression for continuous variables, etc. Methods typically unavailable in other imputation packages.  
+* **Modern Methods** - Gradient boosting ([LightGBM](https://lightgbm.readthedocs.io/en/stable/)) with quantile models, cross-fitted predicted mean matching and hyperparameter tuning ([LightGBM](lightgbm.md)), plus convergence checks that can stop the run or extend it ([Convergence](diagnostics-convergence.md)).
 
 Other tools can be integrated into this package, but the default is LightGBM for its speed and accuracy (some other tools include [XGBoost](https://xgboost.readthedocs.io/en/stable/python/python_intro.html), [Catboost](https://catboost.ai/docs/en/), [random forest](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html)).
 
@@ -91,25 +90,60 @@ srmi.run()
 df_imputed = srmi.df_implicates
 ```
 
-That covers the common case. Real data usually needs a bit more control - see the pages below
-for how to handle each of those cases, one at a time.
+Survey data usually needs more control, and building the variables yourself gives it. Here
+earnings exist only for people who worked, couples are drawn one spouse at a time, and SNAP is
+imputed once per household:
+
+```python
+groups = {
+    "hh": SRMI.Group(index="h_seq", sources=["earnings"], representative=nw.col("line") == 1, total=True),
+    "couple": SRMI.Group.pairs(unit="h_seq", line="line", pointer="spouse", sources=["earnings"]),
+}
+variables = [
+    Variable(impute_var="worked", model=demographics, modeltype=Variable.ModelType.Regression,
+             parameters=Parameters.Regression(model=Parameters.RegressionModel.Logit)),
+    Variable(impute_var="earnings", model=demographics + ["couple_oth_earnings"], parent="worked",
+             modeltype=Variable.ModelType.LightGBM, parameters=Parameters.LightGBM()),
+    Variable(impute_var="snap", model=["hh_tot_earnings", "hh_n_oth"], unit="hh",
+             modeltype=Variable.ModelType.Regression,
+             parameters=Parameters.Regression(model=Parameters.RegressionModel.Logit)),
+]
+srmi = SRMI(df=df, variables=variables, index=["h_seq", "line"], groups=groups,
+            defaults=SRMI.Defaults(weight="weight"),
+            replication=SRMI.Replication(n_implicates=5, n_iterations="auto"))
+srmi.run()
+```
+
+The pages below take each piece in turn.
 
 ## Learn More
 
-- [Getting Started](getting-started.md) - the full `simple_model()` walkthrough, from raw data
-  to completed imputations
-- [Variable Types & Models](variable-types-and-models.md) - declaring categorical variables,
-  and choosing which model imputes which variable
-- [Categorical Predictors & Group Effects](categorical-and-group-effects.md) - predictors that
-  are themselves categorical, and borrowing strength across a grouping variable (like state)
-- [Semicontinuous Variables](semicontinuous-variables.md) - variables with a point mass at
-  zero plus a continuous amount otherwise (a "two-part" or "hurdle" model)
-- [Controlling Predictors](controlling-predictors.md) - keeping a variable out of a model
-  (for one variable, or globally), and imputing an exact list of columns
-- [Convergence Diagnostics](diagnostics-convergence.md) - did the SRMI iteration settle down?
-- [Imputation Quality & Propensity Diagnostics](diagnostics-quality-propensity.md) - do the
-  imputed values themselves look plausible?
-- [Weights, Saving & Warnings](running-and-reviewing.md) - survey weights, resuming an
-  interrupted run, and reviewing the warnings from a run
-- [Advanced/Manual Construction](advanced-manual-construction.md) - building `Variable`/`SRMI`
-  objects by hand for full control, beyond what `simple_model()` covers
+**Quick start with `simple_model()`**
+
+- [Getting Started](getting-started.md) - from raw data to completed imputations
+- [Variable Types & Models](variable-types-and-models.md) - categorical variables, and which
+  model imputes which variable
+- [Categorical Predictors & Group Effects](categorical-and-group-effects.md) - categorical
+  predictors, and borrowing strength across groups (like states)
+- [Semicontinuous Variables](semicontinuous-variables.md) - a y/n plus an amount
+- [Controlling Predictors](controlling-predictors.md) - keeping columns out of models
+
+**Building an imputation yourself**
+
+- [Variables and Models](variables-and-models.md) - one `Variable` per column, any model
+- [Parents and Universes](universes.md) - follow-up questions that depend on earlier answers
+- [Households and Couples](households.md) - other members' values, spouses, joint accounts,
+  household items
+- [Transforms and Predictors](transforms.md) - your own steps before and after imputations
+- [LightGBM](lightgbm.md) - quantile models, cross-fitting and tuning
+
+**Running and checking**
+
+- [Running: Weights, Parallel, Saving](running-and-reviewing.md) - weights, machine budgets,
+  resuming and extending runs, warnings
+- [Convergence](diagnostics-convergence.md) - did the iterations settle?
+- [Imputation Quality & Propensity](diagnostics-quality-propensity.md) - do the imputed values
+  look plausible?
+
+**[Example: A Household Survey](household-survey.md)** - all of it together on a synthetic
+ASEC-like file, through to estimates with standard errors

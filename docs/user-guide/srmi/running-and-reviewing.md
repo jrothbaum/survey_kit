@@ -1,53 +1,68 @@
-# Weights, Saving & Warnings
+# Running: Weights, Parallel, Saving
 
 ## Survey weights
 
-To use a survey weight, give its column name in `SRMI.Defaults`:
+```python
+srmi = SRMI(..., defaults=SRMI.Defaults(weight="weight"))
+```
+
+The models and each variable's summary statistics are then weighted.
+
+## Implicates and iterations
 
 ```python
+replication=SRMI.Replication(n_implicates=5, n_iterations=10, seed=1234)
+```
+
+Each implicate is an independent chain: its own bootstrap of the data (on by default,
+`SRMI.Bootstrap`), its own draws. `n_iterations="auto"` or `SRMI.Convergence(...)` runs until
+the chains have mixed - see [Convergence](diagnostics-convergence.md).
+
+## Parallel
+
+Implicates run in parallel by default, sharing the machine's CPUs. To cap what a run may use:
+
+```python
+from survey_kit.orchestration.utilities import CallInputs
+
 srmi = SRMI(
-    df=df,
-    variables=variables,
-    index=["person_id"],
-    defaults=SRMI.Defaults(weight="weight"),
-    replication=SRMI.Replication(n_implicates=5, n_iterations=5),
+    ...,
+    parallel=CallInputs.budget(max_cpus=8, max_mem_in_mb=12_000, mem_per_job_mb=3_000),
 )
 ```
 
-The models and the summary statistics for each imputed variable are then weighted.
+`budget` runs as many implicates at once as the CPUs and memory allow, splits the CPUs among
+them, and stops a job that goes over `mem_per_job_mb`. `parallel=False` runs them one after
+another. The same `parallel=` argument works for the standard-error functions (see the
+[Statistics guide](../statistics.md)).
 
-## Saving and resuming
-
-Give the imputation a folder to save to:
+## Saving, resuming and extending
 
 ```python
 storage=SRMI.Storage(path_model="/data/imputation/my_run")
 ```
 
-Progress is saved after each iteration. If a run is interrupted, load it and run it again to
-pick up where it left off:
+Progress is saved after each iteration. After an interruption, load the run and call `run()`
+again to pick up where it stopped:
 
 ```python
 srmi = SRMI.load("/data/imputation/my_run")
 srmi.run()
 ```
 
-To start over from scratch instead, use `SRMI.Storage(path_model=..., force_start=True)`,
-which deletes anything saved in that folder.
+To add iterations to a finished run (after the diagnostics show it hasn't settled), call
+`srmi.extend(n_iterations)` - in memory or after `SRMI.load()`. Each implicate continues from
+its own state. `force_start=True` in `Storage` deletes anything saved and starts over.
 
-To get a run's completed data again later, load it the same way and read
-`srmi.df_implicates`.
+`srmi.df_implicates` gives the completed data, one frame per implicate, read from the saved
+run (polars results are lazy frames - `.collect()` them).
 
-## Reviewing warnings
-
-Long imputations write a lot to the log. Anything that needs your attention, like a model
-that couldn't be fit the usual way or chains that haven't converged, is also collected in one
-place:
+## Warnings
 
 ```python
 srmi.warnings()
 ```
 
-This returns a table with the implicate, iteration, and variable each warning came from, and
-the message. All the warnings are also repeated at the end of the log when the run finishes,
-and they're saved with the model, so they're still there after `SRMI.load()`.
+Anything that needs your attention - a model that couldn't be fit the usual way, chains that
+didn't converge - in one table, with the implicate, iteration and variable it came from. They
+are also repeated at the end of the log and saved with the run.

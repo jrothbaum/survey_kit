@@ -22,6 +22,7 @@ and within-unit rounds, on synthetic households (1-5 people, couples).
      amounts' level is right, and the helper's columns are gone at the end
   7. detect_shared_values: flags the shared amount, not an independent
      continuous variable or an independent heaped one (chance baseline)
+  8. rounds over nested groups that share the unit id (couples in households)
 """
 
 import narwhals as nw
@@ -344,6 +345,15 @@ check(found["amount"]["shared"], f"amount not flagged: {found['amount']}")
 check(not found["x5"]["shared"] and found["x5"]["share_same"] == 0, f"x5 flagged: {found['x5']}")
 check(not found["heaped"]["shared"] and abs(found["heaped"]["chance"] - 1 / 3) < 0.02, f"heaped: {found['heaped']}")
 check(abs(found["heaped"]["excess"]) < 0.08, f"heaped excess {found['heaped']['excess']:.3f}")
+
+#   8) Rounds over nested groups that share the unit id: a model with both
+#       household and couple features runs its rounds over households
+from survey_kit.imputation.groups import rounds_group, with_features
+
+check(
+    rounds_group(groups, with_features(df, groups), ["hh", "couple"]) == "hh",
+    "rounds for hh + couple features aren't over hh",
+)
 
 if failures:
     raise AssertionError("\n".join(failures))

@@ -8,15 +8,23 @@ nav:
     - Calibration: user-guide/calibration.md
     - Imputation/SRMI:
       - Overview: user-guide/srmi/index.md
-      - Getting Started: user-guide/srmi/getting-started.md
-      - Variable Types & Models: user-guide/srmi/variable-types-and-models.md
-      - Categorical Predictors & Group Effects: user-guide/srmi/categorical-and-group-effects.md
-      - Semicontinuous Variables: user-guide/srmi/semicontinuous-variables.md
-      - Controlling Predictors: user-guide/srmi/controlling-predictors.md
-      - Convergence Diagnostics: user-guide/srmi/diagnostics-convergence.md
-      - Imputation Quality & Propensity: user-guide/srmi/diagnostics-quality-propensity.md
-      - Weights, Saving & Warnings: user-guide/srmi/running-and-reviewing.md
-      - Advanced/Manual Construction: user-guide/srmi/advanced-manual-construction.md
+      - Quick Start (simple_model):
+        - Getting Started: user-guide/srmi/getting-started.md
+        - Variable Types & Models: user-guide/srmi/variable-types-and-models.md
+        - Categorical Predictors & Group Effects: user-guide/srmi/categorical-and-group-effects.md
+        - Semicontinuous Variables: user-guide/srmi/semicontinuous-variables.md
+        - Controlling Predictors: user-guide/srmi/controlling-predictors.md
+      - Building It Yourself:
+        - Variables and Models: user-guide/srmi/variables-and-models.md
+        - Parents and Universes: user-guide/srmi/universes.md
+        - Households and Couples: user-guide/srmi/households.md
+        - Transforms and Predictors: user-guide/srmi/transforms.md
+        - LightGBM: user-guide/srmi/lightgbm.md
+      - Running and Checking:
+        - Weights, Parallel, Saving: user-guide/srmi/running-and-reviewing.md
+        - Convergence: user-guide/srmi/diagnostics-convergence.md
+        - Imputation Quality & Propensity: user-guide/srmi/diagnostics-quality-propensity.md
+      - "Example: A Household Survey": user-guide/srmi/household-survey.md
     - Statistics/Standard Errors: user-guide/statistics.md
     - Regression Adapters: user-guide/adapters.md
     - Plotting: user-guide/plot.md

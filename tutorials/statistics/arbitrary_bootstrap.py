@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import polars as pl
-from sklearn.linear_model import LinearRegression
 
 from survey_kit.utilities.random import RandomData
 from survey_kit.utilities.dataframe import summary, columns_from_list
@@ -10,6 +9,7 @@ from survey_kit.statistics.replicates import Replicates
 from survey_kit.statistics.bootstrap import bayes_bootstrap
 from survey_kit.utilities.random import set_seed, generate_seed
 
+from survey_kit.orchestration.utilities import CallInputs
 from survey_kit import logger
 
 
@@ -73,11 +73,15 @@ logger.info(
     "   any function that takes a dataframe and a weight and returns a dataframe"
 )
 logger.info("The function will be run for each boostrap/replicate weight")
+logger.info("   Import what it uses inside it, so it also works in parallel jobs")
 
 
 def run_regression(
     df: pl.LazyFrame | pl.DataFrame, y: str, X: list[str], weight: str
 ) -> pl.LazyFrame | pl.DataFrame:
+    import polars as pl
+    from sklearn.linear_model import LinearRegression
+
     df = df.lazy().collect()
     model = LinearRegression()
     model.fit(X=df.select(X), y=df.select(y), sample_weight=df[weight])
@@ -144,3 +148,21 @@ sc_compare = StatCalculator.from_function(
 # %%
 logger.info("   And compare the results")
 d_comp = sc.compare(sc_compare)
+
+# %%
+logger.info("A slow function or many replicates? Run the replicates as parallel jobs:")
+logger.info("   parallel=True shares the machine; CallInputs.budget caps the CPUs and memory")
+logger.info("   (the function is pickled into each job)")
+sc_parallel = StatCalculator.from_function(
+    run_regression,
+    df=df,
+    estimate_ids=["Variable"],
+    arguments=dict(y="y", X=columns_from_list(df, ["v_*"])),
+    replicates=Replicates(
+        weight_stub="weight_", n_replicates=n_replicates, bootstrap=True
+    ),
+    display=False,
+    parallel=CallInputs.budget(max_cpus=4, max_mem_in_mb=4_000, mem_per_job_mb=1_000),
+)
+logger.info("   Same results as the sequential run")
+sc.compare(sc_parallel)["difference"].print()

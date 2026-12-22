@@ -9,10 +9,20 @@
         members:
             - simple_model
             - run
+            - extend
+            - load
+            - df_implicates
+            - warnings
             - convergence
             - plot_convergence
             - plot_imputation_quality
             - plot_propensity
+            - Replication
+            - Convergence
+            - Parallel
+            - Storage
+            - Bootstrap
+            - Defaults
 
 ::: survey_kit.imputation.variable.Variable
     options:
@@ -21,6 +31,17 @@
         heading_level: 2
         show_source: false
         
+
+::: survey_kit.imputation.groups
+    options:
+        show_root_heading: true
+        show_root_full_path: false
+        heading_level: 2
+        show_source: false
+        members:
+            - Group
+            - shared_value
+            - detect_shared_values
 
 ::: survey_kit.imputation.parameters.Parameters
     options:

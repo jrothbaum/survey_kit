@@ -1,29 +1,37 @@
-# Convergence Diagnostics
+# Convergence
 
-SRMI is iterative - each variable's imputation model uses the other variables' most recently
-imputed values as predictors, and re-runs over several iterations so those relationships can
-settle down. Convergence diagnostics answer one question: did that settling-down actually
-happen, or is the chain still drifting?
+SRMI iterates: each variable's model uses the other variables' latest imputed values. The
+question is whether those values have settled, or are still moving.
 
-`SRMI.convergence()` returns the numbers behind this - for each variable and iteration:
+## The numbers: `srmi.convergence()`
 
-- **ac** - the lag-1 autocorrelation of the imputed values across implicates. Close to 0 is
-  good; it means one iteration's imputed values aren't strongly predictable from the previous
-  iteration's.
-- **psrf** - the potential scale reduction factor, comparing the spread of values *within* each
-  implicate's chain to the spread *across* implicates. Close to 1 is good; well above 1 means
-  the implicates haven't mixed - they're still telling meaningfully different stories.
+One row per iteration and variable, for the mean of the imputed values (or their standard
+deviation, with `parameter="sd"`). Each implicate is one chain.
 
-`SRMI.plot_convergence()` gives the visual version: one trace line per implicate, faceted by
-variable. Lines that intermingle with no visible trend mean it converged; lines that are still
-trending in one direction, or clearly separated from each other, mean it hasn't yet - try more
-iterations.
+- **psrf** - R-hat, the rank-normalized split R-hat (as mice reports it). It compares the
+  spread within each chain to the spread between chains; near 1 means the chains agree.
+- **drift** - the chains' shared trend over the second half of the iterations, measured in
+  between-implicate standard deviations. R-hat can't see chains that move together (they
+  still agree with each other); drift can. Beyond about ±2, keep iterating.
+- **ac** - the lag-1 autocorrelation.
 
-## Example
+`srmi.plot_convergence()` draws the traces, one line per implicate, by variable. Intermingled
+lines with no trend are what you want.
 
 <iframe src="../../../tutorials/srmi/diagnostics/convergence_trace.html"
     style="width: 100%; height: 700px; border: none;">
 </iframe>
+
+## More iterations
+
+- `srmi.extend(n_iterations)` continues a finished run, in memory or after `SRMI.load()`.
+- `n_iterations=SRMI.Convergence(min_iterations=10, max_iterations=50)` (or `"auto"`) runs at
+  least `min_iterations`, then checks every `check_every` iterations and stops when every
+  variable's R-hat is under a limit calibrated so that well-mixed chains pass 95% of the time.
+  It stops at `max_iterations` with a warning if they don't. It needs at least 2 implicates.
+
+Passing a check means no evidence the chains haven't mixed, not proof that they have - with a
+handful of implicates the test has limited power.
 
 ## Walkthrough
 

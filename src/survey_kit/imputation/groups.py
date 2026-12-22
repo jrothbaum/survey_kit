@@ -234,7 +234,8 @@ def rounds_group(groups: dict[str, Group], df, names: list[str]) -> str:
         if name == largest:
             continue
         small = groups[name].index_columns(name)
-        n_parent = df.select(small + big).unique().collect().shape[0]
+        #   Both can hold the unit id (couples within households)
+        n_parent = df.select(list(dict.fromkeys(small + big))).unique().collect().shape[0]
         if n_parent != sizes[name]:
             raise ValueError(
                 f"Within-unit rounds: group {name!r} doesn't nest in {largest!r} - "

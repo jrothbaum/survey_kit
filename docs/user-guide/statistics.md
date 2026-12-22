@@ -42,7 +42,7 @@ For example, replicate weights are intended to account for correlation over spac
 - **DataFrame agnostic** - Works with Polars, Pandas, Arrow, DuckDB via Narwhals
 - **Fast** - Optimized for large datasets (100K+ rows, tested on millions)
 - **Flexible** - Custom functions get variance estimation for free
-- **Parallel processing** - Run imputations in parallel
+- **Parallel processing** - Run implicates and replicates as parallel jobs within a CPU and memory budget (`parallel=True`, or `parallel=CallInputs.budget(max_cpus=..., max_mem_in_mb=..., mem_per_job_mb=...)`)
 - **Proper inference** - Implements Rubin's rules for MI, supports BRR/bootstrap for replicate weights
 - **Production-ready** - Used in Census Bureau's National Experimental Wellbeing Statistics
 
@@ -128,7 +128,7 @@ How to get standard errors (SEs) using replicate weights or the bootstrap + mult
         </iframe>
 
     === "Code (any custom stat)"
-        This works with **any function** that takes a dataframe and weight and returns estimates. You get proper variance estimation automatically.
+        This works with **any function** that takes a dataframe and weight and returns estimates. You get proper variance estimation automatically. With a slow function or many replicates, `parallel=` runs the replicates as parallel jobs.
 
         ```python
         --8<-- "tutorials/statistics/arbitrary_bootstrap.py"
@@ -143,7 +143,7 @@ How to get standard errors (SEs) using replicate weights or the bootstrap + mult
         </iframe>
 
 === "MI SEs"
-    Combine estimates properly across multiply imputed datasets using Rubin's rule.  This incorporates the bootstrap/replicate factor code internally.
+    Combine estimates properly across multiply imputed datasets using Rubin's rule.  This incorporates the bootstrap/replicate factor code internally. For a full run from imputation to estimates, see the [household survey example](srmi/household-survey.md).
 
 
     === "Code (basic stats)"

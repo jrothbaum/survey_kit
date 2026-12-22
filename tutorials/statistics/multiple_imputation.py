@@ -1,11 +1,9 @@
-import sys
-import os
-from pathlib import Path
-import narwhals as nw
 import polars as pl
 
 from survey_kit.utilities.dataframe import summary
 from survey_kit.imputation.srmi import SRMI
+from survey_kit.imputation.variable import Variable
+from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 from survey_kit import logger, config
 
 from survey_kit.statistics.multiple_imputation import (
@@ -15,16 +13,35 @@ from survey_kit.statistics.multiple_imputation import (
 from survey_kit.statistics.calculator import StatCalculator
 from survey_kit.statistics.statistics import Statistics
 from survey_kit.statistics.replicates import Replicates
-from survey_kit.utilities.random import RandomData
 from survey_kit.utilities.dataframe import safe_height
 from survey_kit.statistics.bootstrap import bayes_bootstrap
-from survey_kit.utilities.random import set_seed, generate_seed
+from survey_kit.utilities.random import generate_seed
 
 
 # %%
-logger.info("Load the SRMI results from that tutorial")
-path_model = f"{config.path_temp_files}/py_srmi_test_gbm"
-srmi = SRMI.load(path_model)
+logger.info("A small multiple imputation to work with (see the imputation guide)")
+set_seed(8345)
+rng = RandomNumberGenerator()
+n = 2_000
+df = pl.DataFrame({"index": range(n), **{f"var{i}": rng.normal(size=n) for i in range(2, 6)}})
+df = df.with_columns(
+    var_y1=pl.col("var2") - 0.5 * pl.col("var3") + pl.Series(rng.normal(size=n)),
+).with_columns(
+    var_y2=0.8 * pl.col("var_y1") + pl.col("var4") + pl.Series(rng.normal(size=n)),
+).with_columns(
+    pl.when(pl.Series(rng.random(n) < 0.2)).then(None).otherwise(pl.col(c)).alias(c)
+    for c in ["var_y1", "var_y2"]
+)
+path_model = f"{config.path_temp_files}/tutorial_statistics_mi"
+srmi = SRMI.simple_model(
+    df=df,
+    index="index",
+    model={Variable.Class.continuous: Variable.ModelType.Regression},
+    replication=SRMI.Replication(n_implicates=3, n_iterations=3),
+    parallel=SRMI.Parallel(enabled=False),
+    storage=SRMI.Storage(path_model=path_model, force_start=True),
+)
+srmi.run()
 df_implicates = srmi.df_implicates
 
 # %%
