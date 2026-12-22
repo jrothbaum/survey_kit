@@ -779,11 +779,13 @@ class Moment(Serializable):
             sub_moment.model_matrix = None
 
     def rescaled_model_matrix(self, narrow: bool = False):
+        #   In index order either way - Calibration lines the rows up with
+        #       the base weights (also sorted by index) by position
+        df_out = nw.from_native(self.model_matrix).sort(self.index)
         if narrow and len(self.columns) > 0:
             #   Only pass the subset of columns
-            df_out = nw.from_native(self.model_matrix).select(self.columns).to_native()
-        else:
-            df_out = nw.from_native(self.model_matrix).sort(self.index).to_native()
+            df_out = df_out.select(self.columns)
+        df_out = df_out.to_native()
 
         if self.rescale and self.scale is not None:
             with_columns = []

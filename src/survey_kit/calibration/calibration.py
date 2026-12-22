@@ -536,8 +536,8 @@ class Calibration(Serializable):
         #   Fill in the missing values left by submoment subgroups
         m_combined.model_matrix = fill_missing(m_combined.model_matrix, value=0)
 
-        #   Row order matters: weights are aligned to the model matrix by position
-        #       (_moment_inputs sorts by index, _merge_on_weights concatenates)
+        #   In index order, like the base weights _moment_inputs lines up
+        #       with it (_merge_on_weights then merges on the index)
         m_combined.model_matrix = (
             nw.from_native(m_combined.model_matrix).sort(self.index).to_native()
         )
@@ -1760,50 +1760,38 @@ class Calibration(Serializable):
                 .to_native()
             )
 
-            #   Merge by index
-            weights = pl.concat(
-                [
-                    nw.from_native(m.model_matrix)
-                    .select(self.index)
-                    .collect()
-                    .to_native(),
-                    weights,
-                ],
-                how="horizontal",
-            )
-            #   Collect: the next moment reads these weights, and left
-            #   lazy, each sequential merge would stack another join onto
-            #   the plan for every later read to re-run.
-            self.df = lazy_backend(
-                nw.from_native(
-                    join_wrapper(self.df, weights, on=self.index, how="left")
-                )
-                .with_columns(
-                    nw.when(~nw.col(temp_name).is_null())
-                    .then(nw.col(temp_name))
-                    .otherwise(nw.col(self.final_weight))
-                    .alias(self.final_weight)
-                )
-                .drop(temp_name)
+        #   The weights are in index order (_moment_inputs sorts by it), so
+        #       attach them to the index and merge on it - self.df can be in
+        #       any row order, and pasting the weights alongside it by
+        #       position would put them on the wrong rows.
+        weights = pl.concat(
+            [
+                nw.from_native(m.model_matrix)
+                .select(self.index)
+                .sort(self.index)
                 .lazy()
-                .collect(),
-                self.nw_type,
-            ).to_native()
-        else:
-            #   Concatenate, it's faster (since the data's sorted and the same length)
-            self.df = lazy_backend(
-                concat_wrapper(
-                    [
-                        nw.from_native(self.df)
-                        .drop(self.final_weight)
-                        .lazy()
-                        .collect(),
-                        nw.from_native(weights).rename({temp_name: self.final_weight}),
-                    ],
-                    how="horizontal",
-                ),
-                self.nw_type,
-            ).to_native()
+                .collect()
+                .to_polars(),
+                nw.from_native(weights).lazy().collect().to_polars(),
+            ],
+            how="horizontal",
+        )
+        #   Collect: the next moment reads these weights, and left lazy,
+        #   each sequential merge would stack another join onto the plan
+        #   for every later read to re-run.
+        self.df = lazy_backend(
+            nw.from_native(join_wrapper(self.df, weights, on=self.index, how="left"))
+            .with_columns(
+                nw.when(~nw.col(temp_name).is_null())
+                .then(nw.col(temp_name))
+                .otherwise(nw.col(self.final_weight))
+                .alias(self.final_weight)
+            )
+            .drop(temp_name)
+            .lazy()
+            .collect(),
+            self.nw_type,
+        ).to_native()
 
         # diagi = self._diagnostics_moment(m=m,
         #                                  with_by_prefix=False,
