@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=92e70288">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=55c68338">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7518,18 +7518,17 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [1]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span><span class="p">,</span> <span class="n">config</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomNumberGenerator</span><span class="p">,</span> <span class="n">set_seed</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomData</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=6e0d9095">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=e9c45bba">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7537,51 +7536,33 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Draw data with a categorical PREDICTOR (not itself being imputed) and a</span>
-<span class="c1"># grouping variable (state) whose effect we want captured without treating</span>
-<span class="c1"># it as a plain dummy-coded predictor</span>
-
-<span class="n">n_rows</span> <span class="o">=</span> <span class="mi">4_000</span>
-<span class="n">set_seed</span><span class="p">(</span><span class="mi">20260913</span><span class="p">)</span>
-<span class="n">rng</span> <span class="o">=</span> <span class="n">RandomNumberGenerator</span><span class="p">()</span>
-
-<span class="n">x1</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-
-<span class="n">industry_levels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"retail"</span><span class="p">,</span> <span class="s2">"healthcare"</span><span class="p">,</span> <span class="s2">"manufacturing"</span><span class="p">,</span> <span class="s2">"tech"</span><span class="p">]</span>
-<span class="n">industry_effect</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"retail"</span><span class="p">:</span> <span class="o">-</span><span class="mf">2_000.0</span><span class="p">,</span> <span class="s2">"healthcare"</span><span class="p">:</span> <span class="mf">3_000.0</span><span class="p">,</span> <span class="s2">"manufacturing"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"tech"</span><span class="p">:</span> <span class="mf">6_000.0</span><span class="p">}</span>
-<span class="n">industry</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">industry_levels</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-
-<span class="n">state_levels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ca"</span><span class="p">,</span> <span class="s2">"tx"</span><span class="p">,</span> <span class="s2">"ny"</span><span class="p">,</span> <span class="s2">"fl"</span><span class="p">]</span>
-<span class="n">state_effect</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ca"</span><span class="p">:</span> <span class="mf">4_000.0</span><span class="p">,</span> <span class="s2">"tx"</span><span class="p">:</span> <span class="o">-</span><span class="mf">1_000.0</span><span class="p">,</span> <span class="s2">"ny"</span><span class="p">:</span> <span class="mf">2_000.0</span><span class="p">,</span> <span class="s2">"fl"</span><span class="p">:</span> <span class="o">-</span><span class="mf">2_000.0</span><span class="p">}</span>
-<span class="n">state</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">state_levels</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-
-<span class="n">income</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="mi">40_000</span>
-    <span class="o">+</span> <span class="mi">8_000</span> <span class="o">*</span> <span class="n">x1</span>
-    <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">industry_effect</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">industry</span><span class="p">])</span>
-    <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">state_effect</span><span class="p">[</span><span class="n">s</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">state</span><span class="p">])</span>
-    <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mi">4_000</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-<span class="p">)</span>
-
-<span class="n">df</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">person_id</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="n">n_rows</span><span class="p">),</span>
-        <span class="n">x1</span><span class="o">=</span><span class="n">x1</span><span class="p">,</span>
-        <span class="n">industry</span><span class="o">=</span><span class="n">industry</span><span class="p">,</span>
-        <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
-        <span class="n">income</span><span class="o">=</span><span class="n">income</span><span class="p">,</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># A categorical PREDICTOR (industry, not itself imputed) and a grouping</span>
+<span class="c1">#   variable (state) whose effect we want without a plain dummy for it</span>
+<span class="n">industry_effect</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"retail"</span><span class="p">:</span> <span class="o">-</span><span class="mi">2_000</span><span class="p">,</span> <span class="s2">"healthcare"</span><span class="p">:</span> <span class="mi">3_000</span><span class="p">,</span> <span class="s2">"manufacturing"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"tech"</span><span class="p">:</span> <span class="mi">6_000</span><span class="p">}</span>
+<span class="n">state_effect</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ca"</span><span class="p">:</span> <span class="mi">4_000</span><span class="p">,</span> <span class="s2">"tx"</span><span class="p">:</span> <span class="o">-</span><span class="mi">1_000</span><span class="p">,</span> <span class="s2">"ny"</span><span class="p">:</span> <span class="mi">2_000</span><span class="p">,</span> <span class="s2">"fl"</span><span class="p">:</span> <span class="o">-</span><span class="mi">2_000</span><span class="p">}</span>
+<span class="n">df</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">RandomData</span><span class="p">(</span><span class="n">n_rows</span><span class="o">=</span><span class="mi">4_000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">20260913</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"person_id"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="s2">"industry"</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">industry_effect</span><span class="p">))</span>
+    <span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">state_effect</span><span class="p">))</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+        <span class="s2">"income"</span><span class="p">,</span>
+        <span class="n">mean</span><span class="o">=</span><span class="mi">40_000</span>
+        <span class="o">+</span> <span class="mi">8_000</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"industry"</span><span class="p">)</span><span class="o">.</span><span class="n">replace_strict</span><span class="p">(</span><span class="n">industry_effect</span><span class="p">)</span>
+        <span class="o">+</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span><span class="o">.</span><span class="n">replace_strict</span><span class="p">(</span><span class="n">state_effect</span><span class="p">),</span>
+        <span class="n">sd</span><span class="o">=</span><span class="mi">4_000</span><span class="p">,</span>
     <span class="p">)</span>
-<span class="p">)</span>
-<span class="n">missing_income</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n_rows</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.2</span>
-<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
-    <span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">missing_income</span><span class="p">))</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span><span class="o">.</span><span class="n">otherwise</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"income"</span><span class="p">))</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="s2">"income"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">missing</span><span class="p">(</span><span class="s2">"income"</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=d425de65">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=673db693">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7650,7 +7631,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_categorical_group.srmi
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_categorical_group.srmi
 </pre>
 </div>
 </div>
@@ -7677,7 +7658,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=d4717a5e">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=2313788e">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7727,14 +7708,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_categorical_group.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_categorical_group.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_categorical_group.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_categorical_group.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
@@ -7813,7 +7794,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>        Excluding subsequent variables from first pass: []
+<pre>        Excluding from the first pass: []
 </pre>
 </div>
 </div>
@@ -7827,14 +7808,189 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 4022713675}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2792258970}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     income=f(x1, industry)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: ['industry']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3619927283}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     income=f(x1, industry)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: ['industry']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 699094662}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     income=f(x1, industry)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: ['industry']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3364790560}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     income=f(x1, industry)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: ['industry']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2010166475}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
 </pre>
 </div>
 </div>
@@ -7873,8 +8029,8 @@ a.anchor-link {
 │  Feature ┆    Gain ┆ Frequency ┆           Model ┆     Model ┆          Impute ┆   Impute │
 │          ┆         ┆           ┆ share (missing) ┆      mean ┆ share (missing) ┆     mean │
 ╞══════════╪═════════╪═══════════╪═════════════════╪═══════════╪═════════════════╪══════════╡
-│       x1 ┆  0.9376 ┆    0.9303 ┆               0 ┆ -0.004252 ┆               0 ┆ -0.03288 │
-│ industry ┆ 0.06237 ┆   0.06967 ┆            null ┆      null ┆            null ┆     null │
+│       x1 ┆  0.9348 ┆    0.9227 ┆               0 ┆ -0.004252 ┆               0 ┆ -0.03288 │
+│ industry ┆ 0.06517 ┆   0.07733 ┆            null ┆      null ┆            null ┆     null │
 └──────────┴─────────┴───────────┴─────────────────┴───────────┴─────────────────┴──────────┘
 </pre>
 </div>
@@ -7896,14 +8052,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>         state: 4 groups with donors, 4 in all, sd = 2145 (drawn for this implicate: 4042)
+<pre>         state: 4 groups with donors, 4 in all, sd = 2369 (drawn for this implicate: 2896)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>         residual sd = 3970
+<pre>         residual sd = 4226
 </pre>
 </div>
 </div>
@@ -7925,13 +8081,13 @@ a.anchor-link {
 ╞════════════╪══════════════╪══════════════╪════════════════╡
 │ count      ┆ 3208.0       ┆ 3208.0       ┆ 792.0          │
 │ null_count ┆ 0.0          ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 42580.887104 ┆ 42581.015611 ┆ 42305.498427   │
-│ std        ┆ 9708.183648  ┆ 8858.184537  ┆ 8613.073106    │
-│ min        ┆ 8591.001032  ┆ 15342.670502 ┆ 15233.351823   │
-│ 25%        ┆ 36011.42557  ┆ 36756.63845  ┆ 36525.078657   │
-│ 50%        ┆ 42683.706863 ┆ 42780.180162 ┆ 42090.954419   │
-│ 75%        ┆ 49345.135299 ┆ 48906.751721 ┆ 48175.375445   │
-│ max        ┆ 73998.390519 ┆ 68591.143586 ┆ 68683.049047   │
+│ mean       ┆ 42580.887104 ┆ 42581.019337 ┆ 42189.540463   │
+│ std        ┆ 9708.183648  ┆ 8644.790787  ┆ 8496.75462     │
+│ min        ┆ 8591.001032  ┆ 17949.336647 ┆ 16636.615438   │
+│ 25%        ┆ 36011.42557  ┆ 36821.735039 ┆ 36688.646302   │
+│ 50%        ┆ 42683.706863 ┆ 42707.48209  ┆ 42040.72576    │
+│ 75%        ┆ 49345.135299 ┆ 48824.995373 ┆ 48165.581639   │
+│ max        ┆ 73998.390519 ┆ 66962.279847 ┆ 66968.60645    │
 └────────────┴──────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -7947,13 +8103,13 @@ a.anchor-link {
 ╞════════════╪══════════════╪══════════════╪════════════════╡
 │ count      ┆ 3208.0       ┆ 3208.0       ┆ 792.0          │
 │ null_count ┆ 0.0          ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 42580.887104 ┆ 42581.015611 ┆ 42305.498427   │
-│ std        ┆ 9708.183648  ┆ 8858.184537  ┆ 8613.073106    │
-│ min        ┆ 8591.001032  ┆ 15342.670502 ┆ 15233.351823   │
-│ 25%        ┆ 36011.42557  ┆ 36756.63845  ┆ 36525.078657   │
-│ 50%        ┆ 42683.706863 ┆ 42780.180162 ┆ 42090.954419   │
-│ 75%        ┆ 49345.135299 ┆ 48906.751721 ┆ 48175.375445   │
-│ max        ┆ 73998.390519 ┆ 68591.143586 ┆ 68683.049047   │
+│ mean       ┆ 42580.887104 ┆ 42581.019337 ┆ 42189.540463   │
+│ std        ┆ 9708.183648  ┆ 8644.790787  ┆ 8496.75462     │
+│ min        ┆ 8591.001032  ┆ 17949.336647 ┆ 16636.615438   │
+│ 25%        ┆ 36011.42557  ┆ 36821.735039 ┆ 36688.646302   │
+│ 50%        ┆ 42683.706863 ┆ 42707.48209  ┆ 42040.72576    │
+│ 75%        ┆ 49345.135299 ┆ 48824.995373 ┆ 48165.581639   │
+│ max        ┆ 73998.390519 ┆ 66962.279847 ┆ 66968.60645    │
 └────────────┴──────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -7995,11 +8151,11 @@ a.anchor-link {
 │ ---       ┆ ---          ┆ ---     │
 │ i16       ┆ i16          ┆ i8      │
 ╞═══════════╪══════════════╪═════════╡
-│ 75        ┆ 75           ┆ 3       │
-│ 174       ┆ 174          ┆ 3       │
-│ 426       ┆ 426          ┆ 3       │
-│ 506       ┆ 506          ┆ 3       │
-│ 609       ┆ 609          ┆ 3       │
+│ 420       ┆ 420          ┆ 3       │
+│ 1965      ┆ 1965         ┆ 3       │
+│ 2573      ┆ 2573         ┆ 3       │
+│ 3231      ┆ 3231         ┆ 3       │
+│ 3257      ┆ 3257         ┆ 3       │
 └───────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -8040,9 +8196,9 @@ a.anchor-link {
 <pre>┌──────────┬─────────┬──────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Variable ┆ Imputed ┆    n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞══════════╪═════════╪══════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│   income ┆         ┆ 4000 ┆         4000 ┆ 42530.0 ┆ 9653.0 ┆      42530.0 ┆      9653.0 ┆     29970.0 ┆     35980.0 ┆     42540.0 ┆     49180.0 ┆     54910.0 ┆      8591.0 ┆     74000.0 │
+│   income ┆         ┆ 4000 ┆         4000 ┆ 42500.0 ┆ 9692.0 ┆      42500.0 ┆      9692.0 ┆     29940.0 ┆     35960.0 ┆     42460.0 ┆     49270.0 ┆     54930.0 ┆      8591.0 ┆     74000.0 │
 │   income ┆       0 ┆ 3208 ┆         3208 ┆ 42580.0 ┆ 9708.0 ┆      42580.0 ┆      9708.0 ┆     29850.0 ┆     36010.0 ┆     42680.0 ┆     49350.0 ┆     54940.0 ┆      8591.0 ┆     74000.0 │
-│   income ┆       1 ┆  792 ┆          792 ┆ 42310.0 ┆ 9427.0 ┆      42310.0 ┆      9427.0 ┆     30840.0 ┆     35900.0 ┆     42030.0 ┆     48090.0 ┆     54170.0 ┆      8591.0 ┆     73750.0 │
+│   income ┆       1 ┆  792 ┆          792 ┆ 42190.0 ┆ 9626.0 ┆      42190.0 ┆      9626.0 ┆     30230.0 ┆     35790.0 ┆     41720.0 ┆     48700.0 ┆     54780.0 ┆      8591.0 ┆     72580.0 │
 └──────────┴─────────┴──────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8102,10 +8258,10 @@ a.anchor-link {
 <pre>┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 42530.0 ┆ 9653.0 ┆      42530.0 ┆      9653.0 ┆     29970.0 ┆     35980.0 ┆     42540.0 ┆     49180.0 ┆     54910.0 ┆      8591.0 ┆     74000.0 │
+│ 1.0 ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 42500.0 ┆ 9692.0 ┆      42500.0 ┆      9692.0 ┆     29940.0 ┆     35960.0 ┆     42460.0 ┆     49270.0 ┆     54930.0 ┆      8591.0 ┆     74000.0 │
 │     ┆          ┆     0.0 ┆ 3208.0 ┆       3208.0 ┆ 42580.0 ┆ 9708.0 ┆      42580.0 ┆      9708.0 ┆     29850.0 ┆     36010.0 ┆     42680.0 ┆     49350.0 ┆     54940.0 ┆      8591.0 ┆     74000.0 │
-│     ┆          ┆     1.0 ┆  792.0 ┆        792.0 ┆ 42310.0 ┆ 9427.0 ┆      42310.0 ┆      9427.0 ┆     30840.0 ┆     35900.0 ┆     42030.0 ┆     48090.0 ┆     54170.0 ┆      8591.0 ┆     73750.0 │
-│     ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 42530.0 ┆ 9653.0 ┆      42530.0 ┆      9653.0 ┆     29970.0 ┆     35980.0 ┆     42540.0 ┆     49180.0 ┆     54910.0 ┆      8591.0 ┆     74000.0 │
+│     ┆          ┆     1.0 ┆  792.0 ┆        792.0 ┆ 42190.0 ┆ 9626.0 ┆      42190.0 ┆      9626.0 ┆     30230.0 ┆     35790.0 ┆     41720.0 ┆     48700.0 ┆     54780.0 ┆      8591.0 ┆     72580.0 │
+│     ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 42500.0 ┆ 9692.0 ┆      42500.0 ┆      9692.0 ┆     29940.0 ┆     35960.0 ┆     42460.0 ┆     49270.0 ┆     54930.0 ┆      8591.0 ┆     74000.0 │
 └─────┴──────────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8160,9 +8316,9 @@ income
 <pre>┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 4000.0 ┆       4000.0 ┆ 42530.0 ┆ 9653.0 ┆      42530.0 ┆      9653.0 ┆     29970.0 ┆     35980.0 ┆     42540.0 ┆     49180.0 ┆     54910.0 ┆      8591.0 ┆     74000.0 │
+│       1.0 ┆ 1.0 ┆         ┆ 4000.0 ┆       4000.0 ┆ 42500.0 ┆ 9692.0 ┆      42500.0 ┆      9692.0 ┆     29940.0 ┆     35960.0 ┆     42460.0 ┆     49270.0 ┆     54930.0 ┆      8591.0 ┆     74000.0 │
 │           ┆     ┆     0.0 ┆ 3208.0 ┆       3208.0 ┆ 42580.0 ┆ 9708.0 ┆      42580.0 ┆      9708.0 ┆     29850.0 ┆     36010.0 ┆     42680.0 ┆     49350.0 ┆     54940.0 ┆      8591.0 ┆     74000.0 │
-│           ┆     ┆     1.0 ┆  792.0 ┆        792.0 ┆ 42310.0 ┆ 9427.0 ┆      42310.0 ┆      9427.0 ┆     30840.0 ┆     35900.0 ┆     42030.0 ┆     48090.0 ┆     54170.0 ┆      8591.0 ┆     73750.0 │
+│           ┆     ┆     1.0 ┆  792.0 ┆        792.0 ┆ 42190.0 ┆ 9626.0 ┆      42190.0 ┆      9626.0 ┆     30230.0 ┆     35790.0 ┆     41720.0 ┆     48700.0 ┆     54780.0 ┆      8591.0 ┆     72580.0 │
 └───────────┴─────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8182,7 +8338,7 @@ Final Estimates by Iteration
 <pre>┌───────────┬──────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪══════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆   income ┆       4000.0 ┆ 42530.0 ┆ 9653.0 ┆      42530.0 ┆      9653.0 ┆     29970.0 ┆     35980.0 ┆     42540.0 ┆     49180.0 ┆     54910.0 ┆      8591.0 ┆     74000.0 │
+│       1.0 ┆   income ┆       4000.0 ┆ 42500.0 ┆ 9692.0 ┆      42500.0 ┆      9692.0 ┆     29940.0 ┆     35960.0 ┆     42460.0 ┆     49270.0 ┆     54930.0 ┆      8591.0 ┆     74000.0 │
 └───────────┴──────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8190,7 +8346,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_categorical_group.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_categorical_group.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
@@ -8269,7 +8425,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>        Excluding subsequent variables from first pass: []
+<pre>        Excluding from the first pass: []
 </pre>
 </div>
 </div>
@@ -8283,14 +8439,189 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 16, 'verbose': -1, 'seed': 2014633434}
+<pre>     cv_folds=5: predictions from 5 fold models
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     Iterations:                        100
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2306437145}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     income=f(x1, industry)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: ['industry']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3523826466}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     income=f(x1, industry)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: ['industry']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2748500135}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     income=f(x1, industry)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: ['industry']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4201731651}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     income=f(x1, industry)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Weight:    bbweight__1
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: ['industry']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 40665606}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
 </pre>
 </div>
 </div>
@@ -8329,8 +8660,8 @@ Final Estimates by Iteration
 │  Feature ┆    Gain ┆ Frequency ┆           Model ┆     Model ┆          Impute ┆   Impute │
 │          ┆         ┆           ┆ share (missing) ┆      mean ┆ share (missing) ┆     mean │
 ╞══════════╪═════════╪═══════════╪═════════════════╪═══════════╪═════════════════╪══════════╡
-│       x1 ┆  0.9403 ┆     0.931 ┆               0 ┆ -0.004252 ┆               0 ┆ -0.03288 │
-│ industry ┆ 0.05969 ┆     0.069 ┆            null ┆      null ┆            null ┆     null │
+│       x1 ┆  0.9331 ┆    0.9198 ┆               0 ┆ -0.004252 ┆               0 ┆ -0.03288 │
+│ industry ┆ 0.06686 ┆   0.08022 ┆            null ┆      null ┆            null ┆     null │
 └──────────┴─────────┴───────────┴─────────────────┴───────────┴─────────────────┴──────────┘
 </pre>
 </div>
@@ -8352,14 +8683,14 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>         state: 4 groups with donors, 4 in all, sd = 2135 (drawn for this implicate: 6552)
+<pre>         state: 4 groups with donors, 4 in all, sd = 2384 (drawn for this implicate: 2567)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>         residual sd = 3915
+<pre>         residual sd = 4220
 </pre>
 </div>
 </div>
@@ -8381,13 +8712,13 @@ Final Estimates by Iteration
 ╞════════════╪══════════════╪══════════════╪════════════════╡
 │ count      ┆ 3208.0       ┆ 3208.0       ┆ 792.0          │
 │ null_count ┆ 0.0          ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 42580.887104 ┆ 42581.014288 ┆ 42213.204096   │
-│ std        ┆ 9708.183648  ┆ 9010.414906  ┆ 8738.917046    │
-│ min        ┆ 8591.001032  ┆ 15277.350447 ┆ 15334.145162   │
-│ 25%        ┆ 36011.42557  ┆ 36262.791933 ┆ 36055.240297   │
-│ 50%        ┆ 42683.706863 ┆ 43017.034855 ┆ 42584.804471   │
-│ 75%        ┆ 49345.135299 ┆ 49108.47102  ┆ 47920.555319   │
-│ max        ┆ 73998.390519 ┆ 70080.702234 ┆ 69880.735265   │
+│ mean       ┆ 42580.887104 ┆ 42581.018571 ┆ 42142.145048   │
+│ std        ┆ 9708.183648  ┆ 8794.650811  ┆ 8575.785806    │
+│ min        ┆ 8591.001032  ┆ 18333.211661 ┆ 18886.674064   │
+│ 25%        ┆ 36011.42557  ┆ 36310.844746 ┆ 35866.39229    │
+│ 50%        ┆ 42683.706863 ┆ 43024.779644 ┆ 42351.394135   │
+│ 75%        ┆ 49345.135299 ┆ 48872.661682 ┆ 48017.844224   │
+│ max        ┆ 73998.390519 ┆ 66816.37313  ┆ 67218.800938   │
 └────────────┴──────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8403,13 +8734,13 @@ Final Estimates by Iteration
 ╞════════════╪══════════════╪══════════════╪════════════════╡
 │ count      ┆ 3208.0       ┆ 3208.0       ┆ 792.0          │
 │ null_count ┆ 0.0          ┆ 0.0          ┆ 0.0            │
-│ mean       ┆ 42580.887104 ┆ 42581.014288 ┆ 42213.204096   │
-│ std        ┆ 9708.183648  ┆ 9010.414906  ┆ 8738.917046    │
-│ min        ┆ 8591.001032  ┆ 15277.350447 ┆ 15334.145162   │
-│ 25%        ┆ 36011.42557  ┆ 36262.791933 ┆ 36055.240297   │
-│ 50%        ┆ 42683.706863 ┆ 43017.034855 ┆ 42584.804471   │
-│ 75%        ┆ 49345.135299 ┆ 49108.47102  ┆ 47920.555319   │
-│ max        ┆ 73998.390519 ┆ 70080.702234 ┆ 69880.735265   │
+│ mean       ┆ 42580.887104 ┆ 42581.018571 ┆ 42142.145048   │
+│ std        ┆ 9708.183648  ┆ 8794.650811  ┆ 8575.785806    │
+│ min        ┆ 8591.001032  ┆ 18333.211661 ┆ 18886.674064   │
+│ 25%        ┆ 36011.42557  ┆ 36310.844746 ┆ 35866.39229    │
+│ 50%        ┆ 42683.706863 ┆ 43024.779644 ┆ 42351.394135   │
+│ 75%        ┆ 49345.135299 ┆ 48872.661682 ┆ 48017.844224   │
+│ max        ┆ 73998.390519 ┆ 66816.37313  ┆ 67218.800938   │
 └────────────┴──────────────┴──────────────┴────────────────┘
 </pre>
 </div>
@@ -8451,11 +8782,11 @@ Final Estimates by Iteration
 │ ---       ┆ ---          ┆ ---     │
 │ i16       ┆ i16          ┆ i8      │
 ╞═══════════╪══════════════╪═════════╡
-│ 640       ┆ 640          ┆ 3       │
-│ 812       ┆ 812          ┆ 3       │
-│ 1018      ┆ 1018         ┆ 3       │
-│ 1378      ┆ 1378         ┆ 3       │
-│ 1886      ┆ 1886         ┆ 3       │
+│ 572       ┆ 572          ┆ 3       │
+│ 1174      ┆ 1174         ┆ 3       │
+│ 1539      ┆ 1539         ┆ 3       │
+│ 1785      ┆ 1785         ┆ 3       │
+│ 2297      ┆ 2297         ┆ 3       │
 └───────────┴──────────────┴─────────┘
 </pre>
 </div>
@@ -8496,9 +8827,9 @@ Final Estimates by Iteration
 <pre>┌──────────┬─────────┬──────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Variable ┆ Imputed ┆    n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞══════════╪═════════╪══════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│   income ┆         ┆ 4000 ┆         4000 ┆ 42490.0 ┆ 9661.0 ┆      42490.0 ┆      9661.0 ┆     29920.0 ┆     36040.0 ┆     42580.0 ┆     49170.0 ┆     54810.0 ┆      8591.0 ┆     74000.0 │
+│   income ┆         ┆ 4000 ┆         4000 ┆ 42480.0 ┆ 9647.0 ┆      42480.0 ┆      9647.0 ┆     29840.0 ┆     35970.0 ┆     42610.0 ┆     49170.0 ┆     54780.0 ┆      8591.0 ┆     74000.0 │
 │   income ┆       0 ┆ 3208 ┆         3208 ┆ 42580.0 ┆ 9708.0 ┆      42580.0 ┆      9708.0 ┆     29850.0 ┆     36010.0 ┆     42680.0 ┆     49350.0 ┆     54940.0 ┆      8591.0 ┆     74000.0 │
-│   income ┆       1 ┆  792 ┆          792 ┆ 42120.0 ┆ 9462.0 ┆      42120.0 ┆      9462.0 ┆     30400.0 ┆     36140.0 ┆     42170.0 ┆     48430.0 ┆     54010.0 ┆      8591.0 ┆     74000.0 │
+│   income ┆       1 ┆  792 ┆          792 ┆ 42090.0 ┆ 9391.0 ┆      42090.0 ┆      9391.0 ┆     29820.0 ┆     35850.0 ┆     42460.0 ┆     48380.0 ┆     53480.0 ┆     10690.0 ┆     73750.0 │
 └──────────┴─────────┴──────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8558,10 +8889,10 @@ Final Estimates by Iteration
 <pre>┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 42490.0 ┆ 9661.0 ┆      42490.0 ┆      9661.0 ┆     29920.0 ┆     36040.0 ┆     42580.0 ┆     49170.0 ┆     54810.0 ┆      8591.0 ┆     74000.0 │
+│ 1.0 ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 42480.0 ┆ 9647.0 ┆      42480.0 ┆      9647.0 ┆     29840.0 ┆     35970.0 ┆     42610.0 ┆     49170.0 ┆     54780.0 ┆      8591.0 ┆     74000.0 │
 │     ┆          ┆     0.0 ┆ 3208.0 ┆       3208.0 ┆ 42580.0 ┆ 9708.0 ┆      42580.0 ┆      9708.0 ┆     29850.0 ┆     36010.0 ┆     42680.0 ┆     49350.0 ┆     54940.0 ┆      8591.0 ┆     74000.0 │
-│     ┆          ┆     1.0 ┆  792.0 ┆        792.0 ┆ 42120.0 ┆ 9462.0 ┆      42120.0 ┆      9462.0 ┆     30400.0 ┆     36140.0 ┆     42170.0 ┆     48430.0 ┆     54010.0 ┆      8591.0 ┆     74000.0 │
-│     ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 42490.0 ┆ 9661.0 ┆      42490.0 ┆      9661.0 ┆     29920.0 ┆     36040.0 ┆     42580.0 ┆     49170.0 ┆     54810.0 ┆      8591.0 ┆     74000.0 │
+│     ┆          ┆     1.0 ┆  792.0 ┆        792.0 ┆ 42090.0 ┆ 9391.0 ┆      42090.0 ┆      9391.0 ┆     29820.0 ┆     35850.0 ┆     42460.0 ┆     48380.0 ┆     53480.0 ┆     10690.0 ┆     73750.0 │
+│     ┆   income ┆         ┆ 4000.0 ┆       4000.0 ┆ 42480.0 ┆ 9647.0 ┆      42480.0 ┆      9647.0 ┆     29840.0 ┆     35970.0 ┆     42610.0 ┆     49170.0 ┆     54780.0 ┆      8591.0 ┆     74000.0 │
 └─────┴──────────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8616,9 +8947,9 @@ income
 <pre>┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 1.0 ┆         ┆ 4000.0 ┆       4000.0 ┆ 42490.0 ┆ 9661.0 ┆      42490.0 ┆      9661.0 ┆     29920.0 ┆     36040.0 ┆     42580.0 ┆     49170.0 ┆     54810.0 ┆      8591.0 ┆     74000.0 │
+│       1.0 ┆ 1.0 ┆         ┆ 4000.0 ┆       4000.0 ┆ 42480.0 ┆ 9647.0 ┆      42480.0 ┆      9647.0 ┆     29840.0 ┆     35970.0 ┆     42610.0 ┆     49170.0 ┆     54780.0 ┆      8591.0 ┆     74000.0 │
 │           ┆     ┆     0.0 ┆ 3208.0 ┆       3208.0 ┆ 42580.0 ┆ 9708.0 ┆      42580.0 ┆      9708.0 ┆     29850.0 ┆     36010.0 ┆     42680.0 ┆     49350.0 ┆     54940.0 ┆      8591.0 ┆     74000.0 │
-│           ┆     ┆     1.0 ┆  792.0 ┆        792.0 ┆ 42120.0 ┆ 9462.0 ┆      42120.0 ┆      9462.0 ┆     30400.0 ┆     36140.0 ┆     42170.0 ┆     48430.0 ┆     54010.0 ┆      8591.0 ┆     74000.0 │
+│           ┆     ┆     1.0 ┆  792.0 ┆        792.0 ┆ 42090.0 ┆ 9391.0 ┆      42090.0 ┆      9391.0 ┆     29820.0 ┆     35850.0 ┆     42460.0 ┆     48380.0 ┆     53480.0 ┆     10690.0 ┆     73750.0 │
 └───────────┴─────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8638,7 +8969,7 @@ Final Estimates by Iteration
 <pre>┌───────────┬──────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
 │ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
 ╞═══════════╪══════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆   income ┆       4000.0 ┆ 42490.0 ┆ 9661.0 ┆      42490.0 ┆      9661.0 ┆     29920.0 ┆     36040.0 ┆     42580.0 ┆     49170.0 ┆     54810.0 ┆      8591.0 ┆     74000.0 │
+│       1.0 ┆   income ┆       4000.0 ┆ 42480.0 ┆ 9647.0 ┆      42480.0 ┆      9647.0 ┆     29840.0 ┆     35970.0 ┆     42610.0 ┆     49170.0 ┆     54780.0 ┆      8591.0 ┆     74000.0 │
 └───────────┴──────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
 </pre>
 </div>
@@ -8646,7 +8977,7 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_categorical_group.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_categorical_group.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>

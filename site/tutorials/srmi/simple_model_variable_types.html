@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=8a7ff282">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=0fb28ad0">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7518,19 +7518,19 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [1]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.variable</span><span class="w"> </span><span class="kn">import</span> <span class="n">Variable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parameters</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span><span class="p">,</span> <span class="n">config</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomData</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=6ceae015">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=010fbd1d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7538,57 +7538,36 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Draw data with one of each variable "shape": continuous, binary</span>
-<span class="c1"># (auto-detected), and both kinds of categorical (which always need to be</span>
-<span class="c1"># declared - there's no way to guess category order, or that a column of</span>
-<span class="c1"># text is really a fixed set of categories, just by looking at the data)</span>
-
-<span class="n">n_rows</span> <span class="o">=</span> <span class="mi">4_000</span>
-<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">20260913</span><span class="p">)</span>
-
-<span class="n">x1</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-<span class="n">x2</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-
-<span class="n">income</span> <span class="o">=</span> <span class="mi">40_000</span> <span class="o">+</span> <span class="mi">8_000</span> <span class="o">*</span> <span class="n">x1</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mi">5_000</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-<span class="n">employed</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">x1</span> <span class="o">&gt;</span> <span class="mf">0.5</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
-
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># One variable of each kind: continuous (income), binary (employed), and</span>
+<span class="c1">#   the two kinds of categories, which have to be declared: nothing in the</span>
+<span class="c1">#   data says what order education's levels go in, or that region's text</span>
+<span class="c1">#   is a fixed set of categories</span>
 <span class="n">education_levels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"less_than_hs"</span><span class="p">,</span> <span class="s2">"hs_grad"</span><span class="p">,</span> <span class="s2">"some_college"</span><span class="p">,</span> <span class="s2">"bachelors_plus"</span><span class="p">]</span>
-<span class="n">education_score</span> <span class="o">=</span> <span class="mf">0.7</span> <span class="o">*</span> <span class="n">x1</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-<span class="n">education_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span>
-    <span class="p">(</span><span class="n">education_score</span> <span class="o">-</span> <span class="n">education_score</span><span class="o">.</span><span class="n">min</span><span class="p">())</span>
-    <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">ptp</span><span class="p">(</span><span class="n">education_score</span><span class="p">)</span>
-    <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">education_levels</span><span class="p">),</span>
-    <span class="mi">0</span><span class="p">,</span>
-    <span class="nb">len</span><span class="p">(</span><span class="n">education_levels</span><span class="p">)</span> <span class="o">-</span> <span class="mf">0.001</span><span class="p">,</span>
-<span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
-<span class="n">education</span> <span class="o">=</span> <span class="p">[</span><span class="n">education_levels</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">education_idx</span><span class="p">]</span>
-
-<span class="n">region_levels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"northeast"</span><span class="p">,</span> <span class="s2">"midwest"</span><span class="p">,</span> <span class="s2">"south"</span><span class="p">,</span> <span class="s2">"west"</span><span class="p">]</span>
-<span class="n">region</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">region_levels</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_rows</span><span class="p">)</span>
-
-<span class="n">df</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">person_id</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="n">n_rows</span><span class="p">),</span>
-        <span class="n">x1</span><span class="o">=</span><span class="n">x1</span><span class="p">,</span>
-        <span class="n">x2</span><span class="o">=</span><span class="n">x2</span><span class="p">,</span>
-        <span class="n">income</span><span class="o">=</span><span class="n">income</span><span class="p">,</span>
-        <span class="n">employed</span><span class="o">=</span><span class="n">employed</span><span class="p">,</span>
-        <span class="n">education</span><span class="o">=</span><span class="n">education</span><span class="p">,</span>
-        <span class="n">region</span><span class="o">=</span><span class="n">region</span><span class="p">,</span>
+<span class="n">df</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">RandomData</span><span class="p">(</span><span class="n">n_rows</span><span class="o">=</span><span class="mi">4_000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">20260913</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"person_id"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"x2"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"income"</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mi">40_000</span> <span class="o">+</span> <span class="mi">8_000</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">),</span> <span class="n">sd</span><span class="o">=</span><span class="mi">5_000</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"u"</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mf">0.5</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">))</span>
+    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">"education_score"</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mf">0.7</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"x1"</span><span class="p">))</span>
+    <span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="s2">"region"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"northeast"</span><span class="p">,</span> <span class="s2">"midwest"</span><span class="p">,</span> <span class="s2">"south"</span><span class="p">,</span> <span class="s2">"west"</span><span class="p">])</span>
+    <span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
+        <span class="n">employed</span><span class="o">=</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"u"</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">0.5</span><span class="p">)</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int64</span><span class="p">),</span>
+        <span class="n">education</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"education_score"</span><span class="p">)</span><span class="o">.</span><span class="n">qcut</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="n">labels</span><span class="o">=</span><span class="n">education_levels</span><span class="p">)</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">String</span><span class="p">),</span>
     <span class="p">)</span>
+    <span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s2">"u"</span><span class="p">,</span> <span class="s2">"education_score"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">missing</span><span class="p">(</span><span class="s2">"income"</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">missing</span><span class="p">(</span><span class="s2">"employed"</span><span class="p">,</span> <span class="mf">0.15</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">missing</span><span class="p">([</span><span class="s2">"education"</span><span class="p">,</span> <span class="s2">"region"</span><span class="p">],</span> <span class="mf">0.2</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="p">)</span>
-
-<span class="k">for</span> <span class="n">col</span><span class="p">,</span> <span class="n">share</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"income"</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">),</span> <span class="p">(</span><span class="s2">"employed"</span><span class="p">,</span> <span class="mf">0.15</span><span class="p">),</span> <span class="p">(</span><span class="s2">"education"</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">),</span> <span class="p">(</span><span class="s2">"region"</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)]:</span>
-    <span class="n">missing</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n_rows</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">share</span>
-    <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
-        <span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">missing</span><span class="p">))</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span><span class="o">.</span><span class="n">otherwise</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="n">col</span><span class="p">))</span><span class="o">.</span><span class="n">alias</span><span class="p">(</span><span class="n">col</span><span class="p">)</span>
-    <span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=65e1748a">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4d430463">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7653,21 +7632,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>auto_detect: 'income' -&gt; class=continuous, modeltype=LightGBM, predictors=['x1', 'x2', 'employed', 'education', 'region']
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>auto_detect: 'employed' -&gt; class=binary, modeltype=LightGBM, predictors=['x1', 'x2', 'income', 'education', 'region']
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>auto_detect: 'education' -&gt; class=ordered_categorical, modeltype=OrderedCategorical, predictors=['x1', 'x2', 'income', 'employed', 'region']
+<pre>auto_detect: 'income' -&gt; class=continuous, modeltype=LightGBM, predictors=['x1', 'x2', 'region', 'employed', 'education']
 </pre>
 </div>
 </div>
@@ -7681,7 +7646,21 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_variable_types.srmi
+<pre>auto_detect: 'employed' -&gt; class=binary, modeltype=LightGBM, predictors=['x1', 'x2', 'income', 'region', 'education']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>auto_detect: 'education' -&gt; class=ordered_categorical, modeltype=OrderedCategorical, predictors=['x1', 'x2', 'income', 'region', 'employed']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_variable_types.srmi
 </pre>
 </div>
 </div>
@@ -7689,6 +7668,13 @@ a.anchor-link {
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>  income: modeltype=LightGBM
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  region: modeltype=Multinomial
 </pre>
 </div>
 </div>
@@ -7706,16 +7692,9 @@ a.anchor-link {
 </pre>
 </div>
 </div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  region: modeltype=Multinomial
-</pre>
 </div>
 </div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=de045236">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=5e9bb47f">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7772,21 +7751,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>auto_detect: 'income' -&gt; class=continuous, modeltype=RandomForest, predictors=['x1', 'x2', 'employed', 'education', 'region']
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>auto_detect: 'employed' -&gt; class=binary, modeltype=LightGBM, predictors=['x1', 'x2', 'income', 'education', 'region']
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>auto_detect: 'education' -&gt; class=ordered_categorical, modeltype=OrderedCategorical, predictors=['x1', 'x2', 'income', 'employed', 'region']
+<pre>auto_detect: 'income' -&gt; class=continuous, modeltype=RandomForest, predictors=['x1', 'x2', 'region', 'employed', 'education']
 </pre>
 </div>
 </div>
@@ -7800,7 +7765,28 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>auto_detect: 'employed' -&gt; class=binary, modeltype=LightGBM, predictors=['x1', 'x2', 'income', 'region', 'education']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>auto_detect: 'education' -&gt; class=ordered_categorical, modeltype=OrderedCategorical, predictors=['x1', 'x2', 'income', 'region', 'employed']
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>  income: modeltype=RandomForest
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  region: modeltype=Multinomial
 </pre>
 </div>
 </div>
@@ -7818,16 +7804,9 @@ a.anchor-link {
 </pre>
 </div>
 </div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  region: modeltype=Multinomial
-</pre>
 </div>
 </div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1f209d54">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=8e6c84c8">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7873,7 +7852,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>auto_detect: 'income' -&gt; class=continuous, modeltype=XGBoost, predictors=['x1', 'x2', 'employed', 'education', 'region']
+<pre>auto_detect: 'income' -&gt; class=continuous, modeltype=XGBoost, predictors=['x1', 'x2', 'region', 'employed', 'education']
 </pre>
 </div>
 </div>
@@ -7886,7 +7865,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=650a37a8">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=009a8bdd">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7929,6 +7908,13 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     region: Method.No
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>     employed: Method.No
 </pre>
 </div>
@@ -7943,13 +7929,6 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     region: Method.No
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>Hyperparameter tuning before SRMI run, if necessary
 </pre>
 </div>
@@ -7957,7 +7936,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit\.scratch\temp_files/tutorial_simple_model_variable_types.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_variable_types.srmi/1.srmi.implicate
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Budget: 1 job(s) at a time, 4 CPU(s) each
 </pre>
 </div>
 </div>
@@ -8017,7 +8003,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>......................</pre>
+<pre>..........</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8025,8 +8011,230 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit\.scratch\temp_files\001_run_implicate_async_lb2_p3bu.py
+    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_jusiktpv.py
+SHELL LOG/ERROR BEGIN
+Running implicate #1
+*********************************************************
+*********************************************************
+Iteration #1
+*********************************************************
+*********************************************************
+
+
+
+#########################################################
+     Variable: 1.1
+     Name:     income
+        Excluding from the first pass: ['region', 'employed', 'education']
+Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2792258970}
+     Iterations:                        51
+Model:     income=f(x1, x2)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3619927283}
+     Iterations:                        51
+Model:     income=f(x1, x2)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 699094662}
+     Iterations:                        51
+Model:     income=f(x1, x2)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3364790560}
+     Iterations:                        51
+Model:     income=f(x1, x2)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 19, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2010166475}
+     Iterations:                        51
+Model:     income=f(x1, x2)
+Weight:    bbweight__1
+Categorical features: []
+     END:      income
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 1.2
+     Name:     region
+        Excluding from the first pass: ['employed', 'education']
+Dropping employed from formula
+     END:      region
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 1.3
+     Name:     employed
+        Excluding from the first pass: ['education']
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 4262382700}
+     Iterations:                        34
+Model:     employed=f(x1, x2, income, region)
+Weight:    bbweight__1
+Categorical features: ['region']
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 3324624724}
+     Iterations:                        34
+Model:     employed=f(x1, x2, income, region)
+Weight:    bbweight__1
+Categorical features: ['region']
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 188737954}
+     Iterations:                        34
+Model:     employed=f(x1, x2, income, region)
+Weight:    bbweight__1
+Categorical features: ['region']
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 2477798053}
+     Iterations:                        34
+Model:     employed=f(x1, x2, income, region)
+Weight:    bbweight__1
+Categorical features: ['region']
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'verbose': -1, 'seed': 1596765769}
+     Iterations:                        34
+Model:     employed=f(x1, x2, income, region)
+Weight:    bbweight__1
+Categorical features: ['region']
+     END:      employed
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 1.4
+     Name:     education
+        Excluding from the first pass: []
+     END:      education
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+Imputation statistics after iteration #1
+┌─────┬───────────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆  Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪═══════════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆    income ┆         ┆ 4000.0 ┆       4000.0 ┆ 39810.0 ┆ 9207.0 ┆      39810.0 ┆      9207.0 ┆     27870.0 ┆     33740.0 ┆     39720.0 ┆     46090.0 ┆     51670.0 ┆      2339.0 ┆     72160.0 │
+│     ┆           ┆     0.0 ┆ 3262.0 ┆       3262.0 ┆ 39870.0 ┆ 9271.0 ┆      39870.0 ┆      9271.0 ┆     27910.0 ┆     33690.0 ┆     39800.0 ┆     46270.0 ┆     51680.0 ┆      2339.0 ┆     72160.0 │
+│     ┆           ┆     1.0 ┆  738.0 ┆        738.0 ┆ 39550.0 ┆ 8923.0 ┆      39550.0 ┆      8923.0 ┆     27640.0 ┆     33900.0 ┆     39190.0 ┆     45310.0 ┆     51480.0 ┆     16080.0 ┆     70120.0 │
+│ 3.0 ┆  employed ┆         ┆ 4000.0 ┆       4000.0 ┆  0.3263 ┆ 0.4689 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆           ┆     0.0 ┆ 3402.0 ┆       3402.0 ┆  0.3236 ┆ 0.4679 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆           ┆     1.0 ┆  598.0 ┆        598.0 ┆  0.3411 ┆ 0.4745 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│ 4.0 ┆ education ┆         ┆ 4000.0 ┆       4000.0 ┆    1.51 ┆  1.086 ┆        1.965 ┆      0.8008 ┆         1.0 ┆         1.0 ┆         2.0 ┆         3.0 ┆         3.0 ┆         1.0 ┆         3.0 │
+│     ┆           ┆     0.0 ┆ 3255.0 ┆       3255.0 ┆   1.505 ┆  1.118 ┆        2.003 ┆      0.8152 ┆         1.0 ┆         1.0 ┆         2.0 ┆         3.0 ┆         3.0 ┆         1.0 ┆         3.0 │
+│     ┆           ┆     1.0 ┆  745.0 ┆        745.0 ┆   1.534 ┆ 0.9342 ┆        1.814 ┆      0.7235 ┆         1.0 ┆         1.0 ┆         2.0 ┆         2.0 ┆         3.0 ┆         1.0 ┆         3.0 │
+│     ┆    income ┆         ┆ 4000.0 ┆       4000.0 ┆ 39810.0 ┆ 9207.0 ┆      39810.0 ┆      9207.0 ┆     27870.0 ┆     33740.0 ┆     39720.0 ┆     46090.0 ┆     51670.0 ┆      2339.0 ┆     72160.0 │
+│     ┆  employed ┆         ┆ 4000.0 ┆       4000.0 ┆  0.3263 ┆ 0.4689 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+└─────┴───────────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+Imputation tabulations after iteration #1
+region
+┌───────────┬────────────┬────────────┬─────────────┬─────────────┬───────────┐
+│     Value ┆ n (donors) ┆ % (donors) ┆ n (imputed) ┆ % (imputed) ┆ diff (pp) │
+╞═══════════╪════════════╪════════════╪═════════════╪═════════════╪═══════════╡
+│   midwest ┆        809 ┆      24.91 ┆         185 ┆        24.6 ┆     -0.31 │
+│ northeast ┆        826 ┆      25.43 ┆         172 ┆       22.87 ┆     -2.56 │
+│     south ┆        789 ┆      24.29 ┆         185 ┆        24.6 ┆      0.31 │
+│      west ┆        824 ┆      25.37 ┆         210 ┆       27.93 ┆      2.56 │
+│     Total ┆      3,248 ┆      100.0 ┆         752 ┆       100.0 ┆      null │
+└───────────┴────────────┴────────────┴─────────────┴─────────────┴───────────┘
+*********************************************************
+*********************************************************
+END: Iteration #1
+*********************************************************
+*********************************************************
+
+
+income
+┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│       1.0 ┆ 1.0 ┆         ┆ 4000.0 ┆       4000.0 ┆ 39810.0 ┆ 9207.0 ┆      39810.0 ┆      9207.0 ┆     27870.0 ┆     33740.0 ┆     39720.0 ┆     46090.0 ┆     51670.0 ┆      2339.0 ┆     72160.0 │
+│           ┆     ┆     0.0 ┆ 3262.0 ┆       3262.0 ┆ 39870.0 ┆ 9271.0 ┆      39870.0 ┆      9271.0 ┆     27910.0 ┆     33690.0 ┆     39800.0 ┆     46270.0 ┆     51680.0 ┆      2339.0 ┆     72160.0 │
+│           ┆     ┆     1.0 ┆  738.0 ┆        738.0 ┆ 39550.0 ┆ 8923.0 ┆      39550.0 ┆      8923.0 ┆     27640.0 ┆     33900.0 ┆     39190.0 ┆     45310.0 ┆     51480.0 ┆     16080.0 ┆     70120.0 │
+└───────────┴─────┴─────────┴────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+
+
+employed
+┌───────────┬─────┬─────────┬────────┬──────────────┬────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆   mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═══════════╪═════╪═════════╪════════╪══════════════╪════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│       1.0 ┆ 3.0 ┆         ┆ 4000.0 ┆       4000.0 ┆ 0.3263 ┆ 0.4689 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│           ┆     ┆     0.0 ┆ 3402.0 ┆       3402.0 ┆ 0.3236 ┆ 0.4679 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│           ┆     ┆     1.0 ┆  598.0 ┆        598.0 ┆ 0.3411 ┆ 0.4745 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+└───────────┴─────┴─────────┴────────┴──────────────┴────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+
+
+education
+┌───────────┬─────┬─────────┬────────┬──────────────┬───────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆  mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═══════════╪═════╪═════════╪════════╪══════════════╪═══════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│       1.0 ┆ 4.0 ┆         ┆ 4000.0 ┆       4000.0 ┆  1.51 ┆  1.086 ┆        1.965 ┆      0.8008 ┆         1.0 ┆         1.0 ┆         2.0 ┆         3.0 ┆         3.0 ┆         1.0 ┆         3.0 │
+│           ┆     ┆     0.0 ┆ 3255.0 ┆       3255.0 ┆ 1.505 ┆  1.118 ┆        2.003 ┆      0.8152 ┆         1.0 ┆         1.0 ┆         2.0 ┆         3.0 ┆         3.0 ┆         1.0 ┆         3.0 │
+│           ┆     ┆     1.0 ┆  745.0 ┆        745.0 ┆ 1.534 ┆ 0.9342 ┆        1.814 ┆      0.7235 ┆         1.0 ┆         1.0 ┆         2.0 ┆         2.0 ┆         3.0 ┆         1.0 ┆         3.0 │
+└───────────┴─────┴─────────┴────────┴──────────────┴───────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+
+
+Final Estimates by Iteration
+┌───────────┬──────────┬──────────────┬─────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═══════════╪══════════╪══════════════╪═════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│       1.0 ┆   income ┆       4000.0 ┆ 39810.0 ┆ 9207.0 ┆      39810.0 ┆      9207.0 ┆     27870.0 ┆     33740.0 ┆     39720.0 ┆     46090.0 ┆     51670.0 ┆      2339.0 ┆     72160.0 │
+│       1.0 ┆ employed ┆       4000.0 ┆  0.3263 ┆ 0.4689 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+└───────────┴──────────┴──────────────┴─────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+
+
+Imputed category shares by iteration
+┌───────────────────────┬───────┐
+│ region (% of imputed) ┆  it 1 │
+╞═══════════════════════╪═══════╡
+│               midwest ┆  24.6 │
+│             northeast ┆ 22.87 │
+│                 south ┆  24.6 │
+│                  west ┆ 27.93 │
+└───────────────────────┴───────┘
+Removing existing directory survey_kit/.scratch/temp_files/tutorial_simple_model_variable_types.srmi/1.srmi.implicate
+SHELL LOG/ERROR END
+
 PRINT OUTPUT BEGIN
+
+
+
+
+
+
+
+
 
 
 
