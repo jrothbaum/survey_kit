@@ -67,6 +67,19 @@ if TYPE_CHECKING:
 from .. import logger
 
 
+def _logit():
+    """
+    The Logit model: scikit-learn's LogisticRegression with Newton steps
+    (newton-cholesky), which converges in a few iterations when there are
+    many more rows than predictors. The default lbfgs often stopped at its
+    100-iteration limit short of convergence on unscaled survey predictors,
+    and took much longer.
+    """
+    from sklearn.linear_model import LogisticRegression
+
+    return LogisticRegression(solver="newton-cholesky")
+
+
 class Impute:
     """
     Manages the imputation process for a single variable.
@@ -3141,9 +3154,7 @@ class Impute:
 
                 model_factory = LinearRegression
             elif regmodel == Parameters.RegressionModel.Logit:
-                from sklearn.linear_model import LogisticRegression
-
-                model_factory = LogisticRegression
+                model_factory = _logit
             # elif regmodel == Parameters.RegressionModel.Probit:
 
         #   Set by Parameters.RandomForest()/XGBoost()/CatBoost()/
@@ -3549,9 +3560,7 @@ class Impute:
 
             model = LinearRegression()
         elif regmodel == Parameters.RegressionModel.Logit:
-            from sklearn.linear_model import LogisticRegression
-
-            model = LogisticRegression()
+            model = _logit()
         else:
             message = (
                 f"TwoSampleRegression: unsupported model {regmodel} - "
