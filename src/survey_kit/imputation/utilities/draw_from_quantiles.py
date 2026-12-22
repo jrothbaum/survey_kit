@@ -613,15 +613,14 @@ class DrawFromQuantileVectors:
     ) -> None:
         self.nw_type = NarwhalsType(df_quantiles)
 
-        columns = nw.from_native(df_quantiles).lazy().collect_schema().names()
-        df_quantiles = (
-            self.nw_type.to_polars()
-            .select(pl.concat_list(pl.all()).list.sort().list.to_struct(fields=columns))
-            .unnest(columns[0])
-        )
-
-        self.quantiles = np.atleast_2d(nw.from_native(df_quantiles).to_numpy()).astype(
-            np.float64
+        #   Each row's quantiles in increasing order (crossed quantile
+        #       predictions get uncrossed) - a numpy row sort, far faster
+        #       than sorting a polars list column
+        self.quantiles = np.sort(
+            np.atleast_2d(
+                nw.from_native(df_quantiles).lazy().collect().to_numpy()
+            ).astype(np.float64),
+            axis=1,
         )
         self.alphas = np.asarray(alphas, dtype=np.float64)
 
