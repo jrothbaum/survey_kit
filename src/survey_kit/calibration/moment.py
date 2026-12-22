@@ -20,7 +20,6 @@ from ..utilities.deepcopy_with_copy_fallback import deepcopy_with_fallback
 from ..statistics.statistics import column_stats_builder
 from ..statistics.basic_calculations import calculate_by
 from ..serializable import Serializable
-from .. import logger
 
 
 class Moment(Serializable):
@@ -508,34 +507,15 @@ class Moment(Serializable):
         n_groups = len(self.by_where_expressions)
 
         if n_groups > 0:
-            try:
-                self._create_sub_moments_batched(
-                    df_by=df_by,
-                    total_weight=total_weight,
-                    total_obs=total_obs
-                    if (self.equalize_by and self.equalize_by_obs_share)
-                    else None,
-                    targets_equalize=targets_equalize if self.equalize_by else None,
-                    n_groups=n_groups,
-                )
-            except Exception as err:
-                logger.warning(
-                    f"Batched by-group computation failed ({err!r}); falling back "
-                    "to the slower per-group loop for this Moment (e.g. some "
-                    "backends -- pyarrow in particular -- don't support the "
-                    "compound aggregation a weighted mean needs inside a "
-                    "group_by)."
-                )
-                self.sub_moments = []
-                self._create_sub_moments_looped(
-                    df_by=df_by,
-                    total_weight=total_weight,
-                    total_obs=total_obs
-                    if (self.equalize_by and self.equalize_by_obs_share)
-                    else None,
-                    targets_equalize=targets_equalize if self.equalize_by else None,
-                    n_groups=n_groups,
-                )
+            self._create_sub_moments_batched(
+                df_by=df_by,
+                total_weight=total_weight,
+                total_obs=total_obs
+                if (self.equalize_by and self.equalize_by_obs_share)
+                else None,
+                targets_equalize=targets_equalize if self.equalize_by else None,
+                n_groups=n_groups,
+            )
 
         if len(self.by_where_expressions) == 0:
             #   No sub_moments
@@ -567,15 +547,9 @@ class Moment(Serializable):
         n_groups: int,
     ) -> None:
         """
-        Fast path: compute weight/obs sums for every group in one .select(),
-        and weighted-mean targets / non-zero counts for every group via one
-        calculate_by(..., by=[cols]) groupby call per distinct column-set
-        (interaction terms share a call; each plain by-column gets its own),
-        instead of a separate join + aggregation per group.
-
-        Raises on any backend that can't run the compound weighted-mean
-        aggregation inside a group_by (e.g. pyarrow) -- the caller falls back
-        to _create_sub_moments_looped in that case.
+        Each by group's weight share, row count, weighted-mean targets and
+        non-zero counts, from one group_by per distinct column-set
+        (interaction terms share a call; each plain by-column gets its own).
         """
         #   Every group's weight sum and row count, weighted-mean targets
         #       and non-zero counts: one group_by per distinct column-set
@@ -584,9 +558,22 @@ class Moment(Serializable):
         #       masked sum per group instead made one full-length pass (and
         #       mask) per group - 4 GB of RAM for 510 groups of 1M rows.
         need_targets = not self.equalize_by
+        model_matrix = self.model_matrix
+        df_main = nw.from_native(self.df).select([self.weight] + self.index + self.byvars)
+        if self.nw_type.backend not in ("polars", "duckdb"):
+            #   Narwhals' eager backends (pyarrow in particular) only take
+            #       plain aggregations in a group_by, not the weighted mean,
+            #       so group in polars - from Arrow data, close to zero-copy.
+            #       The results go back to this Moment's backend below.
+            to_polars = lambda df: nw.from_native(  # noqa: E731
+                NarwhalsType(nw.from_native(df).to_native()).to_polars()
+            )
+            model_matrix = to_polars(model_matrix).lazy()
+            df_main = to_polars(df_main).lazy()
+            df_by = to_polars(df_by).lazy()
         df_targets_all = join_wrapper(
-            self.model_matrix,
-            nw.from_native(self.df).select([self.weight] + self.index + self.byvars),
+            nw.from_native(model_matrix).to_native(),
+            nw.from_native(df_main).to_native(),
             on=self.index,
             how="left",
         )
@@ -718,75 +705,6 @@ class Moment(Serializable):
             sub_moment.by_where_expressions = [byi]
             sub_moment.by_where_strings = [self.by_where_strings[i_by]]
             self.sub_moments.append(sub_moment)
-
-    def _create_sub_moments_looped(
-        self,
-        df_by,
-        total_weight: float,
-        total_obs: int | None,
-        targets_equalize,
-        n_groups: int,
-    ) -> None:
-        """Slow path: the original one-group-at-a-time implementation, kept
-        as a fallback for backends _create_sub_moments_batched can't handle."""
-        for i_by, byi in enumerate(self.by_where_expressions):
-            df_byi = df_by.filter(byi)
-
-            group_weight = (
-                lazy_backend(df_byi, self.nw_type)
-                .select(nw.col(self.weight).sum())
-                .collect()
-                .item(0, 0)
-            )
-
-            #  What is the share of the weight that should go to the
-            #      group identified by this byi
-            if self.equalize_by:
-                if self.equalize_by_obs_share:
-                    group_obs = safe_height(df_byi)
-                    by_share = group_obs / total_obs
-                elif self.equalize_by_weight_share:
-                    by_share = group_weight / total_weight
-                else:
-                    by_share = 1 / n_groups
-            else:
-                by_share = group_weight / total_weight
-
-            sub_moment = Moment(
-                df=df_byi,
-                nw_type=self.nw_type,
-                formula=self.formula,
-                weight=self.weight,
-                index=self.index,
-                rescale=self.rescale,
-                by_share=by_share,
-                is_sub_moment=True,
-            )
-
-            #  Get the model matrix by subsetting the parent model matrix
-            sub_moment.model_matrix = join_wrapper(
-                nw.from_native(sub_moment.df).select(sub_moment.index),
-                self.model_matrix,
-                how="left",
-                on=self.index,
-            )
-
-            sub_moment._get_targets(non_zero_only=self.equalize_by)
-
-            if self.equalize_by:
-                sub_moment.targets = (
-                    nw.from_native(targets_equalize)
-                    .with_columns(nw.all() * by_share)
-                    .to_native()
-                )
-
-            sub_moment.by_where_expressions = [byi]
-            sub_moment.by_where_strings = [self.by_where_strings[i_by]]
-            self.sub_moments.append(sub_moment)
-
-            sub_moment.n_observations = safe_height(sub_moment.df)
-            sub_moment.df = None
-            sub_moment.model_matrix = None
 
     def rescaled_model_matrix(self, narrow: bool = False):
         #   In index order either way - Calibration lines the rows up with

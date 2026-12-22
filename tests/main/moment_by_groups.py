@@ -6,14 +6,14 @@ computes all groups' weight/obs sums and weighted-mean targets/non-zero
 counts via a handful of batched groupby calls instead of one query per
 group.
 
-Also checks that a pyarrow-backed Moment (which can't run the batched
-groupby -- narwhals' pyarrow backend rejects the compound weighted-mean
-aggregation) falls back to _create_sub_moments_looped and still matches
-the polars-backed (batched) result.
+Also checks that a pyarrow-backed Moment (whose group_bys run in polars,
+since narwhals' pyarrow backend rejects the compound weighted-mean
+aggregation) matches the polars-backed result.
 """
 
 import narwhals as nw
 import polars as pl
+import pyarrow as pa
 
 from survey_kit.calibration.moment import Moment
 from survey_kit.utilities.formula_builder import FormulaBuilder
@@ -66,7 +66,7 @@ assert n_obs_total == n_per_group * n_groups, (
 
 print("All Moment by-group checks passed.")
 
-# --- pyarrow (looped fallback) vs polars (batched) cross-check ---
+# --- pyarrow vs polars cross-check ---
 m_arrow = Moment(
     df=df.collect().to_arrow(),
     formula=f.formula,
@@ -103,4 +103,25 @@ for grp_value, s_polars in by_polars.items():
         f"polars={target_polars} pyarrow={target_arrow}"
     )
 
-print("pyarrow fallback matches polars batched path.")
+    #   Data that came in as pyarrow comes back out as pyarrow
+    for name in ("targets", "non_zero"):
+        assert isinstance(getattr(s_arrow, name), pa.Table), (
+            f"group {grp_value}: pyarrow Moment's {name} is "
+            f"{type(getattr(s_arrow, name))}, not a pyarrow Table"
+        )
+
+print("pyarrow-backed Moment matches the polars-backed one.")
+
+#   ...and calibrating pyarrow data returns pyarrow weights
+from survey_kit.calibration.calibration import Calibration  # noqa: E402
+
+df_arrow = df.collect().to_arrow()
+for aggregation in ("Combined", "Sequential"):
+    c = Calibration(
+        df=df_arrow, moments=m_arrow, weight="w", index="index", aggregation=aggregation
+    )
+    c.run(print_diagnostics=False)
+    assert isinstance(c.df, pa.Table), (aggregation, type(c.df))
+    assert isinstance(c.get_final_weights(), pa.Table), aggregation
+
+print("Calibrating pyarrow data returns pyarrow weights.")
