@@ -68,9 +68,9 @@ logger.info(
 fig_multi_group = plot.quantiles(
     sc,
     rename={
-        "income / 2016.0": "2016:income",
-        "income / 2017.0": "2017:income",
-        "income / 2018.0": "2018:income",
+        "income / 2016": "2016:income",
+        "income / 2017": "2017:income",
+        "income / 2018": "2018:income",
     },
     group_by=":",
     group_first=True,

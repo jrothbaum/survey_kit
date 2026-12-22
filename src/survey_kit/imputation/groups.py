@@ -294,7 +294,7 @@ def shared_value(
     """
     from copy import deepcopy
 
-    from .variable import Variable
+    from .variable import Variable, default_parameters
 
     g = groups[group]
     v = variable.impute_var
@@ -303,6 +303,9 @@ def shared_value(
         raise ValueError(f"shared_value: {v!r} isn't a source of group {group!r}")
     if g.members is not None:
         raise ValueError("shared_value: needs a pair group without members=")
+    if variable.modeltype is not None and not variable.parameters:
+        variable = deepcopy(variable)
+        variable.parameters = default_parameters(variable.modeltype, v)
 
     role, first, pobs, pbase, same = (
         f"___{group}_{v}_{s}___" for s in ("role", "first", "pobs", "pbase", "same")
@@ -320,7 +323,10 @@ def shared_value(
         return nw.when(is_first).then(value_if(~is_first)).otherwise(value_if(is_first))
 
     def partner_in_base(has_partner):
-        b = (base.fill_null(False) if base is not None else has_partner).cast(nw.Int64)
+        if base is None:
+            #   No Where: everyone is in it
+            return has_partner.alias(pbase)
+        b = base.fill_null(False).cast(nw.Int64)
         return (has_partner & ((b.sum().over(*idx) - b) > 0)).alias(pbase)
 
     #   Roles, from the original missingness

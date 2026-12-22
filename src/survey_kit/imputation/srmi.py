@@ -52,7 +52,7 @@ from .utilities.propensity_diagnostics import (
 )
 
 #   SRMI modules
-from .variable import Variable
+from .variable import Variable, default_parameters
 from . import groups as unit_groups
 from .groups import Group
 from .selection import Selection
@@ -771,7 +771,17 @@ class SRMI(Serializable):
                 setattr(variable, obji, getattr(self.defaults, obji))
 
         if len(variable.parameters) == 0:
-            variable.parameters = self.defaults.parameters
+            #   The SRMI's, unless they're for another kind of model
+            same_model = variable.modeltype is None or self.defaults.modeltype in (
+                None,
+                variable.modeltype,
+            )
+            if self.defaults.parameters and same_model:
+                variable.parameters = self.defaults.parameters
+            elif variable.modeltype is not None and variable.modelfunction is None:
+                variable.parameters = default_parameters(
+                    variable.modeltype, variable.impute_var
+                )
 
         #   With group_levels the survey weight is also a predictor, as in
         #       mice: the group effects are fit unweighted (a weight inside a
@@ -2172,11 +2182,13 @@ class SRMI(Serializable):
 
         fig = px.line(
             df_pd,
+            render_mode="svg",  # WebGL, its choice past 1,000 points, can be unavailable
             x=".it",
             y="value",
             color="implicate",
             facet_row="parameter" if parameter == "both" else None,
             facet_col="vrb",
+            facet_col_spacing=_panel_spacing(df_pd),
             labels={
                 ".it": "Iteration",
                 "value": "",
@@ -2188,7 +2200,7 @@ class SRMI(Serializable):
         #   Free y-scale per panel - matches mice's own
         #       scales=list(y=list(relation="free")) (different
         #       variables/parameters are rarely on comparable scales).
-        fig.update_yaxes(matches=None)
+        _free_panels(fig)
 
         if path is not None:
             fig.write_html(path)
@@ -2360,10 +2372,12 @@ class SRMI(Serializable):
             df_pd = nw.from_native(df_long).lazy().collect().to_pandas()
             fig = px.line(
                 df_pd,
+                render_mode="svg",  # WebGL, its choice past 1,000 points, can be unavailable
                 x="x",
                 y="density",
                 color="group",
                 facet_col="vrb",
+                facet_col_spacing=_panel_spacing(df_pd),
                 labels={"x": "", "density": "Density", "group": ""},
                 title="Observed vs. imputed - density (mice densityplot()-equivalent)",
             )
@@ -2379,6 +2393,7 @@ class SRMI(Serializable):
                 y="value",
                 color="group",
                 facet_col="vrb",
+                facet_col_spacing=_panel_spacing(df_pd),
                 labels={"group": "", "value": ""},
                 title=(
                     "Observed vs. imputed - individual points "
@@ -2388,8 +2403,7 @@ class SRMI(Serializable):
                 ),
             )
 
-        fig.update_xaxes(matches=None)
-        fig.update_yaxes(matches=None)
+        _free_panels(fig, x=True)
 
         if path is not None:
             fig.write_html(path)
@@ -2666,10 +2680,12 @@ class SRMI(Serializable):
             df_pd = nw.from_native(df_long).lazy().collect().to_pandas()
             fig = px.line(
                 df_pd,
+                render_mode="svg",  # WebGL, its choice past 1,000 points, can be unavailable
                 x="x",
                 y="density",
                 color="group",
                 facet_col="vrb",
+                facet_col_spacing=_panel_spacing(df_pd),
                 labels={
                     "x": "Residual of y ~ response propensity",
                     "density": "Density",
@@ -2691,21 +2707,22 @@ class SRMI(Serializable):
             )
             fig = px.line(
                 df_pd,
+                render_mode="svg",  # WebGL, its choice past 1,000 points, can be unavailable
                 x="propensity",
                 y="mean_y",
                 color="group",
                 facet_col="vrb",
+                facet_col_spacing=_panel_spacing(df_pd),
                 markers=True,
                 labels={
-                    "propensity": "Response propensity (predicted P(missing))",
+                    "propensity": "Predicted P(missing)",
                     "mean_y": "Mean of variable",
                     "group": "",
                 },
                 title="Observed vs. imputed - mean value by response-propensity bin",
             )
 
-        fig.update_xaxes(matches=None)
-        fig.update_yaxes(matches=None)
+        _free_panels(fig, x=True)
 
         if path is not None:
             fig.write_html(path)
@@ -2840,6 +2857,22 @@ def _model_predictors(variable: Variable) -> tuple[list[str], list[str]]:
             categorical.append(term)
         predictors.append(term)
     return predictors, categorical
+
+
+def _panel_spacing(df) -> float:
+    """Room between a faceted figure's columns (one per "vrb") for tick labels."""
+    return min(0.06, 0.3 / df["vrb"].nunique())
+
+
+def _free_panels(fig, x: bool = False) -> None:
+    """
+    Each panel of a faceted plotly figure gets its own y scale (and x), with
+    its tick labels, and is titled by its value ("y1", not "vrb=y1").
+    """
+    fig.update_yaxes(matches=None, showticklabels=True)
+    if x:
+        fig.update_xaxes(matches=None, showticklabels=True)
+    fig.for_each_annotation(lambda a: a.update(text=a.text.split("=", 1)[-1]))
 
 
 def _ranges(values: list[int]) -> str:

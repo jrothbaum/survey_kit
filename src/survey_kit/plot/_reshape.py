@@ -3,6 +3,7 @@ from __future__ import annotations
 import narwhals as nw
 import polars as pl
 
+from .. import logger
 from ..utilities.rounding import drb_round_table
 from ..utilities.dataframe import apply_expr
 
@@ -162,6 +163,25 @@ def series_label(
             [pl.col(c).cast(pl.String) for c in columns], separator=sep
         )
     return df.with_columns(expr.alias("___series___"))
+
+
+def check_rename(labels: list[str], rename: dict[str, str]) -> None:
+    """Warn if `rename` ({old: new}) matches none of `labels` (some is fine: one dict can serve many plots)."""
+    if rename and not any(old in labels for old in rename):
+        logger.warning(f"plot: rename={rename} matches none of the labels: {labels}")
+
+
+def check_order(labels: list[str], order: list[str]) -> list[str]:
+    """The entries of `order` found in `labels`, warning about the others; an error if there are none."""
+    found = [labeli for labeli in order if labeli in labels]
+    if not found:
+        message = f"plot: order={order} matches none of the labels: {labels}"
+        logger.error(message)
+        raise ValueError(message)
+    if len(found) < len(order):
+        missing = [labeli for labeli in order if labeli not in found]
+        logger.warning(f"plot: order has {missing}, not in the labels: {labels}")
+    return found
 
 
 def apply_rename(df: pl.DataFrame, column: str, rename: dict[str, str]) -> pl.DataFrame:

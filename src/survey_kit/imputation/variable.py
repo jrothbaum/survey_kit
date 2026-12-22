@@ -24,6 +24,27 @@ from ..serializable import Serializable
 from .. import logger
 
 
+def default_parameters(modeltype: Variable.ModelType, impute_var: str) -> dict:
+    """
+    The parameters of a Variable that doesn't set any: Parameters.{modeltype}()
+    with its defaults. An error for the types that can't work without them.
+    """
+    required = {
+        "HotDeck": "model_list=[...]",
+        "StatMatch": "model_list=[...]",
+        "SklearnModel": "factory=...",
+        "OrderedCategorical": "categories=[...]",
+    }.get(modeltype.name)
+    if required is not None:
+        message = (
+            f"{impute_var}: ModelType.{modeltype.name} needs "
+            f"parameters=Parameters.{modeltype.name}({required})"
+        )
+        logger.error(message)
+        raise ValueError(message)
+    return getattr(Parameters, modeltype.name)()
+
+
 class Variable(Serializable):
     """
     One column to impute, and how: its model, predictors, universe and
@@ -549,7 +570,8 @@ class Variable(Serializable):
         parameters : Parameters, optional
             The model's settings, from the Parameters function that
             matches modeltype (Parameters.LightGBM(), Parameters.Regression(),
-            ...). By default None, which uses SRMI.Defaults(parameters=...).
+            ...). By default None, which uses SRMI.Defaults(parameters=...) if
+            it's for the same modeltype, or else that function's defaults.
         selection : Selection, optional
             Variable selection run within each imputation (e.g. lasso). By
             default None, which uses SRMI.Defaults(selection=...).
@@ -807,7 +829,7 @@ class Variable(Serializable):
             Variable.ModelType.Regression.
         parameters : dict, optional
             value's parameters (e.g. Parameters.RandomForest(...)). By
-            default None ({}).
+            default None, the defaults of modeltype's Parameters function.
         yn_model : list[str] | str | None, optional
             Predictors for yn, if they should differ from model - the
             participation and intensity margins often don't share
@@ -901,8 +923,8 @@ class Variable(Serializable):
             logger.error(message)
             raise ValueError(message)
 
-        if parameters is None:
-            parameters = {}
+        if not parameters:
+            parameters = default_parameters(modeltype, impute_var)
 
         no_yn_signal = (
             yn_var is None

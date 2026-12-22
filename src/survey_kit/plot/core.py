@@ -7,6 +7,8 @@ from ._colors import default_colors, default_dashes
 from ._dropdown import add_group_dropdown, attach_shared_legend_state
 from ._reshape import (
     apply_rename,
+    check_order,
+    check_rename,
     long_frame,
     numeric_x_values,
     quantile_columns,
@@ -176,6 +178,8 @@ def line(
         if series_col == "___series___":
             dfi = series_label(dfi, index_cols)
         if rename:
+            if key == "estimates":
+                check_rename(dfi[series_col].unique(maintain_order=True).to_list(), rename)
             dfi = apply_rename(dfi, series_col, rename)
         dfi = dfi.with_columns(
             pl.col("Column")
@@ -185,11 +189,10 @@ def line(
         frames[key] = dfi
 
     df_est = frames["estimates"]
+    series_list = df_est[series_col].unique(maintain_order=True).to_list()
     if order is not None:
-        df_est = sort_to_order(df_est, series_col, order)
-        series_list = order
-    else:
-        series_list = df_est[series_col].unique(maintain_order=True).to_list()
+        series_list = check_order(series_list, order)
+        df_est = sort_to_order(df_est, series_col, series_list)
 
     if fig is None:
         fig = go.Figure()
@@ -469,15 +472,16 @@ def coefplot(
 
     for key, dfi in frames.items():
         if rename:
+            if key == "estimates":
+                check_rename(dfi[category].unique(maintain_order=True).to_list(), rename)
             dfi = apply_rename(dfi, category, rename)
         frames[key] = dfi
 
     df_est = frames["estimates"]
+    category_order = df_est[category].unique(maintain_order=True).to_list()
     if order is not None:
-        df_est = sort_to_order(df_est, category, order)
-        category_order = order
-    else:
-        category_order = df_est[category].unique(maintain_order=True).to_list()
+        category_order = check_order(category_order, order)
+        df_est = sort_to_order(df_est, category, category_order)
 
     headers = headers or {}
     display_rows = []
@@ -489,7 +493,8 @@ def coefplot(
     category_position = {}
     tickvals, ticktext = [], []
     for i, (is_header, label) in enumerate(display_rows):
-        pos = i * item_spacing
+        #   Top to bottom, so a header is above its category
+        pos = (len(display_rows) - 1 - i) * item_spacing
         tickvals.append(pos)
         ticktext.append(f"<b>{label}</b>" if is_header else label)
         if not is_header:
@@ -509,7 +514,7 @@ def coefplot(
         dfi = df_est if seriesi is None else df_est.filter(pl.col(series) == seriesi)
         dfi = dfi.filter(pl.col(category).is_in(list(category_position.keys())))
 
-        y = [category_position[c] + offset_shift * i for c in dfi[category].to_list()]
+        y = [category_position[c] - offset_shift * i for c in dfi[category].to_list()]
         x = dfi["Value"].to_list()
 
         extra = {}
@@ -617,12 +622,12 @@ def stacked_bar(
     where every item shares the same category axis (e.g. "which
     safety-net program was removed") - each dict entry becomes one
     layer of the stack (e.g. one age group's contribution), stacked per
-    category. A shared blue gradient (lightest first) colors the layers
+    category. A shared blue gradient (darkest first) colors the layers
     in dict order, since these are typically ordered meaningfully (e.g.
     smallest to largest group). Layers, and categories, may mix positive
     and negative values freely - each bar stacks its positive layers to
     the right of zero and its negative ones to the left, and a total_key
-    label lands on whichever side its own net value falls on.
+    label lands past the end of the bar, on the side its own net value falls on.
 
     Has no group dropdown of its own, but single/double-click toggle/
     isolate on the legend is shared by trace (layer) name with any other
@@ -672,7 +677,7 @@ def stacked_bar(
         not).
     colors : list[str] | None, optional
         One color per stacked layer (excluding total_key), in dict
-        order. Defaults to a light-to-dark blue gradient.
+        order. Defaults to a dark-to-light blue gradient.
     height, width : int | None, optional
         height defaults to scaling with the number of categories; width
         defaults to 1000.
@@ -695,7 +700,8 @@ def stacked_bar(
         )
 
     values_by_key: dict[str, dict[str, float]] = {}
-    category_order = order
+    category_order = []
+    old_labels = []
     for key, item in items.items():
         index_cols = stat_index_columns(item)
         cat_col = category or (index_cols[0] if len(index_cols) == 1 else None)
@@ -711,12 +717,18 @@ def stacked_bar(
             filter_expr=filter_expr,
             round_output=round_output,
         )["estimates"]
+        old_labels.extend(df[cat_col].to_list())
         if rename:
             df = apply_rename(df, cat_col, rename)
-        if category_order is None:
-            category_order = df[cat_col].unique(maintain_order=True).to_list()
+        category_order.extend(df[cat_col].to_list())
 
         values_by_key[key] = dict(zip(df[cat_col].to_list(), df["Value"].to_list()))
+
+    #   Every item's categories, so one that only a later layer has is drawn
+    category_order = list(dict.fromkeys(category_order))
+    check_rename(list(dict.fromkeys(old_labels)), rename)
+    if order is not None:
+        category_order = check_order(category_order, order)
 
     colors = colors or _blue_gradient(len(stack_keys))
 
@@ -742,6 +754,13 @@ def stacked_bar(
             if label_round_digits is not None:
                 display_value = round(display_value, label_round_digits)
             shift = 15 if value >= 0 else -15
+            #   Past the end of the bar on the total's side: a mixed-sign
+            #   bar reaches further than its net total
+            layers = [values_by_key[k].get(cat) or 0 for k in stack_keys]
+            if value >= 0:
+                tip = max(value, sum(v for v in layers if v > 0))
+            else:
+                tip = min(value, sum(v for v in layers if v < 0))
             if horizontal:
                 #   xanchor pins the text's near edge (not its center) to
                 #   the shifted point, so the label extends outward, away
@@ -750,7 +769,7 @@ def stacked_bar(
                 #   negative-value label even further left than intended,
                 #   overlapping the category axis labels.
                 fig.add_annotation(
-                    x=value,
+                    x=tip,
                     y=cat,
                     text=str(display_value),
                     showarrow=False,
@@ -760,7 +779,7 @@ def stacked_bar(
             else:
                 fig.add_annotation(
                     x=cat,
-                    y=value,
+                    y=tip,
                     text=str(display_value),
                     showarrow=False,
                     yshift=shift,
@@ -778,7 +797,7 @@ def stacked_bar(
         #   category axis's own label area. The bound has to come from the
         #   actual plotted stack extents (each category's positive layers
         #   summed separately from its negative ones, matching how
-        #   barmode="stack" itself splits mixed-sign layers on either side
+        #   barmode="relative" itself splits mixed-sign layers on either side
         #   of zero), not just total_key's own values - a category can have
         #   a layer that reaches further than its net total does (e.g. one
         #   positive layer partly offsetting two negative ones), and
@@ -791,7 +810,7 @@ def stacked_bar(
         total_values = [v for v in values_by_key[total_key].values() if v is not None]
         lo = min(neg_extents + total_values)
         hi = max(pos_extents + total_values)
-        pad = max(abs(lo), abs(hi)) * 0.12
+        pad = (hi - lo) * 0.15
         value_axis_range = [lo - pad if lo < 0 else lo, hi + pad if hi > 0 else hi]
 
     value_axis = dict(
@@ -809,7 +828,8 @@ def stacked_bar(
     fig.update_layout(
         width=width,
         height=height,
-        barmode="stack",
+        #   "stack" would draw a mixed-sign bar's layers over each other
+        barmode="relative",
         plot_bgcolor="rgba(0,0,0,0)",
         xaxis=dict(title=x_axis_title, **(value_axis if horizontal else category_axis)),
         yaxis=dict(title=y_axis_title, **(category_axis if horizontal else value_axis)),

@@ -74,7 +74,8 @@ logger.info(
     "category is the row axis (subgroup here), series offsets multiple points "
     "per row (year). headers insert a bold divider row above a given "
     "category - handy for grouping related subgroups (e.g. every "
-    "gender/race/age category under one section heading)."
+    "gender/race/age category under one section heading). order lists the "
+    "categories from top to bottom."
 )
 fig_coefplot = plot.coefplot(
     sc,
@@ -82,6 +83,7 @@ fig_coefplot = plot.coefplot(
     ci_level=0.95,
     category="subgroup",
     series="year",
+    order=labels,
     headers={"Male": "Gender", "White": "Race", "Under 18": "Age"},
     x_axis_title="Poverty rate",
 )
@@ -101,6 +103,7 @@ fig_coefplot_single = plot.coefplot(
     column="mean",
     ci_level=0.95,
     category="subgroup",
+    order=labels,
     headers={"Male": "Gender", "White": "Race", "Under 18": "Age"},
     x_axis_title="Poverty rate, 2018",
 )

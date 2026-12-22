@@ -3743,7 +3743,8 @@ class Impute:
         interval is derived from df_model_pl's own spread (half the std,
         or 1/500th of the range, whichever is smaller) - if any requested
         quantile comes back null (interval too coarse relative to how
-        sparse a bin is), halve it and retry, same recursive fallback
+        sparse a bin is), halve it and retry (up to 20 times, then an
+        error: the bins are too small), same recursive fallback
         _draw_interpolated_percentiles's callers already rely on
         elsewhere in this file for LightGBM's quantile draws. include_n
         also carries each cell's raw (unweighted) record count through as
@@ -3779,6 +3780,19 @@ class Impute:
         any_missing = (
             df_est.select(pl.any_horizontal(pl.col(stats).is_null())).to_series().any()
         )
+        if any_missing and interval_adjustment < 2**-20:
+            #   Not the interval: the interpolation needs 10 observations
+            #       between points (a disclosure rule), however fine it is
+            n_smallest = (
+                df_model_pl.group_by(bin_by + ["___prediction_cat"]).len()["len"].min()
+            )
+            message = (
+                f"{self.variable.impute_var}: too few observations per bin for "
+                f"TwoSampleRegression's quantiles (the smallest has {n_smallest}) - "
+                f"use fewer bins=, bin_by= or continuous_qtiles_y_cuts="
+            )
+            logger.error(message)
+            raise ValueError(message)
         if any_missing:
             self.logging.info(
                 f"     two_sample_regression: a quantile came back null - "

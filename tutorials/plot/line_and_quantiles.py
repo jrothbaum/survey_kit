@@ -106,9 +106,9 @@ logger.info(
 fig_grouped = plot.quantiles(
     sc,
     rename={
-        "income / 2016.0": "Historical:2016",
-        "income / 2017.0": "Historical:2017",
-        "income / 2018.0": "Recent:2018",
+        "income / 2016": "Historical:2016",
+        "income / 2017": "Historical:2017",
+        "income / 2018": "Recent:2018",
     },
     group_by=":",
     group_first=True,
@@ -130,7 +130,7 @@ fig_line = plot.line(
     x_columns=["q10", "q50", "q90"],
     x_axis_title="Percentile",
     y_axis_title="Income",
-    order=["income / 2018.0", "income / 2017.0", "income / 2016.0"],
+    order=["income / 2018", "income / 2017", "income / 2016"],
 )
 fig_line.write_html(
     os.path.join(path_docs_figures, "line_selected_quantiles.html"),

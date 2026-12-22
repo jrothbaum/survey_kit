@@ -5595,7 +5595,8 @@ which uses SRMI.Defaults(modeltype=...).</p>
               <div class="doc-md-description">
                 <p>The model's settings, from the Parameters function that
 matches modeltype (Parameters.LightGBM(), Parameters.Regression(),
-...). By default None, which uses SRMI.Defaults(parameters=...).</p>
+...). By default None, which uses SRMI.Defaults(parameters=...) if
+it's for the same modeltype, or else that function's defaults.</p>
               </div>
             </td>
             <td>
@@ -7011,7 +7012,7 @@ Variable.ModelType.Regression.</p>
             <td>
               <div class="doc-md-description">
                 <p>value's parameters (e.g. Parameters.RandomForest(...)). By
-default None ({}).</p>
+default None, the defaults of modeltype's Parameters function.</p>
               </div>
             </td>
             <td>
