@@ -155,8 +155,8 @@ srmi_none = _run(
         Variable(
             impute_var="y",
             model=["x"],
-            modeltype=Variable.ModelType.pmm,
-            parameters=Parameters.pmm(),
+            modeltype=Variable.ModelType.Regression,
+            parameters=Parameters.Regression(),
         )
     ],
     "nothing_to_impute",

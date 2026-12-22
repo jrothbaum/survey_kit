@@ -85,8 +85,8 @@ def _variables(finalize=None):
         Variable(
             impute_var=v,
             model=[other, "y"],
-            modeltype=Variable.ModelType.pmm,
-            parameters=Parameters.pmm(),
+            modeltype=Variable.ModelType.Regression,
+            parameters=Parameters.Regression(),
             transforms=(
                 Variable.Transforms(post_finalize=finalize)
                 if finalize is not None and v == "x2"

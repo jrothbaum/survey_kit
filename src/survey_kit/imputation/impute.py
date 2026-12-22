@@ -209,12 +209,6 @@ class Impute:
                     Variable.ModelType.XGBoost,
                     Variable.ModelType.CatBoost,
                     Variable.ModelType.SklearnModel,
-                    #   pmm is, mechanically, just regression with a fixed
-                    #       model/error choice baked into
-                    #       Parameters.pmm()'s own convenience builder -
-                    #       see its docstring. Routes through the same
-                    #       regression path here as RandomForest()/etc.
-                    Variable.ModelType.pmm,
                 ):
                     #   RandomForest/XGBoost/CatBoost/SklearnModel are all
                     #       "regression with a different model plugged in"
@@ -539,11 +533,9 @@ class Impute:
             ):
                 keep_vars.append(group_intercept_col)
 
-        #   .get() with a pmm default, not a bare key lookup - Parameters.pmm()'s
-        #       own dict (used directly by Variable.ModelType.pmm, which
-        #       routes here too, not to its own now-removed pmm() method)
-        #       has no "error" key at all, since standalone pmm-modeltype
-        #       imputation always was, unconditionally, pmm-style matching.
+        #   .get() with a pmm default, not a bare key lookup - a parameters
+        #       dict built by hand may have no "error" key, and pmm is
+        #       Parameters.Regression()'s own default.
         errordraw = self.variable.parameters.get("error", Parameters.ErrorDraw.pmm)
 
         #   Any other variables donated? Relevant for any donation-based
@@ -3001,9 +2993,7 @@ class Impute:
         category dtype cast, applied just above) needs that dtype to
         survive all the way into .fit() - a bare .to_numpy() would coerce
         it away and crash (XGBoost raises "could not convert string to
-        float" if X is flattened to numpy first). tune_estimator()
-        already established this same "keep X as a dataframe" pattern for
-        exactly this reason.
+        float" if X is flattened to numpy first).
         """
         if df is None:
             df = self.df
@@ -5186,7 +5176,6 @@ class Impute:
     ##########################################################
     _ROUNDS_MODELTYPES = (
         Variable.ModelType.Regression,
-        Variable.ModelType.pmm,
         Variable.ModelType.RandomForest,
         Variable.ModelType.XGBoost,
         Variable.ModelType.CatBoost,
@@ -5407,8 +5396,8 @@ class Impute:
             donate_vars = [self.variable.impute_var]
 
         #   Weighted by the SRMI's survey weight (not the bootstrap's) - every
-        #       method uses the weight (see Variable.uses_weight). A copy of
-        #       donate_vars: callers reuse theirs as the merge list.
+        #       method uses the weight. A copy of donate_vars: callers reuse
+        #       theirs as the merge list.
         weight = self.original_variable.weight
         keep_list = list(donate_vars)
         if weight != "" and weight not in keep_list:
@@ -5433,8 +5422,8 @@ class Impute:
         )
 
         self.logging.info(f"Post-imputation statistics for {donate_vars}")
-        self.logging.info(f"    Where:          {self.variable.Where}")
-        self.logging.info(f"    Where (impute): {self.variable.Where_impute}")
+        self.logging.info(f"    Where:          {self.variable.sample.Where}")
+        self.logging.info(f"    Where (impute): {self.variable.sample.Where_impute}")
 
         #   Non-numeric donate_vars (category labels from Multinomial()/
         #       OrderedCategorical(), string HotDeck/StatMatch donates) get a

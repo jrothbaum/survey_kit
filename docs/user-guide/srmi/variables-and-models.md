@@ -44,8 +44,7 @@ Every variable needs a `modeltype` and matching `parameters`:
 
 | `Variable.ModelType` | `Parameters` | What it does |
 |---|---|---|
-| `Regression` | `Regression(model=OLS or Logit)` | Fit a regression, then draw (by default predicted mean matching from the nearest donors) |
-| `pmm` | `pmm(knearest=10)` | Predicted mean matching on an OLS or Logit prediction |
+| `Regression` | `Regression(model=OLS or Logit)` | Fit a regression, then draw (by default predicted mean matching: `parameters_pmm=Parameters.pmm(knearest=10)` sets the donor pool) |
 | `LightGBM` | `LightGBM()` | Gradient boosting, with quantile models and tuning - see [LightGBM](lightgbm.md) |
 | `HotDeck`, `StatMatch` | `HotDeck(model_list=[...])` | Donors from matching cells, coarsened when a cell has no donor |
 | `RandomForest`, `XGBoost`, `CatBoost` | `RandomForest()`, ... | Other tree ensembles |

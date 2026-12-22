@@ -296,16 +296,10 @@ class SRMI(Serializable):
                 self.n_iterations = n_iterations
                 self.iterations_final = True
 
-        def with_n_implicates(self, value: int) -> SRMI.Replication:
-            return self._with(n_implicates=value)
-
         def with_n_iterations(self, value: int | str | SRMI.Convergence) -> SRMI.Replication:
             new = self._with()
             new._set_iterations(value)
             return new
-
-        def with_seed(self, value: int) -> SRMI.Replication:
-            return self._with(seed=value)
 
     class Parallel(Serializable):
         """Parallel execution settings for running implicates."""
@@ -351,18 +345,6 @@ class SRMI(Serializable):
                 return cls(call_inputs=parallel)
             return cls(enabled=bool(parallel))
 
-        def with_enabled(self, value: bool) -> SRMI.Parallel:
-            return self._with(enabled=value)
-
-        def with_variables_per_job(self, value: int) -> SRMI.Parallel:
-            return self._with(variables_per_job=value)
-
-        def with_call_inputs(self, value: CallInputs | None) -> SRMI.Parallel:
-            return self._with(call_inputs=value)
-
-        def with_testing(self, value: bool) -> SRMI.Parallel:
-            return self._with(testing=value)
-
     class Storage(Serializable):
         """Where/how the imputation model's data and progress are saved."""
 
@@ -377,7 +359,6 @@ class SRMI(Serializable):
         def __init__(
             self,
             path_model: str = "",
-            model_name: str = "",
             force_start: bool = False,
             save_every_variable: bool = False,
             save_every_iteration: bool = True,
@@ -387,8 +368,6 @@ class SRMI(Serializable):
             ----------
             path_model : str, optional
                 Directory to save model data and temporary files.
-            model_name : str, optional
-                Model name for continuing existing runs, by default "".
             force_start : bool, optional
                 Restart imputation even if existing run exists, by default False.
                 Not persisted - see _save_exclude_items above.
@@ -398,25 +377,9 @@ class SRMI(Serializable):
                 Save data after each iteration completes, by default True.
             """
             self.path_model = path_model
-            self.model_name = model_name
             self.force_start = force_start
             self.save_every_variable = save_every_variable
             self.save_every_iteration = save_every_iteration
-
-        def with_path_model(self, value: str) -> SRMI.Storage:
-            return self._with(path_model=value)
-
-        def with_model_name(self, value: str) -> SRMI.Storage:
-            return self._with(model_name=value)
-
-        def with_force_start(self, value: bool) -> SRMI.Storage:
-            return self._with(force_start=value)
-
-        def with_save_every_variable(self, value: bool) -> SRMI.Storage:
-            return self._with(save_every_variable=value)
-
-        def with_save_every_iteration(self, value: bool) -> SRMI.Storage:
-            return self._with(save_every_iteration=value)
 
     class Bootstrap(Serializable):
         """Bayesian Bootstrap settings for accounting for coefficient uncertainty."""
@@ -427,7 +390,6 @@ class SRMI(Serializable):
             self,
             enabled: bool = True,
             index: list[str] | None = None,
-            where: str = "",
         ):
             """
             Parameters
@@ -438,21 +400,9 @@ class SRMI(Serializable):
             index : list, optional
                 Index variables for resampling (i.e. if you want to resample by
                 household, not person), by default None.
-            where : str, optional
-                SQL condition for keeping observations when resampling, by default "".
             """
             self.enabled = enabled
             self.index = index
-            self.where = where
-
-        def with_enabled(self, value: bool) -> SRMI.Bootstrap:
-            return self._with(enabled=value)
-
-        def with_index(self, value: list[str] | None) -> SRMI.Bootstrap:
-            return self._with(index=value)
-
-        def with_where(self, value: str) -> SRMI.Bootstrap:
-            return self._with(where=value)
 
     class Defaults(Serializable):
         """
@@ -466,7 +416,6 @@ class SRMI(Serializable):
             self,
             weight: str = "",
             model: str | list = "",
-            joint: dict = None,
             selection: Selection = None,
             preselection: Selection = None,
             modeltype: Variable.ModelType = None,
@@ -483,9 +432,6 @@ class SRMI(Serializable):
                 per-Variable option.
             model : str | list, optional
                 R string formula that is the default for the imputation.
-            joint : dict, optional
-                Key-value pairs of variables to be included together (i.e. if one is
-                selected in the variable selection step, the other is too), by default None.
             selection : Selection, optional
                 Variable selection method used within the imputation (if any), by default None.
             preselection : Selection, optional
@@ -501,7 +447,6 @@ class SRMI(Serializable):
             """
             self.weight = weight
             self.model = model
-            self.joint = joint
 
             if selection is None:
                 selection = Selection(method=Selection.Method.No)
@@ -518,36 +463,6 @@ class SRMI(Serializable):
             self.parameters = parameters
 
             self.ordered_categorical = ordered_categorical
-
-        def with_weight(self, value: str) -> SRMI.Defaults:
-            return self._with(weight=value)
-
-        def with_model(self, value: str | list) -> SRMI.Defaults:
-            return self._with(model=value)
-
-        def with_joint(self, value: dict) -> SRMI.Defaults:
-            return self._with(joint=value)
-
-        def with_selection(self, value: Selection | None) -> SRMI.Defaults:
-            return self._with(
-                selection=value if value is not None else Selection(method=Selection.Method.No)
-            )
-
-        def with_preselection(self, value: Selection | None) -> SRMI.Defaults:
-            return self._with(
-                preselection=value
-                if value is not None
-                else Selection(method=Selection.Method.No)
-            )
-
-        def with_modeltype(self, value: Variable.ModelType) -> SRMI.Defaults:
-            return self._with(modeltype=value)
-
-        def with_parameters(self, value: dict) -> SRMI.Defaults:
-            return self._with(parameters=value)
-
-        def with_ordered_categorical(self, value: list[str]) -> SRMI.Defaults:
-            return self._with(ordered_categorical=value)
 
     def __init__(
         self,
@@ -675,80 +590,6 @@ class SRMI(Serializable):
         #   Defaults to false
         self.is_continuing_srmi = False
         self.continuing_cols = []
-
-    @classmethod
-    def from_legacy(
-        cls,
-        df: IntoFrameT | None = None,
-        variables: list[Variable] = None,
-        model: str | list = "",
-        selection: Selection = None,
-        preselection: Selection = None,
-        modeltype: Variable.ModelType = None,
-        parameters: dict = None,
-        joint: dict = None,
-        ordered_categorical: list[str] = None,
-        seed: int = 0,
-        weight: str = "",
-        n_implicates: int = 5,
-        n_iterations: int | str = 10,
-        bayesian_bootstrap: bool = True,
-        bootstrap_index: list[str] = None,
-        bootstrap_where: str = "",
-        index: list[str] = None,
-        parallel: bool = True,
-        parallel_variables_per_job: int = 0,
-        parallel_CallInputs: CallInputs | None = None,
-        parallel_testing: bool = False,
-        path_model: str = "",
-        model_name: str = "",
-        force_start: bool = False,
-        save_every_variable: bool = False,
-        save_every_iteration: bool = True,
-        imputation_stats: list[str] | None = None,
-    ) -> SRMI:
-        """
-        Construct an SRMI from a flat set of keyword arguments, rather
-        than the grouped replication=SRMI.Replication(...)/
-        parallel=SRMI.Parallel(...)/storage=SRMI.Storage(...)/
-        bootstrap=SRMI.Bootstrap(...)/defaults=SRMI.Defaults(...) form
-        SRMI() itself takes.
-        """
-        return cls(
-            df=df,
-            variables=variables,
-            index=index,
-            imputation_stats=imputation_stats,
-            replication=cls.Replication(
-                n_implicates=n_implicates, n_iterations=n_iterations, seed=seed
-            ),
-            parallel=cls.Parallel(
-                enabled=parallel,
-                variables_per_job=parallel_variables_per_job,
-                call_inputs=parallel_CallInputs,
-                testing=parallel_testing,
-            ),
-            storage=cls.Storage(
-                path_model=path_model,
-                model_name=model_name,
-                force_start=force_start,
-                save_every_variable=save_every_variable,
-                save_every_iteration=save_every_iteration,
-            ),
-            bootstrap=cls.Bootstrap(
-                enabled=bayesian_bootstrap, index=bootstrap_index, where=bootstrap_where
-            ),
-            defaults=cls.Defaults(
-                weight=weight,
-                model=model,
-                joint=joint,
-                selection=selection,
-                preselection=preselection,
-                modeltype=modeltype,
-                parameters=parameters,
-                ordered_categorical=ordered_categorical,
-            ),
-        )
 
     @classmethod
     def simple_model(
@@ -904,7 +745,7 @@ class SRMI(Serializable):
 
         Notes
         -----
-        - Applies SRMI-level defaults for weight, model, joint, selection, etc.
+        - Applies SRMI-level defaults for weight, model, selection, etc.
         - Validates variable inputs and excludes the variable from its own
             (i.e. don't regress x on x)
         - Variables are processed in the order they are added
@@ -915,7 +756,6 @@ class SRMI(Serializable):
 
         str_override = ["model"]
         none_override = [
-            "joint",
             "selection",
             "preselection",
             "modeltype",
@@ -969,15 +809,11 @@ class SRMI(Serializable):
             )
 
         #   Remove the variable itself from its own model
-        #       and any variables in variable.predictors_exclude
+        #       and any variables in variable.predictors.exclude
         variable.exclude_variables_from_models(df=self.df)
 
         #   Do some pre-checks to catch any errors that will stop things later
-        variable.validate_inputs(
-            df=self.df,
-            bootstrap_enabled=self.bootstrap.enabled,
-            warn=lambda message: self._warn(message, variable=variable.impute_var),
-        )
+        variable.validate_inputs(df=self.df)
 
         self.variables.append(variable)
 
@@ -1079,7 +915,7 @@ class SRMI(Serializable):
 
                 impute_flag = f"___imp_missing_{vari.impute_var}_{var_index}"
                 vari.imputation_flag = impute_flag
-                if vari.bimpute_if_missing:
+                if vari.sample.bimpute_if_missing:
                     missing_expr = (
                         nw.col(vari.impute_var)
                         .is_null()
@@ -1892,24 +1728,6 @@ class SRMI(Serializable):
         #   Implicate's own initial column order).
         keep_vars = list(dict.fromkeys(keep_vars))
         return keep_vars
-
-    @property
-    def vars_imputed_ordered(self) -> list[str]:
-        keep_vars = {}
-
-        var_index = 0
-        for vari in self.variables:
-            var_index += 1
-            if vari.impute_var not in keep_vars:
-                keep_vars[vari.impute_var] = var_index
-
-                if "donate_list" in vari.parameters.keys():
-                    if len(vari.parameters["donate_list"]):
-                        for donatei in vari.parameters["donate_list"]:
-                            if donatei not in keep_vars:
-                                keep_vars[donatei] = var_index
-
-        return list(keep_vars.keys())
 
     @property
     def vars_implicate(self) -> list[str]:

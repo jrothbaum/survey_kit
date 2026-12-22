@@ -386,7 +386,7 @@ def shared_value(
         eq_modeltype = variable.modeltype
         eq_parameters = deepcopy(variable.parameters)
         eq_parameters["donate_list"] = []
-        if eq_modeltype in (Variable.ModelType.Regression, Variable.ModelType.pmm):
+        if eq_modeltype == Variable.ModelType.Regression:
             from .parameters import Parameters
 
             eq_parameters["model"] = Parameters.RegressionModel.Logit

@@ -120,7 +120,6 @@ class Survey_kit_Lightgbm:
 
         #   Will be set later in _prepare_params
         self._params_prepared = False
-        self.nfold = 0
         self.test_size = 1.0
         self.categorical_feature = []
         self.features = []
@@ -472,12 +471,9 @@ class Survey_kit_Lightgbm:
             if vari != self.weight or self.weight_is_predictor
         ]
 
-        #   n-fold validation?
+        #   Held-out share for early stopping/evaluation
         lgbm_keys = list(self.parameters.keys())
-        if "nfold" in lgbm_keys:
-            self.nfold = self.parameters["nfold"]
-            del self.parameters["nfold"]
-        elif "test_size" in lgbm_keys:
+        if "test_size" in lgbm_keys:
             self.test_size = self.parameters["test_size"]
             del self.parameters["test_size"]
 
@@ -930,7 +926,6 @@ class Survey_kit_Lightgbm:
             "num_threads",
             "seed",
             "num_class",
-            "nfold",
             "early_stopping_round",
             "min_data_in_bin",
             "verbose",

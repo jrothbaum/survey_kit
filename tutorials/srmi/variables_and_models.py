@@ -37,8 +37,10 @@ v_hours = Variable(
     #   Only workers: imputed where ern_yn is True, 0 where not (see the
     #       universes tutorial)
     parent="ern_yn",
-    modeltype=Variable.ModelType.pmm,
-    parameters=Parameters.pmm(knearest=10),
+    #   Predictive mean matching (Regression's default draw): OLS, then
+    #       a donor among the 10 nearest predictions
+    modeltype=Variable.ModelType.Regression,
+    parameters=Parameters.Regression(parameters_pmm=Parameters.pmm(knearest=10)),
 )
 
 v_earnings = Variable(

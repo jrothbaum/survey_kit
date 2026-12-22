@@ -278,8 +278,8 @@ df_missing, variables = Variable.two_part(
     df=df_missing,
     impute_var="amount",
     model=["x", "g"],
-    modeltype=Variable.ModelType.pmm,
-    parameters=Parameters.pmm(),
+    modeltype=Variable.ModelType.Regression,
+    parameters=Parameters.Regression(),
 )
 srmi = SRMI(
     df=df_missing,

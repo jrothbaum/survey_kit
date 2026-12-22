@@ -212,9 +212,9 @@ vars_impute.append(v_reg1)
 
 v_reg2 = Variable(
     impute_var="var_reg2",
-    modeltype=Variable.ModelType.pmm,
+    modeltype=Variable.ModelType.Regression,
     model=f_model.formula,
-    parameters=parameters_pmm,
+    parameters=Parameters.Regression(parameters_pmm=parameters_pmm),
     # selection=Selection(method=Selection.Method.LASSO,
     #                     select_within_by=False),
     # preselection=Selection(method=Selection.Method.LASSO,
@@ -515,20 +515,16 @@ logger.info("srmi.py: post_finalize checks passed")
 
 
 #   ============================================================
-#   ModelType.NearestNeighbor removed / ModelType.pmm consolidated -
-#       both are now just Regression under the hood (no separate
-#       impute.py method, no separate modeltype dispatch beyond routing
-#       to Impute.regression()).
+#   Predictive mean matching has one spelling: modeltype=Regression,
+#       whose default error draw is pmm (no ModelType.pmm, no
+#       Parameters.NearestNeighbor()). Imputed values are donated, so
+#       each one is a value some respondent reported.
 #   ============================================================
 
-logger.info("ModelType.NearestNeighbor was removed from the enum")
+assert not hasattr(Variable.ModelType, "pmm")
 assert not hasattr(Variable.ModelType, "NearestNeighbor")
-
-logger.info(
-    "Parameters.NearestNeighbor() + modeltype=Regression - the "
-    "replacement: fits an OLS on the same predictors instead of raw-"
-    "distance matching, then PMM-matches on the fitted prediction"
-)
+assert not hasattr(Parameters, "NearestNeighbor")
+assert Parameters.Regression()["error"] == Parameters.ErrorDraw.pmm
 n_nn = 400
 df_nn = pl.DataFrame(
     dict(
@@ -541,7 +537,7 @@ var_nn = Variable(
     impute_var="y",
     model=["x1"],
     modeltype=Variable.ModelType.Regression,
-    parameters=Parameters.NearestNeighbor(match_to=["x1"]),
+    parameters=Parameters.Regression(),
 )
 srmi_nn = SRMI(
     df=df_nn,
@@ -550,14 +546,16 @@ srmi_nn = SRMI(
     parallel=SRMI.Parallel(enabled=False),
     bootstrap=SRMI.Bootstrap(enabled=True),
     storage=SRMI.Storage(
-        path_model=f"{path_scratch}/py_srmi_test_nearestneighbor_via_regression",
+        path_model=f"{path_scratch}/py_srmi_test_pmm_via_regression",
         force_start=True,
     ),
 )
 srmi_nn.run()
 df_nn_out = nw.from_native(srmi_nn.implicates[0].df).lazy().collect().to_native()
 assert df_nn_out["y"].is_null().sum() == 0
-logger.info("ModelType.NearestNeighbor -> Regression consolidation passed")
+observed_y = set(df_nn["y"].drop_nulls().to_list())
+assert set(df_nn_out["y"].to_list()) <= observed_y, "PMM should only donate observed values"
+logger.info("PMM via Regression passed")
 
 
 #   ============================================================

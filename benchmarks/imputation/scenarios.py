@@ -156,7 +156,7 @@ def _hotdeck(df: pl.DataFrame):
 
 
 MODELS: dict[str, Callable[[pl.DataFrame], tuple]] = {
-    "pmm": _two_part(Variable.ModelType.pmm, Parameters.pmm(), model=FORMULA),
+    "pmm": _two_part(Variable.ModelType.Regression, Parameters.Regression(), model=FORMULA),
     "lightgbm": _two_part(Variable.ModelType.LightGBM, Parameters.LightGBM()),
     "randomforest": _two_part(Variable.ModelType.RandomForest, Parameters.RandomForest()),
     "xgboost": _two_part(Variable.ModelType.XGBoost, Parameters.XGBoost()),

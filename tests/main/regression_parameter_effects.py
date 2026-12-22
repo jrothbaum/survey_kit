@@ -193,7 +193,7 @@ logger.info(f"group_levels: MAE {mae_no_group:.2f} -> {mae_group:.2f} - PASSED")
 #       ever ran 1 iteration, which is why it never showed up.
 logger.info("=== group_levels, 4 iterations ===")
 v_group_4 = deepcopy(v_group)
-v_group_4.Where_predict_only_when_not_imputed = False
+v_group_4.sample.Where_predict_only_when_not_imputed = False
 srmi_group_4 = _build_and_run(df_g, v_group_4, "group_levels_4it", n_iterations=4)
 result_group_4 = _collect(srmi_group_4)
 assert result_group_4.height == n3, (
@@ -587,7 +587,7 @@ for only_observed in (True, False):
         parameters=Parameters.Regression(error=Parameters.ErrorDraw.pmm),
     )
     if not only_observed:
-        v_sample.Where_predict_only_when_not_imputed = False
+        v_sample.sample.Where_predict_only_when_not_imputed = False
     _build_and_run(df_w, v_sample, f"model_sample_{only_observed}", n_iterations=2)
     expected_2 = n_observed if only_observed else n_w
     assert model_sizes[0] == n_observed and model_sizes[-1] == expected_2, (

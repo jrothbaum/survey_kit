@@ -158,10 +158,6 @@ class RandomInterceptFit:
         """Posterior mean of each donor row's total intercept."""
         return self.mean_v[-1][groups.codes_model[-1]]
 
-    def total_impute(self, groups: NestedGroups) -> np.ndarray:
-        """Posterior mean of each recipient row's total intercept."""
-        return self.mean_v[-1][groups.codes_impute[-1]]
-
 
 def encode_nested_groups(
     df_model_groups: pl.DataFrame,

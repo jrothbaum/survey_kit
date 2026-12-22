@@ -199,7 +199,6 @@ model = ["x1", "x2"]
 # ---------------------------------------------------------------------------
 for name, modeltype, parameters, kwargs in [
     ("regression", Variable.ModelType.Regression, Parameters.Regression(), {}),
-    ("pmm", Variable.ModelType.pmm, Parameters.pmm(), {}),
     ("lightgbm", Variable.ModelType.LightGBM, Parameters.LightGBM(), {}),
     (
         "lightgbm_quantiles",

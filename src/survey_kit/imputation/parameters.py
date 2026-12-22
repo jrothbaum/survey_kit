@@ -149,20 +149,22 @@ class Parameters:
     @staticmethod
     def pmm(
         knearest: int = 10,
-        model: RegressionModel = RegressionModel.OLS,
         donate_list: list[str] = None,
         winsor: tuple[float, float] = [0, 1],
         donate_by: list[str] | str | None = None,
     ) -> dict:
         """
-        Parameters for predictive mean matching imputation.
+        Donor-matching settings for predictive mean matching, passed as
+        parameters_pmm= to Parameters.Regression() (whose default error
+        draw is pmm) or to LightGBM()/RandomForest()/XGBoost()/CatBoost()/
+        SklearnModel(). To impute with PMM, use
+        modeltype=Variable.ModelType.Regression with
+        parameters=Parameters.Regression(parameters_pmm=Parameters.pmm(...)).
 
         Parameters
         ----------
         knearest : int, optional
             Number of nearest neighbors for matching, by default 10
-        model : RegressionModel, optional
-            Regression model type, by default RegressionModel.OLS
         donate_list : list[str], optional
             Additional variables to impute together, by default None
             i.e., you can predict earnings amount to find a donor,
@@ -231,12 +233,12 @@ class Parameters:
             CatBoost()/SklearnModel() use, by default "auto".
         parameters_pmm : dict | None, optional
             PMM parameters if using PMM error drawing, by default None.
-            "winsor" is dropped even if present - unlike pmm()/Regression(),
+            "winsor" is dropped even if present - unlike Regression(),
             LightGBM's own fit path never winsorizes impute_var before
             training (that's only done by _pmm_winsorize_for_fit, called
-            from pmm()/regression() - the latter also covers RandomForest/
-            XGBoost/CatBoost/SklearnModel, which route through regression(),
-            but LightGBM has its own separate fit path that doesn't).
+            from Impute.regression(), which also covers RandomForest/
+            XGBoost/CatBoost/SklearnModel, but LightGBM has its own
+            separate fit path that doesn't).
         group_levels : list[str] | None, optional
             Nested grouping columns, coarsest to finest, each getting a
             random intercept - see Regression()'s group_levels. LightGBM is
@@ -415,55 +417,6 @@ class Parameters:
         return Parameters.HotDeck(**locals())
 
     @staticmethod
-    def NearestNeighbor(
-        match_to: str | list[str], logit: bool = False, parameters_pmm: dict = None
-    ) -> dict:
-        """
-        Convenience builder for nearest-neighbor PMM matching, purely for
-        readability/discoverability - there's no dedicated
-        Variable.ModelType.NearestNeighbor; this just returns
-        Parameters.Regression()'s own dict shape, so use it with
-        Variable.ModelType.Regression. Matching on a fitted OLS/Logit
-        prediction (a principled notion of "similar") is strictly better
-        than matching on raw, unweighted, unlearned multivariate distance
-        across match_to's predictors directly, so this always routes
-        through Regression rather than a distance-based implementation of
-        its own.
-
-        Parameters
-        ----------
-        match_to : str | list[str]
-            The predictor(s) to match on. NOT stored anywhere in the
-            returned dict - Parameters.XXX() functions never set
-            Variable.model themselves (true of every one of them, not
-            specific to this one), so pass this SAME list as the
-            Variable's own `model=` too.
-        logit : bool, optional
-            impute_var is binary - fit Logit instead of OLS (still
-            matched via PMM on the fitted probability, same as OLS's
-            fitted mean). By default False (OLS).
-        parameters_pmm : dict, optional
-            knearest/donate_list/donate_by/winsor - same as pmm()/
-            Regression(). By default None (Parameters.pmm()'s own
-            defaults).
-
-        Returns
-        -------
-        dict
-            Parameters.Regression(model=OLS or Logit, error=pmm, ...)'s
-            parameter dictionary.
-        """
-        return Parameters.Regression(
-            model=(
-                Parameters.RegressionModel.Logit
-                if logit
-                else Parameters.RegressionModel.OLS
-            ),
-            error=Parameters.ErrorDraw.pmm,
-            parameters_pmm=parameters_pmm,
-        )
-
-    @staticmethod
     def Regression(
         model: RegressionModel = RegressionModel.OLS,
         error: ErrorDraw = ErrorDraw.pmm,
@@ -549,8 +502,7 @@ class Parameters:
         """
         Build {column: pl.Enum(categories)} for categorical_feature's
         columns, categories being the sorted union of unique values across
-        every frame in dfs - one frame (e.g. tune_estimator(), which only
-        ever sees the data it's tuning against) or several (e.g.
+        every frame in dfs - one frame or several (e.g.
         _categorical_enum_prepare_data below, where the donor pool and
         recipients need the SAME category set or the same column could end
         up with mismatched Enum dtypes between them) both work the same
@@ -621,7 +573,7 @@ class Parameters:
         `tuner` is None (can't tune without a tuner).
 
         cv_folds is deliberately scoped to these tabular-ML methods only -
-        Parameters.pmm()/Regression() (plain OLS/Logit) don't expose it at
+        Parameters.Regression() (plain OLS/Logit) doesn't expose it at
         all, since "refit on folds to correct in-sample bias" isn't a
         meaningful notion for a fixed-form parametric regression the way
         it is for these more flexible, potentially-overfit models.

@@ -193,17 +193,6 @@ class Implicate(Serializable):
     #   Serializable - END
     #####################################################
 
-    #   What get's saved/loaded along with df
-    def _save_items(self) -> list[str]:
-        return [
-            "status_iteration",
-            "status_variable",
-            "status_iteration_complete",
-            "in_progress",
-            "seed",
-            "dropped_columns",
-        ]
-
     def run(
         self, iteration_number: int = 0, variable_start: int = 0, variable_end: int = 0
     ) -> None:
@@ -325,9 +314,9 @@ class Implicate(Serializable):
                 self.df_unfinalized = self.df
                 before = safe_columns(self.df)
                 for vari in self.parent.variables:
-                    if len(vari.postFunctions_finalize_implicate):
+                    if len(vari.transforms.post_finalize):
                         self._call_pre_post_functions(
-                            vari.postFunctions_finalize_implicate
+                            vari.transforms.post_finalize
                         )
                 after = safe_columns(self.df)
                 self.dropped_columns = [c for c in before if c not in after]
@@ -408,21 +397,21 @@ class Implicate(Serializable):
                 if vari.header != "":
                     self.logging.info(f"     {vari.header}")
 
-                if iterationi == 1 and len(vari.preFunctions_initialize_implicate):
+                if iterationi == 1 and len(vari.transforms.pre_initialize):
                     self._call_pre_post_functions(
-                        vari.preFunctions_initialize_implicate, initialize=True
+                        vari.transforms.pre_initialize, initialize=True
                     )
 
-                self._call_pre_post_functions(vari.preFunctions)
+                self._call_pre_post_functions(vari.transforms.pre)
 
                 #   If first, iteration, exclude all subsequent variables from this imputation
                 if iterationi == 1:
-                    if len(vari.predictors_exclude_first_iteration):
+                    if len(vari.predictors.exclude_first_iteration):
                         self.logging.info(
-                            f"        Overriding default exclusion list on first pass: {vari.predictors_exclude_first_iteration}"
+                            f"        Overriding default exclusion list on first pass: {vari.predictors.exclude_first_iteration}"
                         )
                         exclude_list = list(
-                            vari.predictors_exclude_first_iteration
+                            vari.predictors.exclude_first_iteration
                         ) + self._pending_group_features(variable_index - 1)
                     else:
                         exclude_list = self._subsequent_variables(
@@ -456,7 +445,7 @@ class Implicate(Serializable):
                         .to_native()
                     )
 
-                self._call_pre_post_functions(vari.postFunctions)
+                self._call_pre_post_functions(vari.transforms.post)
 
                 #   Refresh the group features built from what just changed
                 refresh = [vari.impute_var] + list(getattr(vari, "group_refresh", []))

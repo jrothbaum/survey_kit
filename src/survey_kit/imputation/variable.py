@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Callable
-
 import polars as pl
 import narwhals as nw
 from narwhals.typing import IntoFrameT
@@ -51,24 +49,45 @@ class Variable(Serializable):
 
     _save_suffix = "srmi.variable"
 
+    #   Old flat setting names, now on the option objects. Setting one would
+    #       otherwise just add an unused attribute, so it fails instead.
+    _moved_settings = {
+        "Where": "sample.Where",
+        "Where_impute": "sample.Where_impute",
+        "Where_impute_original": "sample.Where_impute_original",
+        "Where_predict": "sample.Where_predict",
+        "Where_predict_only_when_not_imputed": "sample.Where_predict_only_when_not_imputed",
+        "bimpute_if_missing": "sample.bimpute_if_missing",
+        "preFunctions": "transforms.pre",
+        "postFunctions": "transforms.post",
+        "preFunctions_initialize_implicate": "transforms.pre_initialize",
+        "postFunctions_finalize_implicate": "transforms.post_finalize",
+        "predictors_exclude": "predictors.exclude",
+        "predictors_exclude_first_iteration": "predictors.exclude_first_iteration",
+        "predictors_require": "predictors.require",
+    }
+
+    def __setattr__(self, name, value):
+        if name in Variable._moved_settings:
+            message = (
+                f"Variable.{name} was removed - set "
+                f"Variable.{Variable._moved_settings[name]} instead"
+            )
+            logger.error(message)
+            raise AttributeError(message)
+        super().__setattr__(name, value)
+
     class ModelType(Enum):
         """
         The model that imputes a variable. Pair each with its Parameters
-        function: Regression with Parameters.Regression(), LightGBM with
-        Parameters.LightGBM(), pmm with Parameters.pmm(), HotDeck with
+        function: Regression with Parameters.Regression() (predictive mean
+        matching by default), LightGBM with Parameters.LightGBM(), HotDeck with
         Parameters.HotDeck(), StatMatch with Parameters.StatMatch(),
         RandomForest, XGBoost, CatBoost and SklearnModel with the
         Parameters function of the same name, Multinomial and
         OrderedCategorical with theirs, and TwoSampleRegression with
         Parameters.TwoSampleRegression().
         """
-
-        #   Predicted mean matching - Parameters.pmm()'s own fixed
-        #       model/error choice. Routes through the same
-        #       Impute.regression() every other regression-shaped
-        #       modeltype below does (no separate impute.py method of
-        #       its own).
-        pmm = 0
 
         #   Predict y with lightgbm, then impute according to passed parameters
         LightGBM = 1
@@ -81,7 +100,10 @@ class Variable(Serializable):
 
         #   qreg = 4
 
-        #   Predict y by regression, then impute according to passed parameters
+        #   Predict y by regression (OLS or Logit), then impute according to
+        #       passed parameters - predictive mean matching on the
+        #       prediction by default (Parameters.Regression(error=
+        #       ErrorDraw.pmm), with knearest etc. from Parameters.pmm())
         Regression = 5
 
         #   Fit an OLS/Logit regression on one sample, bin the predicted
@@ -96,15 +118,6 @@ class Variable(Serializable):
         TwoSampleRegression = 6
         #   rifreg = 7
         #   quantile_spacing = 8
-
-        #   NearestNeighbor has no modeltype of its own - matching
-        #       directly on raw x values (no fitted model) is a
-        #       restricted, worse-behaved case of Regression, so
-        #       Parameters.NearestNeighbor() builds a Regression parameter
-        #       dict instead: fit an OLS on the same predictors and
-        #       PMM-match on that prediction rather than raw distance -
-        #       see that function's docstring for why that's the better
-        #       default.
 
         #   Predict y with a mean-regression sklearn-compatible estimator
         #       (RandomForestRegressor/XGBRegressor/CatBoostRegressor/your
@@ -246,9 +259,6 @@ class Variable(Serializable):
                 #   Runs natively on polars data; raises on any other
                 #   backend rather than converting the frame to polars.
                 return apply_expr(df, "with_columns", self.expression)
-                
-
-                return df.with_columns(self.expression)
 
         class Function:
             def __init__(
@@ -370,15 +380,6 @@ class Variable(Serializable):
             #   value, so both move together, matching __init__'s behavior.
             return self._with(Where_impute=value, Where_impute_original=value)
 
-        def with_Where_predict(self, value: nw.Expr | None) -> Variable.Sample:
-            return self._with(Where_predict=value)
-
-        def with_Where_predict_only_when_not_imputed(self, value: bool) -> Variable.Sample:
-            return self._with(Where_predict_only_when_not_imputed=value)
-
-        def with_bimpute_if_missing(self, value: bool) -> Variable.Sample:
-            return self._with(bimpute_if_missing=value)
-
     class Transforms(Serializable):
         """
         Operations to run before/after this variable's imputation each
@@ -467,22 +468,6 @@ class Variable(Serializable):
                 pre_initialize
             )
 
-        def with_pre(self, value) -> Variable.Transforms:
-            return self._with(pre=Variable._parse_pre_post_function_inputs(value))
-
-        def with_post(self, value) -> Variable.Transforms:
-            return self._with(post=Variable._parse_pre_post_function_inputs(value))
-
-        def with_pre_initialize(self, value) -> Variable.Transforms:
-            return self._with(
-                pre_initialize=Variable._parse_pre_post_function_inputs(value)
-            )
-
-        def with_post_finalize(self, value) -> Variable.Transforms:
-            return self._with(
-                post_finalize=Variable._parse_pre_post_function_inputs(value)
-            )
-
     class Predictors(Serializable):
         """Which predictor variables enter (or are forced into/out of) this variable's model."""
 
@@ -493,7 +478,6 @@ class Variable(Serializable):
             exclude: list = None,
             exclude_first_iteration: list = None,
             require: list = None,
-            joint: dict = None,
         ):
             """
             Parameters
@@ -505,9 +489,6 @@ class Variable(Serializable):
                 by default, use this to override the default. The default is None.
             require : list, optional
                 What to include no matter what. The default is None.
-            joint : dict, optional
-                dictionary of key (variable name) value lists/pairs where if the
-                key is selected for the model, then so must the values. The default is None.
             """
             if exclude is None:
                 exclude = []
@@ -518,19 +499,9 @@ class Variable(Serializable):
             self.exclude_first_iteration = exclude_first_iteration
 
             self.require = require
-            self.joint = joint
 
         def with_exclude(self, value: list | None) -> Variable.Predictors:
             return self._with(exclude=value if value is not None else [])
-
-        def with_exclude_first_iteration(self, value: list | None) -> Variable.Predictors:
-            return self._with(exclude_first_iteration=value if value is not None else [])
-
-        def with_require(self, value: list | None) -> Variable.Predictors:
-            return self._with(require=value)
-
-        def with_joint(self, value: dict | None) -> Variable.Predictors:
-            return self._with(joint=value)
 
     def __init__(
         self,
@@ -674,67 +645,6 @@ class Variable(Serializable):
             self.preselection = Selection(method=Selection.Method.No)
             #   logger.info(f"      Setting selection to {Selection.Method.No} for {self.impute_var}, no selection for {self.modeltype}")
             self.selection = Selection(method=Selection.Method.No)
-
-    @classmethod
-    def from_legacy(
-        cls,
-        impute_var: str = "",
-        Where: nw.Expr | None = None,
-        Where_impute: nw.Expr | None = None,
-        Where_predict: nw.Expr | None = None,
-        Where_predict_only_when_not_imputed: bool = True,
-        bimpute_if_missing: bool = True,
-        preFunctions=None,
-        postFunctions=None,
-        preFunctions_initialize_implicate=None,
-        predictors_exclude: list = None,
-        predictors_exclude_first_iteration: list = None,
-        predictors_require: list = None,
-        joint: dict = None,
-        header: str = "",
-        model: str = "",
-        selection: Selection = None,
-        preselection: Selection = None,
-        modeltype: ModelType = None,
-        modelfunction=None,
-        parameters: dict = None,
-        By: list = None,
-    ) -> Variable:
-        """
-        Construct a Variable from a flat set of keyword arguments, rather
-        than the grouped sample=Variable.Sample(...)/
-        transforms=Variable.Transforms(...)/
-        predictors=Variable.Predictors(...) form Variable() itself takes.
-        """
-        return cls(
-            impute_var=impute_var,
-            header=header,
-            model=model,
-            modelfunction=modelfunction,
-            modeltype=modeltype,
-            parameters=parameters,
-            selection=selection,
-            preselection=preselection,
-            By=By,
-            sample=Variable.Sample(
-                Where=Where,
-                Where_impute=Where_impute,
-                Where_predict=Where_predict,
-                Where_predict_only_when_not_imputed=Where_predict_only_when_not_imputed,
-                bimpute_if_missing=bimpute_if_missing,
-            ),
-            transforms=Variable.Transforms(
-                pre=preFunctions,
-                post=postFunctions,
-                pre_initialize=preFunctions_initialize_implicate,
-            ),
-            predictors=Variable.Predictors(
-                exclude=predictors_exclude,
-                exclude_first_iteration=predictors_exclude_first_iteration,
-                require=predictors_require,
-                joint=joint,
-            ),
-        )
 
     @staticmethod
     def shared_value(df, variable, groups, group, **kwargs):
@@ -970,7 +880,6 @@ class Variable(Serializable):
         """
         direct_swap = (
             Variable.ModelType.Regression,
-            Variable.ModelType.pmm,
             Variable.ModelType.LightGBM,
         )
         ordered_categorical_reuse = (
@@ -1296,130 +1205,6 @@ class Variable(Serializable):
 
         return (df, [yn_variable, value_variable])
 
-    #####################################################
-    #   Flat-attribute compatibility properties - BEGIN
-    #       Where/preFunctions/predictors_exclude/etc. are read (and in some
-    #       cases mutated) throughout this file plus implicate.py and impute.py.
-    #       These properties redirect that existing behavior onto the new
-    #       self.sample/self.transforms/self.predictors objects so none of those
-    #       call sites needed to change - only construction did.
-    #####################################################
-    @property
-    def Where(self):
-        return self.sample.Where
-
-    @Where.setter
-    def Where(self, value):
-        self.sample.Where = value
-
-    @property
-    def Where_impute(self):
-        return self.sample.Where_impute
-
-    @Where_impute.setter
-    def Where_impute(self, value):
-        self.sample.Where_impute = value
-
-    @property
-    def Where_impute_original(self):
-        return self.sample.Where_impute_original
-
-    @Where_impute_original.setter
-    def Where_impute_original(self, value):
-        self.sample.Where_impute_original = value
-
-    @property
-    def Where_predict(self):
-        return self.sample.Where_predict
-
-    @Where_predict.setter
-    def Where_predict(self, value):
-        self.sample.Where_predict = value
-
-    @property
-    def Where_predict_only_when_not_imputed(self):
-        return self.sample.Where_predict_only_when_not_imputed
-
-    @Where_predict_only_when_not_imputed.setter
-    def Where_predict_only_when_not_imputed(self, value):
-        self.sample.Where_predict_only_when_not_imputed = value
-
-    @property
-    def bimpute_if_missing(self):
-        return self.sample.bimpute_if_missing
-
-    @bimpute_if_missing.setter
-    def bimpute_if_missing(self, value):
-        self.sample.bimpute_if_missing = value
-
-    @property
-    def preFunctions(self):
-        return self.transforms.pre
-
-    @preFunctions.setter
-    def preFunctions(self, value):
-        self.transforms.pre = value
-
-    @property
-    def postFunctions(self):
-        return self.transforms.post
-
-    @postFunctions.setter
-    def postFunctions(self, value):
-        self.transforms.post = value
-
-    @property
-    def preFunctions_initialize_implicate(self):
-        return self.transforms.pre_initialize
-
-    @preFunctions_initialize_implicate.setter
-    def preFunctions_initialize_implicate(self, value):
-        self.transforms.pre_initialize = value
-
-    @property
-    def postFunctions_finalize_implicate(self):
-        return self.transforms.post_finalize
-
-    @postFunctions_finalize_implicate.setter
-    def postFunctions_finalize_implicate(self, value):
-        self.transforms.post_finalize = value
-
-    @property
-    def predictors_exclude(self):
-        return self.predictors.exclude
-
-    @predictors_exclude.setter
-    def predictors_exclude(self, value):
-        self.predictors.exclude = value
-
-    @property
-    def predictors_exclude_first_iteration(self):
-        return self.predictors.exclude_first_iteration
-
-    @predictors_exclude_first_iteration.setter
-    def predictors_exclude_first_iteration(self, value):
-        self.predictors.exclude_first_iteration = value
-
-    @property
-    def predictors_require(self):
-        return self.predictors.require
-
-    @predictors_require.setter
-    def predictors_require(self, value):
-        self.predictors.require = value
-
-    @property
-    def joint(self):
-        return self.predictors.joint
-
-    @joint.setter
-    def joint(self, value):
-        self.predictors.joint = value
-
-    #####################################################
-    #   Flat-attribute compatibility properties - END
-    #####################################################
-
     @staticmethod
     def _parse_pre_post_function_inputs(
         functions: list[
@@ -1466,7 +1251,7 @@ class Variable(Serializable):
         if additional_exclude is None:
             additional_exclude = []
 
-        exclude_list = [self.impute_var] + self.predictors_exclude + additional_exclude
+        exclude_list = [self.impute_var] + self.predictors.exclude + additional_exclude
 
         if "donate_list" in list(self.parameters.keys()):
             if len(self.parameters["donate_list"]):
@@ -1551,24 +1336,7 @@ class Variable(Serializable):
             model_vars = fb.columns
         return (fb, fb_rhs, model_vars)
 
-    @property
-    def uses_weight(self) -> bool:
-        """
-        Whether this Variable's method uses the weight. Every method does
-        now - HotDeck and StatMatch pick donors in proportion to it (see
-        Impute._hotdeck_donor_keys and Impute._statmatch_merge) - so the SRMI's weight (or its
-        Bayesian bootstrap perturbation) always applies, in the
-        imputation and in the post-imputation statistics. Kept for
-        callers that check it.
-        """
-        return True
-
-    def validate_inputs(
-        self,
-        df: IntoFrameT,
-        bootstrap_enabled: bool = True,
-        warn: Callable[[str], None] | None = None,
-    ):
+    def validate_inputs(self, df: IntoFrameT):
         # """
         # Try to catch some variable specification errors upfront rather than
         #     finding out later that things don't work'
@@ -1583,10 +1351,6 @@ class Variable(Serializable):
         # None.  Throws errors if there are issues.
 
         # """
-
-        #   bootstrap_enabled/warn: no check reads them since every method
-        #       uses the weight (see uses_weight) - kept so existing
-        #       callers' arguments still work
 
         #   Logit with group_levels samples its random intercepts with
         #       Polya-Gamma augmentation - an optional dependency, so check
@@ -1662,10 +1426,10 @@ class Variable(Serializable):
         None.
 
         """
-        if not self.predictors_require:
+        if not self.predictors.require:
             return
 
-        overlap = set(self.predictors_require).intersection(self.predictors_exclude)
+        overlap = set(self.predictors.require).intersection(self.predictors.exclude)
         if len(overlap):
             message = (
                 f"{self.impute_var}: predictors_require and predictors_exclude "
@@ -1780,12 +1544,12 @@ class Variable(Serializable):
         str
             formula, with any missing required predictors added.
         """
-        if not self.predictors_require or formula == "":
+        if not self.predictors.require or formula == "":
             return formula
 
         fb = FormulaBuilder(formula=formula)
         existing = fb.columns_rhs
-        for vari in self.predictors_require:
+        for vari in self.predictors.require:
             if vari not in existing:
                 fb.add_to_formula(vari)
         return fb.formula
@@ -1957,21 +1721,13 @@ class Variable(Serializable):
         self._validate_hot_deck_remove_donates()
 
     def where_impute_add_flag(self, flag: str):
-        # if self.b_where_strings:
-        #     if self.Where_impute is None:
-        #         self.Where_impute = f"({flag} == 1)"
-        #     elif self.Where_impute != "":
-        #         self.Where_impute = f"({self.Where_impute}) and ({flag} == 1)"
-        #     else:
-        #         self.Where_impute = f"({flag} == 1)"
-        # else:
-        if self.Where_impute is None:
-            self.Where_impute = nw.col(flag)
+        if self.sample.Where_impute is None:
+            self.sample.Where_impute = nw.col(flag)
         else:
-            self.Where_impute = (self.Where_impute) & nw.col(flag)
+            self.sample.Where_impute = (self.sample.Where_impute) & nw.col(flag)
 
     def df_where(self, df: IntoFrameT, keep_vars: list | None = None) -> IntoFrameT:
-        return self._df_where_list(df, [self.Where], keep_vars=keep_vars)
+        return self._df_where_list(df, [self.sample.Where], keep_vars=keep_vars)
 
     def df_predict_where(
         self,
@@ -1980,10 +1736,10 @@ class Variable(Serializable):
         keep_vars: list | None = None,
     ) -> IntoFrameT:
         if drop_imputed:
-            where_list = [self.Where, self.Where_predict, self.Where_impute]
+            where_list = [self.sample.Where, self.sample.Where_predict, self.sample.Where_impute]
             negate_list = [False, False, True]
         else:
-            where_list = [self.Where, self.Where_predict]
+            where_list = [self.sample.Where, self.sample.Where_predict]
             negate_list = None
 
         #   The imputation_flag filter below runs after _df_where_list returns,
@@ -1992,7 +1748,7 @@ class Variable(Serializable):
         where_keep_vars = keep_vars
         if (
             keep_vars is not None
-            and self.Where_predict_only_when_not_imputed
+            and self.sample.Where_predict_only_when_not_imputed
             and self.imputation_flag != ""
             and self.imputation_flag not in keep_vars
         ):
@@ -2005,17 +1761,17 @@ class Variable(Serializable):
             keep_vars=where_keep_vars,
         )
 
-        if self.Where_predict_only_when_not_imputed and self.imputation_flag != "":
+        if self.sample.Where_predict_only_when_not_imputed and self.imputation_flag != "":
             df = nw.from_native(df).filter(~nw.col(self.imputation_flag)).to_native()
             if where_keep_vars is not keep_vars:
                 df = nw.from_native(df).select(keep_vars).to_native()
         return df
 
     def df_impute_where(self, df: IntoFrameT, keep_vars: list | None = None) -> IntoFrameT:
-        return self._df_where_list(df, [self.Where, self.Where_impute], keep_vars=keep_vars)
+        return self._df_where_list(df, [self.sample.Where, self.sample.Where_impute], keep_vars=keep_vars)
 
     def df_impute_original_where(self, df: IntoFrameT) -> IntoFrameT:
-        return self._df_where_list(df, [self.Where, self.Where_impute_original])
+        return self._df_where_list(df, [self.sample.Where, self.sample.Where_impute_original])
 
     def _df_where_list(
         self,
@@ -2024,32 +1780,6 @@ class Variable(Serializable):
         negate_list: list[bool] | None = None,
         keep_vars: list | None = None,
     ) -> IntoFrameT:
-        # if self.b_where_strings:
-        #     #   Each where is a string (or None)
-        #     Where = ""
-
-        #     where_index = 0
-        #     for wherei in where_list:
-        #         if wherei is not None:
-        #             if wherei != "":
-        #                 if Where != "":
-        #                     Where += " and "
-
-        #                 negate = False
-        #                 if negate_list is not None:
-        #                     negate = negate_list[where_index]
-
-        #                 if negate:
-        #                     Where += f"(not ({wherei}))"
-        #                 else:
-        #                     Where += f"({wherei})"
-
-        #         where_index += 1
-
-        #     if Where != "":
-        #         df = SafeCollect(SqlWhereFilter(df=df,
-        #                                         Where=Where))
-        # else:
         #   Each where is a narwhals expressions (or None)
         nw_type = NarwhalsType(df)
         df = nw.from_native(df).lazy().to_native()

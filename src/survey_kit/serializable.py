@@ -41,7 +41,7 @@ class Serializable:
         Return a deep copy of this object with the given fields replaced.
 
         Backs fluent with_x() builder methods on config-shaped Serializable
-        subclasses (e.g. SRMI.Storage.with_path_model(...)): each with_x()
+        subclasses (e.g. Variable.Sample.with_Where_impute(...)): each with_x()
         does its own field-specific normalization (matching what __init__
         does for that field) and then calls self._with(x=value) to produce
         the updated copy, leaving the original object untouched.

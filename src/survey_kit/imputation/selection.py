@@ -269,40 +269,6 @@ class Selection(Serializable):
         if winsorize is not None:
             df = winsorize_by_percentiles(df=df, percentiles=winsorize, columns=y)
 
-        # matrix_y = as_matrix(PolarsToR(df_y))
-        # del df_y
-
-        #   TODO - Pre screen collinear variables?
-        #   if collinearity_tolerance > 0:
-        #       pass
-
-        # r_args = {"y":matrix_y,
-        #           "x":matrix_x,
-        #           "parallel":True,
-        #           "type.measure":type_measure,
-        #           "alpha":1}
-
-        # if weight != "":
-        #     r_args["weights"] = as_matrix(PolarsToR(df.select(weight)))
-        # if binomial:
-        #     r_args["family"] = "binomial"
-        # else:
-        #     r_args["family"] = "gaussian"
-        # if optimal_lambda is None:
-        #     #   Get the lambda value
-        #     r_args_crossval = deepcopy(r_args)
-        #     r_args_crossval["nfolds"] = nfolds
-
-        #     crossval = do_call(glmnet.cv_glmnet,dict_to_r_list(r_args_crossval))
-        #     RInterop.set_item("crossval", crossval)
-        #     optimal_lambda = RToPythonVariable(RInterop.get_item("crossval$lambda.min"))
-
-        #     #   Assign it to the Selection object
-        #     self.parameters["optimal_lambda"] = optimal_lambda
-
-        #     #   Clean up
-        #     RInterop.ReleaseMemory(remove_vars=["crossval"])
-
         #   With the optimal lambda set, run the lasso
 
         lm = rep_lasso(
@@ -322,27 +288,7 @@ class Selection(Serializable):
         if scale_lambda != 1:
             sub_log.info(f"         Scaling lambda by {scale_lambda}")
         lm.optimal_lambda = optimal_lambda * scale_lambda
-        #   vars_kept = []
         vars_kept = lm.run()
-        # try:
-
-        #     # RInterop.set_item("fit", fit)
-        #     # coefficients = RInterop.get_item("coef(fit)")
-        #     # coefficients = RToPolars(as_data_frame(as_matrix(coefficients)),
-        #     #                          KeepRowNames=True)
-        #     # #   df_out = RToPolars(as_data_frame(tidy(fit)))
-        #     # coefficients = coefficients.rename({
-        #     #         coefficients.columns[0]:"Variable",
-        #     #         coefficients.columns[1]:"Coefficient"
-        #     #     })
-
-        #     # #   Drop the empty coefficients
-        #     # coefficients = coefficients.filter(pl.col("Coefficient") != 0)\
-        #     #                            .filter(pl.col("Variable") != "(Intercept)")
-
-        #     # vars_kept = coefficients["Variable"].to_list()
-        # except Exception as error:
-        #     sub_log.info(f"Error in glmnet call: {error}")
 
         if len(vars_kept) == 0:
             #   Are there any interactions, try without them

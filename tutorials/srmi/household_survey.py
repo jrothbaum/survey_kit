@@ -54,7 +54,7 @@ variables = [
     Variable(impute_var="ern_se", model=demographics, parent="ern_yn",
              modeltype=Variable.ModelType.Regression, parameters=logit),
     Variable(impute_var="hrswk", model=demographics + ["ern_se"], parent="ern_yn",
-             modeltype=Variable.ModelType.pmm, parameters=Parameters.pmm()),
+             modeltype=Variable.ModelType.Regression, parameters=Parameters.Regression()),
     Variable(impute_var="ern_val", model=demographics + ["ern_se", "hrswk", "couple_oth_ern_val", "hh_oth_ern_val"],
              parent="ern_yn", modeltype=Variable.ModelType.LightGBM, parameters=quantile_lgbm),
 ]

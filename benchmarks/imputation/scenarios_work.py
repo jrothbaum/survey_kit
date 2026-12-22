@@ -252,8 +252,8 @@ def _nw_cut(x: nw.Expr, breaks: list[float], labels: list[str], name: str) -> nw
 
 MODELS: dict[str, Callable[[pl.DataFrame], tuple]] = {
     "pmm": _block(
-        Variable.ModelType.pmm,
-        parameters_for=lambda target: Parameters.pmm(),
+        Variable.ModelType.Regression,
+        parameters_for=lambda target: Parameters.Regression(),
         model_for=lambda target: FORMULA_WORK + "".join(f"+{t}" for t in _others(target)),
         yn_model=FORMULA_WORK,
     ),
