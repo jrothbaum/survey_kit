@@ -101,7 +101,7 @@ from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
 
-#   The columns that predict each variable - these have no missing values
+#   The columns that predict each variable
 demographics = ["age", "sex", "education"]
 
 #   Adds columns built from other people's values: couple_oth_earnings (the
