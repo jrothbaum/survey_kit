@@ -5314,9 +5314,18 @@ class Impute:
             merge_list = [merge_list]
         #   Merge results onto main file
         replace_list = []
+        #   A y/n's follow-ups (see SRMI._donate_follow_ups): only where they're
+        #       imputed, and not for someone who was a yes already
+        follow_ups = getattr(self.variable, "follow_ups", {})
+        yn = self.variable.impute_var
         for vari in merge_list:
+            replace = ~nw.col(f"{vari}_right").is_null()
+            if vari in follow_ups:
+                was_yes = nw.col(yn).cast(nw.Boolean).fill_null(False)
+                still_yes = was_yes & nw.col(f"{yn}_right").cast(nw.Boolean).fill_null(False)
+                replace = replace & nw.col(follow_ups[vari]) & ~still_yes
             replace_list.append(
-                nw.when(~nw.col(f"{vari}_right").is_null())
+                nw.when(replace)
                 .then(nw.col(f"{vari}_right"))
                 .otherwise(nw.col(vari))
                 .alias(vari)

@@ -55,6 +55,7 @@ from .utilities.propensity_diagnostics import (
 from .variable import Variable, default_parameters
 from . import groups as unit_groups
 from .groups import Group
+from .parameters import Parameters
 from .selection import Selection
 from .implicate import Implicate
 from .impute import Impute
@@ -1131,6 +1132,45 @@ class SRMI(Serializable):
                 variable.exclude_variables_from_models(
                     df=self.df, additional_exclude=related
                 )
+        for variable in self.variables:
+            self._donate_follow_ups(
+                variable,
+                {
+                    v.impute_var: v.imputation_flag
+                    for v in self.variables
+                    if variable.impute_var in ancestors(v.impute_var)
+                    and v.sample.bimpute_if_missing
+                    and getattr(v, "unit", None) == getattr(variable, "unit", None)
+                    and not v.impute_var.startswith("___")
+                },
+            )
+
+    def _donate_follow_ups(self, variable: Variable, follow_ups: dict[str, str]) -> None:
+        """
+        Someone drawn as a "yes" who was a "no" in the last iteration still has
+        the "no" value of every follow-up (0 hours). The first follow-up's
+        model would read the others' as answers, so they come from the y/n's
+        donor until each one's own model draws it. follow_ups: {name: the
+        column that says where it's imputed}.
+        """
+        parameters = variable.parameters or {}
+        donated = parameters.get("donate_list") or []
+        follow_ups = {v: flag for v, flag in follow_ups.items() if v not in donated}
+        if not follow_ups:
+            return
+        if "donate_list" not in parameters or parameters.get("error") == Parameters.ErrorDraw.Random:
+            if len(follow_ups) + len(donated) > 1:
+                self._warn(
+                    f"{variable.impute_var} is drawn without a donor, so someone who changes to "
+                    f"a yes starts with the no values of {list(follow_ups)}, which biases them. "
+                    "Use error=Parameters.ErrorDraw.pmm",
+                    variable=variable.impute_var,
+                )
+            return
+        #   (a copy: the parameters can be shared with other variables)
+        variable.parameters = {**parameters, "donate_list": [*donated, *follow_ups]}
+        variable.follow_ups = follow_ups
+        variable.group_refresh = [*getattr(variable, "group_refresh", []), *follow_ups]
 
     def run(self) -> None:
         """
