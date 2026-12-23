@@ -500,7 +500,7 @@
   
   
   <span class="md-ellipsis">
-    2. Who Was Asked, Codes and Flags
+    2. Universes and Allocation Flags
     
   </span>
   
@@ -1570,8 +1570,8 @@
 <h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">&para;</a></h2>
 <p>See the full <a href="../../api/srmi/">Imputation/SRMI API documentation</a></p>
 <h2 id="a-simple-example">A Simple Example<a class="headerlink" href="#a-simple-example" title="Permanent link">&para;</a></h2>
-<p>Say what each question is and who was asked it, one line per question. Here <code>df</code> has one row
-per person, with a household id (<code>h_seq</code>), a line number within the household (<code>line</code>) and the
+<p><code>srmi.add()</code> sets up the imputation one variable at a time. Here <code>df</code> has one row per person,
+with a household id (<code>h_seq</code>), a line number within the household (<code>line</code>) and the
 spouse's line number (<code>spouse</code>, 0 for none):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
@@ -1588,16 +1588,17 @@ spouse's line number (<code>spouse</code>, 0 for none):</p>
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">)</span>
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>   <span class="c1"># did you work? how much did you earn?</span>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>               <span class="c1"># asked only of people who worked</span>
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;hh&quot;</span><span class="p">)</span>                      <span class="c1"># asked once per household</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>   <span class="c1"># receipt, then amount</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>               <span class="c1"># in universe if worked</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;hh&quot;</span><span class="p">)</span>                      <span class="c1"># one value per household</span>
 <a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>
 <a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="n">df_imputed</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span>
 </code></pre></div>
-<p>Each question is predicted from the predictors, all of the other questions, and the spouse's
-and other household members' earnings. <strong><a href="first-imputation/">Your First Imputation</a> is the
-place to start.</strong> It's the first of five short tutorials that build up to a whole survey.</p>
+<p>Each variable is predicted from <code>predictors</code>, all of the other variables, and the spouse's and
+other household members' earnings, by LightGBM with predictive mean matching. Start with
+<strong><a href="first-imputation/">Your First Imputation</a></strong>, the first of five short tutorials that build
+up to a whole survey.</p>
 <p>If your data has no such structure, <code>SRMI.simple_model()</code> is shorter still: it finds the
 columns with missing values and picks a model for each.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span><span class="n">df</span><span class="o">=</span><span class="n">df</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="s2">&quot;person_id&quot;</span><span class="p">)</span>
@@ -1607,15 +1608,16 @@ columns with missing values and picks a model for each.</p>
 and the two can be mixed: <code>srmi.variables</code> is the list of them.</p>
 <p>The pages below take each piece in turn.</p>
 <h2 id="learn-more">Learn More<a class="headerlink" href="#learn-more" title="Permanent link">&para;</a></h2>
-<p><strong>Start here</strong> - five short tutorials, each adding one idea, with one line per question</p>
+<p><strong>Start here</strong> - five short tutorials using <code>srmi.add()</code></p>
 <ol>
-<li><a href="first-imputation/">Your First Imputation</a> - a yes/no, an amount and a follow-up question</li>
-<li><a href="who-was-asked/">Who Was Asked, Codes and Flags</a> - questions for some people only, and
-   files that have already filled in the missing answers</li>
-<li><a href="households-and-couples/">Households and Couples</a> - other people's answers, joint accounts,
-   and one answer per household</li>
-<li><a href="choosing-models/">Choosing Models</a> - change how one question is imputed</li>
-<li><a href="impute-a-survey/">A Whole Survey</a> - all of it, through to estimates</li>
+<li><a href="first-imputation/">Your First Imputation</a> - receipt and amount, a skip pattern, and what
+   SRMI does with them</li>
+<li><a href="who-was-asked/">Universes and Allocation Flags</a> - restricted universes, and re-imputing
+   values a public-use file has already allocated</li>
+<li><a href="households-and-couples/">Households and Couples</a> - other members' values as predictors,
+   joint accounts, and household-level variables</li>
+<li><a href="choosing-models/">Choosing Models</a> - a different method for a variable</li>
+<li><a href="impute-a-survey/">A Whole Survey</a> - end to end, through to standard errors</li>
 </ol>
 <p><strong>No survey structure: <code>simple_model()</code></strong></p>
 <ul>

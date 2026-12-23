@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=c5362099">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=d3716fb9">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7519,8 +7519,8 @@ a.anchor-link {
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
-<span class="sd">Your first imputation: a yes/no, an amount and a follow-up question, each with</span>
-<span class="sd">one line.</span>
+<span class="sd">A chained imputation of earnings, hours and health insurance with srmi.add():</span>
+<span class="sd">receipt and amount, a variable with a skip pattern, and one with no universe.</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
@@ -7535,7 +7535,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=922d0cc4">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=69036d1f">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7543,17 +7543,18 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># A made-up survey: one row per adult. A missing answer is null (blank)</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Synthetic data shaped like the CPS ASEC, one record per adult. Item</span>
+<span class="c1">#   nonresponse is null</span>
 <span class="c1">#</span>
-<span class="c1">#   h_seq, a_lineno               which person this is</span>
-<span class="c1">#   a_age, a_sex, a_hga, gereg    age, sex, education, region: never missing</span>
-<span class="c1">#   ern_yn, ern_val               worked last year? how much did they earn?</span>
-<span class="c1">#   hrswk                         weekly hours (asked only of people who worked)</span>
-<span class="c1">#   hi_yn                         health insurance?</span>
+<span class="c1">#   h_seq, a_lineno               household and line number</span>
+<span class="c1">#   a_age, a_sex, a_hga, gereg    age, sex, education, region</span>
+<span class="c1">#   ern_yn, ern_val               worked last year, and earnings</span>
+<span class="c1">#   hrswk                         usual weekly hours (universe: ern_yn)</span>
+<span class="c1">#   hi_yn                         health insurance coverage</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"h_seq"</span><span class="p">,</span> <span class="s2">"a_lineno"</span><span class="p">,</span> <span class="s2">"a_age"</span><span class="p">,</span> <span class="s2">"a_sex"</span><span class="p">,</span> <span class="s2">"a_hga"</span><span class="p">,</span> <span class="s2">"gereg"</span><span class="p">,</span> <span class="s2">"ern_yn"</span><span class="p">,</span> <span class="s2">"ern_val"</span><span class="p">,</span> <span class="s2">"hrswk"</span><span class="p">,</span> <span class="s2">"hi_yn"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"How many answers are missing:"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Item nonresponse:"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
 </pre></div>
 </div>
@@ -7590,7 +7591,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>How many answers are missing:
+<pre>Item nonresponse:
 </pre>
 </div>
 </div>
@@ -7610,7 +7611,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=16ee18a6">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3b69cefd">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7618,7 +7619,7 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Step 1 - the data, and what predicts the answers"</span><span class="p">)</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Step 1 - the file, its predictors, and the number of implicates and iterations"</span><span class="p">)</span>
 <span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
     <span class="n">df</span><span class="p">,</span>
     <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">"h_seq"</span><span class="p">,</span> <span class="s2">"a_lineno"</span><span class="p">],</span>
@@ -7639,13 +7640,13 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Step 1 - the data, and what predicts the answers
+<pre>Step 1 - the file, its predictors, and the number of implicates and iterations
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0c57d9a4">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1482b830">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7653,12 +7654,12 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Step 2 - the questions"</span><span class="p">)</span>
-<span class="c1">#   Did you work? How much did you earn?</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Step 2 - the variables, in imputation order"</span><span class="p">)</span>
+<span class="c1">#   Receipt, then the amount among recipients</span>
 <span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">"ern_val"</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">"ern_yn"</span><span class="p">)</span>
-<span class="c1">#   Asked only of people who worked</span>
+<span class="c1">#   In universe if they worked, reported or imputed</span>
 <span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"hrswk"</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">"ern_yn"</span><span class="p">)</span>
-<span class="c1">#   Asked of everyone</span>
+<span class="c1">#   Everyone is in universe</span>
 <span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"hi_yn"</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -7672,19 +7673,19 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Step 2 - the questions
+<pre>Step 2 - the variables, in imputation order
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[4]:</div>
 <div class="jp-RenderedText jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/plain" tabindex="0">
-<pre>&lt;survey_kit.imputation.srmi.SRMI at 0x77598f5034d0&gt;</pre>
+<pre>&lt;survey_kit.imputation.srmi.SRMI at 0x7a688550f4d0&gt;</pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=7d407e03">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=04ff982d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7776,21 +7777,21 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Budget: 2 job(s) at a time, 1 CPU(s) each
+<pre>Budget: 2 job(s) at a time, 8 CPU(s) each
 </pre>
 </div>
 </div>
@@ -7838,7 +7839,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/mwpxqx63.srmi',implicate=1,iteration=1,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/e6pki9ol.srmi',implicate=1,iteration=1,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -7882,7 +7883,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/mwpxqx63.srmi',implicate=2,iteration=1,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/e6pki9ol.srmi',implicate=2,iteration=1,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -7894,7 +7895,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>..............</pre>
+<pre>..........</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -7902,9 +7903,9 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/002_run_implicate_async_2km4obr0.py
+    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_ofqy3fj4.py
 SHELL LOG/ERROR BEGIN
-Running implicate #2
+Running implicate #1
 *********************************************************
 *********************************************************
 Iteration #1
@@ -7917,27 +7918,27 @@ Iteration #1
      Variable: 1.1
      Name:     ern_yn
         Excluding from the first pass: ['ern_val', 'hrswk', 'hi_yn']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3499827879}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2963425802}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 864333873}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 990231192}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 950903802}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3877001135}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3967142326}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1422867208}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3354399915}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1062365668}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
@@ -7962,27 +7963,27 @@ Categorical features: []
 
 Calling _two_part_value_consistency
         Excluding from the first pass: ['hrswk', 'hi_yn']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 777068710}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 576619994}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 298999265}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3122258476}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3212390227}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3778907020}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 315387344}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3122376021}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3387940457}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2439734870}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
@@ -8005,27 +8006,27 @@ Categorical features: []
      Name:     hrswk
 Updating data according to narwhals expression: when_then(all_horizontal(col(ern_yn).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hrswk)).cast(dtype=Float64).alias(name=hrswk)
         Excluding from the first pass: ['hi_yn']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2704142124}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3603849114}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 98022387}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 128440434}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 4064456957}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 575020499}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 963625659}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2755151153}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3140108301}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2971602777}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
 Weight:    bbweight__1
@@ -8047,27 +8048,279 @@ Categorical features: []
      Variable: 1.4
      Name:     hi_yn
         Excluding from the first pass: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 968734859}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1616250370}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1036400071}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3562161555}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 466198346}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1132145752}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3817545324}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 723259965}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 565097209}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4199078168}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+     END:      hi_yn
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+Imputation statistics after iteration #1
+┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆  ern_val ┆         ┆ 3972.0 ┆       3700.0 ┆ 42840.0 ┆ 66540.0 ┆      70210.0 ┆     73040.0 ┆     17270.0 ┆     28820.0 ┆     48690.0 ┆     84910.0 ┆    143100.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆         ┆ 3972.0 ┆       3713.0 ┆   26.15 ┆   21.97 ┆        42.75 ┆       8.908 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   0.637 ┆  0.4809 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     0.0 ┆ 2979.0 ┆       2774.0 ┆ 43220.0 ┆ 65270.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆     0.0 ┆ 2979.0 ┆       2792.0 ┆   26.25 ┆   21.94 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     1.0 ┆  993.0 ┆        926.0 ┆ 41720.0 ┆ 70230.0 ┆      68860.0 ┆     79220.0 ┆     15950.0 ┆     28820.0 ┆     45710.0 ┆     78650.0 ┆    134300.0 ┆      5998.0 ┆    804600.0 │
+│     ┆          ┆     1.0 ┆  993.0 ┆        921.0 ┆   25.82 ┆   22.08 ┆        42.77 ┆       9.044 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        70.0 │
+│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6324 ┆  0.4824 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│ 2.0 ┆  ern_val ┆         ┆ 2530.0 ┆       2530.0 ┆ 70440.0 ┆ 68660.0 ┆      70440.0 ┆     68660.0 ┆     17930.0 ┆     29830.0 ┆     50700.0 ┆     87180.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆     1.0 ┆  833.0 ┆        833.0 ┆ 70020.0 ┆ 63900.0 ┆      70020.0 ┆     63900.0 ┆     18720.0 ┆     31790.0 ┆     51490.0 ┆     86510.0 ┆    141200.0 ┆      3265.0 ┆    560400.0 │
+│ 3.0 ┆    hrswk ┆         ┆ 2530.0 ┆       2530.0 ┆   42.96 ┆   9.013 ┆        42.96 ┆       9.013 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        55.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆     1.0 ┆  815.0 ┆        815.0 ┆   43.43 ┆   9.304 ┆        43.43 ┆       9.304 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        56.0 ┆        12.0 ┆        76.0 │
+│ 4.0 ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7216 ┆  0.4483 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆  0.7453 ┆  0.4363 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆  ern_val ┆         ┆ 3972.0 ┆       3972.0 ┆ 44870.0 ┆ 64420.0 ┆      70440.0 ┆     68660.0 ┆     17930.0 ┆     29830.0 ┆     50700.0 ┆     87180.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
+│     ┆    hrswk ┆         ┆ 3972.0 ┆       3972.0 ┆   27.36 ┆   21.88 ┆        42.96 ┆       9.013 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        55.0 ┆        12.0 ┆        76.0 │
+│     ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7216 ┆  0.4483 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+*********************************************************
+*********************************************************
+END: Iteration #1
+*********************************************************
+*********************************************************
+Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/1.srmi.implicate
+SHELL LOG/ERROR END
+
+PRINT OUTPUT BEGIN
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+PRINT OUTPUT END
+
+
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+LOGGING INFORMATION FOR:
+    FILE:       survey_kit/.scratch/temp_files/002_run_implicate_async_6_rpwz19.py
+SHELL LOG/ERROR BEGIN
+Running implicate #2
+*********************************************************
+*********************************************************
+Iteration #1
+*********************************************************
+*********************************************************
+
+
+
+#########################################################
+     Variable: 1.1
+     Name:     ern_yn
+        Excluding from the first pass: ['ern_val', 'hrswk', 'hi_yn']
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3499827879}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 864333873}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 950903802}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3967142326}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3354399915}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
+     END:      ern_yn
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 1.2
+     Name:     ern_val
+
+
+Calling _two_part_value_consistency
+        Excluding from the first pass: ['hrswk', 'hi_yn']
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 777068710}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 298999265}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3212390227}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 315387344}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3387940457}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
+     END:      ern_val
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 1.3
+     Name:     hrswk
+Updating data according to narwhals expression: when_then(all_horizontal(col(ern_yn).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hrswk)).cast(dtype=Float64).alias(name=hrswk)
+        Excluding from the first pass: ['hi_yn']
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2704142124}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 98022387}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4064456957}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 963625659}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3140108301}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
+Weight:    bbweight__1
+Categorical features: []
+     END:      hrswk
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 1.4
+     Name:     hi_yn
+        Excluding from the first pass: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 968734859}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1036400071}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 466198346}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3817545324}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 565097209}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
@@ -8116,8 +8369,8 @@ Imputation statistics after iteration #1
 END: Iteration #1
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/2.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -8191,7 +8444,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/mwpxqx63.srmi',implicate=2,iteration=2,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/e6pki9ol.srmi',implicate=1,iteration=2,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -8203,264 +8456,6 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>.</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_rm8m66jk.py
-SHELL LOG/ERROR BEGIN
-Running implicate #1
-*********************************************************
-*********************************************************
-Iteration #1
-*********************************************************
-*********************************************************
-
-
-
-#########################################################
-     Variable: 1.1
-     Name:     ern_yn
-        Excluding from the first pass: ['ern_val', 'hrswk', 'hi_yn']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2963425802}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 990231192}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3877001135}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1422867208}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1062365668}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-     END:      ern_yn
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.2
-     Name:     ern_val
-
-
-Calling _two_part_value_consistency
-        Excluding from the first pass: ['hrswk', 'hi_yn']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 576619994}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3122258476}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3778907020}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3122376021}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2439734870}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-     END:      ern_val
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.3
-     Name:     hrswk
-Updating data according to narwhals expression: when_then(all_horizontal(col(ern_yn).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hrswk)).cast(dtype=Float64).alias(name=hrswk)
-        Excluding from the first pass: ['hi_yn']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3603849114}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 128440434}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 575020499}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2755151153}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2971602777}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hrswk
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.4
-     Name:     hi_yn
-        Excluding from the first pass: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1616250370}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3562161555}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1132145752}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 723259965}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 4199078168}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hi_yn
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-Imputation statistics after iteration #1
-┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆  ern_val ┆         ┆ 3972.0 ┆       3700.0 ┆ 42840.0 ┆ 66540.0 ┆      70210.0 ┆     73040.0 ┆     17270.0 ┆     28820.0 ┆     48690.0 ┆     84910.0 ┆    143100.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3713.0 ┆   26.15 ┆   21.97 ┆        42.75 ┆       8.908 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   0.637 ┆  0.4809 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2774.0 ┆ 43220.0 ┆ 65270.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2792.0 ┆   26.25 ┆   21.94 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        926.0 ┆ 41720.0 ┆ 70230.0 ┆      68860.0 ┆     79220.0 ┆     15950.0 ┆     28820.0 ┆     45710.0 ┆     78650.0 ┆    134300.0 ┆      5998.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        921.0 ┆   25.82 ┆   22.08 ┆        42.77 ┆       9.044 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        70.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6324 ┆  0.4824 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│ 2.0 ┆  ern_val ┆         ┆ 2530.0 ┆       2530.0 ┆ 70440.0 ┆ 68660.0 ┆      70440.0 ┆     68660.0 ┆     17930.0 ┆     29830.0 ┆     50700.0 ┆     87180.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  833.0 ┆        833.0 ┆ 70020.0 ┆ 63900.0 ┆      70020.0 ┆     63900.0 ┆     18720.0 ┆     31790.0 ┆     51490.0 ┆     86510.0 ┆    141200.0 ┆      3265.0 ┆    560400.0 │
-│ 3.0 ┆    hrswk ┆         ┆ 2530.0 ┆       2530.0 ┆   42.96 ┆   9.013 ┆        42.96 ┆       9.013 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        55.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     1.0 ┆  815.0 ┆        815.0 ┆   43.43 ┆   9.304 ┆        43.43 ┆       9.304 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        56.0 ┆        12.0 ┆        76.0 │
-│ 4.0 ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7216 ┆  0.4483 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆  0.7453 ┆  0.4363 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆  ern_val ┆         ┆ 3972.0 ┆       3972.0 ┆ 44870.0 ┆ 64420.0 ┆      70440.0 ┆     68660.0 ┆     17930.0 ┆     29830.0 ┆     50700.0 ┆     87180.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
-│     ┆    hrswk ┆         ┆ 3972.0 ┆       3972.0 ┆   27.36 ┆   21.88 ┆        42.96 ┆       9.013 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        55.0 ┆        12.0 ┆        76.0 │
-│     ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7216 ┆  0.4483 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-*********************************************************
-*********************************************************
-END: Iteration #1
-*********************************************************
-*********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/1.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/1.srmi.implicate
-SHELL LOG/ERROR END
-
-PRINT OUTPUT BEGIN
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-PRINT OUTPUT END
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 </pre>
 </div>
@@ -8468,14 +8463,7 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 3 seconds
+<pre>Starting call at 2 seconds
 </pre>
 </div>
 </div>
@@ -8500,7 +8488,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/mwpxqx63.srmi',implicate=1,iteration=2,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/e6pki9ol.srmi',implicate=2,iteration=2,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -8512,7 +8500,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>.............</pre>
+<pre>..........</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8520,312 +8508,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/003_run_implicate_async_dzoql36b.py
-SHELL LOG/ERROR BEGIN
-Running implicate #2
-*********************************************************
-*********************************************************
-Iteration #2
-*********************************************************
-*********************************************************
-
-
-
-#########################################################
-     Variable: 2.1
-     Name:     ern_yn
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 68401524}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2657581179}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2713821315}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2646206291}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3343273392}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-     END:      ern_yn
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.2
-     Name:     ern_val
-
-
-Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2158974924}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2961792588}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 4250483944}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1560096208}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2006804704}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-     END:      ern_val
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.3
-     Name:     hrswk
-Updating data according to narwhals expression: when_then(all_horizontal(col(ern_yn).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hrswk)).cast(dtype=Float64).alias(name=hrswk)
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3102878279}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1834678525}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3643036579}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1238998580}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 4068145050}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hrswk
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.4
-     Name:     hi_yn
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1003504937}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1914696488}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 891442435}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2903368731}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2043714860}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hi_yn
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-Imputation statistics after iteration #2
-┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆  ern_val ┆         ┆ 3972.0 ┆       3972.0 ┆ 44640.0 ┆ 65500.0 ┆      70160.0 ┆     70380.0 ┆     17280.0 ┆     28900.0 ┆     49050.0 ┆     85970.0 ┆    143800.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   27.16 ┆   21.76 ┆         42.7 ┆       9.002 ┆        31.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        55.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆  0.6362 ┆  0.4812 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆ 44740.0 ┆ 65740.0 ┆      70080.0 ┆     70660.0 ┆     17210.0 ┆     28360.0 ┆     49050.0 ┆     87160.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆   27.23 ┆   21.69 ┆        42.66 ┆       8.878 ┆        31.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆ 44320.0 ┆ 64820.0 ┆      70410.0 ┆     69560.0 ┆     17970.0 ┆     30140.0 ┆     48800.0 ┆     84150.0 ┆    144700.0 ┆      3685.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆   26.95 ┆   21.98 ┆        42.82 ┆       9.373 ┆        31.0 ┆        36.0 ┆        42.0 ┆        50.0 ┆        56.0 ┆        14.0 ┆        71.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6294 ┆  0.4832 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│ 2.0 ┆  ern_val ┆         ┆ 2527.0 ┆       2527.0 ┆ 70640.0 ┆ 71360.0 ┆      70640.0 ┆     71360.0 ┆     17750.0 ┆     29260.0 ┆     50610.0 ┆     86510.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  830.0 ┆        830.0 ┆ 70610.0 ┆ 72340.0 ┆      70610.0 ┆     72340.0 ┆     18450.0 ┆     30140.0 ┆     50930.0 ┆     82930.0 ┆    138100.0 ┆      3573.0 ┆    804600.0 │
-│ 3.0 ┆    hrswk ┆         ┆ 2527.0 ┆       2527.0 ┆   42.77 ┆   8.852 ┆        42.77 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     1.0 ┆  812.0 ┆        812.0 ┆   42.85 ┆   8.827 ┆        42.85 ┆       8.827 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        14.0 ┆        76.0 │
-│ 4.0 ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7205 ┆  0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆  0.7344 ┆  0.4422 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆  ern_val ┆         ┆ 3972.0 ┆       3972.0 ┆ 44940.0 ┆ 66290.0 ┆      70640.0 ┆     71360.0 ┆     17750.0 ┆     29260.0 ┆     50610.0 ┆     86510.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│     ┆    hrswk ┆         ┆ 3972.0 ┆       3972.0 ┆   27.21 ┆   21.76 ┆        42.77 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7205 ┆  0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-*********************************************************
-*********************************************************
-END: Iteration #2
-*********************************************************
-*********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/2.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/2.srmi.implicate
-SHELL LOG/ERROR END
-
-PRINT OUTPUT BEGIN
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-PRINT OUTPUT END
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 5 seconds
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>      Because:    RunBecause.SetToRun
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Function: run_implicate_async
-language: Languages.Python
-
-BEGIN CODE
-
-from survey_kit.orchestration.config import Config
-Config().cpus = 1
-from survey_kit.utilities.logging import set_logging, PrintLogger
-set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
-capture_prints_log = PrintLogger('.',to_console=False)
-from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/mwpxqx63.srmi',implicate=2,iteration=3,variable_start=0,variable_end=0)
-
-
-END CODE
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>.</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/004_run_implicate_async_8mld6w07.py
+    FILE:       survey_kit/.scratch/temp_files/003_run_implicate_async_2oqbhoiy.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -8839,27 +8522,27 @@ Iteration #2
 #########################################################
      Variable: 2.1
      Name:     ern_yn
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 8641617}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 8641617}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 573452505}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 573452505}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1457968142}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1457968142}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1179049586}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1179049586}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3700442984}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3700442984}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
 Weight:    bbweight__1
@@ -8883,27 +8566,27 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1958988379}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1958988379}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1494164041}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1494164041}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3341811100}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3341811100}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2697546452}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2697546452}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 287824780}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 287824780}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
@@ -8925,27 +8608,27 @@ Categorical features: []
      Variable: 2.3
      Name:     hrswk
 Updating data according to narwhals expression: when_then(all_horizontal(col(ern_yn).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hrswk)).cast(dtype=Float64).alias(name=hrswk)
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2070800796}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2070800796}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2534127541}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2534127541}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 172812690}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 172812690}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3631018795}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3631018795}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3593937949}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3593937949}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
 Weight:    bbweight__1
@@ -8966,27 +8649,27 @@ Categorical features: []
 #########################################################
      Variable: 2.4
      Name:     hi_yn
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2223006385}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2223006385}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2886803330}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2886803330}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3921940538}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3921940538}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1097554984}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1097554984}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 650704686}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 650704686}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
@@ -9035,8 +8718,256 @@ Imputation statistics after iteration #2
 END: Iteration #2
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/1.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/1.srmi.implicate
+SHELL LOG/ERROR END
+
+PRINT OUTPUT BEGIN
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+PRINT OUTPUT END
+
+
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+LOGGING INFORMATION FOR:
+    FILE:       survey_kit/.scratch/temp_files/004_run_implicate_async_j37hzpes.py
+SHELL LOG/ERROR BEGIN
+Running implicate #2
+*********************************************************
+*********************************************************
+Iteration #2
+*********************************************************
+*********************************************************
+
+
+
+#########################################################
+     Variable: 2.1
+     Name:     ern_yn
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 68401524}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2657581179}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2713821315}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2646206291}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3343273392}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+     END:      ern_yn
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 2.2
+     Name:     ern_val
+
+
+Calling _two_part_value_consistency
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2158974924}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2961792588}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4250483944}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1560096208}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2006804704}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+     END:      ern_val
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 2.3
+     Name:     hrswk
+Updating data according to narwhals expression: when_then(all_horizontal(col(ern_yn).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hrswk)).cast(dtype=Float64).alias(name=hrswk)
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3102878279}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1834678525}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3643036579}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1238998580}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4068145050}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+     END:      hrswk
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 2.4
+     Name:     hi_yn
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1003504937}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1914696488}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 891442435}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2903368731}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2043714860}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+     END:      hi_yn
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+Imputation statistics after iteration #2
+┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆  ern_val ┆         ┆ 3972.0 ┆       3972.0 ┆ 44640.0 ┆ 65500.0 ┆      70160.0 ┆     70380.0 ┆     17280.0 ┆     28900.0 ┆     49050.0 ┆     85970.0 ┆    143800.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   27.16 ┆   21.76 ┆         42.7 ┆       9.002 ┆        31.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        55.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆  0.6362 ┆  0.4812 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆ 44740.0 ┆ 65740.0 ┆      70080.0 ┆     70660.0 ┆     17210.0 ┆     28360.0 ┆     49050.0 ┆     87160.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆   27.23 ┆   21.69 ┆        42.66 ┆       8.878 ┆        31.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆ 44320.0 ┆ 64820.0 ┆      70410.0 ┆     69560.0 ┆     17970.0 ┆     30140.0 ┆     48800.0 ┆     84150.0 ┆    144700.0 ┆      3685.0 ┆    804600.0 │
+│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆   26.95 ┆   21.98 ┆        42.82 ┆       9.373 ┆        31.0 ┆        36.0 ┆        42.0 ┆        50.0 ┆        56.0 ┆        14.0 ┆        71.0 │
+│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6294 ┆  0.4832 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│ 2.0 ┆  ern_val ┆         ┆ 2527.0 ┆       2527.0 ┆ 70640.0 ┆ 71360.0 ┆      70640.0 ┆     71360.0 ┆     17750.0 ┆     29260.0 ┆     50610.0 ┆     86510.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆     1.0 ┆  830.0 ┆        830.0 ┆ 70610.0 ┆ 72340.0 ┆      70610.0 ┆     72340.0 ┆     18450.0 ┆     30140.0 ┆     50930.0 ┆     82930.0 ┆    138100.0 ┆      3573.0 ┆    804600.0 │
+│ 3.0 ┆    hrswk ┆         ┆ 2527.0 ┆       2527.0 ┆   42.77 ┆   8.852 ┆        42.77 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆     1.0 ┆  812.0 ┆        812.0 ┆   42.85 ┆   8.827 ┆        42.85 ┆       8.827 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        14.0 ┆        76.0 │
+│ 4.0 ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7205 ┆  0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆  0.7344 ┆  0.4422 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆  ern_val ┆         ┆ 3972.0 ┆       3972.0 ┆ 44940.0 ┆ 66290.0 ┆      70640.0 ┆     71360.0 ┆     17750.0 ┆     29260.0 ┆     50610.0 ┆     86510.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
+│     ┆    hrswk ┆         ┆ 3972.0 ┆       3972.0 ┆   27.21 ┆   21.76 ┆        42.77 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7205 ┆  0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+*********************************************************
+*********************************************************
+END: Iteration #2
+*********************************************************
+*********************************************************
+Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -9085,7 +9016,7 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 5 seconds
+<pre>Starting call at 4 seconds
 </pre>
 </div>
 </div>
@@ -9110,7 +9041,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/mwpxqx63.srmi',implicate=1,iteration=3,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/e6pki9ol.srmi',implicate=1,iteration=3,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -9122,331 +9053,42 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>............</pre>
+<pre>
+</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/005_run_implicate_async_qlisjur9.py
-SHELL LOG/ERROR BEGIN
-Running implicate #2
-*********************************************************
-*********************************************************
-Iteration #3
-*********************************************************
-*********************************************************
-
-
-
-#########################################################
-     Variable: 3.1
-     Name:     ern_yn
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2251172906}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1087442085}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2412994169}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 124378992}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3653179636}
-     Iterations:                        34
-Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-     END:      ern_yn
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.2
-     Name:     ern_val
-
-
-Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3549423236}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3172606922}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3812477927}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 982920653}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3483064179}
-     Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-     END:      ern_val
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.3
-     Name:     hrswk
-Updating data according to narwhals expression: when_then(all_horizontal(col(ern_yn).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hrswk)).cast(dtype=Float64).alias(name=hrswk)
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 552674018}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3676396637}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3959890912}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1915578932}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3366283187}
-     Iterations:                        40
-Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hrswk
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.4
-     Name:     hi_yn
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2141578259}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1939499244}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 4165484099}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2114053052}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2417759982}
-     Iterations:                        33
-Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hi_yn
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-Imputation statistics after iteration #3
-┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 1.0 ┆  ern_val ┆         ┆ 3972.0 ┆       3972.0 ┆ 45110.0 ┆ 66830.0 ┆      70690.0 ┆     72050.0 ┆     17870.0 ┆     29110.0 ┆     50700.0 ┆     85450.0 ┆    143100.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   27.24 ┆   21.69 ┆        42.68 ┆       8.831 ┆        32.0 ┆        36.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆  0.6382 ┆  0.4806 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆ 44860.0 ┆ 65670.0 ┆      70260.0 ┆     70500.0 ┆     17650.0 ┆     29110.0 ┆     49670.0 ┆     85580.0 ┆    143100.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆   27.26 ┆   21.71 ┆         42.7 ┆        8.87 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆ 45880.0 ┆ 70240.0 ┆      71970.0 ┆     76570.0 ┆     18910.0 ┆     29190.0 ┆     51560.0 ┆     83860.0 ┆    141200.0 ┆      4268.0 ┆    721500.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆   27.16 ┆   21.64 ┆         42.6 ┆       8.722 ┆        32.0 ┆        36.0 ┆        42.0 ┆        49.0 ┆        55.0 ┆        20.0 ┆        69.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6375 ┆   0.481 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│ 2.0 ┆  ern_val ┆         ┆ 2535.0 ┆       2535.0 ┆ 68870.0 ┆ 67720.0 ┆      68870.0 ┆     67720.0 ┆     17650.0 ┆     28720.0 ┆     48690.0 ┆     86550.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  838.0 ┆        838.0 ┆ 65270.0 ┆ 60650.0 ┆      65270.0 ┆     60650.0 ┆     17790.0 ┆     28210.0 ┆     46280.0 ┆     84420.0 ┆    132100.0 ┆      3265.0 ┆    538300.0 │
-│ 3.0 ┆    hrswk ┆         ┆ 2535.0 ┆       2535.0 ┆   42.72 ┆   8.858 ┆        42.72 ┆       8.858 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     1.0 ┆  820.0 ┆        820.0 ┆   42.68 ┆   8.846 ┆        42.68 ┆       8.846 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        69.0 │
-│ 4.0 ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7183 ┆  0.4499 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆    0.71 ┆  0.4544 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆  ern_val ┆         ┆ 3972.0 ┆       3972.0 ┆ 43950.0 ┆ 63420.0 ┆      68870.0 ┆     67720.0 ┆     17650.0 ┆     28720.0 ┆     48690.0 ┆     86550.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
-│     ┆    hrswk ┆         ┆ 3972.0 ┆       3972.0 ┆   27.26 ┆   21.71 ┆        42.72 ┆       8.858 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7183 ┆  0.4499 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-*********************************************************
-*********************************************************
-END: Iteration #3
-*********************************************************
-*********************************************************
-
-
-ern_val
-┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 2.0 ┆         ┆ 2525.0 ┆       2525.0 ┆ 70950.0 ┆ 73800.0 ┆      70950.0 ┆     73800.0 ┆     16880.0 ┆     28360.0 ┆     49380.0 ┆     87200.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  828.0 ┆        828.0 ┆ 71570.0 ┆ 79460.0 ┆      71570.0 ┆     79460.0 ┆     15150.0 ┆     27580.0 ┆     48690.0 ┆     87180.0 ┆    143100.0 ┆      3265.0 ┆    804600.0 │
-│       2.0 ┆ 2.0 ┆         ┆ 2527.0 ┆       2527.0 ┆ 70640.0 ┆ 71360.0 ┆      70640.0 ┆     71360.0 ┆     17750.0 ┆     29260.0 ┆     50610.0 ┆     86510.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  830.0 ┆        830.0 ┆ 70610.0 ┆ 72340.0 ┆      70610.0 ┆     72340.0 ┆     18450.0 ┆     30140.0 ┆     50930.0 ┆     82930.0 ┆    138100.0 ┆      3573.0 ┆    804600.0 │
-│       3.0 ┆ 2.0 ┆         ┆ 2535.0 ┆       2535.0 ┆ 68870.0 ┆ 67720.0 ┆      68870.0 ┆     67720.0 ┆     17650.0 ┆     28720.0 ┆     48690.0 ┆     86550.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  838.0 ┆        838.0 ┆ 65270.0 ┆ 60650.0 ┆      65270.0 ┆     60650.0 ┆     17790.0 ┆     28210.0 ┆     46280.0 ┆     84420.0 ┆    132100.0 ┆      3265.0 ┆    538300.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-ern_val
-┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 2.0 ┆         ┆ 2525.0 ┆       2525.0 ┆ 70950.0 ┆ 73800.0 ┆      70950.0 ┆     73800.0 ┆     16880.0 ┆     28360.0 ┆     49380.0 ┆     87200.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  828.0 ┆        828.0 ┆ 71570.0 ┆ 79460.0 ┆      71570.0 ┆     79460.0 ┆     15150.0 ┆     27580.0 ┆     48690.0 ┆     87180.0 ┆    143100.0 ┆      3265.0 ┆    804600.0 │
-│       2.0 ┆ 2.0 ┆         ┆ 2527.0 ┆       2527.0 ┆ 70640.0 ┆ 71360.0 ┆      70640.0 ┆     71360.0 ┆     17750.0 ┆     29260.0 ┆     50610.0 ┆     86510.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  830.0 ┆        830.0 ┆ 70610.0 ┆ 72340.0 ┆      70610.0 ┆     72340.0 ┆     18450.0 ┆     30140.0 ┆     50930.0 ┆     82930.0 ┆    138100.0 ┆      3573.0 ┆    804600.0 │
-│       3.0 ┆ 2.0 ┆         ┆ 2535.0 ┆       2535.0 ┆ 68870.0 ┆ 67720.0 ┆      68870.0 ┆     67720.0 ┆     17650.0 ┆     28720.0 ┆     48690.0 ┆     86550.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  838.0 ┆        838.0 ┆ 65270.0 ┆ 60650.0 ┆      65270.0 ┆     60650.0 ┆     17790.0 ┆     28210.0 ┆     46280.0 ┆     84420.0 ┆    132100.0 ┆      3265.0 ┆    538300.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-hrswk
-┌───────────┬─────┬─────────┬────────┬──────────────┬───────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆  mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪═══════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 3.0 ┆         ┆ 2525.0 ┆       2525.0 ┆ 42.63 ┆ 8.835 ┆        42.63 ┆       8.835 ┆        31.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     1.0 ┆  810.0 ┆        810.0 ┆ 42.39 ┆ 8.769 ┆        42.39 ┆       8.769 ┆        31.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        71.0 │
-│       2.0 ┆ 3.0 ┆         ┆ 2527.0 ┆       2527.0 ┆ 42.77 ┆ 8.852 ┆        42.77 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     1.0 ┆  812.0 ┆        812.0 ┆ 42.85 ┆ 8.827 ┆        42.85 ┆       8.827 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        14.0 ┆        76.0 │
-│       3.0 ┆ 3.0 ┆         ┆ 2535.0 ┆       2535.0 ┆ 42.72 ┆ 8.858 ┆        42.72 ┆       8.858 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     1.0 ┆  820.0 ┆        820.0 ┆ 42.68 ┆ 8.846 ┆        42.68 ┆       8.846 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        69.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴───────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-hi_yn
-┌───────────┬─────┬─────────┬────────┬──────────────┬────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆   mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 4.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7193 ┆ 0.4494 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆ 0.7209 ┆ 0.4492 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       2.0 ┆ 4.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7205 ┆ 0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆ 0.7344 ┆ 0.4422 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       3.0 ┆ 4.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7183 ┆ 0.4499 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆   0.71 ┆ 0.4544 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-Final Estimates by Iteration
-┌───────────┬──────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪══════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆  ern_val ┆       3972.0 ┆ 45100.0 ┆ 68030.0 ┆      70950.0 ┆     73800.0 ┆     16880.0 ┆     28360.0 ┆     49380.0 ┆     87200.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
-│       2.0 ┆  ern_val ┆       3972.0 ┆ 44940.0 ┆ 66290.0 ┆      70640.0 ┆     71360.0 ┆     17750.0 ┆     29260.0 ┆     50610.0 ┆     86510.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│       3.0 ┆  ern_val ┆       3972.0 ┆ 43950.0 ┆ 63420.0 ┆      68870.0 ┆     67720.0 ┆     17650.0 ┆     28720.0 ┆     48690.0 ┆     86550.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
-│       1.0 ┆    hrswk ┆       3972.0 ┆    27.1 ┆   21.69 ┆        42.63 ┆       8.835 ┆        31.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       2.0 ┆    hrswk ┆       3972.0 ┆   27.21 ┆   21.76 ┆        42.77 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       3.0 ┆    hrswk ┆       3972.0 ┆   27.26 ┆   21.71 ┆        42.72 ┆       8.858 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       1.0 ┆    hi_yn ┆       3972.0 ┆  0.7193 ┆  0.4494 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       2.0 ┆    hi_yn ┆       3972.0 ┆  0.7205 ┆  0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       3.0 ┆    hi_yn ┆       3972.0 ┆  0.7183 ┆  0.4499 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└───────────┴──────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/2.srmi.implicate
-SHELL LOG/ERROR END
-
-PRINT OUTPUT BEGIN
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-PRINT OUTPUT END
+<pre>Starting call at 4 seconds
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>      Because:    RunBecause.SetToRun
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Function: run_implicate_async
+language: Languages.Python
+
+BEGIN CODE
+
+from survey_kit.orchestration.config import Config
+Config().cpus = 1
+from survey_kit.utilities.logging import set_logging, PrintLogger
+set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
+capture_prints_log = PrintLogger('.',to_console=False)
+from survey_kit.imputation.srmi import run_implicate_async
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/e6pki9ol.srmi',implicate=2,iteration=3,variable_start=0,variable_end=0)
+
+
+END CODE
 
 
 </pre>
@@ -9455,14 +9097,7 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>.</pre>
+<pre>..........</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -9470,7 +9105,7 @@ PRINT OUTPUT END
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/006_run_implicate_async_dd3k9d7b.py
+    FILE:       survey_kit/.scratch/temp_files/005_run_implicate_async_d992jnrp.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -9484,27 +9119,27 @@ Iteration #3
 #########################################################
      Variable: 3.1
      Name:     ern_yn
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1936459273}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1936459273}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2228368401}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2228368401}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3551787539}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3551787539}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3750125386}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3750125386}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 672063379}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 672063379}
      Iterations:                        34
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
 Weight:    bbweight__1
@@ -9528,27 +9163,27 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3430491438}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3430491438}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 301020803}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 301020803}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 234391894}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 234391894}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3492372083}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3492372083}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1431789774}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1431789774}
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
@@ -9570,27 +9205,27 @@ Categorical features: []
      Variable: 3.3
      Name:     hrswk
 Updating data according to narwhals expression: when_then(all_horizontal(col(ern_yn).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hrswk)).cast(dtype=Float64).alias(name=hrswk)
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 931157769}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 931157769}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1523169846}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1523169846}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1729194101}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1729194101}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 623091876}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 623091876}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 684858497}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 684858497}
      Iterations:                        40
 Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
 Weight:    bbweight__1
@@ -9611,27 +9246,27 @@ Categorical features: []
 #########################################################
      Variable: 3.4
      Name:     hi_yn
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2714219813}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2714219813}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3533197429}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3533197429}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1560693391}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1560693391}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1116073217}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1116073217}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1331943428}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1331943428}
      Iterations:                        33
 Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
 Weight:    bbweight__1
@@ -9760,7 +9395,334 @@ Final Estimates by Iteration
 │       2.0 ┆    hi_yn ┆       3972.0 ┆  0.7216 ┆  0.4483 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 │       3.0 ┆    hi_yn ┆       3972.0 ┆  0.7195 ┆  0.4493 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 └───────────┴──────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Removing existing directory survey_kit/.scratch/temp_files/mwpxqx63.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/1.srmi.implicate
+SHELL LOG/ERROR END
+
+PRINT OUTPUT BEGIN
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+PRINT OUTPUT END
+
+
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
+LOGGING INFORMATION FOR:
+    FILE:       survey_kit/.scratch/temp_files/006_run_implicate_async_7_68u8sy.py
+SHELL LOG/ERROR BEGIN
+Running implicate #2
+*********************************************************
+*********************************************************
+Iteration #3
+*********************************************************
+*********************************************************
+
+
+
+#########################################################
+     Variable: 3.1
+     Name:     ern_yn
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2251172906}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1087442085}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2412994169}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 124378992}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3653179636}
+     Iterations:                        34
+Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+     END:      ern_yn
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 3.2
+     Name:     ern_val
+
+
+Calling _two_part_value_consistency
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3549423236}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3172606922}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3812477927}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 982920653}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3483064179}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+     END:      ern_val
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 3.3
+     Name:     hrswk
+Updating data according to narwhals expression: when_then(all_horizontal(col(ern_yn).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hrswk)).cast(dtype=Float64).alias(name=hrswk)
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 552674018}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3676396637}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3959890912}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1915578932}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3366283187}
+     Iterations:                        40
+Model:     hrswk=f(a_age, a_sex, a_hga, gereg, ern_val, hi_yn)
+Weight:    bbweight__1
+Categorical features: []
+     END:      hrswk
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+#########################################################
+     Variable: 3.4
+     Name:     hi_yn
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2141578259}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1939499244}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4165484099}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2114053052}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2417759982}
+     Iterations:                        33
+Model:     hi_yn=f(a_age, a_sex, a_hga, gereg, ern_yn, ern_val, hrswk)
+Weight:    bbweight__1
+Categorical features: []
+     END:      hi_yn
+#########################################################
+
+
+
+
+
+
+
+
+
+
+
+Imputation statistics after iteration #3
+┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│ 1.0 ┆  ern_val ┆         ┆ 3972.0 ┆       3972.0 ┆ 45110.0 ┆ 66830.0 ┆      70690.0 ┆     72050.0 ┆     17870.0 ┆     29110.0 ┆     50700.0 ┆     85450.0 ┆    143100.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   27.24 ┆   21.69 ┆        42.68 ┆       8.831 ┆        32.0 ┆        36.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆  0.6382 ┆  0.4806 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆ 44860.0 ┆ 65670.0 ┆      70260.0 ┆     70500.0 ┆     17650.0 ┆     29110.0 ┆     49670.0 ┆     85580.0 ┆    143100.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆   27.26 ┆   21.71 ┆         42.7 ┆        8.87 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆ 45880.0 ┆ 70240.0 ┆      71970.0 ┆     76570.0 ┆     18910.0 ┆     29190.0 ┆     51560.0 ┆     83860.0 ┆    141200.0 ┆      4268.0 ┆    721500.0 │
+│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆   27.16 ┆   21.64 ┆         42.6 ┆       8.722 ┆        32.0 ┆        36.0 ┆        42.0 ┆        49.0 ┆        55.0 ┆        20.0 ┆        69.0 │
+│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6375 ┆   0.481 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│ 2.0 ┆  ern_val ┆         ┆ 2535.0 ┆       2535.0 ┆ 68870.0 ┆ 67720.0 ┆      68870.0 ┆     67720.0 ┆     17650.0 ┆     28720.0 ┆     48690.0 ┆     86550.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
+│     ┆          ┆     1.0 ┆  838.0 ┆        838.0 ┆ 65270.0 ┆ 60650.0 ┆      65270.0 ┆     60650.0 ┆     17790.0 ┆     28210.0 ┆     46280.0 ┆     84420.0 ┆    132100.0 ┆      3265.0 ┆    538300.0 │
+│ 3.0 ┆    hrswk ┆         ┆ 2535.0 ┆       2535.0 ┆   42.72 ┆   8.858 ┆        42.72 ┆       8.858 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆          ┆     1.0 ┆  820.0 ┆        820.0 ┆   42.68 ┆   8.846 ┆        42.68 ┆       8.846 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        69.0 │
+│ 4.0 ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7183 ┆  0.4499 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆    0.71 ┆  0.4544 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│     ┆  ern_val ┆         ┆ 3972.0 ┆       3972.0 ┆ 43950.0 ┆ 63420.0 ┆      68870.0 ┆     67720.0 ┆     17650.0 ┆     28720.0 ┆     48690.0 ┆     86550.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
+│     ┆    hrswk ┆         ┆ 3972.0 ┆       3972.0 ┆   27.26 ┆   21.71 ┆        42.72 ┆       8.858 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│     ┆    hi_yn ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7183 ┆  0.4499 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+*********************************************************
+*********************************************************
+END: Iteration #3
+*********************************************************
+*********************************************************
+
+
+ern_val
+┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│       1.0 ┆ 2.0 ┆         ┆ 2525.0 ┆       2525.0 ┆ 70950.0 ┆ 73800.0 ┆      70950.0 ┆     73800.0 ┆     16880.0 ┆     28360.0 ┆     49380.0 ┆     87200.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     1.0 ┆  828.0 ┆        828.0 ┆ 71570.0 ┆ 79460.0 ┆      71570.0 ┆     79460.0 ┆     15150.0 ┆     27580.0 ┆     48690.0 ┆     87180.0 ┆    143100.0 ┆      3265.0 ┆    804600.0 │
+│       2.0 ┆ 2.0 ┆         ┆ 2527.0 ┆       2527.0 ┆ 70640.0 ┆ 71360.0 ┆      70640.0 ┆     71360.0 ┆     17750.0 ┆     29260.0 ┆     50610.0 ┆     86510.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     1.0 ┆  830.0 ┆        830.0 ┆ 70610.0 ┆ 72340.0 ┆      70610.0 ┆     72340.0 ┆     18450.0 ┆     30140.0 ┆     50930.0 ┆     82930.0 ┆    138100.0 ┆      3573.0 ┆    804600.0 │
+│       3.0 ┆ 2.0 ┆         ┆ 2535.0 ┆       2535.0 ┆ 68870.0 ┆ 67720.0 ┆      68870.0 ┆     67720.0 ┆     17650.0 ┆     28720.0 ┆     48690.0 ┆     86550.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     1.0 ┆  838.0 ┆        838.0 ┆ 65270.0 ┆ 60650.0 ┆      65270.0 ┆     60650.0 ┆     17790.0 ┆     28210.0 ┆     46280.0 ┆     84420.0 ┆    132100.0 ┆      3265.0 ┆    538300.0 │
+└───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+
+
+ern_val
+┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│       1.0 ┆ 2.0 ┆         ┆ 2525.0 ┆       2525.0 ┆ 70950.0 ┆ 73800.0 ┆      70950.0 ┆     73800.0 ┆     16880.0 ┆     28360.0 ┆     49380.0 ┆     87200.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     1.0 ┆  828.0 ┆        828.0 ┆ 71570.0 ┆ 79460.0 ┆      71570.0 ┆     79460.0 ┆     15150.0 ┆     27580.0 ┆     48690.0 ┆     87180.0 ┆    143100.0 ┆      3265.0 ┆    804600.0 │
+│       2.0 ┆ 2.0 ┆         ┆ 2527.0 ┆       2527.0 ┆ 70640.0 ┆ 71360.0 ┆      70640.0 ┆     71360.0 ┆     17750.0 ┆     29260.0 ┆     50610.0 ┆     86510.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     1.0 ┆  830.0 ┆        830.0 ┆ 70610.0 ┆ 72340.0 ┆      70610.0 ┆     72340.0 ┆     18450.0 ┆     30140.0 ┆     50930.0 ┆     82930.0 ┆    138100.0 ┆      3573.0 ┆    804600.0 │
+│       3.0 ┆ 2.0 ┆         ┆ 2535.0 ┆       2535.0 ┆ 68870.0 ┆ 67720.0 ┆      68870.0 ┆     67720.0 ┆     17650.0 ┆     28720.0 ┆     48690.0 ┆     86550.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
+│           ┆     ┆     1.0 ┆  838.0 ┆        838.0 ┆ 65270.0 ┆ 60650.0 ┆      65270.0 ┆     60650.0 ┆     17790.0 ┆     28210.0 ┆     46280.0 ┆     84420.0 ┆    132100.0 ┆      3265.0 ┆    538300.0 │
+└───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+
+
+hrswk
+┌───────────┬─────┬─────────┬────────┬──────────────┬───────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆  mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═══════════╪═════╪═════════╪════════╪══════════════╪═══════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│       1.0 ┆ 3.0 ┆         ┆ 2525.0 ┆       2525.0 ┆ 42.63 ┆ 8.835 ┆        42.63 ┆       8.835 ┆        31.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│           ┆     ┆     1.0 ┆  810.0 ┆        810.0 ┆ 42.39 ┆ 8.769 ┆        42.39 ┆       8.769 ┆        31.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        71.0 │
+│       2.0 ┆ 3.0 ┆         ┆ 2527.0 ┆       2527.0 ┆ 42.77 ┆ 8.852 ┆        42.77 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│           ┆     ┆     1.0 ┆  812.0 ┆        812.0 ┆ 42.85 ┆ 8.827 ┆        42.85 ┆       8.827 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        14.0 ┆        76.0 │
+│       3.0 ┆ 3.0 ┆         ┆ 2535.0 ┆       2535.0 ┆ 42.72 ┆ 8.858 ┆        42.72 ┆       8.858 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│           ┆     ┆     1.0 ┆  820.0 ┆        820.0 ┆ 42.68 ┆ 8.846 ┆        42.68 ┆       8.846 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        69.0 │
+└───────────┴─────┴─────────┴────────┴──────────────┴───────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+
+
+hi_yn
+┌───────────┬─────┬─────────┬────────┬──────────────┬────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆   mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═══════════╪═════╪═════════╪════════╪══════════════╪════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│       1.0 ┆ 4.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7193 ┆ 0.4494 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆ 0.7209 ┆ 0.4492 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│       2.0 ┆ 4.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7205 ┆ 0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆ 0.7344 ┆ 0.4422 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│       3.0 ┆ 4.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7183 ┆ 0.4499 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆   0.71 ┆ 0.4544 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+└───────────┴─────┴─────────┴────────┴──────────────┴────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+
+
+Final Estimates by Iteration
+┌───────────┬──────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
+│ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
+╞═══════════╪══════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
+│       1.0 ┆  ern_val ┆       3972.0 ┆ 45100.0 ┆ 68030.0 ┆      70950.0 ┆     73800.0 ┆     16880.0 ┆     28360.0 ┆     49380.0 ┆     87200.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
+│       2.0 ┆  ern_val ┆       3972.0 ┆ 44940.0 ┆ 66290.0 ┆      70640.0 ┆     71360.0 ┆     17750.0 ┆     29260.0 ┆     50610.0 ┆     86510.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
+│       3.0 ┆  ern_val ┆       3972.0 ┆ 43950.0 ┆ 63420.0 ┆      68870.0 ┆     67720.0 ┆     17650.0 ┆     28720.0 ┆     48690.0 ┆     86550.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
+│       1.0 ┆    hrswk ┆       3972.0 ┆    27.1 ┆   21.69 ┆        42.63 ┆       8.835 ┆        31.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│       2.0 ┆    hrswk ┆       3972.0 ┆   27.21 ┆   21.76 ┆        42.77 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│       3.0 ┆    hrswk ┆       3972.0 ┆   27.26 ┆   21.71 ┆        42.72 ┆       8.858 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
+│       1.0 ┆    hi_yn ┆       3972.0 ┆  0.7193 ┆  0.4494 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│       2.0 ┆    hi_yn ┆       3972.0 ┆  0.7205 ┆  0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+│       3.0 ┆    hi_yn ┆       3972.0 ┆  0.7183 ┆  0.4499 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
+└───────────┴──────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
+Removing existing directory survey_kit/.scratch/temp_files/e6pki9ol.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -9808,7 +9770,7 @@ PRINT OUTPUT END
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=70fe08c0">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=29530482">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9816,9 +9778,8 @@ PRINT OUTPUT END
 <div class="jp-InputPrompt jp-InputArea-prompt">In [6]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"The result is a list with one completed copy of the data per implicate."</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"The people from the top of the page, in the first and second copies. Reported"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"answers are the same in both; imputed ones differ, because we aren't sure of them"</span><span class="p">)</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"srmi.df_implicates has one completed file per implicate. The first records in"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"each: reported values are the same, and imputed values vary between implicates"</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">completed</span> <span class="ow">in</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">:</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">completed</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
 </pre></div>
@@ -9833,21 +9794,14 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>The result is a list with one completed copy of the data per implicate.
+<pre>srmi.df_implicates has one completed file per implicate. The first records in
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>The people from the top of the page, in the first and second copies. Reported
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>answers are the same in both; imputed ones differ, because we aren't sure of them
+<pre>each: reported values are the same, and imputed values vary between implicates
 </pre>
 </div>
 </div>
@@ -9899,7 +9853,7 @@ PRINT OUTPUT END
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=140324a7">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=d07a8edc">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9907,7 +9861,7 @@ PRINT OUTPUT END
 <div class="jp-InputPrompt jp-InputArea-prompt">In [7]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Nothing is missing, and nobody who didn't work has earnings or hours"</span><span class="p">)</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"No missing values, and no earnings or hours for people out of universe"</span><span class="p">)</span>
 <span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="o">~</span><span class="n">c</span><span class="p">(</span><span class="s2">"ern_yn"</span><span class="p">))</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">"ern_val"</span><span class="p">,</span> <span class="s2">"hrswk"</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
@@ -9923,7 +9877,7 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Nothing is missing, and nobody who didn't work has earnings or hours
+<pre>No missing values, and no earnings or hours for people out of universe
 </pre>
 </div>
 </div>
