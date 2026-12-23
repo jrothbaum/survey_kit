@@ -1,13 +1,44 @@
-# Putting It All Together: A CPS ASEC-like Survey
+# A Whole Survey, With More Control
 
-Each page in "Building It Yourself" adds one piece. This one combines them on the synthetic
-file those tutorials use, `survey_kit.tutorials.data.synthetic_survey()`, shaped like the
-CPS ASEC: adults in households with spouse pointers, an earnings block, interest income,
-retirement income, health insurance, household SNAP receipt, and replicate weights. Because
-the data are synthetic, the true values are known, and the last step compares the estimates
-to them.
+The survey from [the last beginner tutorial](impute-a-survey.md), still with one line per
+question, but now with different models, a step of its own before one question, a model built
+by hand, and a run that's saved, limited to part of the machine, and stops when it has
+settled.
 
-## How the pieces combine
+`add()` and hand-built `Variable`s mix freely, because `add()` only makes `Variable`s and puts
+them in `srmi.variables`. Use `add()` for most questions and build the odd one yourself.
+
+## I want to...
+
+| I want to... | With `add()` | By hand |
+|---|---|---|
+| impute a yes/no, an amount or a category | `srmi.add("insured")` | `Variable("insured", model=[...], modeltype=..., parameters=...)` ([variables and models](variables-and-models.md)) |
+| choose the model | `modeltype=`, `parameters=`, `model=` | the same |
+| ask only if they said yes to another question | `parent="worked"` | the same ([parents and universes](universes.md)) |
+| ask only a fixed group | `universe=c("age") >= 62` | `sample=Variable.Sample(Where=...)` |
+| impute an amount with many zeros | `srmi.add_two_part(...)` | `Variable.two_part(df, ...)` |
+| use other household members' answers | `SRMI(groups=...)` | that, then `hh_oth_{v}` or `couple_oth_{v}` in `model=` ([households](households.md)) |
+| keep joint accounts the same | `SRMI(shared="couple")` | `detect_shared_values(...)`, then `Variable.shared_value(...)` |
+| impute once per household | `unit="hh"` | the same |
+| run my own step before or after | `transforms=Variable.Transforms(pre=..., post=...)` | the same ([transforms](transforms.md)) |
+| keep a predictor out of one model | `predictors=Variable.Predictors(exclude=[...])` | the same |
+| model skewed amounts better | `parameters=Parameters.LightGBM(quantiles=[...])`, or `tune=True` | the same ([LightGBM](lightgbm.md)) |
+
+(`add_two_part()` takes the settings `Variable.two_part()` does, which don't include
+`transforms=` or `predictors=`. Set those on the variables it adds to `srmi.variables`.)
+
+For the whole run, with either:
+
+| I want to... | Use |
+|---|---|
+| limit how much of the machine it uses | `parallel=CallInputs.budget(...)` ([running](running-and-reviewing.md)) |
+| iterate until it has settled | `n_iterations=SRMI.Convergence()` ([convergence](diagnostics-convergence.md)) |
+| add iterations to a finished run | `srmi.extend(n)`, or `SRMI.load(path).extend(n)` |
+| get standard errors with imputation uncertainty | `mi_ses_from_function(...)` ([statistics](../statistics.md)) |
+
+## If you build variables by hand
+
+`add()` takes care of these for you:
 
 1. **Variables run in list order.** A [parent](universes.md) must come before its children;
    SRMI raises an error otherwise. Put a y/n before its amount (`two_part` does this for you).
@@ -30,27 +61,6 @@ to them.
    earnings with `Transforms(post=...)` on its source. If a variable imputed earlier uses it,
    add it to `Predictors(exclude_first_iteration=[...])`, since it's still missing in
    iteration 1. If it must update between members' draws, add `post_between_draws=True`.
-
-## I want to...
-
-| I want to... | Use |
-|---|---|
-| impute a yes/no, an amount or a category | `Variable(modeltype=..., parameters=Parameters....)` ([variables and models](variables-and-models.md)) |
-| impute a question only for people asked it (an imputed answer decides) | `Variable(parent="ern_yn")` |
-| impute a question only for a fixed group (age 62+) | `Variable(sample=Variable.Sample(Where=...))` |
-| impute an amount with many zeros | `Variable.two_part(df, ...)` |
-| use other household members' values as predictors | `SRMI.Group(...)`, then `hh_oth_{v}` / `hh_tot_{v}` |
-| link spouses | `SRMI.Group.pairs(unit=..., line=..., pointer=...)`, then `couple_oth_{v}` |
-| keep joint accounts the same for both spouses | `detect_shared_values(...)`, then `Variable.shared_value(...)` |
-| impute a household item once per household | `Variable(unit="hh")` |
-| use a derived predictor | `Variable.Transforms(post=...)`, plus `exclude_first_iteration` if needed |
-| keep a predictor out of one model | `Variable.Predictors(exclude=[...])` |
-| better models for skewed amounts | `Parameters.LightGBM(quantiles=[...])`, `tune=True` ([LightGBM](lightgbm.md)) |
-| weight the models | `SRMI.Defaults(weight=...)` |
-| run implicates in parallel | `parallel=CallInputs.budget(...)` ([running](running-and-reviewing.md)) |
-| iterate until the chains agree | `n_iterations=SRMI.Convergence()` ([convergence](diagnostics-convergence.md)) |
-| add iterations to a finished run | `srmi.extend(n)`, or `SRMI.load(path).extend(n)` |
-| get standard errors with imputation uncertainty | `mi_ses_from_function(...)` ([statistics](../statistics.md)) |
 
 ## Walkthrough
 

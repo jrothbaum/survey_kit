@@ -73,67 +73,64 @@ See the full [Imputation/SRMI API documentation](../../api/srmi.md)
 
 ## A Simple Example
 
-The fastest way to get started is `SRMI.simple_model()` - point it at a dataframe and an id
-column, and it figures out which columns need imputing, whether each one is binary or
-continuous, and picks a sensible model for each one. No `Variable` objects to build by hand.
+Say what each question is and who was asked it, one line per question. Here `df` has one row
+per person, with a household id (`h_seq`), a line number within the household (`line`) and the
+spouse's line number (`spouse`, 0 for none):
 
 ```python
+import narwhals as nw
 from survey_kit.imputation.srmi import SRMI
 
-srmi = SRMI.simple_model(
-    df=df,
-    index="person_id",
-    replication=SRMI.Replication(n_implicates=5, n_iterations=5),
+srmi = SRMI(
+    df,
+    index=["h_seq", "line"],
+    weight="weight",
+    predictors=["age", "sex", "education"],
+    groups={
+        "hh": SRMI.Group(index="h_seq", sources=["earnings"], representative=nw.col("line") == 1),
+        "couple": SRMI.Group.pairs(unit="h_seq", line="line", pointer="spouse", sources=["earnings"]),
+    },
+    n_implicates=5,
+    n_iterations=10,
 )
+srmi.add_two_part("earnings", yn_var="worked")   # did you work? how much did you earn?
+srmi.add("hours", parent="worked")               # asked only of people who worked
+srmi.add("snap", unit="hh")                      # asked once per household
 srmi.run()
 
 df_imputed = srmi.df_implicates
 ```
 
-Survey data usually needs more control, and building the variables yourself gives it. Here
-earnings exist only for people who worked, couples are drawn one spouse at a time, and SNAP is
-imputed once per household. `df` has one row per person, with a household id (`h_seq`), a line
-number within the household (`line`) and the spouse's line number (`spouse`, 0 for none):
+Each question is predicted from the predictors, all of the other questions, and the spouse's
+and other household members' earnings. **[Your First Imputation](first-imputation.md) is the
+place to start.** It's the first of five short tutorials that build up to a whole survey.
+
+If your data has no such structure, `SRMI.simple_model()` is shorter still: it finds the
+columns with missing values and picks a model for each.
 
 ```python
-import narwhals as nw
-from survey_kit.imputation.parameters import Parameters
-from survey_kit.imputation.srmi import SRMI
-from survey_kit.imputation.variable import Variable
-
-#   The columns that predict each variable
-demographics = ["age", "sex", "education"]
-
-#   Adds columns built from other people's values: couple_oth_earnings (the
-#       spouse's), hh_tot_earnings (the household's) and hh_n_oth (how many
-#       other people are in the household)
-groups = {
-    "hh": SRMI.Group(index="h_seq", sources=["earnings"], representative=nw.col("line") == 1, total=True),
-    "couple": SRMI.Group.pairs(unit="h_seq", line="line", pointer="spouse", sources=["earnings"]),
-}
-variables = [
-    Variable(impute_var="worked", model=demographics, modeltype=Variable.ModelType.Regression,
-             parameters=Parameters.Regression(model=Parameters.RegressionModel.Logit)),
-    Variable(impute_var="earnings", model=demographics + ["couple_oth_earnings"], parent="worked",
-             modeltype=Variable.ModelType.LightGBM, parameters=Parameters.LightGBM()),
-    Variable(impute_var="snap", model=["hh_tot_earnings", "hh_n_oth"], unit="hh",
-             modeltype=Variable.ModelType.Regression,
-             parameters=Parameters.Regression(model=Parameters.RegressionModel.Logit)),
-]
-srmi = SRMI(df=df, variables=variables, index=["h_seq", "line"], groups=groups,
-            defaults=SRMI.Defaults(weight="weight"),
-            replication=SRMI.Replication(n_implicates=5, n_iterations="auto"))
+srmi = SRMI.simple_model(df=df, index="person_id")
 srmi.run()
 ```
 
-`model=` is the list of columns that predict the variable (or an R-style formula). The group
-columns are kept up to date as people's earnings are imputed.
+For full control, build each model yourself as a `Variable`. That's what `add()` does for you,
+and the two can be mixed: `srmi.variables` is the list of them.
 
 The pages below take each piece in turn.
 
 ## Learn More
 
-**Quick start with `simple_model()`**
+**Start here** - five short tutorials, each adding one idea, with one line per question
+
+1. [Your First Imputation](first-imputation.md) - a yes/no, an amount and a follow-up question
+2. [Who Was Asked, Codes and Flags](who-was-asked.md) - questions for some people only, and
+   files that have already filled in the missing answers
+3. [Households and Couples](households-and-couples.md) - other people's answers, joint accounts,
+   and one answer per household
+4. [Choosing Models](choosing-models.md) - change how one question is imputed
+5. [A Whole Survey](impute-a-survey.md) - all of it, through to estimates
+
+**No survey structure: `simple_model()`**
 
 - [Getting Started](getting-started.md) - from raw data to completed imputations
 - [Variable Types & Models](variable-types-and-models.md) - categorical variables, and which
@@ -143,12 +140,13 @@ The pages below take each piece in turn.
 - [Semicontinuous Variables](semicontinuous-variables.md) - a y/n plus an amount
 - [Controlling Predictors](controlling-predictors.md) - keeping columns out of models
 
-**Building an imputation yourself** - these tutorials share one synthetic CPS ASEC-like file
+**When you need more control** - how the pieces work, building each `Variable` by hand. These
+tutorials share one synthetic CPS ASEC-like file
 (`survey_kit.tutorials.data.synthetic_survey()`), and each adds one piece
 
 - [Variables and Models](variables-and-models.md) - one `Variable` per column, any model
 - [Parents and Universes](universes.md) - follow-up questions that depend on earlier answers
-- [Households and Couples](households.md) - other members' values, spouses, joint accounts,
+- [How Households Work](households.md) - other members' values, spouses, joint accounts,
   household items
 - [Transforms and Predictors](transforms.md) - your own steps before and after imputations
 - [LightGBM](lightgbm.md) - quantile models, cross-fitting and tuning
@@ -161,6 +159,5 @@ The pages below take each piece in turn.
 - [Imputation Quality & Propensity](diagnostics-quality-propensity.md) - do the imputed values
   look plausible?
 
-**[Putting It All Together](putting-it-together.md)** - all of it on a synthetic CPS
-ASEC-like file, through to estimates with standard errors: how the pieces combine, and an
-"I want to..." table
+**[A Whole Survey, With More Control](putting-it-together.md)** - the whole survey again, mixing
+`add()` with your own steps and models, and an "I want to..." table

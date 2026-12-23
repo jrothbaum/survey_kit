@@ -1,7 +1,8 @@
 # Variables and Models
 
-`simple_model()` builds everything for you. To choose each variable's model yourself, build
-one `Variable` per column to impute and hand the list to `SRMI`:
+Each [`srmi.add()`](first-imputation.md) makes one or more `Variable`s: which column to impute,
+what predicts it, and how. You can make them yourself instead, and hand the list to `SRMI` (or
+add one to the rest with `srmi.AddVariable(...)`):
 
 ```python
 from survey_kit.imputation.srmi import SRMI

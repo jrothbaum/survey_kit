@@ -8,23 +8,29 @@ nav:
     - Calibration: user-guide/calibration.md
     - Imputation/SRMI:
       - Overview: user-guide/srmi/index.md
-      - Quick Start (simple_model):
+      - Start Here:
+        - 1. Your First Imputation: user-guide/srmi/first-imputation.md
+        - 2. Who Was Asked, Codes and Flags: user-guide/srmi/who-was-asked.md
+        - 3. Households and Couples: user-guide/srmi/households-and-couples.md
+        - 4. Choosing Models: user-guide/srmi/choosing-models.md
+        - 5. A Whole Survey: user-guide/srmi/impute-a-survey.md
+      - No Survey Structure (simple_model):
         - Getting Started: user-guide/srmi/getting-started.md
         - Variable Types & Models: user-guide/srmi/variable-types-and-models.md
         - Categorical Predictors & Group Effects: user-guide/srmi/categorical-and-group-effects.md
         - Semicontinuous Variables: user-guide/srmi/semicontinuous-variables.md
         - Controlling Predictors: user-guide/srmi/controlling-predictors.md
-      - Building It Yourself:
+      - When You Need More Control:
+        - A Whole Survey, With More Control: user-guide/srmi/putting-it-together.md
         - Variables and Models: user-guide/srmi/variables-and-models.md
         - Parents and Universes: user-guide/srmi/universes.md
-        - Households and Couples: user-guide/srmi/households.md
+        - How Households Work: user-guide/srmi/households.md
         - Transforms and Predictors: user-guide/srmi/transforms.md
         - LightGBM: user-guide/srmi/lightgbm.md
       - Running and Checking:
         - Weights, Parallel, Saving: user-guide/srmi/running-and-reviewing.md
         - Convergence: user-guide/srmi/diagnostics-convergence.md
         - Imputation Quality & Propensity: user-guide/srmi/diagnostics-quality-propensity.md
-      - "Putting It All Together": user-guide/srmi/putting-it-together.md
     - Statistics/Standard Errors: user-guide/statistics.md
     - Regression Adapters: user-guide/adapters.md
     - Plotting: user-guide/plot.md

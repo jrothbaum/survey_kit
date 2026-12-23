@@ -1,5 +1,8 @@
 # Transforms and Predictors
 
+The settings on this page work the same in `srmi.add(...)` and in a `Variable` you build
+yourself.
+
 ## Transforms
 
 `Variable.Transforms` runs your own steps around a variable's imputation. Each step is a
@@ -25,7 +28,7 @@ A function goes in `Variable.PrePost.Function(my_function, parameters={...})`; i
 A `post` transform is how a derived predictor stays current: recompute it from the variable
 that changes it, and every later model sees the new values. With
 `post_between_draws=True` it also runs between the members' draws within a household (see
-[Households and Couples](households.md)).
+[How Households Work](households.md)).
 
 ## Controlling predictors
 

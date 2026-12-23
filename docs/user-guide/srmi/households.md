@@ -1,8 +1,12 @@
-# Households and Couples
+# How Households Work
 
 People in the same household are related: spouses' earnings move together, couples often
 hold one joint account, and some questions are asked once for the whole household. Groups let
 the imputation use and keep those relationships.
+
+[Households and Couples](households-and-couples.md) shows how to use them with `srmi.add()`,
+which puts the features below in every model for you. This page is how they work, and how to
+do it with `Variable`s you build yourself.
 
 ## Groups
 

@@ -143,7 +143,7 @@ How to get standard errors (SEs) using replicate weights or the bootstrap + mult
         </iframe>
 
 === "MI SEs"
-    Combine estimates properly across multiply imputed datasets using Rubin's rule.  This incorporates the bootstrap/replicate factor code internally. For a full run from imputation to estimates, see [Putting It All Together](srmi/putting-it-together.md).
+    Combine estimates properly across multiply imputed datasets using Rubin's rule.  This incorporates the bootstrap/replicate factor code internally. For a full run from imputation to estimates, see [A Whole Survey](srmi/impute-a-survey.md).
 
 
     === "Code (basic stats)"
