@@ -891,7 +891,7 @@ def _append_to_mi(
     else:
         rename = {}
         rename_df_p = {}
-        for coli in stat_item.df_estimates.columns:
+        for coli in nw.from_native(stat_item.df_estimates).collect_schema().names():
             if coli not in variable_ids:
                 rename[coli] = f"{name}{separator}{coli}"
                 rename_df_p[f"{coli}_df"] = f"{name}{separator}{coli}_df"
@@ -1071,6 +1071,6 @@ def _join_variables(stat_item) -> list[str]:
         variable_ids = []
 
     if len(variable_ids) == 0:
-        variable_ids = [stat_item.df_estimates.columns[0]]
+        variable_ids = [nw.from_native(stat_item.df_estimates).collect_schema().names()[0]]
 
     return variable_ids

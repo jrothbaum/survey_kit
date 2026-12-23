@@ -1189,9 +1189,19 @@ def ses_from_replicates(
 
     #   Not the keys: a null by column is the total row
     schema = df_replicates.collect_schema()
+    cols_numeric = [c for c in stat_variables if schema[c].is_numeric()]
+    #   Integer statistics (counts) as floats first: a NaN fill turns them
+    #       to floats in polars, and pyarrow can't put a NaN in an integer
+    df_replicates = df_replicates.with_columns(
+        [
+            nw.col(c).cast(nw.Float64)
+            for c in cols_numeric
+            if not schema[c].is_float()
+        ]
+    )
     df_replicates = fill_missing(
         df_replicates,
-        columns=[c for c in stat_variables if schema[c].is_numeric()],
+        columns=cols_numeric,
         value=float("nan"),
     )
     df_replicates = nw.from_native(df_replicates)
@@ -1246,11 +1256,25 @@ def ses_from_replicates(
         .with_columns(
             with_ses
             + [(is_replicate.cast(nw.Int64).sum().over(join_on) > 0).alias(has_replicates)]
+            #   A missing (NaN) estimate in the rows the SE uses makes the SE
+            #       missing. polars' sum gives NaN there, but pandas' skips
+            #       NaN and would give 0.
+            + [
+                (
+                    ((is_replicate & nw.col(coli).is_nan()) if bootstrap else nw.col(coli).is_nan())
+                    .cast(nw.Int64)
+                    .sum()
+                    .over(join_on)
+                ).alias(f"___nan{coli}")
+                for coli in stat_variables
+            ]
         )
         .filter(c_replicate == 0)
         .with_columns(
             [
-                nw.when(nw.col(has_replicates)).then(nw.col(coli)).alias(coli)
+                nw.when(nw.col(has_replicates) & (nw.col(f"___nan{coli}") == 0))
+                .then(nw.col(coli))
+                .alias(coli)
                 for coli in stat_variables
             ]
         )

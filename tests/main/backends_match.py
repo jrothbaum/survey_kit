@@ -1,0 +1,228 @@
+"""
+StatCalculator and multiple-imputation statistics run on every backend in
+SURVEY_KIT_TEST_BACKEND (see _backends.py; all four by default), return
+results in that backend, and give the same numbers as polars:
+- many statistic types (means, totals, quantiles, spread, counts, gini and
+  the not0/missing/share modifiers), weighted and unweighted
+- no by groups, one numeric by variable, a string by variable, and two
+  groupings at once
+- with and without replicate weights (estimates, SEs and replicates)
+- table_of_estimates (estimates, SEs, t, p and CIs) and compare()
+- MI: estimates, SEs, degrees of freedom, t, p, missing information, CIs,
+  table_of_estimates and compare()
+"""
+
+import narwhals as nw
+import numpy as np
+import polars as pl
+
+from survey_kit.statistics.calculator import StatCalculator
+from survey_kit.statistics.multiple_imputation import mi_ses_from_function
+from survey_kit.statistics.replicates import Replicates
+from survey_kit.statistics.statistics import Statistics
+
+from _backends import backend_of, backends, to_backend
+
+n = 600
+n_replicates = 6
+rng = np.random.default_rng(20261223)
+
+
+def make_data(seed: int) -> pl.DataFrame:
+    r = np.random.default_rng(seed)
+    x = r.normal(50, 20, n)
+    x[r.random(n) < 0.1] = 0.0
+    return pl.DataFrame(
+        {
+            "g": r.integers(0, 3, n),
+            "region": r.choice(["north", "south", "west"], n),
+            "x": x,
+            "y": r.lognormal(10, 1, n),
+            "z": r.integers(0, 5, n).astype(float),
+        }
+        | {f"w_{i}": r.uniform(0.5, 2, n) for i in range(n_replicates + 1)}
+    ).with_columns(
+        #   Missing values, for the missing/notmissing modifiers
+        z=pl.when(pl.col("g") == 1).then(None).otherwise(pl.col("z"))
+    )
+
+
+df = make_data(1)
+df_other = make_data(2)
+implicates = [make_data(10 + i) for i in range(3)]
+replicates = Replicates(weight_stub="w_", n_replicates=n_replicates, bootstrap=True)
+
+statistics = [
+    Statistics(
+        stats=["mean", "sum", "median", "q10", "q97.5", "std", "var", "max", "min"],
+        columns=["x", "y"],
+    ),
+    Statistics(stats=["mean|not0", "sum|not0", "gini"], columns=["x"]),
+    Statistics(stats=["n", "weight", "n|missing", "n|notmissing", "n|share"], columns=["z"]),
+]
+mi_statistics = [
+    Statistics(stats=["mean", "median", "q10", "sum", "std"], columns=["x", "y"]),
+    Statistics(stats=["mean|not0", "n|share"], columns=["x", "z"]),
+]
+groupings = {
+    "no by": (None, ["Variable"]),
+    "by g": (dict(g=["g"]), ["Variable", "g"]),
+    "by region": (dict(region=["region"]), ["Variable", "region"]),
+}
+#   Two groupings at once (the total and by g), without MI
+two_groupings = dict(All=[], g=["g"])
+
+
+def as_polars(df) -> pl.DataFrame:
+    return nw.from_native(df).lazy().collect().to_polars()
+
+
+def normalized(df) -> pl.DataFrame:
+    """Floats rounded to 9 significant digits, rows sorted (DuckDB keeps no order)."""
+    df = as_polars(df)
+    floats = [c for c, t in df.schema.items() if t.is_float()]
+    df = df.with_columns(
+        [
+            pl.when(pl.col(c).is_finite() & (pl.col(c) != 0))
+            .then(
+                pl.col(c).round_sig_figs(9)
+            )
+            .otherwise(pl.col(c))
+            .alias(c)
+            for c in floats
+        ]
+    )
+    return df.sort(df.columns, nulls_last=True)
+
+
+def assert_same(expected, found, what: str) -> None:
+    expected, found = as_polars(expected), as_polars(found)
+    assert expected.columns == found.columns, (what, expected.columns, found.columns)
+    assert expected.height == found.height, (what, expected.height, found.height)
+    keys = [c for c, t in expected.schema.items() if not t.is_float()]
+    floats = [c for c in expected.columns if c not in keys]
+    if keys:
+        expected = expected.sort(keys, nulls_last=True)
+        found = found.sort(keys, nulls_last=True)
+        assert expected.select(keys).equals(found.select(keys)), what
+    for c in floats:
+        a, b = expected[c].to_numpy(), found[c].to_numpy()
+        ok = np.isclose(a, b, rtol=1e-9, atol=1e-9, equal_nan=True)
+        assert ok.all(), (what, c, a[~ok][:3], b[~ok][:3])
+
+
+def assert_same_table(expected, found, what: str) -> None:
+    """A table_of_estimates (keys blanked on all but each estimand's first row)."""
+    e, f = normalized(expected), normalized(found)
+    #   pandas has no missing integers, so a by variable with a total row
+    #       (null) is a float there and shows as "1.0" rather than "1"
+    strings = [c for c, t in e.schema.items() if t == pl.String]
+    e, f = [
+        x.with_columns([pl.col(c).str.replace(r"^(-?\d+)\.0$", "$1") for c in strings])
+        for x in (e, f)
+    ]
+    e, f = e.sort(e.columns, nulls_last=True), f.sort(f.columns, nulls_last=True)
+    assert e.columns == f.columns, (what, e.columns, f.columns)
+    assert e.height == f.height, (what, e.height, f.height)
+    assert_same(e, f, what)
+
+
+def check_backend(found: dict, backend: str) -> None:
+    for what, value in found.items():
+        assert backend_of(value) == backend, f"{backend} {what}: got {backend_of(value)}"
+
+
+def results(backend: str) -> dict:
+    out = {}
+    data = to_backend(df, backend)
+    data_other = to_backend(df_other, backend)
+
+    for weighted in [True, False]:
+        weight = "w_0" if weighted else ""
+        for name, (by, _) in list(groupings.items()) + [("two groupings", (two_groupings, None))]:
+            for with_replicates in [False, True]:
+                label = f"{name}, {'weighted' if weighted else 'unweighted'}, {'replicates' if with_replicates else 'no replicates'}"
+                if with_replicates and not weighted:
+                    continue
+                sc = StatCalculator(
+                    data,
+                    statistics=statistics,
+                    weight=weight,
+                    replicates=replicates if with_replicates else None,
+                    by=by,
+                    display=False,
+                )
+                out[f"{label}: estimates"] = sc.df_estimates
+                if with_replicates:
+                    out[f"{label}: SEs"] = sc.df_ses
+                    out[f"{label}: replicates"] = sc.df_replicates
+                    out[f"{label}: table"] = sc.table_of_estimates(
+                        estimates_to_show=["estimate", "se", "t", "p", "ci"]
+                    )
+                    sc_other = StatCalculator(
+                        data_other,
+                        statistics=statistics,
+                        weight=weight,
+                        replicates=replicates,
+                        by=by,
+                        display=False,
+                    )
+                    d = sc.compare(sc_other)
+                    out[f"{label}: difference"] = d["difference"].df_estimates
+                    out[f"{label}: difference SEs"] = d["difference"].df_ses
+                    out[f"{label}: ratio"] = d["ratio"].df_estimates
+
+    #   Multiple imputation
+    for name, (by, keys) in groupings.items():
+        arguments = dict(
+            statistics=mi_statistics,
+            weight="w_0",
+            replicates=replicates,
+            by=by,
+            display=False,
+        )
+        mi = mi_ses_from_function(
+            delegate=StatCalculator,
+            df_implicates=[to_backend(dfi, backend) for dfi in implicates],
+            arguments=arguments,
+            join_on=keys,
+            parallel=False,
+        )
+        label = f"MI {name}"
+        for attr in ["df_estimates", "df_ses", "df_df", "df_t", "df_p", "df_rate_of_missing_information"]:
+            out[f"{label}: {attr}"] = getattr(mi, attr)
+        out[f"{label}: ci"] = mi._df_ci()
+        out[f"{label}: table"] = mi.table_of_estimates(
+            estimates_to_show=["estimate", "se", "t", "p", "ci", "df"]
+        )
+        mi_other = mi_ses_from_function(
+            delegate=StatCalculator,
+            df_implicates=[to_backend(df_other, backend)] + [to_backend(dfi, backend) for dfi in implicates[1:]],
+            arguments=arguments,
+            join_on=keys,
+            parallel=False,
+        )
+        d = mi.compare(mi_other)
+        out[f"{label}: difference"] = d["difference"].df_estimates
+        out[f"{label}: difference SEs"] = d["difference"].df_ses
+    return out
+
+
+baseline = None
+for backend in backends(default="all"):
+    print(backend)
+    found = results(backend)
+    check_backend(found, backend)
+    if baseline is None:
+        baseline = (backend, found)
+    else:
+        name, expected = baseline
+        assert expected.keys() == found.keys()
+        for what in expected:
+            if what.endswith("table"):
+                assert_same_table(expected[what], found[what], f"{backend} vs {name}, {what}")
+            else:
+                assert_same(expected[what], found[what], f"{backend} vs {name}, {what}")
+    print(f"  {len(found)} tables in {backend}" + ("" if baseline[0] == backend else f", all match {baseline[0]}"))
+
+print("StatCalculator and MI run on every backend run and give the same estimates.")

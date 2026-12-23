@@ -476,20 +476,17 @@ class MultipleImputation(Serializable):
         df_estimates_stacked = []
         df_ses_stacked = []
 
+        #   Combined in polars whatever the implicates' library (converted
+        #       back at the end): the same results on every backend, where
+        #       pandas would skip a missing (NaN) cell in a sum or mean
         col_sort = "___mi_sort___"
         for indexi, imp_statsi in enumerate(self.implicate_stats):
+            df_estimates_i = NarwhalsType(imp_statsi.df_estimates).to_polars().lazy().collect()
+            df_ses_i = NarwhalsType(imp_statsi.df_ses).to_polars().lazy().collect()
             if indexi == 0:
-                df_sort = (
-                    nw.from_native(imp_statsi.df_estimates)
-                    .select(self.join_on)
-                    .lazy()
-                    .collect()
-                    .with_row_index(col_sort)
-                    .lazy()
-                    .to_native()
-                )
-            df_estimates_stacked.append(imp_statsi.df_estimates)
-            df_ses_stacked.append(imp_statsi.df_ses)
+                df_sort = df_estimates_i.select(self.join_on).with_row_index(col_sort).lazy()
+            df_estimates_stacked.append(df_estimates_i)
+            df_ses_stacked.append(df_ses_i)
 
         df_estimates_stacked = concat_wrapper(df_estimates_stacked, how="diagonal")
         df_estimates_stacked = (
@@ -1063,7 +1060,7 @@ class MultipleImputation(Serializable):
                 when_then_censor_absurd_values = []
                 absurd_value_threshold = 1e-10
                 #   I don't want to see p-values below a ridiculously low number
-                for coli in self.df_estimates.collect_schema().names():
+                for coli in nw.from_native(self.df_estimates).collect_schema().names():
                     if coli not in self.join_on:
                         ci = nw.col(coli)
                         when_then_censor_absurd_values.append(
@@ -1643,7 +1640,13 @@ class MultipleImputation(Serializable):
 
     @property
     def summarize_vars(self) -> list:
-        return self.implicate_stats[0].df_estimates.drop(self.join_on).columns
+        return [
+            c
+            for c in nw.from_native(self.implicate_stats[0].df_estimates)
+            .collect_schema()
+            .names()
+            if c not in self.join_on
+        ]
 
     @classmethod
     def concat(cls, mi_list: list[MultipleImputation]) -> MultipleImputation:
