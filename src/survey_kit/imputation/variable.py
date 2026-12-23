@@ -726,6 +726,7 @@ class Variable(Serializable):
         unit: str | None = None,
         within_unit: bool | str | None = None,
         parent: str | None = None,
+        sample: Variable.Sample | None = None,
     ) -> tuple[IntoFrameT, list[Variable]]:
         """
         Shortcut for semicontinuous (point mass at zero + continuous)
@@ -881,6 +882,10 @@ class Variable(Serializable):
             is the y/n. By default None.
         unit, within_unit : optional
             Variable(unit=..., within_unit=...), applied to both variables.
+        sample : Variable.Sample, optional
+            The y/n's sample, e.g. Variable.Sample(Where=nw.col("age") >= 62)
+            for a question only asked of people that old. The amount's
+            sample is the y/n's "yes". By default None (everyone).
 
         Returns
         -------
@@ -957,6 +962,8 @@ class Variable(Serializable):
             within_unit=within_unit,
                         modeltype=modeltype,
                         parameters=parameters,
+                        parent=parent,
+                        sample=sample,
                     )
                 ],
             )
@@ -1224,6 +1231,7 @@ class Variable(Serializable):
             parameters=yn_parameters,
             transforms=yn_transforms,
             parent=parent,
+            sample=sample,
         )
 
         return (df, [yn_variable, value_variable])

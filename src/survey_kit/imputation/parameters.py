@@ -222,7 +222,9 @@ class Parameters:
             own folder ({path_model}/tuning) if it has none, and reused by
             later runs from that folder.
         parameters : dict | None, optional
-            LightGBM model parameters, by default None
+            LightGBM model parameters, by default None. The objective is
+            "binary" for a True/False column and "regression" for others,
+            unless it's set here (or `quantiles` is).
         tuner : Tuner, optional
             Hyperparameter tuner - also owns whether/where tuned parameters
             get cached to disk (Tuner's own path_save_dir/overwrite, since

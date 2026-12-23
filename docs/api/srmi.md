@@ -9,6 +9,8 @@
         members:
             - simple_model
             - simple_model_summary
+            - add
+            - add_two_part
             - run
             - extend
             - load

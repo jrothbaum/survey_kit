@@ -58,6 +58,7 @@ from .groups import Group
 from .selection import Selection
 from .implicate import Implicate
 from .impute import Impute
+from . import add_variables
 
 from ..serializable import Serializable
 from .. import logger
@@ -88,13 +89,34 @@ class SRMI(Serializable):
         Columns that identify rows, used in logs and to join results back.
         They needn't be unique (a row number is always added). With groups,
         pass the unit and line columns, e.g. ["h_seq", "a_lineno"].
+    weight : str, optional
+        The survey weight, for every variable. By default unweighted.
+    predictors : list[str], optional
+        For add() and add_two_part(): columns that help predict every
+        variable, such as age and education. By default None.
+    modeltype : Variable.ModelType, optional
+        The model for every variable that doesn't set its own. By default
+        LightGBM for add() and add_two_part().
+    parameters : dict, optional
+        That model's settings, e.g. Parameters.LightGBM(...). By default its own.
+    missing : expression, optional
+        For add() and add_two_part(): rows where every variable is treated
+        as missing, e.g. people whose whole interview was imputed.
+    shared : str, optional
+        For add_two_part(): a pair group, such as couples, to check for
+        amounts its members often report identically (joint accounts).
+    n_implicates, n_iterations, seed : optional
+        How many imputations, how many passes through the variables for each
+        (or an SRMI.Convergence, to run until they've converged), and the
+        random seed. By default 5, 10 and none; see SRMI.Replication.
+    path_model : str, optional
+        The folder to save the run in; see storage.
     imputation_stats : list[str], optional
         Summary statistics saved for each imputed variable after each
         imputation (used by convergence()). By default n, n|notmissing,
         mean, std and their |not0 versions, among others.
     replication : SRMI.Replication, optional
-        Number of implicates and iterations, and the seed. By default
-        SRMI.Replication().
+        The same as n_implicates, n_iterations and seed, as one object.
     parallel : SRMI.Parallel | bool | CallInputs, optional
         How implicates run: True or False, a CallInputs such as
         CallInputs.budget(max_cpus=..., max_mem_in_mb=..., mem_per_job_mb=...),
@@ -109,9 +131,8 @@ class SRMI(Serializable):
         The Bayesian bootstrap each implicate draws to carry parameter
         uncertainty. On by default.
     defaults : SRMI.Defaults, optional
-        Fallback settings for any Variable that doesn't set its own
-        (model, modeltype, parameters, selection, ...), and the survey
-        weight, which applies to every variable.
+        weight, predictors, modeltype and the others above, as one object,
+        with the less common ones (model, selection, ...).
     groups : dict[str, SRMI.Group], optional
         Rows that belong together (households, couples, families). Each
         group adds features built from the other members' values
@@ -421,6 +442,9 @@ class SRMI(Serializable):
             modeltype: Variable.ModelType = None,
             parameters: dict = None,
             ordered_categorical: list[str] = None,
+            predictors: list[str] | None = None,
+            missing=None,
+            shared: str | None = None,
         ):
             """
             Parameters
@@ -444,7 +468,21 @@ class SRMI(Serializable):
                 List of categorical variables in model that are ordered, by default None
                     An example would be education (vs. a variable with no ordering like
                     state or county code).
+            predictors : list[str], optional
+                For SRMI.add() and add_two_part(): columns that help predict
+                every variable, with the other added variables and the
+                groups' columns. By default None.
+            missing : expression, optional
+                For SRMI.add() and add_two_part(): rows where every variable
+                is treated as missing, e.g. people whose whole interview was
+                imputed. By default None.
+            shared : str, optional
+                For SRMI.add_two_part(): the pair group to check for amounts
+                its members often share. By default None.
             """
+            self.predictors = list(predictors) if predictors is not None else []
+            self.missing = missing
+            self.shared = shared
             self.weight = weight
             self.model = model
 
@@ -476,7 +514,28 @@ class SRMI(Serializable):
         bootstrap: SRMI.Bootstrap = None,
         defaults: SRMI.Defaults = None,
         groups: dict[str, Group] | None = None,
+        *,
+        weight: str | None = None,
+        predictors: list[str] | None = None,
+        modeltype: Variable.ModelType | None = None,
+        parameters: dict | None = None,
+        missing=None,
+        shared: str | None = None,
+        n_implicates: int | None = None,
+        n_iterations: int | str | SRMI.Convergence | None = None,
+        seed: int | None = None,
+        path_model: str | None = None,
     ):
+        defaults = _options(
+            SRMI.Defaults, "defaults", defaults, weight=weight, predictors=predictors,
+            modeltype=modeltype, parameters=parameters, missing=missing, shared=shared,
+        )
+        replication = _options(
+            SRMI.Replication, "replication", replication, n_implicates=n_implicates,
+            n_iterations=n_iterations, seed=seed,
+        )
+        storage = _options(SRMI.Storage, "storage", storage, path_model=path_model)
+
         self.replication = replication if replication is not None else SRMI.Replication()
         self.groups = groups if groups is not None else {}
         self.parallel = SRMI.Parallel.from_setting(parallel)
@@ -576,9 +635,16 @@ class SRMI(Serializable):
             logger.info(f"Removing existing directory {self.storage.path_model}")
             shutil.rmtree(self.storage.path_model)
 
+        #   Columns add() and add_two_part() made, in imputation order
+        self.added = []
         if self.groups and self.df is not None:
-            unit_groups.validate(self.df, self.groups)
-            self.df = unit_groups.with_features(self.df, self.groups)
+            columns = set(self.df.columns)
+            if all(v in columns for g in self.groups.values() for v in g.sources):
+                unit_groups.validate(self.df, self.groups)
+                self.df = unit_groups.with_features(self.df, self.groups)
+            else:
+                #   Some are still to be added (checked in run())
+                self.df = add_variables.with_group_index(self.df, self.groups)
 
         self.variables = []
         if variables is not None:
@@ -794,6 +860,8 @@ class SRMI(Serializable):
                     variable.modeltype, variable.impute_var
                 )
 
+        self._set_lightgbm_objective(variable)
+
         #   With group_levels the survey weight is also a predictor, as in
         #       mice: the group effects are fit unweighted (a weight inside a
         #       group would overstate how alike its members are - see
@@ -837,6 +905,159 @@ class SRMI(Serializable):
         variable.validate_inputs(df=self.df)
 
         self.variables.append(variable)
+
+    def add(
+        self,
+        name: str,
+        value=None,
+        missing=None,
+        universe=None,
+        parent: str | None = None,
+        unit: str | None = None,
+        no_value=None,
+        before: str | None = None,
+        **settings,
+    ) -> SRMI:
+        """
+        Add one variable to impute: a y/n, a category, a count or an amount.
+
+        Say where it is, when it's missing and who it's asked of. It's
+        predicted from SRMI(predictors=...), every other added variable and the groups' columns.
+
+        Variables are imputed in the order they're added. df and variables
+        are updated right away and stay yours to change until run(). Values and conditions can be polars or narwhals
+        expressions.
+
+        Parameters
+        ----------
+        name : str
+            The variable's name.
+        value : expression, optional
+            How to get it from the data, e.g. pl.col("HEA_RAW") == 1 for a
+            y/n. By default the column called name.
+        missing : expression, optional
+            Where it's missing, e.g. where a flag says it was imputed
+            already. A value that's null is always missing. By default None.
+        universe : expression, optional
+            Who it's asked of, from things that aren't imputed, e.g.
+            pl.col("age") >= 60. By default everyone.
+        parent : str, optional
+            The y/n that has to be "yes" for this to apply, by name. It has
+            to be added first. By default None.
+        unit : str, optional
+            The group it's asked once for, e.g. the household: imputed on
+            the group's representative and copied to every member. By
+            default None (once per row).
+        no_value : optional
+            What it is outside its universe, or when the parent is "no". By
+            default False for a y/n and 0 for a number.
+        before : str, optional
+            Impute it before this variable, which was already added. By
+            default after everything added so far.
+        **settings
+            model=, modeltype=, parameters= (or anything else Variable()
+            takes) for this variable, instead of the SRMI's.
+
+        Returns
+        -------
+        SRMI
+            This SRMI.
+
+        Examples
+        --------
+        >>> c = pl.col
+        >>> srmi = SRMI(
+        ...     df,
+        ...     index="person_id",
+        ...     weight="weight",
+        ...     predictors=["age", "sex", "education"],
+        ... )
+        >>> srmi.add_two_part("earnings", yn_var="worked", missing=c("earnings_flag") > 0)
+        >>> srmi.add("hours", parent="worked", missing=c("hours_flag") > 0)
+        >>> srmi.add_two_part("pension", yn_var="has_pension", universe=c("age") >= 60)
+        >>> srmi.run()
+        """
+        add_variables.add(
+            self, name, value, missing, universe, parent, unit, no_value, before, settings
+        )
+        return self
+
+    def add_two_part(
+        self,
+        name: str,
+        yn_var: str,
+        value=None,
+        yn=None,
+        missing=None,
+        yn_missing=None,
+        universe=None,
+        parent: str | None = None,
+        unit: str | None = None,
+        shared: str | None = None,
+        before: str | None = None,
+        **settings,
+    ) -> SRMI:
+        """
+        Add a question in two parts: "did you have any?" and "how much?".
+        See add().
+
+        Parameters
+        ----------
+        name : str
+            The amount's name.
+        yn_var : str
+            The y/n's name.
+        value, yn : expression, optional
+            How to get each from the data. By default, the columns called
+            name and yn_var; without a y/n column, "yes" is any amount but 0.
+        missing, yn_missing : expression, optional
+            Where the amount and the y/n are missing, e.g. from their
+            imputation flags. A missing y/n makes the amount missing too.
+            By default None (only where they're null).
+        universe, parent, unit
+            As for add(). Outside the universe it's a "no" and 0.
+        shared : str, optional
+            A pair group, such as couples: if its members often report the
+            same amount (joint accounts), impute "is it the same as the
+            partner's?" and then the amount if not. By default
+            SRMI(shared=...).
+        before : str, optional
+            As for add().
+        **settings
+            model=, modeltype=, parameters= (or anything else
+            Variable.two_part() takes) for this question, instead of the
+            SRMI's.
+
+        Returns
+        -------
+        SRMI
+            This SRMI.
+        """
+        add_variables.add_two_part(
+            self, name, yn_var, value, yn, missing, yn_missing, universe, parent, unit,
+            shared, before, settings,
+        )
+        return self
+
+    def _set_lightgbm_objective(self, variable: Variable) -> None:
+        """A True/False column gets a y/n (binary) LightGBM model, unless an objective is set."""
+        parameters = variable.parameters or {}
+        if (
+            variable.modeltype != Variable.ModelType.LightGBM
+            or parameters.get("quantiles")
+            #   (random intercepts for a y/n need the optional polyagamma)
+            or parameters.get("group_levels")
+            or "objective" in (parameters.get("parameters") or {})
+            or self.df is None
+        ):
+            return
+        schema = nw.from_native(self.df).lazy().collect_schema()
+        if schema.get(variable.impute_var) == nw.Boolean:
+            #   A copy: SRMI.Defaults' parameters are every variable's
+            variable.parameters = {
+                **parameters,
+                "parameters": {**(parameters.get("parameters") or {}), "objective": "binary"},
+            }
 
     def _set_universe(self, variable: Variable) -> None:
         """Variable(parent=...): restrict to the parent's "yes", force no_value elsewhere."""
@@ -926,6 +1147,8 @@ class SRMI(Serializable):
 
         if not self.setup_complete:
             #   Save the initial input data
+
+            add_variables.finish(self)
 
             #   Do we need to create any missing flags for bimpute_if_missing
             missing_cols = []
@@ -1397,6 +1620,9 @@ class SRMI(Serializable):
                 **(variable.parameters["parameters"] or {}),
             }
             parameters["test_size"] = 1 / self._tuning_folds(variable, df_tune)
+            if variable.parameters.get("quantiles"):
+                #   One set of settings for every quantile: the median's
+                parameters.update(objective="quantile", alpha=0.5)
 
             lgbm = kit_lightgbm(
                 df=df_tune,
@@ -2842,6 +3068,20 @@ class SRMI(Serializable):
     #####################################################
 
     # return self
+
+
+def _options(kind: type, name: str, given, **settings):
+    """
+    An option group (SRMI.Defaults, ...) from the settings passed straight to
+    SRMI(), or the one given - not both, so neither is silently ignored.
+    """
+    settings = {k: v for k, v in settings.items() if v is not None}
+    if not settings:
+        return given
+    if given is not None:
+        both = ", ".join(f"{k}=" for k in settings)
+        raise ValueError(f"SRMI: pass {both} in {name}=SRMI.{kind.__name__}(...) or directly, not both ways")
+    return kind(**settings)
 
 
 def _model_predictors(variable: Variable) -> tuple[list[str], list[str]]:
