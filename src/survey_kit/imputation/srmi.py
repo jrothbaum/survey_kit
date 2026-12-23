@@ -704,6 +704,10 @@ class SRMI(Serializable):
         """
         from .utilities.auto_detect import build_simple_model_variables
 
+        #   The caller's library: build_simple_model_variables collects
+        #       the data, and a collected DuckDB relation is a pyarrow table
+        nw_type_input = NarwhalsType(df) if df is not None else None
+
         df, variables, decisions = build_simple_model_variables(
             df=df,
             index=index,
@@ -729,6 +733,13 @@ class SRMI(Serializable):
             bootstrap=bootstrap,
         )
         srmi.simple_model_records = decisions
+        if nw_type_input is not None and srmi.nw_type is not None:
+            #   Hand the implicates back in the caller's library
+            srmi.nw_type = NarwhalsType(
+                is_narwhals=nw_type_input.is_narwhals,
+                is_lazy=nw_type_input.is_lazy,
+                backend=nw_type_input.backend,
+            )
         return srmi
 
     def AddVariable(self, variable: Variable) -> None:
@@ -1807,6 +1818,10 @@ class SRMI(Serializable):
         #   for any other backend - collect + unwrap so callers get a
         #   plain native object back (pandas.DataFrame, pyarrow.Table,
         #   ...), matching what df_implicates has always returned.
+        #   A lazy-only backend (DuckDB) stays lazy: collecting a DuckDB
+        #   relation gives a pyarrow table
+        if isinstance(converted, nw.LazyFrame) and self.nw_type.backend == "duckdb":
+            return converted.to_native()
         if isinstance(converted, (nw.LazyFrame, nw.DataFrame)):
             return converted.lazy().collect().to_native()
         return converted

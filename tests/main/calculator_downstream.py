@@ -140,7 +140,7 @@ with tempfile.TemporaryDirectory() as folder:
         #   Results in the input's library, and saved results load back in
         #       the library they were saved from
         for what, df in found.items():
-            assert_backend(df, backend, f"{backend} {what}")
+            assert backend_of(df) == backend, f"{backend} {what}: got {backend_of(df)}"
             saved = what.removeprefix("loaded ")
             if what.startswith("loaded") and saved in found:
                 assert backend_of(df) == backend_of(found[saved]), (

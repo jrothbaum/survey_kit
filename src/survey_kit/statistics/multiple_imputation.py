@@ -458,6 +458,13 @@ class MultipleImputation(Serializable):
         where m is the number of implicates.
         """
 
+        #   The implicates' library, to return the combined results in
+        #       (the steps below collect, and a collected DuckDB relation
+        #       is a pyarrow table)
+        backend = None
+        if len(self.implicate_stats) and self.implicate_stats[0].df_estimates is not None:
+            backend = NarwhalsType(self.implicate_stats[0].df_estimates).backend
+
         self.implicate_stats = _fill_missing_cells_with_zero(
             implicate_stats=self.implicate_stats, join_on=self.join_on
         )
@@ -760,6 +767,25 @@ class MultipleImputation(Serializable):
             df_estimates=self.df_estimates,
             cols_stats=cols_stats,
         )
+
+        if backend is not None:
+            self._results_to_backend(backend)
+
+    def _results_to_backend(self, backend: str) -> None:
+        """Convert the combined results to backend, where they aren't in it."""
+        nw_type_out = NarwhalsType(backend=backend)
+        for name in self._df_attributes + ["df_vcov"]:
+            dfi = getattr(self, name, None)
+            if dfi is None:
+                continue
+            nw_typei = NarwhalsType(dfi)
+            if nw_typei.backend == backend:
+                continue
+            setattr(
+                self,
+                name,
+                nw.from_native(nw_type_out.from_polars(nw_typei.to_polars())).to_native(),
+            )
 
     def compare(
         self,
