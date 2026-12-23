@@ -8,8 +8,10 @@ results in that backend, and give the same numbers as polars:
   groupings at once
 - with and without replicate weights (estimates, SEs and replicates)
 - table_of_estimates (estimates, SEs, t, p and CIs) and compare()
-- MI: estimates, SEs, degrees of freedom, t, p, missing information, CIs,
-  table_of_estimates and compare()
+- MI, with bootstrap and replicate-factor SEs and every grouping above:
+  estimates, SEs, degrees of freedom, t, p, missing information, CIs and
+  table_of_estimates, for the MI results and for their difference and ratio
+  with another MI
 """
 
 import narwhals as nw
@@ -51,6 +53,8 @@ df = make_data(1)
 df_other = make_data(2)
 implicates = [make_data(10 + i) for i in range(3)]
 replicates = Replicates(weight_stub="w_", n_replicates=n_replicates, bootstrap=True)
+#   Replicate factors (SEs centered on the full-sample estimate, not bootstrap)
+replicate_factors = Replicates(weight_stub="w_", n_replicates=n_replicates, bootstrap=False)
 
 statistics = [
     Statistics(
@@ -172,39 +176,47 @@ def results(backend: str) -> dict:
                     out[f"{label}: difference SEs"] = d["difference"].df_ses
                     out[f"{label}: ratio"] = d["ratio"].df_estimates
 
-    #   Multiple imputation
-    for name, (by, keys) in groupings.items():
-        arguments = dict(
-            statistics=mi_statistics,
-            weight="w_0",
-            replicates=replicates,
-            by=by,
-            display=False,
-        )
-        mi = mi_ses_from_function(
-            delegate=StatCalculator,
-            df_implicates=[to_backend(dfi, backend) for dfi in implicates],
-            arguments=arguments,
-            join_on=keys,
-            parallel=False,
-        )
-        label = f"MI {name}"
-        for attr in ["df_estimates", "df_ses", "df_df", "df_t", "df_p", "df_rate_of_missing_information"]:
-            out[f"{label}: {attr}"] = getattr(mi, attr)
-        out[f"{label}: ci"] = mi._df_ci()
-        out[f"{label}: table"] = mi.table_of_estimates(
-            estimates_to_show=["estimate", "se", "t", "p", "ci", "df"]
-        )
-        mi_other = mi_ses_from_function(
-            delegate=StatCalculator,
-            df_implicates=[to_backend(df_other, backend)] + [to_backend(dfi, backend) for dfi in implicates[1:]],
-            arguments=arguments,
-            join_on=keys,
-            parallel=False,
-        )
-        d = mi.compare(mi_other)
-        out[f"{label}: difference"] = d["difference"].df_estimates
-        out[f"{label}: difference SEs"] = d["difference"].df_ses
+    #   Multiple imputation: bootstrap and replicate-factor SEs; no, numeric,
+    #       string and two groupings; each with its comparison to another MI
+    mi_attrs = ["df_estimates", "df_ses", "df_df", "df_t", "df_p", "df_rate_of_missing_information"]
+    mi_cases = [(name, by, keys) for name, (by, keys) in groupings.items()] + [
+        ("two groupings", two_groupings, ["Variable", "g"])
+    ]
+    for reps_name, reps in [("bootstrap", replicates), ("replicate factors", replicate_factors)]:
+        for name, by, keys in mi_cases:
+            if reps_name != "bootstrap" and name not in ("no by", "two groupings"):
+                continue
+            arguments = dict(
+                statistics=mi_statistics,
+                weight="w_0",
+                replicates=reps,
+                by=by,
+                display=False,
+            )
+            mi = mi_ses_from_function(
+                delegate=StatCalculator,
+                df_implicates=[to_backend(dfi, backend) for dfi in implicates],
+                arguments=arguments,
+                join_on=keys,
+                parallel=False,
+            )
+            mi_other = mi_ses_from_function(
+                delegate=StatCalculator,
+                df_implicates=[to_backend(df_other, backend)]
+                + [to_backend(dfi, backend) for dfi in implicates[1:]],
+                arguments=arguments,
+                join_on=keys,
+                parallel=False,
+            )
+            d = mi.compare(mi_other)
+            for result_name, result in [("", mi), (" difference", d["difference"]), (" ratio", d["ratio"])]:
+                label = f"MI {name}, {reps_name}{result_name}"
+                for attr in mi_attrs:
+                    out[f"{label}: {attr}"] = getattr(result, attr)
+                out[f"{label}: ci"] = result._df_ci()
+                out[f"{label}: table"] = result.table_of_estimates(
+                    estimates_to_show=["estimate", "se", "t", "p", "ci", "df"]
+                )
     return out
 
 
@@ -214,6 +226,22 @@ for backend in backends(default="all"):
     found = results(backend)
     check_backend(found, backend)
     if baseline is None:
+        #   Real numbers to match, not empty or all-missing tables
+        for what, value in found.items():
+            values = as_polars(value).select(pl.selectors.float()).to_numpy()
+            assert values.size and np.isfinite(values).any(), f"{what}: no finite values"
+            if what.endswith("df_p"):
+                #   MI's df_p also carries each statistic's _df and _t columns
+                df_pi = as_polars(value)
+                p_cols = [
+                    c
+                    for c, t in df_pi.schema.items()
+                    if t.is_float() and not c.endswith(("_df", "_t"))
+                ]
+                p = df_pi.select(p_cols).to_numpy()
+                p = p[np.isfinite(p)]
+                assert p.size, f"{what}: no p-values"
+                assert ((p >= 0) & (p <= 1)).all(), f"{what}: p outside [0, 1]"
         baseline = (backend, found)
     else:
         name, expected = baseline
