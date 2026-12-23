@@ -59,68 +59,78 @@ replicates = Replicates(
 )
 
 
-print("Polars")
-sc = StatCalculator(
+#   The same estimates whatever library the data come in: polars and pandas
+#       by default, or the backends SURVEY_KIT_TEST_BACKEND names (see
+#       _backends.py), each checked against polars.
+import narwhals as nw  # noqa: E402
+
+from _backends import backends, to_backend  # noqa: E402
+
+
+def as_polars(df) -> pl.DataFrame:
+    return nw.from_native(df).lazy().collect().to_polars()
+
+
+def assert_same(expected, found, what: str) -> None:
+    expected, found = as_polars(expected), as_polars(found)
+    assert expected.columns == found.columns, (what, expected.columns, found.columns)
+    numeric = [c for c, t in expected.schema.items() if t.is_numeric()]
+    other = [c for c in expected.columns if c not in numeric]
+    assert expected.select(other).equals(found.select(other)), what
+    for c in numeric:
+        diff = (expected[c].cast(pl.Float64) - found[c].cast(pl.Float64)).abs().max()
+        assert diff is None or diff < 1e-9, (what, c, diff)
+
+
+statistics = Statistics(stats=["mean", "median|not0"], columns=["v_1", "income"])
+statistics_compare = Statistics(stats=["mean"], columns=["v_1", "income"])
+by = dict(year=["year"])
+baseline = None
+for backend in backends(default="polars,pandas"):
+    print(backend)
+    sc = StatCalculator(
+        to_backend(df, backend),
+        statistics=statistics,
+        weight="weight_0",
+        replicates=replicates,
+        by=by,
+    )
+    sc_1 = StatCalculator(
+        to_backend(df, backend),
+        statistics=statistics_compare,
+        weight="weight_0",
+        replicates=replicates,
+        by=by,
+    )
+    sc_2 = StatCalculator(
+        to_backend(df_compare, backend),
+        statistics=statistics_compare,
+        weight="weight_0",
+        replicates=replicates,
+        by=by,
+    )
+    d_compare = sc_1.compare(sc_2)
+    d_compare["difference"].print()
+
+    if baseline is None:
+        baseline = (backend, sc, d_compare)
+    else:
+        name, sc_base, compare_base = baseline
+        assert_same(sc_base.df_estimates, sc.df_estimates, f"{backend} vs {name} estimates")
+        assert_same(sc_base.df_ses, sc.df_ses, f"{backend} vs {name} SEs")
+        assert_same(
+            compare_base["difference"].df_estimates,
+            d_compare["difference"].df_estimates,
+            f"{backend} vs {name} differences",
+        )
+
+#   A string column alongside numeric ones (its stats are skipped)
+StatCalculator(
     df,
-    statistics=Statistics(
-        stats=["mean", "median|not0"], columns=["v_1", "income", "v_string"]
-    ),
+    statistics=Statistics(stats=["mean", "median|not0"], columns=["v_1", "income", "v_string"]),
     weight="weight_0",
     replicates=replicates,
-    by=dict(year=["year"]),
+    by=by,
 )
 
-
-print("Pandas")
-sc = StatCalculator(
-    df.lazy().collect().to_pandas(),
-    statistics=Statistics(
-        stats=["mean", "median|not0", "median"], columns=["v_1", "income"]
-    ),
-    weight="weight_0",
-    replicates=replicates,
-    #   allow_slow_pandas=True,
-    by=dict(year=["year"]),
-)
-
-
-sc_1 = StatCalculator(
-    df,
-    statistics=Statistics(stats=["mean"], columns=["v_1", "income"]),
-    weight="weight_0",
-    replicates=replicates,
-    by=dict(year=["year"]),
-)
-
-sc_2 = StatCalculator(
-    df_compare,
-    statistics=Statistics(stats=["mean"], columns=["v_1", "income"]),
-    weight="weight_0",
-    replicates=replicates,
-    by=dict(year=["year"]),
-)
-
-d_compare = sc_1.compare(sc_2)
-
-
-sc_1 = StatCalculator(
-    df.lazy().collect().to_pandas(),
-    statistics=Statistics(stats=["mean"], columns=["v_1", "income"]),
-    weight="weight_0",
-    replicates=replicates,
-    by=dict(year=["year"]),
-)
-
-sc_2 = StatCalculator(
-    df_compare.lazy().collect().to_pandas(),
-    statistics=Statistics(stats=["mean"], columns=["v_1", "income"]),
-    weight="weight_0",
-    replicates=replicates,
-    by=dict(year=["year"]),
-)
-
-d_compare_pandas = sc_1.compare(sc_2)
-
-
-d_compare["difference"].print()
-d_compare_pandas["difference"].print()
+print("StatCalculator gives the same estimates on every backend run.")
