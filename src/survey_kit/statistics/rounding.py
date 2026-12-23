@@ -32,6 +32,6 @@ class Rounding(Serializable):
             if type(round_output) is bool:
                 self.round_digits = 4
             else:
-                self.round_digits = self.round_output
+                self.round_digits = round_output
         else:
             self.round_digits = None

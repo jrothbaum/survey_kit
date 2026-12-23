@@ -7,7 +7,6 @@ import narwhals.selectors as cs
 from narwhals.typing import IntoFrameT
 import numpy as np
 import polars as pl
-import polars.selectors as pl_cs
 import scipy
 from copy import copy
 
@@ -1192,33 +1191,35 @@ class MultipleImputation(Serializable):
             return scipy_stats.t.ppf(1 - (1 - ci_level) / 2, value)
 
         nw_type = NarwhalsType(self.df_df)
+        df_dof = nw_type.to_polars().lazy().collect()
+        df_se = NarwhalsType(self.df_ses).to_polars().lazy().collect()
+
+        #   The statistics' columns, not the keys (a by variable is numeric
+        #       too), matched to the SEs by key rather than by row position
+        cols_stats = [
+            coli
+            for coli, dtype in df_dof.schema.items()
+            if coli not in self.join_on and dtype.is_numeric()
+        ]
         dof = (
-            nw_type.to_polars().lazy()
-            .collect()
-            .with_columns(
-                pl_cs.numeric().map_elements(to_ci_multiple, return_dtype=pl.Float64)
+            df_dof.with_columns(
+                [
+                    pl.col(coli).map_elements(to_ci_multiple, return_dtype=pl.Float64)
+                    for coli in cols_stats
+                ]
             )
-        )
-
-        #   Use numpy to multiply the se by the t-stat ci multiple
-        se_np = (
-            nw.from_native(self.df_ses).select(cs.numeric()).lazy().collect().to_numpy()
-        )
-        dof_np = nw.from_native(dof).select(cs.numeric()).lazy().collect().to_numpy()
-
-        #   return the data
-        dof = pl.concat(
-            [
-                dof.select(self.join_on),
-                pl.from_numpy(
-                    se_np * dof_np,
-                    schema={
-                        coli: pl.Float64
-                        for coli in safe_columns(dof.select(pl_cs.numeric()))
-                    },
-                ),
-            ],
-            how="horizontal",
+            .join(
+                df_se.select(self.join_on + cols_stats),
+                on=self.join_on,
+                how="left",
+                suffix="_se",
+                nulls_equal=True,
+                maintain_order="left",
+            )
+            .select(
+                self.join_on
+                + [(pl.col(coli) * pl.col(f"{coli}_se")).alias(coli) for coli in cols_stats]
+            )
         )
 
         return nw_type.from_polars(dof)

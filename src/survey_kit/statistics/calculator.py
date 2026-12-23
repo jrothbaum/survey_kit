@@ -1226,21 +1226,28 @@ class StatCalculator(Serializable):
 
             with_t.append((c_est / c_se).abs().alias(coli))
 
-        df_out = join_list(
-            [self.df_estimates, self.df_ses],
-            how="left",
-            on=join_on,
-            suffixes=["", "_se"],
-            nulls_equal=True,
-        ).select(join_on + with_t)
+        df_out = (
+            nw.from_native(
+                join_list(
+                    [self.df_estimates, self.df_ses],
+                    how="left",
+                    on=join_on,
+                    suffixes=["", "_se"],
+                    nulls_equal=True,
+                )
+            )
+            .select(join_on + with_t)
+            .to_native()
+        )
         return NarwhalsType.return_df(df_out, nw_type)
 
     def _df_p(self) -> pl.DataFrame | pl.LazyFrame:
         nw_p = NarwhalsType(self._df_t())
-        df_p = nw_p.to_polars()
+        #   Eager: map_rows isn't available on a LazyFrame
+        df_p = nw_p.to_polars().lazy().collect()
 
         join_on = self.variable_ids + self.summarize_vars
-        cols_stats = self.df_estimates.drop(join_on).columns
+        cols_stats = [c for c in df_p.collect_schema().names() if c not in join_on]
 
         def p_value(t):
             #   NaN != NaN (IEEE 754) - `x == float("nan")` never fires, so use
