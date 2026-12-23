@@ -7,9 +7,9 @@ from ...utilities.random import set_seed, generate_seed
 from ...utilities.dataframe import (
     safe_sum_cast,
     columns_from_list,
-    concat_wrapper,
 )
-from ...utilities.formula_builder import FormulaBuilder, get_model_frame
+from ...utilities.formula_builder import FormulaBuilder
+from .model_matrix import model_matrix_from_formula
 from ...statistics.basic_calculations import _mean, _std
 
 
@@ -94,46 +94,9 @@ class Lasso:
         #       Does it have a "(" indicating some kind of transformation
         fb = FormulaBuilder(df=self.df, formula=self.formula)
 
-        #   Do we need to get the model matrix?
-        b_need_mm = fb.needs_model_matrix()
-
-        if b_need_mm:
-            #       Get analysis dataset (the model matrix)
-            fb.remove_constant()
-            df_mm = get_model_frame(
-                fb.formula, nw.from_native(self.df).lazy().collect().to_native()
-            )
-
-            self.x = nw.from_native(df_mm).lazy().collect_schema().names()
-
-            if self.y == "":
-                self.y = fb.lhs()
-
-            y_weight = []
-            if self.y != "":
-                y_weight.append(self.y)
-
-            if self.weight != "":
-                if self.weight not in df_mm.columns:
-                    y_weight.append(self.weight)
-
-            #   Replace the dataframe with the model matrix
-            self.df = concat_wrapper(
-                [
-                    (
-                        nw.from_native(self.df)
-                        .select(y_weight)
-                        .lazy()
-                        .collect()
-                        .to_native()
-                    ),
-                    (nw.from_native(df_mm).lazy().collect().to_native()),
-                ],
-                how="horizontal",
-            )
-        else:
-            #   No need to go to R, just set x from the formula
-            self.x = fb.columns_rhs
+        (self.df, self.x, self.y) = model_matrix_from_formula(
+            fb=fb, df=self.df, y=self.y, weight=self.weight
+        )
 
     def _process_formula_list(self):
         self.x = columns_from_list(df=self.df, columns=self.formula)

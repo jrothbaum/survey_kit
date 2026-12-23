@@ -9,7 +9,7 @@ import numpy as np
 import polars as pl
 import polars.selectors as pl_cs
 import scipy
-from copy import deepcopy, copy
+from copy import copy
 
 
 from scipy import stats as scipy_stats
@@ -48,6 +48,11 @@ from .comparisons import ComparisonItem
 import survey_kit.statistics.comparisons as kit_comparisons
 from ..imputation.srmi import SRMI
 from ..serializable import Serializable
+from ._estimate_tables import (
+    estimates_and_ses_for_display,
+    layout_table_of_estimates,
+    round_table,
+)
 from ..utilities.dataframe_list import DataFrameList
 
 from ..orchestration.utilities import CallInputs, parallel_call_inputs
@@ -900,18 +905,7 @@ class MultipleImputation(Serializable):
         if rounding is None:
             rounding = self.rounding
 
-        if df is not None:
-            df = drb_round_table(
-                df=df,
-                columns=rounding.cols_round,
-                columns_n=rounding.cols_n,
-                columns_exclude=rounding.cols_exclude,
-                round_all=rounding.round_all,
-                digits=rounding.round_digits,
-                display_only=display_only,
-            )
-
-        return df
+        return round_table(df, rounding=rounding, display_only=display_only)
 
     def print(self, round_output: bool | int | None = None, sub_log: logging = None):
         """
@@ -934,23 +928,9 @@ class MultipleImputation(Serializable):
         if sub_log is None:
             sub_log = logger
 
-        #   Round?
-        if round_output:
-            if self.rounding is None:
-                rounding = Rounding()
-            else:
-                rounding = deepcopy(self.rounding)
-            rounding.set_round_digits(round_output)
-
-            df_estimates = self.round_results(
-                df=self.df_estimates, rounding=rounding, display_only=True
-            )
-            df_ses = self.round_results(
-                df=self.df_ses, rounding=rounding, display_only=True
-            )
-        else:
-            df_estimates = self.df_estimates
-            df_ses = self.df_ses
+        (df_estimates, df_ses) = estimates_and_ses_for_display(
+            self.df_estimates, self.df_ses, self.rounding, round_output
+        )
 
         print_se_table(
             df_estimates=df_estimates,
@@ -1157,60 +1137,16 @@ class MultipleImputation(Serializable):
         df_display = concat_wrapper(df_ordered, how="diagonal")
 
         nw_type = NarwhalsType(df_display)
-        df_display = nw_type.to_polars()
-
-        sort_vars = self.join_on
-        df_display = df_display.sort(sort_vars + [col_sort]).with_columns(
-            pl.col(col_row_index).forward_fill()
+        df_display = layout_table_of_estimates(
+            nw_type.to_polars(),
+            sort_vars=self.join_on,
+            estimate_type_variable_name=estimate_type_variable_name,
+            variable_prefix=variable_prefix,
+            col_sort=col_sort,
+            col_row_index=col_row_index,
+            round_output=round_output,
+            rounding=self.rounding,
         )
-        df_display = df_display.sort([col_row_index] + [col_sort]).drop(col_row_index)
-
-        #   Clear extraneous information
-        with_clear = []
-        for coli in sort_vars:
-            c_col = pl.col(coli)
-            with_clear.append(
-                pl.when(pl.col(col_sort) != 0)
-                .then(pl.lit(""))
-                .otherwise(c_col.cast(pl.String))
-                .alias(coli)
-            )
-
-        select_order = sort_vars + [estimate_type_variable_name]
-        remaining = []
-        rename = {}
-        for coli in df_display.collect_schema().names():
-            if coli not in select_order and coli != col_sort:
-                if variable_prefix != "":
-                    rename[coli] = f"{variable_prefix}{coli}"
-
-                remaining.append(coli)
-
-        df_display = df_display.with_columns(with_clear).select(
-            select_order + remaining
-        )
-        #   Round?
-        if round_output:
-            if self.rounding is not None:
-                rounding = deepcopy(self.rounding)
-            else:
-                rounding = Rounding()
-            rounding.set_round_digits(round_output)
-
-            if (
-                len(rounding.cols_n) == 0
-                and len(rounding.cols_round) == 0
-                and not rounding.round_all
-            ):
-                #   Nothing set to round, round all
-                rounding.cols_round = remaining
-
-            df_display = self.round_results(
-                df=df_display, rounding=rounding, display_only=True
-            )
-
-        if len(rename):
-            df_display = df_display.rename(rename)
         df_display = nw_type.from_polars(df_display)
 
         if display:

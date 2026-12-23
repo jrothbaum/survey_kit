@@ -25,7 +25,8 @@ import random
 from copy import deepcopy
 
 
-from ...utilities.formula_builder import FormulaBuilder, get_model_frame
+from ...utilities.formula_builder import FormulaBuilder
+from .model_matrix import model_matrix_from_formula
 from ...utilities.dataframe import (
     columns_from_list,
     concat_wrapper,
@@ -272,57 +273,13 @@ class Survey_kit_Lightgbm:
         if self.formula_exclude_interactions:
             fb.exclude_interactions(b_exclude_powers=False)
 
-        #   Do we need to get the model matrix from R?
-        b_need_mm = fb.needs_model_matrix()
-
-        if b_need_mm:
-            #       Get analysis dataset (the model matrix)
-            fb.remove_constant()
-            df_mm = get_model_frame(
-                fb.formula, nw.from_native(self.df).lazy().collect().to_native()
-            )
-
-            self.x = nw.from_native(df_mm).lazy().collect_schema().names()
-
-            if self.y == "":
-                self.y = fb.lhs()
-
-            y_weight = []
-            if self.y != "":
-                y_weight.append(self.y)
-
-            if self.weight != "":
-                if self.weight not in df_mm.columns:
-                    y_weight.append(self.weight)
-
-            if len(other_vars_to_keep) > 0:
-                y_weight.extend(other_vars_to_keep)
-
-            #   Replace the dataframe with the model matrix
-
-            if len(
-                set(y_weight).intersection(
-                    nw.from_native(self.df).collect_schema().names()
-                )
-            ):
-                self.df = concat_wrapper(
-                    [
-                        (
-                            nw.from_native(self.df)
-                            .select(y_weight)
-                            .lazy()
-                            .collect()
-                            .to_native()
-                        ),
-                        (nw.from_native(df_mm).lazy().collect().to_native()),
-                    ],
-                    how="horizontal",
-                )
-            else:
-                self.df = df_mm
-        else:
-            #   No need to go to R, just set x from the formula
-            self.x = fb.columns_rhs
+        (self.df, self.x, self.y) = model_matrix_from_formula(
+            fb=fb,
+            df=self.df,
+            y=self.y,
+            weight=self.weight,
+            other_vars_to_keep=other_vars_to_keep,
+        )
 
         #   Update the categoricals in self.parameters
         #       to match the ones in the formula/df that

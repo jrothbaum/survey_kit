@@ -48,6 +48,12 @@ from ..utilities.inputs import list_input
 from ..utilities.compress import compress_df
 from ..utilities.rounding import drb_round_table
 from ..serializable import Serializable
+from ._estimate_tables import (
+    display_rounding,
+    estimates_and_ses_for_display,
+    layout_table_of_estimates,
+    round_table,
+)
 from ..orchestration.utilities import CallInputs
 from .. import logger
 
@@ -882,18 +888,7 @@ class StatCalculator(Serializable):
         if rounding is None:
             rounding = self.rounding
 
-        if df is not None:
-            df = drb_round_table(
-                df=df,
-                columns=rounding.cols_round,
-                columns_n=rounding.cols_n,
-                columns_exclude=rounding.cols_exclude,
-                round_all=rounding.round_all,
-                digits=rounding.round_digits,
-                display_only=display_only,
-            )
-
-        return df
+        return round_table(df, rounding=rounding, display_only=display_only)
 
     def scale_weights(self=None):
         if self.df is None:
@@ -1003,8 +998,7 @@ class StatCalculator(Serializable):
         f_print = sub_log.info
         #   Round?
         if round_output:
-            rounding = deepcopy(self.rounding)
-            rounding.set_round_digits(round_output)
+            rounding = display_rounding(self.rounding, round_output)
 
             df = self.round_results(df=df, rounding=rounding, display_only=True)
 
@@ -1063,20 +1057,9 @@ class StatCalculator(Serializable):
         if sub_log is None:
             sub_log = logger
 
-        #   Round?
-        if round_output:
-            rounding = deepcopy(self.rounding)
-            rounding.set_round_digits(round_output)
-
-            df_estimates = self.round_results(
-                df=self.df_estimates, rounding=rounding, display_only=True
-            )
-            df_ses = self.round_results(
-                df=self.df_ses, rounding=rounding, display_only=True
-            )
-        else:
-            df_estimates = self.df_estimates
-            df_ses = self.df_ses
+        (df_estimates, df_ses) = estimates_and_ses_for_display(
+            self.df_estimates, self.df_ses, self.rounding, round_output
+        )
 
         print_se_table(
             df_estimates=df_estimates,
@@ -1157,57 +1140,16 @@ class StatCalculator(Serializable):
 
         col_row_index = "___estimate_row_count___"
         df_ordered[0] = df_ordered[0].with_row_index(col_row_index)
-        df_display = concat_wrapper(df_ordered, how="diagonal").lazy()
-
-        sort_vars = self.variable_ids + self.summarize_vars
-        df_display = df_display.sort(sort_vars + [col_sort]).with_columns(
-            pl.col(col_row_index).forward_fill()
+        df_display = layout_table_of_estimates(
+            concat_wrapper(df_ordered, how="diagonal").lazy(),
+            sort_vars=self.variable_ids + self.summarize_vars,
+            estimate_type_variable_name=estimate_type_variable_name,
+            variable_prefix=variable_prefix,
+            col_sort=col_sort,
+            col_row_index=col_row_index,
+            round_output=round_output,
+            rounding=self.rounding,
         )
-        df_display = df_display.sort([col_row_index] + [col_sort]).drop(col_row_index)
-
-        #   Clear extraneous information
-        with_clear = []
-        for coli in sort_vars:
-            c_col = pl.col(coli)
-            with_clear.append(
-                pl.when(pl.col(col_sort) != 0)
-                .then(pl.lit(""))
-                .otherwise(c_col.cast(pl.String))
-                .alias(coli)
-            )
-
-        select_order = sort_vars + [estimate_type_variable_name]
-        remaining = []
-        rename = {}
-        for coli in df_display.collect_schema().names():
-            if coli not in select_order and coli != col_sort:
-                if variable_prefix != "":
-                    rename[coli] = f"{variable_prefix}{coli}"
-
-                remaining.append(coli)
-
-        df_display = df_display.with_columns(with_clear).select(
-            select_order + remaining
-        )
-        #   Round?
-        if round_output:
-            rounding = deepcopy(self.rounding)
-            rounding.set_round_digits(round_output)
-
-            if (
-                len(rounding.cols_n) == 0
-                and len(rounding.cols_round) == 0
-                and not rounding.round_all
-            ):
-                #   Nothing set to round, round all
-                rounding.cols_round = remaining
-
-            df_display = self.round_results(
-                df=df_display, rounding=rounding, display_only=True
-            )
-
-        if len(rename):
-            df_display = df_display.rename(rename)
         return nw_ordered[0].from_polars(df_display)
 
     def join_tables_of_estimates(

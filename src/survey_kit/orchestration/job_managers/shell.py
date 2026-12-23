@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ..utilities import Languages
 from ..call_status import State
+from ._logs import read_and_delete as _read_and_delete
 
 from ... import logger
 
@@ -18,15 +19,6 @@ if TYPE_CHECKING:
     from ..function import Function
 
 
-def _read_and_delete(path: str) -> str:
-    if path != "" and os.path.isfile(path):
-        with open(path, "r", encoding="utf-8") as f:
-            output = f.read()
-        os.remove(path)
-    else:
-        output = ""
-
-    return output
 
 
 @dataclass
