@@ -242,6 +242,52 @@ for expr in [pl, nw]:
             assert (out.filter(c("couple") % 3 != 0)["rent"] == 0).all()
             assert out.group_by("couple").agg(c("rent").n_unique())["rent"].max() == 1
 
+#   Group(count_missing=True): how many others' values aren't known, and the
+#       models get it
+family = pl.DataFrame({"hh": [1, 1, 1, 2, 2, 3], "age": range(6), "x": [0.0] * 6, "pay": [5.0, None, None, None, 7, None]})
+srmi = SRMI(
+    family, index="age", predictors=["x"], parallel=False,
+    groups={"hh": SRMI.Group(index="hh", sources=["pay"], count_missing=True)},
+)
+assert srmi.df["hh_oth_pay"].to_list() == [0, 5, 5, 7, 0, 0]
+assert srmi.df["hh_miss_pay"].to_list() == [2, 1, 1, 0, 1, 0]
+with tempfile.TemporaryDirectory() as path:
+    srmi = SRMI(
+        data, predictors=["x"], path_model=f"{path}/e", index="id", n_implicates=1, n_iterations=2, parallel=False,
+        groups={"couple": SRMI.Group(index="couple", sources=["pay"], count_missing=True)},
+    )
+    srmi.add_two_part("pay", yn_var="worked", missing=c("flag"), yn_missing=c("flag_worked"))
+    assert srmi.df["couple_miss_pay"].sum() == 0, "refreshed in run(), from the cleared data"
+    srmi.run()
+    assert all("couple_miss_pay" in v.model for v in srmi.variables)
+    assert nw.from_native(srmi.df_implicates[0]).lazy().collect()["pay"].null_count() == 0
+
+#   first_alone=True: the first of two missing partners has a model without
+#       the other's answer; off by default
+for on in [False, True]:
+    with tempfile.TemporaryDirectory() as path:
+        srmi = SRMI(
+            data, predictors=["x"], path_model=f"{path}/f", index="id", n_implicates=1, n_iterations=2, seed=1, parallel=False,
+            groups={
+                "household": SRMI.Group(index=nw.col("couple") // 2, sources=["pay"]),
+                "couple": SRMI.Group(index="couple", sources=["pay"]),
+            },
+        )
+        srmi.add_two_part("pay", yn_var="worked", missing=c("flag"), yn_missing=c("flag_worked"), **({"first_alone": True} if on else {}))
+        pay = [v for v in srmi.variables if v.impute_var == "pay"]
+        assert len(pay) == (2 if on else 1)
+        if on:
+            #   One of each couple with both missing, and nobody else
+            gone = srmi.df.with_columns(m=c("pay").is_null()).with_columns(both=c("m").sum().over("couple") == 2)
+            assert gone["___alone_pay___"].sum() == gone["both"].sum() // 2 > 0
+            assert gone.filter("___alone_pay___").select((c("m") & c("both")).all()).item()
+        srmi.run()
+        if on:
+            assert not [name for name in pay[0].model if "_oth_pay" in name], pay[0].model
+            assert {"couple_oth_pay", "household_oth_pay"} <= set(pay[1].model)
+        out = nw.from_native(srmi.df_implicates[0]).lazy().collect().to_native()
+        assert out["pay"].null_count() == 0 and "___alone_pay___" not in out.columns, out.columns
+
 #   Common settings straight to SRMI() are the option groups' - not both
 srmi = SRMI(tiny, weight="x", predictors=["age"], n_implicates=3, n_iterations=7, seed=4, path_model="somewhere")
 assert (srmi.defaults.weight, srmi.defaults.predictors) == ("x", ["age"])

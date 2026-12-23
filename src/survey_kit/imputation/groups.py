@@ -57,6 +57,14 @@ class Group(Serializable):
     total : bool, optional
         Also build {name}_tot_{v}, the sum over every member. By default
         False (it's own value + {name}_oth_{v}).
+    count_missing : bool, optional
+        Also build {name}_miss_{v}, how many of the other members' values
+        are missing: {name}_oth_{v} counts them as 0, so without it a
+        partner whose amount isn't known looks like one with none. For
+        sources that stay missing because they aren't imputed, or variables
+        you impute in several steps. (Otherwise it's always 0: SRMI leaves a
+        source's columns out of the models until it's been imputed.) By
+        default False.
     """
 
     _save_suffix = "srmi.group"
@@ -68,12 +76,14 @@ class Group(Serializable):
         members: nw.Expr | None = None,
         representative: nw.Expr | None = None,
         total: bool = False,
+        count_missing: bool = False,
     ):
         self.index = index if isinstance(index, list) else [index]
         self.sources = list(sources) if sources is not None else []
         self.members = members
         self.representative = representative
         self.total = total
+        self.count_missing = count_missing
 
     @classmethod
     def pairs(
@@ -116,7 +126,12 @@ class Group(Serializable):
         ]
 
     def feature_names(self, name: str, var: str) -> list[str]:
-        return [f"{name}_oth_{var}"] + ([f"{name}_tot_{var}"] if self.total else [])
+        return (
+            [f"{name}_oth_{var}"]
+            + ([f"{name}_tot_{var}"] if self.total else [])
+            #   (groups saved before count_missing existed load without it)
+            + ([f"{name}_miss_{var}"] if getattr(self, "count_missing", False) else [])
+        )
 
     def n_name(self, name: str) -> str:
         return f"{name}_n_oth"
@@ -149,6 +164,11 @@ class Group(Serializable):
         exprs = [(total - own).alias(f"{name}_oth_{var}")]
         if self.total:
             exprs.append(total.alias(f"{name}_tot_{var}"))
+        if getattr(self, "count_missing", False):
+            missing = (self._member(name) & nw.col(var).is_null()).cast(nw.Int64)
+            exprs.append(
+                (missing.sum().over(*self.index_columns(name)) - missing).alias(f"{name}_miss_{var}")
+            )
         return exprs
 
     def broadcast_expr(self, name: str, var: str, dtype) -> nw.Expr:
@@ -451,6 +471,56 @@ def shared_value(
         post_finalize=list(variable.transforms.post_finalize) + [drop],
     )
     return df, [draw_first, draw_same, draw_rest]
+
+
+def first_alone(df, variable, groups: dict[str, Group], group: str):
+    """
+    Split a variable in two, for a group where several members' values are
+    missing: the first of them is drawn by a model without the others' values
+    of it (there are none, only the last iteration's draws), then everyone
+    else by the usual one. Both are fit to every donor.
+
+    Returns (df, [first, rest]).
+    """
+    from copy import deepcopy
+
+    from .variable import Variable
+
+    v = variable.impute_var
+    flag = f"___alone_{v}___"
+    idx = groups[group].index_columns(group)
+    df = nw.from_native(df).lazy().collect()
+    df = df.with_columns(groups[group].index_exprs(group)).with_row_index("___r___")
+    row = nw.when(nw.col(v).is_null()).then(nw.col("___r___"))
+    df = (
+        df.with_columns(
+            (
+                nw.col(v).is_null()
+                & (nw.col("___r___") == row.min().over(*idx))
+                & (row.max().over(*idx) > row.min().over(*idx))
+            )
+            .fill_null(False)
+            .alias(flag)
+        )
+        .drop("___r___")
+        .to_native()
+    )
+
+    def only(copy, who):
+        where = copy.sample.Where_impute_original
+        copy.sample = copy.sample.with_Where_impute(who if where is None else where & who)
+        return copy
+
+    first = only(deepcopy(variable), nw.col(flag))
+    first.within_unit = False
+    first.predictors = first.predictors.with_exclude(
+        list(first.predictors.exclude) + features_of(groups, v)
+    )
+    rest = only(deepcopy(variable), ~nw.col(flag))
+    rest.transforms.post_finalize.append(
+        Variable.PrePost.Function(_drop_columns, parameters={"columns": [flag]})
+    )
+    return df, [first, rest]
 
 
 def _drop_columns(df, columns: list[str]):

@@ -1233,6 +1233,10 @@ class Variable(Serializable):
             parent=parent,
             sample=sample,
         )
+        #   The y/n's donor gives the amount too, so the group features of both
+        #       change together: a partner never sees a new "no" with the old
+        #       amount
+        yn_variable.group_refresh = [impute_var]
 
         return (df, [yn_variable, value_variable])
 

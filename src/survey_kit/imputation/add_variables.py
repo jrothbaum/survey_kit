@@ -15,7 +15,7 @@ from .variable import Variable
 _TEMPORARY = ["___value___", "___missing___", "___universe___", "___all_missing___"]
 
 
-def add(srmi, name, value, missing, universe, parent, unit, no_value, before, settings) -> None:
+def add(srmi, name, value, missing, universe, parent, unit, no_value, first_alone, before, settings) -> None:
     _check(srmi, [name], parent, unit, before)
     df = _with_columns(
         srmi,
@@ -52,11 +52,12 @@ def add(srmi, name, value, missing, universe, parent, unit, no_value, before, se
         **_settings(srmi, settings),
     )
     _drop_after_run([variable], name, universe)
-    _append(srmi, {name: [variable]}, before, everything="model" not in settings)
+    variables = _split_first(srmi, variable) if first_alone else [variable]
+    _append(srmi, {name: variables}, before, everything="model" not in settings)
 
 
 def add_two_part(
-    srmi, name, yn_var, value, yn, missing, yn_missing, universe, parent, unit, shared, before, settings
+    srmi, name, yn_var, value, yn, missing, yn_missing, universe, parent, unit, shared, first_alone, before, settings
 ) -> None:
     _check(srmi, [yn_var, name], parent, unit, before)
     amount = nw.col("___value___")
@@ -120,8 +121,27 @@ def add_two_part(
         if found["shared"].item():
             srmi.df, amounts = Variable.shared_value(srmi.df, amount_variable, srmi.groups, shared)
             srmi.df = with_group_index(srmi.df, srmi.groups)
+    if first_alone and len(amounts) == 1:
+        amounts = _split_first(srmi, amount_variable)
     _drop_after_run(amounts, name, universe)
     _append(srmi, {yn_var: yns, name: amounts}, before, everything="model" not in settings)
+
+
+def _split_first(srmi, variable: Variable) -> list[Variable]:
+    """first_alone=True, in the smallest group whose members see this variable of each other's."""
+    name = variable.impute_var
+    df = nw.from_native(srmi.df)
+    sizes = {
+        group: df.select(g.index_columns(group)).unique().shape[0]
+        for group, g in srmi.groups.items()
+        if name in g.sources
+    }
+    if not sizes or variable.unit is not None:
+        raise ValueError(f"{name}: first_alone=True needs it in a group's sources=, and no unit=")
+    srmi.df, variables = unit_groups.first_alone(
+        srmi.df, variable, srmi.groups, max(sizes, key=sizes.get)
+    )
+    return variables
 
 
 def finish(srmi) -> None:

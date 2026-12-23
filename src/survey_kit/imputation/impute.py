@@ -5296,7 +5296,10 @@ class Impute:
                     for transform in self.variable.transforms.post:
                         df = transform.call(df)
                 df = unit_groups.with_features(
-                    df, groups, variables=[self.variable.impute_var]
+                    df,
+                    groups,
+                    variables=[self.variable.impute_var]
+                    + list(getattr(self.variable, "group_refresh", [])),
                 )
                 rows = predict(_in_round(self.df_impute(df=df, keep_vars=keep_vars), r))
             df_drawn = draw(rows)

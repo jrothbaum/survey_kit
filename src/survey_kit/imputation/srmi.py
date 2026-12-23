@@ -915,6 +915,7 @@ class SRMI(Serializable):
         parent: str | None = None,
         unit: str | None = None,
         no_value=None,
+        first_alone: bool = False,
         before: str | None = None,
         **settings,
     ) -> SRMI:
@@ -951,6 +952,13 @@ class SRMI(Serializable):
         no_value : optional
             What it is outside its universe, or when the parent is "no". By
             default False for a y/n and 0 for a number.
+        first_alone : bool, optional
+            Couples (or other groups) where more than one answer is missing:
+            draw the first person with a second model that doesn't use the
+            others' answers to this question, rather than the last
+            iteration's guesses at them. Everyone after sees the first's. It
+            takes about twice as long, and hasn't been more accurate with a
+            few iterations. By default False.
         before : str, optional
             Impute it before this variable, which was already added. By
             default after everything added so far.
@@ -978,7 +986,8 @@ class SRMI(Serializable):
         >>> srmi.run()
         """
         add_variables.add(
-            self, name, value, missing, universe, parent, unit, no_value, before, settings
+            self, name, value, missing, universe, parent, unit, no_value, first_alone, before,
+            settings,
         )
         return self
 
@@ -994,6 +1003,7 @@ class SRMI(Serializable):
         parent: str | None = None,
         unit: str | None = None,
         shared: str | None = None,
+        first_alone: bool = False,
         before: str | None = None,
         **settings,
     ) -> SRMI:
@@ -1021,6 +1031,8 @@ class SRMI(Serializable):
             same amount (joint accounts), impute "is it the same as the
             partner's?" and then the amount if not. By default
             SRMI(shared=...).
+        first_alone : bool, optional
+            As for add(), for the amount. (Shared amounts always do this.)
         before : str, optional
             As for add().
         **settings
@@ -1035,7 +1047,7 @@ class SRMI(Serializable):
         """
         add_variables.add_two_part(
             self, name, yn_var, value, yn, missing, yn_missing, universe, parent, unit,
-            shared, before, settings,
+            shared, first_alone, before, settings,
         )
         return self
 
