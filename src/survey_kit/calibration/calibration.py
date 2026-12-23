@@ -346,6 +346,9 @@ class Calibration(Serializable):
         m.index = self.index
 
         m.initialize_moment(target_moment=False)
+        #   The data the sub-moments are cut from: _get_model_matrix() below
+        #       narrows m.df to the weight, index and by columns
+        df_for_sub_moments = m.df
 
         #   Does this moment have any targets?
         if m.targets is not None:
@@ -361,7 +364,7 @@ class Calibration(Serializable):
                 #   otherwise its targets/model matrix get built from every
                 #   row in m.df instead of just its own by-group.
                 df_subi = (
-                    nw.from_native(m.df)
+                    nw.from_native(df_for_sub_moments)
                     .filter(subi.by_where_expressions[0])
                     .to_native()
                 )
@@ -1550,7 +1553,7 @@ class Calibration(Serializable):
     def _base_weight_metric(self, m: Moment) -> np.ndarray:
         """Original base weights for the moment's rows, in the solver's row order."""
         return (
-            nw.from_native(
+            NarwhalsType(
                 join_wrapper(
                     nw.from_native(m.model_matrix).select(m.index).to_native(),
                     nw.from_native(self.df)
@@ -1560,10 +1563,11 @@ class Calibration(Serializable):
                     how="left",
                 )
             )
-            .sort(m.index)
-            .select(self.weight)
+            .to_polars()
             .lazy()
             .collect()
+            .sort(m.index)
+            .select(self.weight)
             .to_numpy()
             .ravel()
             .astype(np.float64)
@@ -1650,8 +1654,10 @@ class Calibration(Serializable):
             cols_weights.append(self.initial_guess)
         cols_df = self.index + cols_weights
 
+        #   Sorted as an eager polars frame, so the order holds through the
+        #       steps below (a DuckDB relation keeps none after more steps)
         qi = (
-            nw.from_native(
+            NarwhalsType(
                 join_wrapper(
                     nw.from_native(m.model_matrix).select(m.index).to_native(),
                     nw.from_native(self.df).select(cols_df).to_native(),
@@ -1659,9 +1665,11 @@ class Calibration(Serializable):
                     how="left",
                 )
             )
+            .to_polars()
+            .lazy()
+            .collect()
             .sort(m.index)
             .select(cols_weights)
-            .to_native()
         )
 
         qi = (
@@ -1697,7 +1705,7 @@ class Calibration(Serializable):
             .to_native()
         )
 
-        xi = m.rescaled_model_matrix(narrow=True)
+        xi = m.rescaled_model_matrix(narrow=True, as_polars=True)
 
         # Targets need to be adjusted for submoments
         targetsi = (
@@ -1766,12 +1774,11 @@ class Calibration(Serializable):
         #       position would put them on the wrong rows.
         weights = pl.concat(
             [
-                nw.from_native(m.model_matrix)
-                .select(self.index)
-                .sort(self.index)
+                NarwhalsType(nw.from_native(m.model_matrix).select(self.index).to_native())
+                .to_polars()
                 .lazy()
                 .collect()
-                .to_polars(),
+                .sort(self.index),
                 nw.from_native(weights).lazy().collect().to_polars(),
             ],
             how="horizontal",

@@ -702,14 +702,24 @@ class Moment(Serializable):
             sub_moment.by_where_strings = [self.by_where_strings[i_by]]
             self.sub_moments.append(sub_moment)
 
-    def rescaled_model_matrix(self, narrow: bool = False):
+    def rescaled_model_matrix(self, narrow: bool = False, as_polars: bool = False):
         #   In index order either way - Calibration lines the rows up with
-        #       the base weights (also sorted by index) by position
-        df_out = nw.from_native(self.model_matrix).sort(self.index)
-        if narrow and len(self.columns) > 0:
-            #   Only pass the subset of columns
-            df_out = df_out.select(self.columns)
-        df_out = df_out.to_native()
+        #       the base weights (also sorted by index) by position. With
+        #       as_polars, an eager polars frame, whose row order holds
+        #       through the steps below: a lazy backend like DuckDB keeps
+        #       no row order after a sort once more steps run on it.
+        if as_polars:
+            df_out = (
+                NarwhalsType(self.model_matrix).to_polars().lazy().collect().sort(self.index)
+            )
+            if narrow and len(self.columns) > 0:
+                df_out = df_out.select(self.columns)
+        else:
+            df_out = nw.from_native(self.model_matrix).sort(self.index)
+            if narrow and len(self.columns) > 0:
+                #   Only pass the subset of columns
+                df_out = df_out.select(self.columns)
+            df_out = df_out.to_native()
 
         if self.rescale and self.scale is not None:
             with_columns = []
@@ -735,11 +745,14 @@ class Moment(Serializable):
                     )
                     with_columns.append((nw.col(coli) * valuei).alias(coli))
 
-            df_out = (
-                lazy_backend(nw.from_native(df_out), self.nw_type)
-                .with_columns(with_columns)
-                .to_native()
-            )
+            if as_polars:
+                df_out = nw.from_native(df_out).with_columns(with_columns).to_native()
+            else:
+                df_out = (
+                    lazy_backend(nw.from_native(df_out), self.nw_type)
+                    .with_columns(with_columns)
+                    .to_native()
+                )
 
         return df_out
 
