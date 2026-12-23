@@ -64,7 +64,7 @@ replicates = Replicates(
 #       _backends.py), each checked against polars.
 import narwhals as nw  # noqa: E402
 
-from _backends import backends, to_backend  # noqa: E402
+from _backends import assert_backend, backends, to_backend  # noqa: E402
 
 
 def as_polars(df) -> pl.DataFrame:
@@ -111,6 +111,28 @@ for backend in backends(default="polars,pandas"):
     )
     d_compare = sc_1.compare(sc_2)
     d_compare["difference"].print()
+
+    #   By group without replicates (pyarrow and DuckDB can't take a
+    #       weighted mean in their own group_by, so this runs in polars)
+    sc_no_reps = StatCalculator(
+        to_backend(df, backend),
+        statistics=statistics,
+        weight="weight_0",
+        by=by,
+        display=False,
+    )
+
+    #   Results come back in the input's library
+    for what, result in [
+        ("estimates", sc.df_estimates),
+        ("SEs", sc.df_ses),
+        ("replicates", sc.df_replicates),
+        ("estimates without replicates", sc_no_reps.df_estimates),
+        ("difference", d_compare["difference"].df_estimates),
+        ("difference SEs", d_compare["difference"].df_ses),
+    ]:
+        assert_backend(result, backend, f"{backend} {what}")
+    assert_same(sc.df_estimates, sc_no_reps.df_estimates, f"{backend} estimates without replicates")
 
     if baseline is None:
         baseline = (backend, sc, d_compare)

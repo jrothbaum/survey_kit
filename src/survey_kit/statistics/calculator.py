@@ -327,8 +327,20 @@ class StatCalculator(Serializable):
         if replicates is not None:
             self.replicate_stats.bootstrap = replicates.bootstrap
 
+        #   The input's library, without a reference to the data itself,
+        #       so the results can be returned in it
+        self.nw_type = None
+        if df is not None:
+            nw_type = NarwhalsType(df)
+            self.nw_type = NarwhalsType(
+                is_narwhals=nw_type.is_narwhals,
+                is_lazy=nw_type.is_lazy,
+                backend=nw_type.backend,
+            )
+
         if calculate:
             self._materialize_if_lazy()
+            self._df_to_polars()
         self.scale_weights()
 
         if calculate:
@@ -337,6 +349,7 @@ class StatCalculator(Serializable):
             else:
                 self._calculate_replicates()
 
+            self._results_to_input_backend()
             self.df = None
 
     def copy(self):
@@ -440,6 +453,43 @@ class StatCalculator(Serializable):
         if needed is not None:
             df_nw = df_nw.select(needed)
         self.df = NarwhalsType.lazy(df_nw.collect(), nw_type).to_native()
+
+    def _calculates_in_polars(self) -> bool:
+        """
+        Whether the calculation runs in Polars rather than on the input's
+        own library. Every backend but pandas with allow_slow_pandas does:
+        not every library can run every aggregation by group (pyarrow and
+        DuckDB can't take a weighted mean in a group_by), and Polars is
+        the fastest of them.
+        """
+        if self.nw_type is None or self.nw_type.backend == "polars":
+            return False
+        return not (self.nw_type.backend == "pandas" and self.allow_slow_pandas)
+
+    def _df_to_polars(self) -> None:
+        """Convert the (already materialized) input to Polars."""
+        if self._calculates_in_polars():
+            self.df = NarwhalsType(self.df).to_polars()
+
+    def _results_to_input_backend(self) -> None:
+        """Return the estimates, SEs and replicates in the input's library."""
+        if self.nw_type is None or self.nw_type.backend == "polars":
+            return
+
+        for name in ["df_estimates", "df_ses", "df_replicates"]:
+            dfi = getattr(self, name)
+            if dfi is None:
+                continue
+            nw_typei = NarwhalsType(dfi)
+            if nw_typei.backend == self.nw_type.backend:
+                continue
+            setattr(
+                self,
+                name,
+                nw.from_native(
+                    self.nw_type.from_polars(nw_typei.to_polars())
+                ).to_native(),
+            )
 
     def _needed_columns(self, df_nw: nw.LazyFrame) -> list[str] | None:
         """The columns the calculation reads, or None if any may be used."""

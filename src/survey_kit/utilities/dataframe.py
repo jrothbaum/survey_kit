@@ -436,6 +436,34 @@ def convert_to_backend(df: IntoFrameT | None, nw_type: NarwhalsType) -> IntoFram
     return df
 
 
+def _arrow_large_strings(df):
+    """A pyarrow table's string and binary columns as large_string and large_binary."""
+    import pyarrow as pa
+
+    df_nw = nw.from_native(df) if not isinstance(df, (nw.DataFrame, nw.LazyFrame)) else df
+    table = df_nw.to_native()
+    if not isinstance(table, pa.Table):
+        return df
+    fields = []
+    changed = False
+    for field in table.schema:
+        if pa.types.is_string(field.type):
+            field = field.with_type(pa.large_string())
+            changed = True
+        elif pa.types.is_binary(field.type):
+            field = field.with_type(pa.large_binary())
+            changed = True
+        fields.append(field)
+    if not changed:
+        return df
+    table = table.cast(pa.schema(fields, metadata=table.schema.metadata))
+    if isinstance(df, nw.LazyFrame):
+        return nw.from_native(table).lazy()
+    if isinstance(df, nw.DataFrame):
+        return nw.from_native(table)
+    return table
+
+
 def concat_wrapper(
     df_list: list[IntoFrameT | nw.LazyFrame | nw.DataFrame],
     how: str,
@@ -455,6 +483,12 @@ def concat_wrapper(
             if nw_typei.backend != nw_type_0.backend:
                 df_list[i] = convert_to_backend(df_list[i], nw_type_0)
                 nw_type_list[i] = NarwhalsType(df_list[i])
+
+    if how != "horizontal" and nw_type_list and nw_type_list[0].backend == "pyarrow":
+        #   pyarrow won't stack string with large_string (polars gives
+        #       large_string, DuckDB string), so use the large types throughout
+        df_list = [_arrow_large_strings(dfi) for dfi in df_list]
+        nw_type_list = [NarwhalsType(dfi) for dfi in df_list]
 
     if how == "horizontal":
         return NarwhalsType.return_df(

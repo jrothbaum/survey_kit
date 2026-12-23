@@ -139,6 +139,20 @@ class ComparisonItem:
             self.name = name
 
 
+
+def _copy_stats(stats):
+    """
+    A copy to hold the comparison's results. A StatCalculator's own copy()
+    shares its result tables rather than deep copying them (they're
+    replaced anyway, and a DuckDB relation can't be deep copied).
+    """
+    from .calculator import StatCalculator
+
+    if isinstance(stats, StatCalculator):
+        return stats.copy()
+    return deepcopy(stats)
+
+
 def compare(
     stats1,
     stats2,
@@ -253,9 +267,9 @@ def compare(
                 #   StatCalculator?
                 if hasattr(stats1, "by") or hasattr(stats2, "by"):
                     if hasattr(stats1, "by"):
-                        diffi = deepcopy(stats1)
+                        diffi = _copy_stats(stats1)
                     else:
-                        diffi = deepcopy(stats2)
+                        diffi = _copy_stats(stats2)
 
                     diffi.df_estimates = comparisoni["difference_estimates"]
                     diffi.df_ses = comparisoni["difference_ses"]
@@ -272,9 +286,9 @@ def compare(
             if ratio:
                 if hasattr(stats1, "by") or hasattr(stats2, "by"):
                     if hasattr(stats1, "by"):
-                        ratioi = deepcopy(stats1)
+                        ratioi = _copy_stats(stats1)
                     else:
-                        ratioi = deepcopy(stats2)
+                        ratioi = _copy_stats(stats2)
 
                     ratioi.df_estimates = comparisoni["ratio_estimates"]
                     ratioi.df_ses = comparisoni["ratio_ses"]
