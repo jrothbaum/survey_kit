@@ -25,7 +25,7 @@ class CheckInputs(Serializable):
         self.inputs = inputs
 
         if update is None:
-            update = UpdateParams(update_by_date=True, Update_by_used_file_list=True)
+            update = UpdateParams(update_by_date=True, update_by_used_file_list=True)
 
         self.update = update
 
@@ -40,6 +40,7 @@ class CheckInputs(Serializable):
 
     def check(self, path: str, version_to_use: str = "") -> bool:
         from .dependency_order import FunctionDependencyOrder
+        from .function import Function
 
         if version_to_use != "":
             inputs = self._replace_version(version_to_use)
