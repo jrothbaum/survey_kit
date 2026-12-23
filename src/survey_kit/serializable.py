@@ -160,6 +160,9 @@ class Serializable:
         #       is entirely unaffected, since there's nothing to collect).
         for valuei in dfs.values():
             dfi_nw = nw.from_native(valuei["df"])
+            #   The library before collecting: a DuckDB relation collects
+            #       to a pyarrow table, and should load back as DuckDB
+            valuei["engine"] = nw.get_native_namespace(dfi_nw).__package__
             if isinstance(dfi_nw, nw.LazyFrame):
                 valuei["df"] = dfi_nw.collect().to_native()
 
@@ -195,7 +198,10 @@ class Serializable:
             create_folders_if_needed([os.path.dirname(path_save)])
 
             dfi_nw = nw.from_native(dfi)
-            d_metadata = dict(engine=nw.get_native_namespace(dfi_nw).__package__)
+            d_metadata = dict(
+                engine=valuei.pop("engine", None)
+                or nw.get_native_namespace(dfi_nw).__package__
+            )
             SerializableDictionary(d_metadata).save(path_save)
             if isinstance(dfi_nw, nw.LazyFrame):
                 dfi_nw.sink_parquet(path_save)

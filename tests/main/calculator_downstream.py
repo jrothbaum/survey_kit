@@ -21,7 +21,7 @@ from survey_kit.statistics.multiple_imputation import (
 from survey_kit.statistics.replicates import Replicates
 from survey_kit.statistics.statistics import Statistics
 
-from _backends import assert_backend, backends, to_backend
+from _backends import assert_backend, backend_of, backends, to_backend
 
 n_rows = 600
 n_replicates = 6
@@ -137,10 +137,16 @@ with tempfile.TemporaryDirectory() as folder:
     for backend in backends(default="all"):
         print(backend)
         found = results(backend, folder)
+        #   Results in the input's library, and saved results load back in
+        #       the library they were saved from
         for what, df in found.items():
-            #   Saved results load back lazily from parquet, as polars
-            if not what.startswith("loaded"):
-                assert_backend(df, backend, f"{backend} {what}")
+            assert_backend(df, backend, f"{backend} {what}")
+            saved = what.removeprefix("loaded ")
+            if what.startswith("loaded") and saved in found:
+                assert backend_of(df) == backend_of(found[saved]), (
+                    f"{backend} {what}: saved {backend_of(found[saved])}, loaded {backend_of(df)}"
+                )
+        assert backend_of(found["loaded calculator estimates"]) == backend
         assert_same(found["calculator estimates"], found["loaded calculator estimates"], f"{backend} loaded")
         assert_same(found["MI estimates"], found["loaded MI estimates"], f"{backend} loaded MI")
         assert_same(found["difference estimates"], found["loaded difference estimates"], f"{backend} loaded difference")
