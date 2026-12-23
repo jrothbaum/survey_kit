@@ -95,9 +95,10 @@ def tabulate(
     nw_type = NarwhalsType(df)
     nw_type_original = nw_type
 
-    #   Same as calculate_by: group-by aggregations go through polars for a
-    #       pandas input, then convert back at the end.
-    if nw_type.backend == "pandas":
+    #   The group-by aggregations go through polars for any other backend,
+    #       then convert back at the end: pyarrow and DuckDB can't take the
+    #       weighted sums in their group_by, and pandas is slow at it.
+    if nw_type.backend != "polars":
         df = nw_type.to_polars()
         nw_type = NarwhalsType(df)
 
@@ -174,9 +175,12 @@ def tabulate(
 
     df_out = df_out.select(group_cols + output_names).collect().to_native()
 
-    if nw_type_original.backend == "pandas":
+    if nw_type_original.backend != "polars":
         converted = nw_type_original.from_polars(df_out)
-        if isinstance(converted, (nw.LazyFrame, nw.DataFrame)):
+        if isinstance(converted, nw.LazyFrame) and nw_type_original.backend == "duckdb":
+            #   A DuckDB relation stays one (collecting it gives pyarrow)
+            converted = converted.to_native()
+        elif isinstance(converted, (nw.LazyFrame, nw.DataFrame)):
             converted = converted.lazy().collect().to_native()
         df_out = converted
 

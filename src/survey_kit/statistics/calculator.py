@@ -1906,13 +1906,23 @@ class StatCalculator(Serializable):
                 )
             else:
                 select_order = safe_columns(df_estimates)
-            ss_out.df_estimates = df_estimates.select(select_order)
+            #   Through narwhals: a native select differs by library (a DuckDB
+            #       relation takes a list as one list-valued column)
+            ss_out.df_estimates = (
+                nw.from_native(df_estimates).select(select_order).to_native()
+            )
         if len(df_ses):
-            ss_out.df_ses = concat_wrapper(df_ses, how="diagonal").select(select_order)
+            ss_out.df_ses = (
+                nw.from_native(concat_wrapper(df_ses, how="diagonal"))
+                .select(select_order)
+                .to_native()
+            )
 
         if len(df_ses):
-            ss_out.df_replicates = concat_wrapper(df_replicates, how="diagonal").select(
-                select_order + [replicate_name]
+            ss_out.df_replicates = (
+                nw.from_native(concat_wrapper(df_replicates, how="diagonal"))
+                .select(select_order + [replicate_name])
+                .to_native()
             )
 
         ss_out.df_estimates = ss_out.round_results(df=ss_out.df_estimates)

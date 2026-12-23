@@ -142,7 +142,9 @@ def long_frame(
             variable_name=variable_name,
             value_name=value_name,
         )
-        out[key] = dfi.collect().to_native()
+        #   Polars whatever the results' library: the plotting below is
+        #       written in polars
+        out[key] = dfi.collect().to_polars()
 
     return out
 
