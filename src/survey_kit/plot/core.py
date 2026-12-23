@@ -76,7 +76,7 @@ def line(
         name (see numeric_x_values()) when every column in x_columns is
         itself numeric - either literally (e.g. "2016", "2017", "2018" -
         a wide-by-year table plots on a real year axis instead of
-        0,1,2) or as a quantile column ("q10"/"q0_1" -> 10, the
+        0,1,2) or as a quantile column ("q10" -> 10, "q97_5" -> 97.5, the
         percentile); else each column's 0-indexed position in
         x_columns.
     series : str | None, optional

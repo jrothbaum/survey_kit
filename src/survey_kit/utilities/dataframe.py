@@ -1277,7 +1277,14 @@ def winsorize_by_percentiles(
     for coli in columns:
         column_stats[coli] = [f"q{pi}" for pi in percentiles]
 
-    df_winsor = calculate_by(df=df, column_stats=column_stats, weight=weight)
+    #   In polars: the percentiles are read off as values, which a lazy
+    #       backend (DuckDB) can't do
+    df_polars = NarwhalsType(
+        nw.from_native(df).select(columns + ([weight] if weight != "" else [])).to_native()
+    ).to_polars()
+    df_winsor = nw.from_native(
+        calculate_by(df=df_polars, column_stats=column_stats, weight=weight)
+    ).lazy().collect().to_native()
 
     quantile_low = f"{percentiles[0] / 100}".replace(".", "_")
     quantile_high = f"{percentiles[1] / 100}".replace(".", "_")

@@ -382,6 +382,26 @@ def _summary_by_column_stat(
     )
 
 
+def quantile_fraction(statistic: str) -> float:
+    """
+    The quantile (0-1) a statistic asks for: "median", "q10", "p97.5" or
+    "q97_5". An error if it isn't a quantile.
+    """
+    if statistic == "median":
+        return 0.5
+    if statistic[:1] not in ("q", "p"):
+        raise ValueError(f"{statistic} is not a quantile")
+    return float(statistic[1:].replace("_", ".")) / 100
+
+
+def quantile_column(statistic: str) -> str:
+    """
+    The column name for a quantile statistic, with "_" for ".": "q97_5" for
+    "q97.5". DuckDB 1.x reads a name with a dot as table.column.
+    """
+    return statistic.replace(".", "_")
+
+
 def stat_suffix(statistic: str = "", modifier: str = "") -> str:
     if modifier != "":
         modifier_suffix = f"_{modifier}"
@@ -393,7 +413,7 @@ def stat_suffix(statistic: str = "", modifier: str = "") -> str:
     elif statistic == "median":
         suffix = "q0_5" + modifier_suffix
     elif statistic.startswith("q") or statistic.startswith("p"):
-        quantile = float(statistic.replace("q", "").replace("p", "")) / 100
+        quantile = quantile_fraction(statistic)
         suffix = f"q{str(quantile).replace('.', '_')}" + modifier_suffix
     elif (
         statistic.startswith("count")
@@ -734,7 +754,7 @@ def _is_batchable_stat(stati: str) -> str | None:
 
     if resolved.startswith("q") or resolved.startswith("p"):
         try:
-            float(resolved.replace("q", "").replace("p", ""))
+            quantile_fraction(resolved)
             return None if modifier == "share" else "quantile"
         except ValueError:
             return None
@@ -1305,11 +1325,7 @@ def _batched_quantiles_long(
 
         quantiles = []
         for stati in stats_list:
-            resolved = stati
-            if resolved == "median":
-                resolved = "q50"
-            q = float(resolved.replace("q", "").replace("p", "")) / 100
-            quantiles.append((stati, q))
+            quantiles.append((stati, quantile_fraction(stati)))
 
         c_keep_condition = ~nw.col(coli_original).is_null()
         if modifier == "not0":
@@ -1381,11 +1397,7 @@ def _batched_quantiles_long(
 
 def _quantile_targets(stats_list: list[str]) -> list[tuple[str, float]]:
     """(stat, q in [0, 1]) for each quantile stat ("median", "q10", "p97.5", ...)."""
-    out = []
-    for stati in stats_list:
-        resolved = "q50" if stati == "median" else stati
-        out.append((stati, float(resolved.replace("q", "").replace("p", "")) / 100))
-    return out
+    return [(stati, quantile_fraction(stati)) for stati in stats_list]
 
 
 class _SortedColumn:

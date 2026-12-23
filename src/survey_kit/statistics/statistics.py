@@ -19,6 +19,8 @@ from ..utilities.dataframe import (
 from .basic_calculations import (
     calculate_by,
     _check_special_modifiers,
+    quantile_column,
+    quantile_fraction,
     _columns_original_order,
 )
 
@@ -34,7 +36,9 @@ class Statistics:
     ----------
     stats : list[str],
         List of statistics to calculate (mean, median, etc.)
-        Call Statistics.available_stats() for options
+        Call Statistics.available_stats() for options.
+        Quantiles are q{percentile}, e.g. "q10". One with a decimal has an
+        underscore in the results: "q97.5" (or "q97_5") is column q97_5.
     formula : str, optional
         R/survey_kit_formula-style formula for defining statistics to be calculated.
         The default is "".  This takes precedence over columns
@@ -234,6 +238,8 @@ class Statistics:
 
             if stati_raw in stats_rename.keys():
                 stat_headeri = stats_rename[stati_raw]
+            elif stati_raw.startswith(("q", "p")):
+                stat_headeri = quantile_column(stati_raw)
             else:
                 stat_headeri = stati_raw
             stats_headers[stati] = f"{stat_headeri}{mod_header}"
@@ -403,7 +409,7 @@ class Statistics:
         elif Statistic == "median":
             suffix = "q0_5" + modifier_suffix
         elif Statistic.startswith("q") or Statistic.startswith("p"):
-            quantile = float(Statistic.replace("q", "").replace("p", "")) / 100
+            quantile = quantile_fraction(Statistic)
             suffix = f"q{str(quantile).replace('.', '_')}" + modifier_suffix
         elif (
             Statistic.startswith("count")
@@ -484,7 +490,7 @@ class Statistics:
         logger.info(modifiers)
 
         logger.info("")
-        logger.info("For quantiles, pass q{number} where number in (0,100)")
+        logger.info("For quantiles, pass q{number} where number in (0,100) - q97.5 is named q97_5 in the results")
         logger.info("")
         logger.info("n is the unweighted count and weight is the weighted count")
         logger.info(f"     for n/weight: {modifiers}")

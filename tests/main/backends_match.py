@@ -232,11 +232,13 @@ for backend in backends(default="all"):
             assert values.size and np.isfinite(values).any(), f"{what}: no finite values"
             if what.endswith("df_p"):
                 #   MI's df_p also carries each statistic's _df and _t columns
+                #       (g is a by variable: pandas makes it a float when
+                #       the total's row leaves it blank)
                 df_pi = as_polars(value)
                 p_cols = [
                     c
                     for c, t in df_pi.schema.items()
-                    if t.is_float() and not c.endswith(("_df", "_t"))
+                    if t.is_float() and c != "g" and not c.endswith(("_df", "_t"))
                 ]
                 p = df_pi.select(p_cols).to_numpy()
                 p = p[np.isfinite(p)]

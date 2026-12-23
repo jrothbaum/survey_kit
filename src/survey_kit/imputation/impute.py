@@ -30,7 +30,7 @@ from ..utilities.compress import compress_df
 from ..utilities.formula_builder import FormulaBuilder
 from ..utilities.inputs import create_folders_if_needed
 
-from ..statistics.basic_calculations import calculate_by
+from ..statistics.basic_calculations import calculate_by, quantile_column
 from ..statistics.statistics import Statistics
 from ..statistics.calculator import StatCalculator
 
@@ -3471,7 +3471,7 @@ class Impute:
         itself is read back from meta.json first, keeping this
         deterministic across runs too).
         """
-        return [f"q{a * 100:g}" for a in continuous_qtiles_y_cuts]
+        return [quantile_column(f"q{a * 100:g}") for a in continuous_qtiles_y_cuts]
 
     def _two_sample_min_n_x_var(
         self, df_model_pl: pl.DataFrame, predictors: list[str], min_n_x_var: int
@@ -3648,7 +3648,7 @@ class Impute:
             if percentile_cuts
             else [i * 100 / bins for i in range(1, bins)]
         )
-        stats = [f"q{cuti:g}" for cuti in cut_pcts]
+        stats = [quantile_column(f"q{cuti:g}") for cuti in cut_pcts]
         sc = StatCalculator(
             df=df_model_pl,
             statistics=Statistics(stats=stats, columns=["___prediction"]),
@@ -3939,6 +3939,14 @@ class Impute:
         df_betas = pl.read_csv(f"{var_path}/betas.csv")
         cuts = pl.read_csv(f"{var_path}/cuts.csv")["cut"].to_list()
         df_distribution = pl.read_csv(f"{var_path}/distribution.csv")
+        #   Models saved by 0.4.2 and before have "q97.5" for "q97_5"
+        df_distribution = df_distribution.rename(
+            {
+                name: quantile_column(name)
+                for name in [f"q{a * 100:g}" for a in meta["continuous_qtiles_y_cuts"] or []]
+                if name in df_distribution.columns
+            }
+        )
 
         self.logging.info(f"     Loaded two-sample regression model from {var_path}")
 

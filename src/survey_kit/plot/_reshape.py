@@ -36,17 +36,13 @@ def stat_index_columns(stat_item) -> list[str]:
 def _quantile_fraction(column: str) -> float | None:
     """
     The quantile fraction (0-1) a column name encodes, or None if it
-    doesn't look like one. survey_kit names quantile-stat columns either
-    "q<percentile>" (e.g. "q10", "q50" - what Statistics(stats=[...])
-    produces directly) or "q<fraction, "_" for ".">" (e.g. "q0_1",
-    "q0_5" - Statistics.stat_suffix()'s convention) - both recognized.
+    doesn't look like one: 0.1 for "q10" and 0.975 for "q97_5" (what
+    Statistics(stats=["q97.5"]) is named in the results).
     """
-    if not column.startswith("q"):
+    percentile = column[1:].replace("_", ".")
+    if not column.startswith("q") or not percentile.replace(".", "", 1).isdigit():
         return None
-    rest = column[1:]
-    if not rest.replace("_", "").isdigit():
-        return None
-    return float(rest.replace("_", ".")) if "_" in rest else float(rest) / 100
+    return float(percentile) / 100
 
 
 def quantile_columns(
@@ -85,7 +81,7 @@ def quantile_columns(
 def numeric_x_values(x_columns: list[str]) -> dict[str, float] | None:
     """
     {column: x position} if every one of x_columns is itself numeric,
-    directly or as a quantile (e.g. "q10" -> 10, "q0_1" -> 10, "2016" ->
+    directly or as a quantile (e.g. "q10" -> 10, "q97_5" -> 97.5, "2016" ->
     2016 - a wide-by-year table plots on a real year axis instead of
     0,1,2) - None if even one column isn't, so the caller can fall back
     to something else (e.g. positional order) instead of half-numeric,

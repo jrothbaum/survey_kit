@@ -1251,17 +1251,22 @@ def ses_from_replicates(
     #   An estimate with no replicate estimates at all has no SE (null,
     #       not 0) - counted over every row, before keeping replicate 0
     has_replicates = "___has_replicates___"
+
+    def is_missing(column: str) -> nw.Expr:
+        return nw.col(column).is_null() | nw.col(column).is_nan().fill_null(False)
+
     df_ses = (
         df_replicates.with_columns(with_mus)
         .with_columns(
             with_ses
             + [(is_replicate.cast(nw.Int64).sum().over(join_on) > 0).alias(has_replicates)]
-            #   A missing (NaN) estimate in the rows the SE uses makes the SE
+            #   A missing estimate in the rows the SE uses makes the SE
             #       missing. polars' sum gives NaN there, but pandas' skips
-            #       NaN and would give 0.
+            #       NaN and would give 0. Nulls too: DuckDB 1.x reads the NaN
+            #       filled in above as null, and its sum also gives 0.
             + [
                 (
-                    ((is_replicate & nw.col(coli).is_nan()) if bootstrap else nw.col(coli).is_nan())
+                    ((is_replicate & is_missing(coli)) if bootstrap else is_missing(coli))
                     .cast(nw.Int64)
                     .sum()
                     .over(join_on)
