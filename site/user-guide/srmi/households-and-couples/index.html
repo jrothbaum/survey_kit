@@ -502,7 +502,7 @@
   
   
   <span class="md-ellipsis">
-    2. Who Was Asked, Codes and Flags
+    2. Universes and Allocation Flags
     
   </span>
   
@@ -1496,35 +1496,36 @@
 
 
 <h1 id="3-households-and-couples">3. Households and Couples<a class="headerlink" href="#3-households-and-couples" title="Permanent link">&para;</a></h1>
-<p>People in a household have a lot in common, so their answers help predict each other's.
-<code>groups=</code> says who goes together:</p>
+<p>Imputing people independently weakens the relationships within households: spouses' earnings
+become less correlated, and joint accounts stop matching. <code>groups=</code> keeps them:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">groups</span> <span class="o">=</span> <span class="p">{</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="s2">&quot;hh&quot;</span><span class="p">:</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Group</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;earnings&quot;</span><span class="p">],</span> <span class="n">representative</span><span class="o">=</span><span class="n">nw</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;line&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">),</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="s2">&quot;couple&quot;</span><span class="p">:</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Group</span><span class="o">.</span><span class="n">pairs</span><span class="p">(</span><span class="n">unit</span><span class="o">=</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="n">line</span><span class="o">=</span><span class="s2">&quot;line&quot;</span><span class="p">,</span> <span class="n">pointer</span><span class="o">=</span><span class="s2">&quot;spouse&quot;</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;earnings&quot;</span><span class="p">]),</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="p">}</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="o">...</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="n">groups</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="s2">&quot;couple&quot;</span><span class="p">)</span>
 </code></pre></div>
-<p>Then:</p>
 <ul>
-<li><strong>Other people's answers are used.</strong> Every question is predicted from the spouse's and the
-  household's answers to the questions in <code>sources=</code>. If both spouses' earnings are missing,
-  one is drawn first, and the other's takes it into account.</li>
-<li><strong>One answer for the household.</strong> <code>srmi.add("snap", unit="hh")</code> imputes it for the
-  householder (<code>representative=</code>) and gives everyone else the same answer.</li>
-<li><strong>Joint accounts stay joint.</strong> With <code>shared="couple"</code>, SRMI checks which amounts spouses
-  often report identically, and imputes them the same way.</li>
+<li><strong>Other members' values as predictors.</strong> For each variable in <code>sources=</code>, every model gets
+  the sum over the other members (<code>hh_oth_earnings</code>) and the spouse's value
+  (<code>couple_oth_earnings</code>), updated as they're imputed.</li>
+<li><strong>Couples drawn in turn.</strong> If both spouses' earnings are missing, one is drawn first and the
+  other is drawn conditional on it.</li>
+<li><strong>Joint accounts.</strong> With <code>shared="couple"</code>, SRMI finds the amounts that spouses report
+  identically more often than chance. For those it imputes whether the second spouse's amount
+  is the same as the first's, and a separate amount only if it isn't.</li>
+<li><strong>Household variables.</strong> <code>srmi.add("snap", unit="hh")</code> models and imputes one record per
+  household, the <code>representative=</code>, and copies the value to the other members.</li>
 </ul>
-<p>If you add a question and other people's answers to it should matter, add its name to
-<code>sources=</code>.</p>
-<p>An unmarried partner can count as a spouse: <code>pointer=</code> is any column with the other person's
-line number.</p>
+<p><code>pointer=</code> is the line number of the other person. To treat unmarried partners as couples, use
+a column that has the spouse's line number or the partner's.</p>
+<p>When you add a variable that's correlated within households, add it to <code>sources=</code> too.</p>
 <h2 id="walkthrough">Walkthrough<a class="headerlink" href="#walkthrough" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Code</label><label for="__tabbed_1_2">Log</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">&quot;&quot;&quot;</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="sd">Households and couples: use other people&#39;s answers, keep joint accounts the</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="sd">same, and impute one answer for the whole household.</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="sd">Households and couples: other members&#39; values as predictors, spouses drawn</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="sd">conditional on each other, joint accounts, and household-level variables.</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="sd">&quot;&quot;&quot;</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
@@ -1537,10 +1538,10 @@ line number.</p>
 <a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
 <a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
 <a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="c1"># %%</span>
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="c1"># The same survey, now with who lives together:</span>
-<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="c1">#   h_seq       the household</span>
-<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="c1">#   a_lineno    each person&#39;s line number in it (1 is the householder)</span>
-<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="c1">#   a_spouse    the spouse&#39;s line number (0 if none)</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="c1"># The household roster:</span>
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="c1">#   h_seq       household</span>
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="c1">#   a_lineno    line number (1 is the householder)</span>
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="c1">#   a_spouse    spouse&#39;s line number (0 if none)</span>
 <a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">3_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
 <a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>    <span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="s2">&quot;a_spouse&quot;</span><span class="p">,</span> <span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="s2">&quot;gereg&quot;</span><span class="p">,</span>
@@ -1549,11 +1550,11 @@ line number.</p>
 <a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
 <a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a>
 <a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="c1"># %%</span>
-<a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 1 - say who goes together, and whose answers matter to the others&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 1 - the groups, and the variables (sources=) that are correlated within them&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="n">groups</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a>    <span class="c1">#   Everyone in the household. The householder answers for all of them</span>
+<a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a>    <span class="c1">#   The household. Household-level variables are imputed on the householder&#39;s record</span>
 <a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a>    <span class="s2">&quot;hh&quot;</span><span class="p">:</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Group</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;ern_val&quot;</span><span class="p">],</span> <span class="n">representative</span><span class="o">=</span><span class="n">nw</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;a_lineno&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">),</span>
-<a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a>    <span class="c1">#   Spouses: a_spouse is the a_lineno of the person each one is married to</span>
+<a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a>    <span class="c1">#   Spouses, matched by a_spouse = the other person&#39;s a_lineno</span>
 <a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a>    <span class="s2">&quot;couple&quot;</span><span class="p">:</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Group</span><span class="o">.</span><span class="n">pairs</span><span class="p">(</span>
 <a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a>        <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="n">line</span><span class="o">=</span><span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="n">pointer</span><span class="o">=</span><span class="s2">&quot;a_spouse&quot;</span><span class="p">,</span>
 <a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a>        <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">,</span> <span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="s2">&quot;int_yn&quot;</span><span class="p">,</span> <span class="s2">&quot;int_val&quot;</span><span class="p">],</span>
@@ -1565,7 +1566,7 @@ line number.</p>
 <a id="__codelineno-1-41" name="__codelineno-1-41" href="#__codelineno-1-41"></a>    <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">],</span>
 <a id="__codelineno-1-42" name="__codelineno-1-42" href="#__codelineno-1-42"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="s2">&quot;gereg&quot;</span><span class="p">],</span>
 <a id="__codelineno-1-43" name="__codelineno-1-43" href="#__codelineno-1-43"></a>    <span class="n">groups</span><span class="o">=</span><span class="n">groups</span><span class="p">,</span>
-<a id="__codelineno-1-44" name="__codelineno-1-44" href="#__codelineno-1-44"></a>    <span class="c1">#   Spouses often report the same amount, from a joint account</span>
+<a id="__codelineno-1-44" name="__codelineno-1-44" href="#__codelineno-1-44"></a>    <span class="c1">#   Check for joint accounts: amounts spouses report identically</span>
 <a id="__codelineno-1-45" name="__codelineno-1-45" href="#__codelineno-1-45"></a>    <span class="n">shared</span><span class="o">=</span><span class="s2">&quot;couple&quot;</span><span class="p">,</span>
 <a id="__codelineno-1-46" name="__codelineno-1-46" href="#__codelineno-1-46"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
 <a id="__codelineno-1-47" name="__codelineno-1-47" href="#__codelineno-1-47"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
@@ -1573,25 +1574,25 @@ line number.</p>
 <a id="__codelineno-1-49" name="__codelineno-1-49" href="#__codelineno-1-49"></a><span class="p">)</span>
 <a id="__codelineno-1-50" name="__codelineno-1-50" href="#__codelineno-1-50"></a>
 <a id="__codelineno-1-51" name="__codelineno-1-51" href="#__codelineno-1-51"></a><span class="c1"># %%</span>
-<a id="__codelineno-1-52" name="__codelineno-1-52" href="#__codelineno-1-52"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 2 - the questions. Only the household one says anything new: unit=&#39;hh&#39;&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-52" name="__codelineno-1-52" href="#__codelineno-1-52"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 2 - the variables. unit=&#39;hh&#39; makes SNAP a household-level variable&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-53" name="__codelineno-1-53" href="#__codelineno-1-53"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-54" name="__codelineno-1-54" href="#__codelineno-1-54"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;int_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;int_yn&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-55" name="__codelineno-1-55" href="#__codelineno-1-55"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hfoodsp&quot;</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;hh&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-56" name="__codelineno-1-56" href="#__codelineno-1-56"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <a id="__codelineno-1-57" name="__codelineno-1-57" href="#__codelineno-1-57"></a>
 <a id="__codelineno-1-58" name="__codelineno-1-58" href="#__codelineno-1-58"></a><span class="c1"># %%</span>
-<a id="__codelineno-1-59" name="__codelineno-1-59" href="#__codelineno-1-59"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;What predicts SNAP now includes other people&#39;s answers. couple_oth_ern_val is the&quot;</span><span class="p">)</span>
-<a id="__codelineno-1-60" name="__codelineno-1-60" href="#__codelineno-1-60"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;spouse&#39;s earnings, and hh_oth_ern_val is everyone else&#39;s in the household&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-59" name="__codelineno-1-59" href="#__codelineno-1-59"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;The SNAP model&#39;s predictors: couple_oth_ern_val is the spouse&#39;s earnings, and&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-60" name="__codelineno-1-60" href="#__codelineno-1-60"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;hh_oth_ern_val is the sum over the other household members&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-61" name="__codelineno-1-61" href="#__codelineno-1-61"></a><span class="n">snap</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">variable</span> <span class="k">for</span> <span class="n">variable</span> <span class="ow">in</span> <span class="n">srmi</span><span class="o">.</span><span class="n">variables</span> <span class="k">if</span> <span class="n">variable</span><span class="o">.</span><span class="n">impute_var</span> <span class="o">==</span> <span class="s2">&quot;hfoodsp&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-62" name="__codelineno-1-62" href="#__codelineno-1-62"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">snap</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
 <a id="__codelineno-1-63" name="__codelineno-1-63" href="#__codelineno-1-63"></a>
 <a id="__codelineno-1-64" name="__codelineno-1-64" href="#__codelineno-1-64"></a><span class="c1"># %%</span>
 <a id="__codelineno-1-65" name="__codelineno-1-65" href="#__codelineno-1-65"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<a id="__codelineno-1-66" name="__codelineno-1-66" href="#__codelineno-1-66"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Everyone in a household has the same SNAP answer. Households that don&#39;t:&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-66" name="__codelineno-1-66" href="#__codelineno-1-66"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Households whose members differ on SNAP (should be 0):&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-67" name="__codelineno-1-67" href="#__codelineno-1-67"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">&quot;h_seq&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;hfoodsp&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">n_unique</span><span class="p">())</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;hfoodsp&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">height</span><span class="p">)</span>
 <a id="__codelineno-1-68" name="__codelineno-1-68" href="#__codelineno-1-68"></a>
-<a id="__codelineno-1-69" name="__codelineno-1-69" href="#__codelineno-1-69"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Of couples who both have interest, the share with the same amount: where both&quot;</span><span class="p">)</span>
-<a id="__codelineno-1-70" name="__codelineno-1-70" href="#__codelineno-1-70"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;reported it, and where at least one was imputed&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-69" name="__codelineno-1-69" href="#__codelineno-1-69"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Couples who both have interest: the share with identical amounts, where both&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-70" name="__codelineno-1-70" href="#__codelineno-1-70"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;amounts were reported and where at least one was imputed&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-71" name="__codelineno-1-71" href="#__codelineno-1-71"></a><span class="n">reported</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="n">reported</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;int_val&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_not_null</span><span class="p">())</span>
 <a id="__codelineno-1-72" name="__codelineno-1-72" href="#__codelineno-1-72"></a><span class="n">couples</span> <span class="o">=</span> <span class="p">(</span>
 <a id="__codelineno-1-73" name="__codelineno-1-73" href="#__codelineno-1-73"></a>    <span class="n">first</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reported</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">])</span>
@@ -1611,7 +1612,7 @@ line number.</p>
 </div>
 </div>
 </div>
-<p><strong>Next:</strong> <a href="../choosing-models/">Choosing Models</a>. For how these work underneath, see
+<p><strong>Next:</strong> <a href="../choosing-models/">Choosing Models</a>. For the details, see
 <a href="../households/">How Households Work</a>.</p>
 
 
@@ -1648,7 +1649,7 @@ line number.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../who-was-asked/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 2. Who Was Asked, Codes and Flags">
+          <a href="../who-was-asked/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 2. Universes and Allocation Flags">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1658,7 +1659,7 @@ line number.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                2. Who Was Asked, Codes and Flags
+                2. Universes and Allocation Flags
               </div>
             </div>
           </a>

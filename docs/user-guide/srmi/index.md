@@ -73,8 +73,8 @@ See the full [Imputation/SRMI API documentation](../../api/srmi.md)
 
 ## A Simple Example
 
-Say what each question is and who was asked it, one line per question. Here `df` has one row
-per person, with a household id (`h_seq`), a line number within the household (`line`) and the
+`srmi.add()` sets up the imputation one variable at a time. Here `df` has one row per person,
+with a household id (`h_seq`), a line number within the household (`line`) and the
 spouse's line number (`spouse`, 0 for none):
 
 ```python
@@ -93,17 +93,18 @@ srmi = SRMI(
     n_implicates=5,
     n_iterations=10,
 )
-srmi.add_two_part("earnings", yn_var="worked")   # did you work? how much did you earn?
-srmi.add("hours", parent="worked")               # asked only of people who worked
-srmi.add("snap", unit="hh")                      # asked once per household
+srmi.add_two_part("earnings", yn_var="worked")   # receipt, then amount
+srmi.add("hours", parent="worked")               # in universe if worked
+srmi.add("snap", unit="hh")                      # one value per household
 srmi.run()
 
 df_imputed = srmi.df_implicates
 ```
 
-Each question is predicted from the predictors, all of the other questions, and the spouse's
-and other household members' earnings. **[Your First Imputation](first-imputation.md) is the
-place to start.** It's the first of five short tutorials that build up to a whole survey.
+Each variable is predicted from `predictors`, all of the other variables, and the spouse's and
+other household members' earnings, by LightGBM with predictive mean matching. Start with
+**[Your First Imputation](first-imputation.md)**, the first of five short tutorials that build
+up to a whole survey.
 
 If your data has no such structure, `SRMI.simple_model()` is shorter still: it finds the
 columns with missing values and picks a model for each.
@@ -120,15 +121,16 @@ The pages below take each piece in turn.
 
 ## Learn More
 
-**Start here** - five short tutorials, each adding one idea, with one line per question
+**Start here** - five short tutorials using `srmi.add()`
 
-1. [Your First Imputation](first-imputation.md) - a yes/no, an amount and a follow-up question
-2. [Who Was Asked, Codes and Flags](who-was-asked.md) - questions for some people only, and
-   files that have already filled in the missing answers
-3. [Households and Couples](households-and-couples.md) - other people's answers, joint accounts,
-   and one answer per household
-4. [Choosing Models](choosing-models.md) - change how one question is imputed
-5. [A Whole Survey](impute-a-survey.md) - all of it, through to estimates
+1. [Your First Imputation](first-imputation.md) - receipt and amount, a skip pattern, and what
+   SRMI does with them
+2. [Universes and Allocation Flags](who-was-asked.md) - restricted universes, and re-imputing
+   values a public-use file has already allocated
+3. [Households and Couples](households-and-couples.md) - other members' values as predictors,
+   joint accounts, and household-level variables
+4. [Choosing Models](choosing-models.md) - a different method for a variable
+5. [A Whole Survey](impute-a-survey.md) - end to end, through to standard errors
 
 **No survey structure: `simple_model()`**
 

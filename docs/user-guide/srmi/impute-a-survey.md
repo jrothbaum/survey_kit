@@ -1,11 +1,11 @@
 # 5. A Whole Survey
 
-Everything so far, on one survey: earnings and follow-ups for workers, interest that couples
-hold jointly, retirement income asked at 62 and over, health insurance, and SNAP asked once
-per household. Then estimates, with standard errors that include both the survey's sampling
-and the uncertainty from imputing.
+A synthetic file shaped like the CPS ASEC, imputed end to end: earnings with follow-ups for
+workers, interest with joint accounts, retirement income for people 62 and over, health
+insurance, and household SNAP receipt. It ends with estimates whose standard errors combine
+replicate weights with the variance between implicates (Rubin's rules).
 
-This is the whole setup of the questions:
+The variables take seven lines:
 
 ```python
 srmi.add_two_part("ern_val", yn_var="ern_yn")
@@ -16,6 +16,9 @@ srmi.add_two_part("ret_val", yn_var="ret_yn", universe=c("a_age") >= 62)
 srmi.add("hi_yn")
 srmi.add("hfoodsp", unit="hh")
 ```
+
+The run also resamples whole households in the bootstrap, with
+`bootstrap=SRMI.Bootstrap(index=["h_seq"])`, since members of a household aren't independent.
 
 ## Walkthrough
 
@@ -32,9 +35,9 @@ srmi.add("hfoodsp", unit="hh")
 
 ## What next?
 
-- **Did it work?** [Convergence](diagnostics-convergence.md) and
+- **Check the run:** [Convergence](diagnostics-convergence.md) and
   [Imputation Quality](diagnostics-quality-propensity.md)
-- **Save a long run, resume it, or use less of the machine:**
+- **Production runs:** saving, resuming, and memory and CPU limits, in
   [Running](running-and-reviewing.md)
-- **More control:** [Variables and Models](variables-and-models.md) shows what each `add()`
-  builds, and how to change any part of it
+- **More control:** [A Whole Survey, With More Control](putting-it-together.md) adds custom
+  steps and hand-built models

@@ -1,5 +1,5 @@
 """
-Choosing models: change how one question is imputed and leave the others alone.
+Choosing models: a different method for each variable, in one run.
 """
 
 import polars as pl
@@ -26,20 +26,17 @@ srmi = SRMI(
 )
 
 # %%
-logger.info("By default, every question uses LightGBM, with settings that suit the size of")
-logger.info("the data. To change one, add the settings to its line")
-
-logger.info("Earnings: model the whole distribution (the 10th percentile, the median, ...),")
-logger.info("not just the average. Good for amounts that a few people have a lot of")
+logger.info("Earnings: LightGBM quantile regressions, so donors match on the predicted")
+logger.info("distribution and not only the mean. For skewed amounts")
 srmi.add_two_part(
     "ern_val", yn_var="ern_yn",
     parameters=Parameters.LightGBM(quantiles=[0.1, 0.25, 0.5, 0.75, 0.9]),
 )  # fmt: skip
 
-logger.info("Hours: choose what predicts it, instead of using everything")
+logger.info("Hours: the default model, with chosen predictors")
 srmi.add("hrswk", parent="ern_yn", model=["a_age", "a_sex", "ern_val"])
 
-logger.info("Health insurance: an ordinary logit")
+logger.info("Health insurance: a logit, with predictive mean matching")
 srmi.add(
     "hi_yn",
     modeltype=Variable.ModelType.Regression,
@@ -47,14 +44,15 @@ srmi.add(
 )
 
 # %%
-logger.info("srmi.variables is the list of models. You can look at or change any of them")
+logger.info("srmi.variables is the list of models, which can be changed until run()")
 for variable in srmi.variables:
     logger.info(f"{variable.impute_var}: {variable.modeltype}")
 
 # %%
 srmi.run()
-logger.info("Anything that needs attention:")
+logger.info("Warnings from the run:")
 logger.info(srmi.warnings())
-logger.info("What each question was predicted from:")
+logger.info("Each model's predictors, after SRMI's exclusions (a parent and its children are")
+logger.info("left out of each other's models):")
 for variable in srmi.variables:
     logger.info(f"{variable.impute_var}: {variable.model}")

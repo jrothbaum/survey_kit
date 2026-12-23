@@ -1,7 +1,7 @@
 """
-The whole survey again, with more control: different models for different
-questions, a step of your own, a model built by hand, and a long run that's
-saved, limited to part of the machine, and stops when it has settled.
+The whole survey again, with more control: a model for each variable, a derived
+predictor, a hand-built Variable, and a production-style run that's saved, has
+CPU and memory limits, and iterates until it converges.
 """
 
 import narwhals as nw
@@ -24,13 +24,13 @@ c = pl.col
 # The same survey as "A Whole Survey"
 survey = synthetic_survey()
 df = survey.to_df(compress=False)
-questions = ["ern_yn", "ern_val", "ern_se", "hrswk", "int_yn", "int_val", "ret_yn", "ret_val", "hi_yn", "hfoodsp"]
+items = ["ern_yn", "ern_val", "ern_se", "hrswk", "int_yn", "int_val", "ret_yn", "ret_val", "hi_yn", "hfoodsp"]
 
 # %%
 logger.info("Step 1 - the settings, now with how to run it:")
-logger.info("  n_iterations: at least 8, then until the implicates agree (or 12)")
-logger.info("  parallel: how much of the machine to use")
-logger.info("  storage: where to save it. SRMI.load(path_model) picks up a run that stopped")
+logger.info("  n_iterations: at least 8, then until R-hat says the chains have mixed (at most 12)")
+logger.info("  parallel: CPU and memory limits")
+logger.info("  storage: where it's saved. SRMI.load(path_model).run() resumes an interrupted run")
 path_model = f"{config.path_temp_files}/tutorial_putting_it_together"
 srmi = SRMI(
     df,
@@ -44,6 +44,7 @@ srmi = SRMI(
         ),
     },
     shared="couple",
+    bootstrap=SRMI.Bootstrap(index=["h_seq"]),
     n_implicates=3,
     n_iterations=SRMI.Convergence(min_iterations=8, max_iterations=12, check_every=4),
     seed=20261223,
@@ -52,8 +53,8 @@ srmi = SRMI(
 )
 
 # %%
-logger.info("Step 2 - a model for each question. Amounts a few people have a lot of: model the")
-logger.info("whole distribution. (tune=True would also search for the best settings)")
+logger.info("Step 2 - a model for each variable. Skewed amounts use quantile regressions")
+logger.info("(tune=True would also tune the hyperparameters)")
 quantiles = Parameters.LightGBM(quantiles=[0.1, 0.25, 0.5, 0.75, 0.9])
 logit = Parameters.Regression(model=Parameters.RegressionModel.Logit)
 
@@ -64,8 +65,8 @@ srmi.add_two_part("int_val", yn_var="int_yn", parameters=quantiles)
 srmi.add_two_part("ret_val", yn_var="ret_yn", universe=c("a_age") >= 62)
 
 # %%
-logger.info("Step 3 - a step of your own. SNAP depends on earnings per adult in the household,")
-logger.info("so work that out just before each time SNAP is imputed (pre=)")
+logger.info("Step 3 - a derived predictor. The SNAP model uses household earnings per adult,")
+logger.info("recomputed from the current imputes before each SNAP imputation (pre=)")
 earnings_per_adult = c("ern_val").mean().over("h_seq").alias("earnings_per_adult")
 srmi.df = srmi.df.with_columns(earnings_per_adult)
 srmi.add(
@@ -76,8 +77,8 @@ srmi.add(
 )  # fmt: skip
 
 # %%
-logger.info("Step 4 - a model built by hand. Each add() makes one or more Variables. You can")
-logger.info("make one yourself and add it to the rest: here, a hot deck for health insurance")
+logger.info("Step 4 - a hand-built Variable. add() makes these for you, and AddVariable() takes")
+logger.info("your own: here, a hot deck for health insurance")
 srmi.AddVariable(
     Variable(
         "hi_yn",
@@ -93,13 +94,13 @@ logger.info("Step 5 - run it")
 srmi.run()
 
 # %%
-logger.info("Step 6 - did it work? How many iterations it took, anything that needs attention,")
-logger.info("and whether the implicates agree (psrf near 1)")
+logger.info("Step 6 - review the run: iterations, warnings, and convergence (psrf is R-hat, near")
+logger.info("1 when the implicates' chains have mixed)")
 logger.info(srmi.replication.n_iterations)
 logger.info(srmi.warnings())
 convergence = srmi.convergence()
 logger.info(convergence.filter(c(".it") == c(".it").max()))
-logger.info("If it hasn't settled, srmi.extend(20) carries on to 20 iterations")
+logger.info("If they haven't, srmi.extend(20) continues the run to 20 iterations")
 
 # %%
 logger.info("Step 7 - estimates, from the saved run")
@@ -107,7 +108,7 @@ estimates = mi_ses_from_function(
     delegate=StatCalculator,
     path_srmi=path_model,
     arguments=dict(
-        statistics=Statistics(stats=["mean"], columns=questions),
+        statistics=Statistics(stats=["mean"], columns=items),
         replicates=Replicates(weight_stub="repwt_", n_replicates=40, bootstrap=True),
         display=False,
     ),
@@ -115,7 +116,7 @@ estimates = mi_ses_from_function(
 )
 estimates.print()
 
-logger.info("The right answers, which a real survey wouldn't have:")
+logger.info("The true values, known because the data are synthetic:")
 truth = survey.to_df(compress=False, missing=False)
-weighted_mean = [(c(q).cast(pl.Float64) * c("repwt_0")).sum() / c("repwt_0").sum() for q in questions]
+weighted_mean = [(c(v).cast(pl.Float64) * c("repwt_0")).sum() / c("repwt_0").sum() for v in items]
 logger.info(truth.select(weighted_mean).unpivot(variable_name="Variable", value_name="truth"))

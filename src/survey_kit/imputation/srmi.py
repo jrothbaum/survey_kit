@@ -923,40 +923,39 @@ class SRMI(Serializable):
         """
         Add one variable to impute: a y/n, a category, a count or an amount.
 
-        Say where it is, when it's missing and who it's asked of. It's
-        predicted from SRMI(predictors=...), every other added variable and the groups' columns.
-
-        Variables are imputed in the order they're added. df and variables
-        are updated right away and stay yours to change until run(). Values and conditions can be polars or narwhals
-        expressions.
+        It's predicted from SRMI(predictors=...), every other added variable
+        and the groups' columns. Variables are imputed in the order they're
+        added. srmi.df and srmi.variables are updated right away, and can be
+        changed until run(). Expressions can be polars or narwhals.
 
         Parameters
         ----------
         name : str
             The variable's name.
         value : expression, optional
-            How to get it from the data, e.g. pl.col("HEA_RAW") == 1 for a
-            y/n. By default the column called name.
+            A recode that makes the variable from other columns, e.g.
+            pl.col("ERN_YN") == 1. By default None: the variable is already
+            the column called name.
         missing : expression, optional
-            Where it's missing, e.g. where a flag says it was imputed
-            already. A value that's null is always missing. By default None.
+            Where to impute it as well as where it's null, e.g. where the
+            file's allocation flag is set. By default None.
         universe : expression, optional
-            Who it's asked of, from things that aren't imputed, e.g.
+            Who is in universe, from columns that aren't imputed, e.g.
             pl.col("age") >= 60. By default everyone.
         parent : str, optional
-            The y/n that has to be "yes" for this to apply, by name. It has
-            to be added first. By default None.
+            The y/n that puts someone in universe, by name, e.g. "worked" for
+            hours. It has to be added first. By default None.
         unit : str, optional
-            The group it's asked once for, e.g. the household: imputed on
-            the group's representative and copied to every member. By
-            default None (once per row).
+            The group it's collected for, e.g. the household: imputed on the
+            group's representative and copied to every member. By default
+            None (one value per row).
         no_value : optional
             What it is outside its universe, or when the parent is "no". By
             default False for a y/n and 0 for a number.
         first_alone : bool, optional
-            Couples (or other groups) where more than one answer is missing:
+            Couples (or other groups) where more than one value is missing:
             draw the first person with a second model that doesn't use the
-            others' answers to this question, rather than the last
+            others' values of this variable, rather than the last
             iteration's guesses at them. Everyone after sees the first's. It
             takes about twice as long, and hasn't been more accurate with a
             few iterations. By default False.
@@ -1009,8 +1008,8 @@ class SRMI(Serializable):
         **settings,
     ) -> SRMI:
         """
-        Add a question in two parts: "did you have any?" and "how much?".
-        See add().
+        Add an amount that many people don't have, as two variables: receipt
+        (y/n), and the amount among recipients. See add().
 
         Parameters
         ----------
@@ -1019,12 +1018,13 @@ class SRMI(Serializable):
         yn_var : str
             The y/n's name.
         value, yn : expression, optional
-            How to get each from the data. By default, the columns called
-            name and yn_var; without a y/n column, "yes" is any amount but 0.
+            Recodes that make each from other columns. By default, the
+            columns called name and yn_var. Without a y/n column, receipt is
+            any amount but 0.
         missing, yn_missing : expression, optional
-            Where the amount and the y/n are missing, e.g. from their
-            imputation flags. A missing y/n makes the amount missing too.
-            By default None (only where they're null).
+            Where to impute the amount and the y/n as well as where they're
+            null, e.g. from their allocation flags. A missing y/n makes the
+            amount missing too. By default None.
         universe, parent, unit
             As for add(). Outside the universe it's a "no" and 0.
         shared : str, optional
@@ -1038,7 +1038,7 @@ class SRMI(Serializable):
             As for add().
         **settings
             model=, modeltype=, parameters= (or anything else
-            Variable.two_part() takes) for this question, instead of the
+            Variable.two_part() takes) for this variable, instead of the
             SRMI's.
 
         Returns

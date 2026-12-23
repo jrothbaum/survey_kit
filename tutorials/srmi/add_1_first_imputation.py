@@ -1,6 +1,6 @@
 """
-Your first imputation: a yes/no, an amount and a follow-up question, each with
-one line.
+A chained imputation of earnings, hours and health insurance with srmi.add():
+receipt and amount, a variable with a skip pattern, and one with no universe.
 """
 
 import polars as pl
@@ -12,21 +12,22 @@ from survey_kit.tutorials.data import synthetic_survey
 c = pl.col
 
 # %%
-# A made-up survey: one row per adult. A missing answer is null (blank)
+# Synthetic data shaped like the CPS ASEC, one record per adult. Item
+#   nonresponse is null
 #
-#   h_seq, a_lineno               which person this is
-#   a_age, a_sex, a_hga, gereg    age, sex, education, region: never missing
-#   ern_yn, ern_val               worked last year? how much did they earn?
-#   hrswk                         weekly hours (asked only of people who worked)
-#   hi_yn                         health insurance?
+#   h_seq, a_lineno               household and line number
+#   a_age, a_sex, a_hga, gereg    age, sex, education, region
+#   ern_yn, ern_val               worked last year, and earnings
+#   hrswk                         usual weekly hours (universe: ern_yn)
+#   hi_yn                         health insurance coverage
 df = synthetic_survey(n_households=2_000).to_df(compress=False)
 df = df.select("h_seq", "a_lineno", "a_age", "a_sex", "a_hga", "gereg", "ern_yn", "ern_val", "hrswk", "hi_yn")
 logger.info(df.head(10))
-logger.info("How many answers are missing:")
+logger.info("Item nonresponse:")
 logger.info(df.null_count())
 
 # %%
-logger.info("Step 1 - the data, and what predicts the answers")
+logger.info("Step 1 - the file, its predictors, and the number of implicates and iterations")
 srmi = SRMI(
     df,
     index=["h_seq", "a_lineno"],
@@ -37,12 +38,12 @@ srmi = SRMI(
 )
 
 # %%
-logger.info("Step 2 - the questions")
-#   Did you work? How much did you earn?
+logger.info("Step 2 - the variables, in imputation order")
+#   Receipt, then the amount among recipients
 srmi.add_two_part("ern_val", yn_var="ern_yn")
-#   Asked only of people who worked
+#   In universe if they worked, reported or imputed
 srmi.add("hrswk", parent="ern_yn")
-#   Asked of everyone
+#   Everyone is in universe
 srmi.add("hi_yn")
 
 # %%
@@ -50,14 +51,13 @@ logger.info("Step 3 - run it")
 srmi.run()
 
 # %%
-logger.info("The result is a list with one completed copy of the data per implicate.")
-logger.info("The people from the top of the page, in the first and second copies. Reported")
-logger.info("answers are the same in both; imputed ones differ, because we aren't sure of them")
+logger.info("srmi.df_implicates has one completed file per implicate. The first records in")
+logger.info("each: reported values are the same, and imputed values vary between implicates")
 for completed in srmi.df_implicates:
     logger.info(completed.lazy().collect().head(10))
 
 # %%
-logger.info("Nothing is missing, and nobody who didn't work has earnings or hours")
+logger.info("No missing values, and no earnings or hours for people out of universe")
 first = srmi.df_implicates[0].lazy().collect()
 logger.info(first.null_count())
 logger.info(first.filter(~c("ern_yn")).select(c("ern_val", "hrswk").max()))

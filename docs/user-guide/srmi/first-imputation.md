@@ -1,48 +1,55 @@
 # 1. Your First Imputation
 
-You describe each question on the survey with one line, and SRMI does the rest:
+`srmi.add()` sets up a chained (SRMI) imputation one variable at a time. You give the skip
+pattern, and SRMI builds the models:
 
 ```python
 srmi = SRMI(
     df,
     index="person_id",
+    weight="weight",
     predictors=["age", "sex", "education"],
+    n_implicates=5,
+    n_iterations=10,
 )
-srmi.add_two_part("earnings", yn_var="worked")   # did you work? how much did you earn?
-srmi.add("hours", parent="worked")               # asked only of people who worked
-srmi.add("insured")                              # asked of everyone
+srmi.add_two_part("earnings", yn_var="worked")   # receipt, then amount
+srmi.add("hours", parent="worked")               # in universe if worked
+srmi.add("insured")                              # everyone in universe
 srmi.run()
 
-completed = srmi.df_implicates                   # the completed data, one per implicate
+implicates = srmi.df_implicates                  # a list of completed files
 ```
 
-For each question, SRMI:
+## What it does
 
-- imputes the missing (null) answers, and leaves the reported ones alone
-- predicts them from `predictors` and all of the other questions
-- keeps the answers consistent: someone imputed as not working gets no hours and no earnings
-- picks a model. Unless you [say otherwise](choosing-models.md), that's
-  [LightGBM](lightgbm.md)
+- **Model.** Each variable is predicted from `predictors`, every other variable you add, and
+  other household members' values if you [set up groups](households-and-couples.md). The
+  default is [LightGBM](lightgbm.md), which finds interactions and nonlinearities itself.
+- **Draw.** Predictive mean matching: each recipient gets the reported value of one of the 10
+  donors with the closest predictions. Models are fit to, and donors come from, reported
+  values only.
+- **Amounts.** `add_two_part` imputes receipt, then the amount among recipients.
+- **Skip patterns.** With `parent="worked"`, hours is modeled and imputed only for workers, and
+  is 0 for everyone else, including people imputed as not working.
+- **Uncertainty.** Each implicate has its own Bayesian bootstrap of the sample, so the
+  implicates vary with the models' uncertainty as well as the draws.
 
-## The words used here
+**Order.** Variables are imputed in the order you add them, and a parent has to come before
+its children. In the first iteration, each model leaves out the variables that haven't been
+imputed yet. After that, it uses all of them except its own parent and children, which are left
+out throughout.
 
-| Word | What it means |
-|---|---|
-| **predictors** | Columns that are never missing and help guess the missing answers, like age |
-| **parent** | The yes/no question that decides whether this one was asked |
-| **implicate** | One completed copy of the data. The imputed answers differ between copies, which shows how unsure they are |
-| **iteration** | One pass through all of the questions. Each pass uses the answers from the last one |
+**Predictors.** LightGBM, the other tree models and the hot deck accept missing values in
+`predictors`. `Regression` models don't. To have a predictor's own missing values imputed, add
+it as a variable instead.
 
-Questions are imputed in the order you add them. Add a parent before the questions that
-depend on it. SRMI stops with an error if you don't.
+## Add a variable
 
-## Add a question
-
-Add one line before `srmi.run()`. Nothing else has to change: it's predicted from everything
-else, and everything else is predicted from it.
+It takes one line before `srmi.run()`. The new variable goes into every other model, and
+they go into its model:
 
 ```python
-srmi.add_two_part("child_support", yn_var="gets_child_support")
+srmi.add_two_part("child_support", yn_var="has_child_support")
 ```
 
 ## Walkthrough
@@ -58,4 +65,4 @@ srmi.add_two_part("child_support", yn_var="gets_child_support")
         style="width: 100%; height: 800px; border: none;">
     </iframe>
 
-**Next:** [Who Was Asked, Codes and Flags](who-was-asked.md)
+**Next:** [Universes and Allocation Flags](who-was-asked.md)

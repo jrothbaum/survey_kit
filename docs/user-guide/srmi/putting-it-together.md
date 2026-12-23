@@ -1,12 +1,11 @@
 # A Whole Survey, With More Control
 
-The survey from [the last beginner tutorial](impute-a-survey.md), still with one line per
-question, but now with different models, a step of its own before one question, a model built
-by hand, and a run that's saved, limited to part of the machine, and stops when it has
-settled.
+The file from [A Whole Survey](impute-a-survey.md), still set up mostly with `srmi.add()`, but
+with a model for each variable, a derived predictor, a hand-built `Variable`, and a run that's
+saved, has CPU and memory limits, and iterates until it converges.
 
 `add()` and hand-built `Variable`s mix freely, because `add()` only makes `Variable`s and puts
-them in `srmi.variables`. Use `add()` for most questions and build the odd one yourself.
+them in `srmi.variables`. Use `add()` for most variables and build the exceptions yourself.
 
 ## I want to...
 
@@ -14,15 +13,15 @@ them in `srmi.variables`. Use `add()` for most questions and build the odd one y
 |---|---|---|
 | impute a yes/no, an amount or a category | `srmi.add("insured")` | `Variable("insured", model=[...], modeltype=..., parameters=...)` ([variables and models](variables-and-models.md)) |
 | choose the model | `modeltype=`, `parameters=`, `model=` | the same |
-| ask only if they said yes to another question | `parent="worked"` | the same ([parents and universes](universes.md)) |
-| ask only a fixed group | `universe=c("age") >= 62` | `sample=Variable.Sample(Where=...)` |
+| restrict the universe by another imputed variable | `parent="worked"` | the same ([parents and universes](universes.md)) |
+| restrict it by anything else | `universe=c("age") >= 62` | `sample=Variable.Sample(Where=...)` |
 | impute an amount with many zeros | `srmi.add_two_part(...)` | `Variable.two_part(df, ...)` |
-| use other household members' answers | `SRMI(groups=...)` | that, then `hh_oth_{v}` or `couple_oth_{v}` in `model=` ([households](households.md)) |
-| keep joint accounts the same | `SRMI(shared="couple")` | `detect_shared_values(...)`, then `Variable.shared_value(...)` |
+| use other household members' values as predictors | `SRMI(groups=...)` | that, then `hh_oth_{v}` or `couple_oth_{v}` in `model=` ([households](households.md)) |
+| keep joint accounts identical | `SRMI(shared="couple")` | `detect_shared_values(...)`, then `Variable.shared_value(...)` |
 | impute once per household | `unit="hh"` | the same |
-| run my own step before or after | `transforms=Variable.Transforms(pre=..., post=...)` | the same ([transforms](transforms.md)) |
+| recompute a derived variable, or apply edits, before or after | `transforms=Variable.Transforms(pre=..., post=...)` | the same ([transforms](transforms.md)) |
 | keep a predictor out of one model | `predictors=Variable.Predictors(exclude=[...])` | the same |
-| model skewed amounts better | `parameters=Parameters.LightGBM(quantiles=[...])`, or `tune=True` | the same ([LightGBM](lightgbm.md)) |
+| match donors on the whole distribution, for skewed amounts | `parameters=Parameters.LightGBM(quantiles=[...])`, or `tune=True` | the same ([LightGBM](lightgbm.md)) |
 
 (`add_two_part()` takes the settings `Variable.two_part()` does, which don't include
 `transforms=` or `predictors=`. Set those on the variables it adds to `srmi.variables`.)
@@ -31,8 +30,8 @@ For the whole run, with either:
 
 | I want to... | Use |
 |---|---|
-| limit how much of the machine it uses | `parallel=CallInputs.budget(...)` ([running](running-and-reviewing.md)) |
-| iterate until it has settled | `n_iterations=SRMI.Convergence()` ([convergence](diagnostics-convergence.md)) |
+| set CPU and memory limits | `parallel=CallInputs.budget(...)` ([running](running-and-reviewing.md)) |
+| iterate until the chains mix | `n_iterations=SRMI.Convergence()` ([convergence](diagnostics-convergence.md)) |
 | add iterations to a finished run | `srmi.extend(n)`, or `SRMI.load(path).extend(n)` |
 | get standard errors with imputation uncertainty | `mi_ses_from_function(...)` ([statistics](../statistics.md)) |
 

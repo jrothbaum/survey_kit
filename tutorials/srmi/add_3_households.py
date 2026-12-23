@@ -1,6 +1,6 @@
 """
-Households and couples: use other people's answers, keep joint accounts the
-same, and impute one answer for the whole household.
+Households and couples: other members' values as predictors, spouses drawn
+conditional on each other, joint accounts, and household-level variables.
 """
 
 import narwhals as nw
@@ -13,10 +13,10 @@ from survey_kit.tutorials.data import synthetic_survey
 c = pl.col
 
 # %%
-# The same survey, now with who lives together:
-#   h_seq       the household
-#   a_lineno    each person's line number in it (1 is the householder)
-#   a_spouse    the spouse's line number (0 if none)
+# The household roster:
+#   h_seq       household
+#   a_lineno    line number (1 is the householder)
+#   a_spouse    spouse's line number (0 if none)
 df = synthetic_survey(n_households=3_000).to_df(compress=False)
 df = df.select(
     "h_seq", "a_lineno", "a_spouse", "a_age", "a_sex", "a_hga", "gereg",
@@ -25,11 +25,11 @@ df = df.select(
 logger.info(df.head(10))
 
 # %%
-logger.info("Step 1 - say who goes together, and whose answers matter to the others")
+logger.info("Step 1 - the groups, and the variables (sources=) that are correlated within them")
 groups = {
-    #   Everyone in the household. The householder answers for all of them
+    #   The household. Household-level variables are imputed on the householder's record
     "hh": SRMI.Group(index="h_seq", sources=["ern_val"], representative=nw.col("a_lineno") == 1),
-    #   Spouses: a_spouse is the a_lineno of the person each one is married to
+    #   Spouses, matched by a_spouse = the other person's a_lineno
     "couple": SRMI.Group.pairs(
         unit="h_seq", line="a_lineno", pointer="a_spouse",
         sources=["ern_yn", "ern_val", "int_yn", "int_val"],
@@ -41,7 +41,7 @@ srmi = SRMI(
     index=["h_seq", "a_lineno"],
     predictors=["a_age", "a_sex", "a_hga", "gereg"],
     groups=groups,
-    #   Spouses often report the same amount, from a joint account
+    #   Check for joint accounts: amounts spouses report identically
     shared="couple",
     n_implicates=2,
     n_iterations=3,
@@ -49,25 +49,25 @@ srmi = SRMI(
 )
 
 # %%
-logger.info("Step 2 - the questions. Only the household one says anything new: unit='hh'")
+logger.info("Step 2 - the variables. unit='hh' makes SNAP a household-level variable")
 srmi.add_two_part("ern_val", yn_var="ern_yn")
 srmi.add_two_part("int_val", yn_var="int_yn")
 srmi.add("hfoodsp", unit="hh")
 srmi.run()
 
 # %%
-logger.info("What predicts SNAP now includes other people's answers. couple_oth_ern_val is the")
-logger.info("spouse's earnings, and hh_oth_ern_val is everyone else's in the household")
+logger.info("The SNAP model's predictors: couple_oth_ern_val is the spouse's earnings, and")
+logger.info("hh_oth_ern_val is the sum over the other household members")
 snap = next(variable for variable in srmi.variables if variable.impute_var == "hfoodsp")
 logger.info(snap.model)
 
 # %%
 first = srmi.df_implicates[0].lazy().collect()
-logger.info("Everyone in a household has the same SNAP answer. Households that don't:")
+logger.info("Households whose members differ on SNAP (should be 0):")
 logger.info(first.group_by("h_seq").agg(c("hfoodsp").n_unique()).filter(c("hfoodsp") > 1).height)
 
-logger.info("Of couples who both have interest, the share with the same amount: where both")
-logger.info("reported it, and where at least one was imputed")
+logger.info("Couples who both have interest: the share with identical amounts, where both")
+logger.info("amounts were reported and where at least one was imputed")
 reported = df.select("h_seq", "a_lineno", reported=c("int_val").is_not_null())
 couples = (
     first.join(reported, on=["h_seq", "a_lineno"])

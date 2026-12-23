@@ -1,7 +1,7 @@
 """
-A whole survey, from missing answers to estimates: follow-up questions,
-households, couples, joint accounts and a household question, each with one
-srmi.add(), then standard errors that include the imputation.
+A synthetic CPS ASEC-like file, imputed end to end with srmi.add(): skip
+patterns, households, couples, joint accounts and a household-level variable,
+then estimates with replicate-weight and multiple-imputation variance.
 """
 
 import narwhals as nw
@@ -18,67 +18,66 @@ from survey_kit.tutorials.data import synthetic_survey
 c = pl.col
 
 # %%
-# The survey: one row per adult. A missing answer is null (blank)
+# One record per adult, item nonresponse is null
 #
-#   h_seq, a_lineno    household, and the person's line number in it
-#   a_spouse           the spouse's line number (0 if none)
-#   a_age, a_sex, a_hga, gereg    age, sex, education, region: never missing
-#   ern_yn, ern_val    worked last year? how much did they earn?
-#   ern_se, hrswk      self-employed? weekly hours? (asked of workers)
-#   int_yn, int_val    any interest income? how much?
-#   ret_yn, ret_val    any retirement income? how much? (asked at 62 and over)
-#   hi_yn              health insurance?
-#   hfoodsp            SNAP? (asked once per household)
-#   repwt_0, ...       the weight, and 40 replicate weights
+#   h_seq, a_lineno, a_spouse     household, line number, spouse's line number
+#   a_age, a_sex, a_hga, gereg    age, sex, education, region
+#   ern_yn, ern_val               worked last year, and earnings
+#   ern_se, hrswk                 self-employed, weekly hours (universe: ern_yn)
+#   int_yn, int_val               interest receipt and amount
+#   ret_yn, ret_val               retirement income (universe: 62 and over)
+#   hi_yn                         health insurance coverage
+#   hfoodsp                       SNAP receipt (household level)
+#   repwt_0, repwt_1-repwt_40     base weight and replicate weights
 survey = synthetic_survey()
 df = survey.to_df(compress=False)
-questions = ["ern_yn", "ern_val", "ern_se", "hrswk", "int_yn", "int_val", "ret_yn", "ret_val", "hi_yn", "hfoodsp"]
+items = ["ern_yn", "ern_val", "ern_se", "hrswk", "int_yn", "int_val", "ret_yn", "ret_val", "hi_yn", "hfoodsp"]
 
-logger.info(f"{df.height:,} adults. How many didn't answer each question:")
-logger.info(df.select(c(questions).null_count()))
+logger.info(f"{df.height:,} adults. Item nonresponse:")
+logger.info(df.select(c(items).null_count()))
 
 # %%
-logger.info("Step 1 - the settings every question shares")
+logger.info("Step 1 - settings for the whole imputation")
 srmi = SRMI(
     df,
-    #   What identifies a row
     index=["h_seq", "a_lineno"],
     weight="repwt_0",
-    #   Columns that are never missing, and help predict every question
+    #   In every model, along with all of the imputed variables
     predictors=["a_age", "a_sex", "a_hga", "gereg"],
-    #   Who affects whom: other people's answers to the sources= questions
-    #       help predict yours
+    #   Other members' values of the sources= variables go in every model
     groups={
-        #   The householder (line 1) answers for the household
+        #   Household-level variables are imputed on the householder's record
         "hh": SRMI.Group(index="h_seq", sources=["ern_val", "int_val"], representative=nw.col("a_lineno") == 1),
-        #   Spouses, found from the line number each one points to
+        #   Spouses, matched by line number
         "couple": SRMI.Group.pairs(
             unit="h_seq", line="a_lineno", pointer="a_spouse", sources=["ern_yn", "ern_val", "int_yn", "int_val"]
         ),
     },
-    #   Spouses with a joint account report the same amount
+    #   Check for joint accounts: amounts spouses report identically
     shared="couple",
-    #   Five or more implicates and ten or so iterations for real work
+    #   Resample households, not people, in the bootstrap
+    bootstrap=SRMI.Bootstrap(index=["h_seq"]),
+    #   Kept small for the example: use at least 5 implicates and 10 iterations
     n_implicates=3,
     n_iterations=3,
     seed=20261223,
 )
 
 # %%
-logger.info("Step 2 - the questions, in the order to impute them")
+logger.info("Step 2 - the variables, in imputation order")
 
-#   "Did you work?" and "how much did you earn?"
+#   Receipt, then the amount among recipients
 srmi.add_two_part("ern_val", yn_var="ern_yn")
-#   Asked only of people who worked
+#   Universe: workers, reported or imputed
 srmi.add("ern_se", parent="ern_yn")
 srmi.add("hrswk", parent="ern_yn")
-#   Interest: a yes/no and an amount again
+#   Interest, with joint accounts
 srmi.add_two_part("int_val", yn_var="int_yn")
-#   Asked only of people 62 and over
+#   Universe: 62 and over
 srmi.add_two_part("ret_val", yn_var="ret_yn", universe=c("a_age") >= 62)
-#   Asked of everyone
+#   Everyone is in universe
 srmi.add("hi_yn")
-#   Asked once per household
+#   One value per household
 srmi.add("hfoodsp", unit="hh")
 
 # %%
@@ -86,20 +85,20 @@ logger.info("Step 3 - run it")
 srmi.run()
 
 # %%
-logger.info("Step 4 - look at what it did. Anything that needs attention:")
+logger.info("Step 4 - review the run. Warnings:")
 logger.info(srmi.warnings())
-logger.info("What predicted hours. ern_yn isn't there: everyone asked their hours worked")
+logger.info("The hours model's predictors. ern_yn is left out: it's constant within the universe")
 hours = next(variable for variable in srmi.variables if variable.impute_var == "hrswk")
 logger.info(hours.model)
 
 # %%
-logger.info("Step 5 - the result: the survey with every answer filled in, once per implicate")
+logger.info("Step 5 - the completed file for the first implicate")
 first = srmi.df_implicates[0].lazy().collect()
-logger.info(first.select(["h_seq", "a_lineno", *questions]).head(10))
-logger.info("Nothing is missing, and the answers fit together:")
+logger.info(first.select(["h_seq", "a_lineno", *items]).head(10))
+logger.info("Edit checks (all should be 0):")
 logger.info(
     first.select(
-        missing=pl.sum_horizontal(c(questions).null_count()),
+        missing=pl.sum_horizontal(c(items).null_count()),
         earnings_without_work=(~c("ern_yn") & (c("ern_val") != 0)).sum(),
         retirement_under_62=(c("ret_yn") & (c("a_age") < 62)).sum(),
         households_that_disagree_on_snap=(c("hfoodsp").n_unique().over("h_seq") > 1).sum(),
@@ -107,12 +106,12 @@ logger.info(
 )
 
 # %%
-logger.info("Step 6 - estimates. The standard errors include the uncertainty from imputing")
+logger.info("Step 6 - means, with replicate-weight standard errors combined across implicates")
 estimates = mi_ses_from_function(
     delegate=StatCalculator,
     df_implicates=srmi.df_implicates,
     arguments=dict(
-        statistics=Statistics(stats=["mean"], columns=questions),
+        statistics=Statistics(stats=["mean"], columns=items),
         replicates=Replicates(weight_stub="repwt_", n_replicates=40, bootstrap=True),
         display=False,
     ),
@@ -120,7 +119,7 @@ estimates = mi_ses_from_function(
 )
 estimates.print()
 
-logger.info("The survey is made up, so we know the right answers:")
+logger.info("The true values, known because the data are synthetic:")
 truth = survey.to_df(compress=False, missing=False)
-weighted_mean = [(c(q).cast(pl.Float64) * c("repwt_0")).sum() / c("repwt_0").sum() for q in questions]
+weighted_mean = [(c(v).cast(pl.Float64) * c("repwt_0")).sum() / c("repwt_0").sum() for v in items]
 logger.info(truth.select(weighted_mean).unpivot(variable_name="Variable", value_name="truth"))

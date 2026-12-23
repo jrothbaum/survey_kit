@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=59edd819">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=c16b119c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7519,8 +7519,8 @@ a.anchor-link {
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
-<span class="sd">Who was asked, and which answers are missing: questions for some people only,</span>
-<span class="sd">and files that use codes and have already filled in the missing answers.</span>
+<span class="sd">Universes and allocation flags: imputing again what a public-use file has</span>
+<span class="sd">already allocated, and variables with a restricted universe.</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
@@ -7535,7 +7535,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=b2ac0769">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=2b95c9a5">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7543,11 +7543,10 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Make the example look like a public file (yours already does, so skip this):</span>
-<span class="c1">#   - yes/no answers are codes: 1 = yes, 2 = no</span>
-<span class="c1">#   - missing answers were filled in, with a flag that says so: I_... = 1</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Make the synthetic data look like a public-use file: 1/2 codes for yes/no,</span>
+<span class="c1">#   and item nonresponse allocated, with a flag (I_...) for each allocated value</span>
 <span class="n">survey</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">fraction</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<span class="n">df</span> <span class="o">=</span> <span class="n">survey</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
+<span class="n">puf</span> <span class="o">=</span> <span class="n">survey</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
     <span class="s2">"h_seq"</span><span class="p">,</span> <span class="s2">"a_lineno"</span><span class="p">,</span> <span class="s2">"a_age"</span><span class="p">,</span> <span class="s2">"a_sex"</span><span class="p">,</span> <span class="s2">"a_hga"</span><span class="p">,</span> <span class="s2">"gereg"</span><span class="p">,</span>
     <span class="n">ERN_YN</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="s2">"ern_yn"</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="o">~</span><span class="n">c</span><span class="p">(</span><span class="s2">"ern_yn"</span><span class="p">))</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
     <span class="n">ERN_VAL</span><span class="o">=</span><span class="s2">"ern_val"</span><span class="p">,</span>
@@ -7557,9 +7556,7 @@ a.anchor-link {
     <span class="n">I_ERNVAL</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"ern_val"</span><span class="p">)</span><span class="o">.</span><span class="n">is_null</span><span class="p">()</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int8</span><span class="p">),</span>
     <span class="n">I_RET</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"ret_yn"</span><span class="p">)</span><span class="o">.</span><span class="n">is_null</span><span class="p">()</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int8</span><span class="p">),</span>
 <span class="p">)</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">"ERN_YN"</span><span class="p">,</span> <span class="s2">"ERN_VAL"</span><span class="p">,</span> <span class="s2">"RET_YN"</span><span class="p">,</span> <span class="s2">"RET_VAL"</span><span class="p">)</span><span class="o">.</span><span class="n">fill_null</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">"forward"</span><span class="p">)</span><span class="o">.</span><span class="n">fill_null</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">"backward"</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
-
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Nothing looks missing, but the flags say which answers aren't real:"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">puf</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
 </pre></div>
 </div>
 </div>
@@ -7569,13 +7566,6 @@ a.anchor-link {
 <div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
 </div>
 <div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Nothing looks missing, but the flags say which answers aren't real:
-</pre>
-</div>
-</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
@@ -7601,7 +7591,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cc63ab05">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=324a4c9e">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7609,7 +7599,15 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Step 1 - recodes"</span><span class="p">)</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">puf</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
+    <span class="n">worked</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"ERN_YN"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="n">earnings</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"ERN_VAL"</span><span class="p">),</span>
+    <span class="n">has_retirement</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"RET_YN"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="n">retirement</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"RET_VAL"</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
     <span class="n">df</span><span class="p">,</span>
     <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">"h_seq"</span><span class="p">,</span> <span class="s2">"a_lineno"</span><span class="p">],</span>
     <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">"a_age"</span><span class="p">,</span> <span class="s2">"a_sex"</span><span class="p">,</span> <span class="s2">"a_hga"</span><span class="p">,</span> <span class="s2">"gereg"</span><span class="p">],</span>
@@ -7617,20 +7615,38 @@ a.anchor-link {
     <span class="n">n_iterations</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
     <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
 <span class="p">)</span>
-
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Step 1 - codes and flags. value= and yn= say how to read the answers,"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"missing= and yn_missing= say which ones to impute"</span><span class="p">)</span>
-<span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span>
-    <span class="s2">"earnings"</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">"worked"</span><span class="p">,</span>
-    <span class="n">yn</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"ERN_YN"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"I_ERNYN"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-    <span class="n">value</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"ERN_VAL"</span><span class="p">),</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"I_ERNVAL"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-<span class="p">)</span>  <span class="c1"># fmt: skip</span>
-
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Step 2 - a question for some people only. Everyone else gets no and 0"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Step 1 - recodes
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=bc927ac4">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Step 2 - the variables. missing= and yn_missing= clear the allocated values, and"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"universe= limits retirement income to people 62 and over"</span><span class="p">)</span>
+<span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">"earnings"</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">"worked"</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"I_ERNVAL"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"I_ERNYN"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span>
 <span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span>
     <span class="s2">"retirement"</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">"has_retirement"</span><span class="p">,</span>
-    <span class="n">yn</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"RET_YN"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"I_RET"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-    <span class="n">value</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"RET_VAL"</span><span class="p">),</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"I_RET"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"I_RET"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"I_RET"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
     <span class="n">universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"a_age"</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">,</span>
 <span class="p">)</span>  <span class="c1"># fmt: skip</span>
 </pre></div>
@@ -7645,46 +7661,39 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Step 1 - codes and flags. value= and yn= say how to read the answers,
+<pre>Step 2 - the variables. missing= and yn_missing= clear the allocated values, and
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>missing= and yn_missing= say which ones to impute
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Step 2 - a question for some people only. Everyone else gets no and 0
+<pre>universe= limits retirement income to people 62 and over
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
-<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[3]:</div>
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[4]:</div>
 <div class="jp-RenderedText jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/plain" tabindex="0">
-<pre>&lt;survey_kit.imputation.srmi.SRMI at 0x79c2dab074d0&gt;</pre>
+<pre>&lt;survey_kit.imputation.srmi.SRMI at 0x7c88581bb380&gt;</pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=60aa3a85">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=bd7d61e6">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [5]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Each add() makes its columns right away, so check them before running."</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"The flagged answers are missing now, and nobody under 62 has retirement income"</span><span class="p">)</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Step 3 - check srmi.df before running: allocated values are now missing, and people"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"under 62 are out of universe for retirement income"</span><span class="p">)</span>
 <span class="n">new</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"worked"</span><span class="p">,</span> <span class="s2">"earnings"</span><span class="p">,</span> <span class="s2">"has_retirement"</span><span class="p">,</span> <span class="s2">"retirement"</span><span class="p">]</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"ERN_YN"</span><span class="p">,</span> <span class="s2">"I_ERNYN"</span><span class="p">,</span> <span class="s2">"worked"</span><span class="p">,</span> <span class="s2">"ERN_VAL"</span><span class="p">,</span> <span class="s2">"I_ERNVAL"</span><span class="p">,</span> <span class="s2">"earnings"</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"a_age"</span><span class="p">,</span> <span class="s2">"RET_YN"</span><span class="p">,</span> <span class="s2">"I_RET"</span><span class="p">,</span> <span class="s2">"has_retirement"</span><span class="p">,</span> <span class="s2">"retirement"</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"How many are missing now:"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Values to impute:"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">new</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
 </pre></div>
 </div>
@@ -7698,14 +7707,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Each add() makes its columns right away, so check them before running.
+<pre>Step 3 - check srmi.df before running: allocated values are now missing, and people
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>The flagged answers are missing now, and nobody under 62 has retirement income
+<pre>under 62 are out of universe for retirement income
 </pre>
 </div>
 </div>
@@ -7758,7 +7767,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>How many are missing now:
+<pre>Values to impute:
 </pre>
 </div>
 </div>
@@ -7778,22 +7787,21 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=13eb4337">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0399f75f">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [5]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [6]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1">#   The original columns aren't needed any more</span>
-<span class="n">srmi</span><span class="o">.</span><span class="n">df</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s2">"ERN_YN"</span><span class="p">,</span> <span class="s2">"ERN_VAL"</span><span class="p">,</span> <span class="s2">"RET_YN"</span><span class="p">,</span> <span class="s2">"RET_VAL"</span><span class="p">,</span> <span class="s2">"I_ERNYN"</span><span class="p">,</span> <span class="s2">"I_ERNVAL"</span><span class="p">,</span> <span class="s2">"I_RET"</span><span class="p">)</span>
-<span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 
 <span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Missing after imputation:"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">new</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Average retirement income, under 62 and over:"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="n">age_62_or_over</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"a_age"</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">"retirement"</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()))</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Mean retirement income, in and out of universe:"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="n">in_universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"a_age"</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">"retirement"</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()))</span>
 </pre></div>
 </div>
 </div>
@@ -7876,21 +7884,21 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Budget: 2 job(s) at a time, 1 CPU(s) each
+<pre>Budget: 2 job(s) at a time, 8 CPU(s) each
 </pre>
 </div>
 </div>
@@ -7938,7 +7946,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/2niyhr36.srmi',implicate=1,iteration=1,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/poqxarhv.srmi',implicate=1,iteration=1,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -7982,7 +7990,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/2niyhr36.srmi',implicate=2,iteration=1,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/poqxarhv.srmi',implicate=2,iteration=1,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -7994,7 +8002,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>............</pre>
+<pre>.........</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8002,7 +8010,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_7t17fl4k.py
+    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_4phmqj90.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -8017,27 +8025,27 @@ Iteration #1
      Variable: 1.1
      Name:     worked
         Excluding from the first pass: ['earnings', 'has_retirement', 'retirement']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2963425802}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2963425802}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 990231192}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 990231192}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3877001135}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3877001135}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1422867208}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1422867208}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1062365668}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1062365668}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
@@ -8062,27 +8070,27 @@ Categorical features: []
 
 Calling _two_part_value_consistency
         Excluding from the first pass: ['has_retirement', 'retirement']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 576619994}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 576619994}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3122258476}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3122258476}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3778907020}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3778907020}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3122376021}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3122376021}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2439734870}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2439734870}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
@@ -8104,27 +8112,27 @@ Categorical features: []
      Variable: 1.3
      Name:     has_retirement
         Excluding from the first pass: ['retirement']
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3603849114}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3603849114}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 128440434}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 128440434}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 575020499}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 575020499}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2755151153}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2755151153}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2971602777}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2971602777}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -8149,27 +8157,27 @@ Categorical features: []
 
 Calling _two_part_value_consistency
         Excluding from the first pass: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1616250370}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1616250370}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3562161555}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3562161555}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1132145752}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1132145752}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 723259965}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 723259965}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 4199078168}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4199078168}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -8217,8 +8225,8 @@ Imputation statistics after iteration #1
 END: Iteration #1
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/1.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/1.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -8255,7 +8263,7 @@ PRINT OUTPUT END
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/002_run_implicate_async_gmxcxywp.py
+    FILE:       survey_kit/.scratch/temp_files/002_run_implicate_async_32ls1h67.py
 SHELL LOG/ERROR BEGIN
 Running implicate #2
 *********************************************************
@@ -8270,27 +8278,27 @@ Iteration #1
      Variable: 1.1
      Name:     worked
         Excluding from the first pass: ['earnings', 'has_retirement', 'retirement']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3499827879}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3499827879}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 864333873}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 864333873}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 950903802}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 950903802}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3967142326}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3967142326}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3354399915}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3354399915}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
@@ -8315,27 +8323,27 @@ Categorical features: []
 
 Calling _two_part_value_consistency
         Excluding from the first pass: ['has_retirement', 'retirement']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 777068710}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 777068710}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 298999265}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 298999265}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3212390227}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3212390227}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 315387344}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 315387344}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3387940457}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3387940457}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
@@ -8357,27 +8365,27 @@ Categorical features: []
      Variable: 1.3
      Name:     has_retirement
         Excluding from the first pass: ['retirement']
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2704142124}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2704142124}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 98022387}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 98022387}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 4064456957}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4064456957}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 963625659}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 963625659}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3140108301}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3140108301}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -8402,27 +8410,27 @@ Categorical features: []
 
 Calling _two_part_value_consistency
         Excluding from the first pass: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 968734859}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 968734859}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1036400071}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1036400071}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 466198346}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 466198346}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3817545324}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3817545324}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 565097209}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 565097209}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -8470,8 +8478,8 @@ Imputation statistics after iteration #1
 END: Iteration #1
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/2.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -8520,7 +8528,7 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 2 seconds
+<pre>Starting call at 1 seconds
 </pre>
 </div>
 </div>
@@ -8545,7 +8553,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/2niyhr36.srmi',implicate=1,iteration=2,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/poqxarhv.srmi',implicate=1,iteration=2,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -8564,7 +8572,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 2 seconds
+<pre>Starting call at 1 seconds
 </pre>
 </div>
 </div>
@@ -8589,7 +8597,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/2niyhr36.srmi',implicate=2,iteration=2,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/poqxarhv.srmi',implicate=2,iteration=2,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -8601,7 +8609,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>............</pre>
+<pre>..........</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8609,7 +8617,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/003_run_implicate_async_90xs8xod.py
+    FILE:       survey_kit/.scratch/temp_files/003_run_implicate_async_1mbi0yy8.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -8623,27 +8631,27 @@ Iteration #2
 #########################################################
      Variable: 2.1
      Name:     worked
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 8641617}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 8641617}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 573452505}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 573452505}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1457968142}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1457968142}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1179049586}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1179049586}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3700442984}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3700442984}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
@@ -8667,27 +8675,27 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1958988379}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1958988379}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1494164041}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1494164041}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3341811100}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3341811100}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2697546452}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2697546452}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 287824780}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 287824780}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
@@ -8708,27 +8716,27 @@ Categorical features: []
 #########################################################
      Variable: 2.3
      Name:     has_retirement
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2070800796}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2070800796}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2534127541}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2534127541}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 172812690}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 172812690}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3631018795}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3631018795}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3593937949}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3593937949}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -8752,27 +8760,27 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2223006385}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2223006385}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2886803330}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2886803330}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3921940538}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3921940538}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1097554984}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1097554984}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 650704686}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 650704686}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -8820,8 +8828,8 @@ Imputation statistics after iteration #2
 END: Iteration #2
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/1.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/1.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -8858,7 +8866,7 @@ PRINT OUTPUT END
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/004_run_implicate_async_fc3ew4b1.py
+    FILE:       survey_kit/.scratch/temp_files/004_run_implicate_async_31x3bnx3.py
 SHELL LOG/ERROR BEGIN
 Running implicate #2
 *********************************************************
@@ -8872,27 +8880,27 @@ Iteration #2
 #########################################################
      Variable: 2.1
      Name:     worked
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 68401524}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 68401524}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2657581179}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2657581179}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2713821315}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2713821315}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2646206291}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2646206291}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3343273392}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3343273392}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
@@ -8916,27 +8924,27 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2158974924}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2158974924}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2961792588}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2961792588}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 4250483944}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4250483944}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1560096208}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1560096208}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2006804704}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2006804704}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
@@ -8957,27 +8965,27 @@ Categorical features: []
 #########################################################
      Variable: 2.3
      Name:     has_retirement
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3102878279}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3102878279}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1834678525}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1834678525}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3643036579}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3643036579}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1238998580}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1238998580}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 4068145050}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4068145050}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -9001,27 +9009,27 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1003504937}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1003504937}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1914696488}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1914696488}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 891442435}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 891442435}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2903368731}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2903368731}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2043714860}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2043714860}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -9069,8 +9077,8 @@ Imputation statistics after iteration #2
 END: Iteration #2
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/2.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -9119,7 +9127,7 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 4 seconds
+<pre>Starting call at 3 seconds
 </pre>
 </div>
 </div>
@@ -9144,7 +9152,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/2niyhr36.srmi',implicate=1,iteration=3,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/poqxarhv.srmi',implicate=1,iteration=3,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -9163,7 +9171,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 4 seconds
+<pre>Starting call at 3 seconds
 </pre>
 </div>
 </div>
@@ -9188,7 +9196,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/2niyhr36.srmi',implicate=2,iteration=3,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/poqxarhv.srmi',implicate=2,iteration=3,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -9200,7 +9208,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>.............</pre>
+<pre>..........</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -9208,7 +9216,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/005_run_implicate_async_nv8dqdxx.py
+    FILE:       survey_kit/.scratch/temp_files/005_run_implicate_async_z_ah82tp.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -9222,27 +9230,27 @@ Iteration #3
 #########################################################
      Variable: 3.1
      Name:     worked
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1936459273}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1936459273}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2228368401}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2228368401}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3551787539}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3551787539}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3750125386}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3750125386}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 672063379}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 672063379}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
@@ -9266,27 +9274,27 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3430491438}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3430491438}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 301020803}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 301020803}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 234391894}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 234391894}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3492372083}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3492372083}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1431789774}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1431789774}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
@@ -9307,27 +9315,27 @@ Categorical features: []
 #########################################################
      Variable: 3.3
      Name:     has_retirement
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 931157769}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 931157769}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1523169846}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1523169846}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1729194101}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1729194101}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 623091876}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 623091876}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 684858497}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 684858497}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -9351,27 +9359,27 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2714219813}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2714219813}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3533197429}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3533197429}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1560693391}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1560693391}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1116073217}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1116073217}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1331943428}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1331943428}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -9499,7 +9507,7 @@ Final Estimates by Iteration
 │       2.0 ┆ retirement ┆       3972.0 ┆  4159.0 ┆ 10590.0 ┆      21560.0 ┆     14360.0 ┆      7936.0 ┆     12080.0 ┆     18160.0 ┆     26610.0 ┆     40040.0 ┆      2244.0 ┆    106000.0 │
 │       3.0 ┆ retirement ┆       3972.0 ┆  4152.0 ┆ 10410.0 ┆      21390.0 ┆     13760.0 ┆      7989.0 ┆     12190.0 ┆     18400.0 ┆     26120.0 ┆     38810.0 ┆      2244.0 ┆    106000.0 │
 └───────────┴────────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/1.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -9535,21 +9543,8 @@ PRINT OUTPUT END
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>.</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/006_run_implicate_async_wjst_kiv.py
+    FILE:       survey_kit/.scratch/temp_files/006_run_implicate_async_t2_28s_w.py
 SHELL LOG/ERROR BEGIN
 Running implicate #2
 *********************************************************
@@ -9563,27 +9558,27 @@ Iteration #3
 #########################################################
      Variable: 3.1
      Name:     worked
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2251172906}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2251172906}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1087442085}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1087442085}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2412994169}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2412994169}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 124378992}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 124378992}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3653179636}
+Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3653179636}
      Iterations:                        34
 Model:     worked=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
@@ -9607,27 +9602,27 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3549423236}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3549423236}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3172606922}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3172606922}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3812477927}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3812477927}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 982920653}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 982920653}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3483064179}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3483064179}
      Iterations:                        40
 Model:     earnings=f(a_age, a_sex, a_hga, gereg, has_retirement, retirement)
 Weight:    bbweight__1
@@ -9648,27 +9643,27 @@ Categorical features: []
 #########################################################
      Variable: 3.3
      Name:     has_retirement
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 552674018}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 552674018}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3676396637}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3676396637}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3959890912}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3959890912}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1915578932}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1915578932}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 3366283187}
+Running lightgbm model with parameters: {'num_leaves': 8, 'learning_rate': 0.1, 'min_data_in_leaf': 20, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3366283187}
      Iterations:                        24
 Model:     has_retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -9692,27 +9687,27 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2141578259}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2141578259}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 1939499244}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1939499244}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 4165484099}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4165484099}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2114053052}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2114053052}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 1, 'verbose': -1, 'seed': 2417759982}
+Running lightgbm model with parameters: {'num_leaves': 10, 'learning_rate': 0.1, 'min_data_in_leaf': 31, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2417759982}
      Iterations:                        28
 Model:     retirement=f(a_age, a_sex, a_hga, gereg, worked, earnings)
 Weight:    bbweight__1
@@ -9840,7 +9835,7 @@ Final Estimates by Iteration
 │       2.0 ┆ retirement ┆       3972.0 ┆  4112.0 ┆ 10200.0 ┆      21050.0 ┆     13270.0 ┆      8171.0 ┆     12140.0 ┆     18150.0 ┆     25540.0 ┆     38380.0 ┆      2244.0 ┆    106000.0 │
 │       3.0 ┆ retirement ┆       3972.0 ┆  4107.0 ┆ 10310.0 ┆      21130.0 ┆     13680.0 ┆      7914.0 ┆     11740.0 ┆     18120.0 ┆     25530.0 ┆     38810.0 ┆      2244.0 ┆    106000.0 │
 └───────────┴────────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Removing existing directory survey_kit/.scratch/temp_files/2niyhr36.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/poqxarhv.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -9889,6 +9884,13 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Missing after imputation:
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>shape: (1, 4)
 ┌────────┬──────────┬────────────────┬────────────┐
 │ worked ┆ earnings ┆ has_retirement ┆ retirement │
@@ -9903,7 +9905,7 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Average retirement income, under 62 and over:
+<pre>Mean retirement income, in and out of universe:
 </pre>
 </div>
 </div>
@@ -9911,14 +9913,14 @@ PRINT OUTPUT END
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>shape: (2, 2)
-┌────────────────┬─────────────┐
-│ age_62_or_over ┆ retirement  │
-│ ---            ┆ ---         │
-│ bool           ┆ f64         │
-╞════════════════╪═════════════╡
-│ false          ┆ 0.0         │
-│ true           ┆ 12996.49409 │
-└────────────────┴─────────────┘
+┌─────────────┬─────────────┐
+│ in_universe ┆ retirement  │
+│ ---         ┆ ---         │
+│ bool        ┆ f64         │
+╞═════════════╪═════════════╡
+│ false       ┆ 0.0         │
+│ true        ┆ 12996.49409 │
+└─────────────┴─────────────┘
 </pre>
 </div>
 </div>

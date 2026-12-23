@@ -1,21 +1,24 @@
 # 4. Choosing Models
 
-Every question uses LightGBM by default, with settings that suit the size of the data. To
-change one question, add the settings to its line:
+Variables use LightGBM with predictive mean matching unless you say otherwise. Its size scales
+with the number of donors, so it doesn't need tuning to be reasonable. To change one variable,
+add the settings to its `add()`:
 
-| I want to... | Add |
+| To | Add |
 |---|---|
-| model a skewed amount better | `parameters=Parameters.LightGBM(quantiles=[0.1, 0.25, 0.5, 0.75, 0.9])` |
-| choose what predicts it | `model=["age", "sex"]` |
-| use a regression | `modeltype=Variable.ModelType.Regression, parameters=Parameters.Regression()` |
-| use a logit, for a yes/no | the same, with `Parameters.Regression(model=Parameters.RegressionModel.Logit)` |
+| match donors on the whole predicted distribution, for skewed amounts | `parameters=Parameters.LightGBM(quantiles=[0.1, 0.25, 0.5, 0.75, 0.9])` |
+| tune the model | `parameters=Parameters.LightGBM(tune=True)` |
+| choose its predictors | `model=["age", "sex"]` |
+| use OLS with predictive mean matching | `modeltype=Variable.ModelType.Regression, parameters=Parameters.Regression()` |
+| use a logit | the same, with `Parameters.Regression(model=Parameters.RegressionModel.Logit)` |
+| use a hot deck | `modeltype=Variable.ModelType.HotDeck, parameters=Parameters.HotDeck(model_list=["age_group", "sex"])` |
 
-To change it for every question, give the same `modeltype=` and `parameters=` to `SRMI(...)`
-instead.
+Methods can differ by variable within one run. To change the default for all of them, give
+`modeltype=` and `parameters=` to `SRMI(...)`.
 
-`srmi` is an ordinary [SRMI](../../api/srmi.md) object at every step. `srmi.df` is the data and
-`srmi.variables` is the list of models, and you can look at or change either before
-`srmi.run()`.
+`srmi.df` is the data and `srmi.variables` is the list of models. You can inspect or change
+either before `srmi.run()`. See [Variables and Models](variables-and-models.md) for every model
+type.
 
 ## Walkthrough
 
