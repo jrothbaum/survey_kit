@@ -908,7 +908,7 @@ class Implicate(Serializable):
                 append_cols.append(coli)
 
         if len(rename):
-            df = df.rename(rename)
+            df = nw.from_native(df).rename(rename).to_native()
 
         df = self._with_row_number(df)
         save_cols = columns_from_list(df=df, columns=self.parent.index + append_cols)
