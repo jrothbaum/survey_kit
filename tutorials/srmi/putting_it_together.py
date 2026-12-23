@@ -59,8 +59,8 @@ quantiles = Parameters.LightGBM(quantiles=[0.1, 0.25, 0.5, 0.75, 0.9])
 logit = Parameters.Regression(model=Parameters.RegressionModel.Logit)
 
 srmi.add_two_part("ern_val", yn_var="ern_yn", parameters=quantiles)
-srmi.add("ern_se", parent="ern_yn")
-srmi.add("hrswk", parent="ern_yn")
+srmi.add("ern_se", universe="ern_yn")
+srmi.add("hrswk", universe="ern_yn")
 srmi.add_two_part("int_val", yn_var="int_yn", parameters=quantiles)
 srmi.add_two_part("ret_val", yn_var="ret_yn", universe=c("a_age") >= 62)
 

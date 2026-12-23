@@ -638,6 +638,8 @@ class SRMI(Serializable):
 
         #   Columns add() and add_two_part() made, in imputation order
         self.added = []
+        #   ...and the universes they were given (until run())
+        self.universes = {}
         if self.groups and self.df is not None:
             columns = set(self.df.columns)
             if all(v in columns for g in self.groups.values() for v in g.sources):
@@ -913,7 +915,6 @@ class SRMI(Serializable):
         value=None,
         missing=None,
         universe=None,
-        parent: str | None = None,
         unit: str | None = None,
         no_value=None,
         first_alone: bool = False,
@@ -940,18 +941,17 @@ class SRMI(Serializable):
             Where to impute it as well as where it's null, e.g. where the
             file's allocation flag is set. By default None.
         universe : expression, optional
-            Who is in universe, from columns that aren't imputed, e.g.
-            pl.col("age") >= 60. By default everyone.
-        parent : str, optional
-            The y/n that puts someone in universe, by name, e.g. "worked" for
-            hours. It has to be added first. By default None.
+            Who is in the universe: the name of a y/n, such as "worked" for
+            hours, or an expression, such as pl.col("age") >= 60 or
+            pl.col("worked") & (pl.col("age") >= 60). A y/n that's imputed
+            has to be added first. By default everyone.
         unit : str, optional
             The group it's collected for, e.g. the household: imputed on the
             group's representative and copied to every member. By default
             None (one value per row).
         no_value : optional
-            What it is outside its universe, or when the parent is "no". By
-            default False for a y/n and 0 for a number.
+            What it is outside its universe. By default False for a y/n and
+            0 for a number.
         first_alone : bool, optional
             Couples (or other groups) where more than one value is missing:
             draw the first person with a second model that doesn't use the
@@ -981,13 +981,12 @@ class SRMI(Serializable):
         ...     predictors=["age", "sex", "education"],
         ... )
         >>> srmi.add_two_part("earnings", yn_var="worked", missing=c("earnings_flag") > 0)
-        >>> srmi.add("hours", parent="worked", missing=c("hours_flag") > 0)
+        >>> srmi.add("hours", universe="worked", missing=c("hours_flag") > 0)
         >>> srmi.add_two_part("pension", yn_var="has_pension", universe=c("age") >= 60)
         >>> srmi.run()
         """
         add_variables.add(
-            self, name, value, missing, universe, parent, unit, no_value, first_alone, before,
-            settings,
+            self, name, value, missing, universe, unit, no_value, first_alone, before, settings,
         )
         return self
 
@@ -1000,7 +999,6 @@ class SRMI(Serializable):
         missing=None,
         yn_missing=None,
         universe=None,
-        parent: str | None = None,
         unit: str | None = None,
         shared: str | None = None,
         first_alone: bool = False,
@@ -1025,7 +1023,7 @@ class SRMI(Serializable):
             Where to impute the amount and the y/n as well as where they're
             null, e.g. from their allocation flags. A missing y/n makes the
             amount missing too. By default None.
-        universe, parent, unit
+        universe, unit
             As for add(). Outside the universe it's a "no" and 0.
         shared : str, optional
             A pair group, such as couples: if its members often report the
@@ -1047,8 +1045,8 @@ class SRMI(Serializable):
             This SRMI.
         """
         add_variables.add_two_part(
-            self, name, yn_var, value, yn, missing, yn_missing, universe, parent, unit,
-            shared, first_alone, before, settings,
+            self, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared,
+            first_alone, before, settings,
         )
         return self
 

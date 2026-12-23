@@ -13,7 +13,7 @@ them in `srmi.variables`. Use `add()` for most variables and build the exception
 |---|---|---|
 | impute a yes/no, an amount or a category | `srmi.add("insured")` | `Variable("insured", model=[...], modeltype=..., parameters=...)` ([variables and models](variables-and-models.md)) |
 | choose the model | `modeltype=`, `parameters=`, `model=` | the same |
-| restrict the universe by another imputed variable | `parent="worked"` | the same ([parents and universes](universes.md)) |
+| restrict the universe by an imputed yes/no | `universe="worked"` | `parent="worked"` ([parents and universes](universes.md)) |
 | restrict it by anything else | `universe=c("age") >= 62` | `sample=Variable.Sample(Where=...)` |
 | impute an amount with many zeros | `srmi.add_two_part(...)` | `Variable.two_part(df, ...)` |
 | use other household members' values as predictors | `SRMI(groups=...)` | that, then `hh_oth_{v}` or `couple_oth_{v}` in `model=` ([households](households.md)) |

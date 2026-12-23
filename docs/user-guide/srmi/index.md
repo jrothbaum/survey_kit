@@ -94,7 +94,7 @@ srmi = SRMI(
     n_iterations=10,
 )
 srmi.add_two_part("earnings", yn_var="worked")   # receipt, then amount
-srmi.add("hours", parent="worked")               # in universe if worked
+srmi.add("hours", universe="worked")             # in universe if worked
 srmi.add("snap", unit="hh")                      # one value per household
 srmi.run()
 

@@ -42,7 +42,7 @@ logger.info("Step 2 - the variables, in imputation order")
 #   Receipt, then the amount among recipients
 srmi.add_two_part("ern_val", yn_var="ern_yn")
 #   In universe if they worked, reported or imputed
-srmi.add("hrswk", parent="ern_yn")
+srmi.add("hrswk", universe="ern_yn")
 #   Everyone is in universe
 srmi.add("hi_yn")
 

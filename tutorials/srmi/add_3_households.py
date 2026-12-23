@@ -1,6 +1,7 @@
 """
-Households and couples: other members' values as predictors, spouses drawn
-conditional on each other, joint accounts, and household-level variables.
+Households and couples: using the spouse's and other household members' values
+as predictors, keeping joint accounts the same, and imputing SNAP once per
+household.
 """
 
 import narwhals as nw

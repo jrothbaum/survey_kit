@@ -565,6 +565,33 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#whole-supplement-nonresponse" class="md-nav__link">
+    <span class="md-ellipsis">
+      Whole-supplement nonresponse
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      Recodes
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-before-you-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      Check before you run
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#walkthrough" class="md-nav__link">
     <span class="md-ellipsis">
       Walkthrough
@@ -1504,6 +1531,33 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#whole-supplement-nonresponse" class="md-nav__link">
+    <span class="md-ellipsis">
+      Whole-supplement nonresponse
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      Recodes
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-before-you-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      Check before you run
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#walkthrough" class="md-nav__link">
     <span class="md-ellipsis">
       Walkthrough
@@ -1533,141 +1587,130 @@
 
 <h1 id="2-universes-and-allocation-flags">2. Universes and Allocation Flags<a class="headerlink" href="#2-universes-and-allocation-flags" title="Permanent link">&para;</a></h1>
 <h2 id="universes">Universes<a class="headerlink" href="#universes" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>The universe depends on</th>
-<th>Use</th>
-<th>Example</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>another imputed variable</td>
-<td><code>parent=</code></td>
-<td>hours, for workers</td>
-</tr>
-<tr>
-<td>anything else</td>
-<td><code>universe=</code></td>
-<td>retirement income, for people 62 and over</td>
-</tr>
-</tbody>
-</table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;retirement&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;has_retirement&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;age&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">)</span>
+<p><code>universe=</code> takes the name of a yes/no variable:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
 </code></pre></div>
-<p>(<code>c</code> is <code>pl.col</code>.) People out of universe get "no" and 0 (<code>add()</code> takes <code>no_value=</code> for anything
-else). They aren't donors and aren't in the model.</p>
-<p>A parent's universe can change between iterations, because the parent is imputed too. SRMI
-keeps the children consistent with it.</p>
+<p>It also takes an expression:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;retirement&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;has_retirement&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;age&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;tenure&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;age&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">))</span>
+</code></pre></div>
+<p>(<code>c</code> is <code>pl.col</code>.)</p>
+<p>People outside the universe are set to "no" and 0. To set them to something else, use
+<code>no_value=</code> in <code>add()</code>.</p>
+<p><strong>Universes that are imputed.</strong> Whether someone worked can be imputed too. SRMI updates the
+universe for hours each time it imputes <code>worked</code>. Add <code>worked</code> before the variables that use it.</p>
+<p><strong>Skip patterns with several levels.</strong> Give each variable the yes/no just above it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;self_employed&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;farm&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;self_employed&quot;</span><span class="p">)</span>
+</code></pre></div>
 <h2 id="allocation-flags">Allocation flags<a class="headerlink" href="#allocation-flags" title="Permanent link">&para;</a></h2>
-<p>Public-use files usually arrive with item nonresponse already allocated, and a flag for each
-allocated value. Recode the variables as you normally would, then pass the flags. Flagged
-values are cleared and imputed again, and are never used as donors:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">worked</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_YN&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">earnings</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_VAL&quot;</span><span class="p">),</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="n">hours</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;HRSWK&quot;</span><span class="p">),</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">)</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNVAL&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNYN&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_HRSWK&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
+<p>Use <code>missing=</code> to impute values that the file has already allocated. SRMI sets the flagged values
+to missing and imputes them:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;HRSWK&quot;</span><span class="p">))</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_HRSWK&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
 </code></pre></div>
-<ul>
-<li><code>missing=</code> is where to impute, in addition to nulls. <code>yn_missing=</code> is the same for receipt.</li>
-<li>If receipt is missing, so is the amount. If a parent is missing, so are its children, even
-  where the file has an allocated value for them.</li>
-<li>For whole-supplement nonresponse, <code>SRMI(..., missing=...)</code> clears every variable you add on
-  those records. In the CPS ASEC, that's <code>missing=c("FL_665") != 1</code>.</li>
-</ul>
-<p>The recodes can go in the call instead. <code>value=</code> is the recode for the variable, and <code>yn=</code> is
-the recode for receipt:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="n">value</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_VAL&quot;</span><span class="p">),</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNVAL&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">yn</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_YN&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNYN&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">)</span>
+<p>Values that are null are always imputed.</p>
+<p><code>add_two_part</code> has a flag for the amount, <code>missing=</code>, and a flag for the yes/no, <code>yn_missing=</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNVAL&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNYN&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
 </code></pre></div>
-<p>Each <code>add()</code> updates <code>srmi.df</code> right away, so you can tabulate what will be imputed before you
-run anything.</p>
+<p>If the yes/no is missing, the amount is set to missing too. If <code>worked</code> is missing, so is every
+variable with <code>worked</code> as its universe.</p>
+<h2 id="whole-supplement-nonresponse">Whole-supplement nonresponse<a class="headerlink" href="#whole-supplement-nonresponse" title="Permanent link">&para;</a></h2>
+<p>Use <code>missing=</code> in <code>SRMI()</code> for people whose whole supplement was imputed. It applies to every
+variable you add:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="o">...</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;FL_665&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">)</span>
+</code></pre></div>
+<h2 id="recodes">Recodes<a class="headerlink" href="#recodes" title="Permanent link">&para;</a></h2>
+<p>You can recode a variable in the call instead of beforehand. <code>value=</code> is the recode for the
+variable, and <code>yn=</code> is the recode for the yes/no:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>    <span class="n">value</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_VAL&quot;</span><span class="p">),</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNVAL&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    <span class="n">yn</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_YN&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNYN&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="p">)</span>
+</code></pre></div>
+<h2 id="check-before-you-run">Check before you run<a class="headerlink" href="#check-before-you-run" title="Permanent link">&para;</a></h2>
+<p>Each <code>add()</code> changes <code>srmi.df</code> right away, so you can see what will be imputed.</p>
 <h2 id="walkthrough">Walkthrough<a class="headerlink" href="#walkthrough" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Code</label><label for="__tabbed_1_2">Log</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">&quot;&quot;&quot;</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="sd">Universes and allocation flags: imputing again what a public-use file has</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="sd">already allocated, and variables with a restricted universe.</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="sd">&quot;&quot;&quot;</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>
-<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="c1"># %%</span>
-<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="c1"># Make the synthetic data look like a public-use file: 1/2 codes for yes/no,</span>
-<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="c1">#   and item nonresponse allocated, with a flag (I_...) for each allocated value</span>
-<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="n">survey</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">fraction</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="n">puf</span> <span class="o">=</span> <span class="n">survey</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
-<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>    <span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="s2">&quot;gereg&quot;</span><span class="p">,</span>
-<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>    <span class="n">ERN_YN</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="o">~</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
-<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>    <span class="n">ERN_VAL</span><span class="o">=</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span>
-<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>    <span class="n">RET_YN</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="s2">&quot;ret_yn&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="o">~</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ret_yn&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
-<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a>    <span class="n">RET_VAL</span><span class="o">=</span><span class="s2">&quot;ret_val&quot;</span><span class="p">,</span>
-<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>    <span class="n">I_ERNYN</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_null</span><span class="p">()</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int8</span><span class="p">),</span>
-<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>    <span class="n">I_ERNVAL</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ern_val&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_null</span><span class="p">()</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int8</span><span class="p">),</span>
-<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>    <span class="n">I_RET</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ret_yn&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_null</span><span class="p">()</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int8</span><span class="p">),</span>
-<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="p">)</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_YN&quot;</span><span class="p">,</span> <span class="s2">&quot;ERN_VAL&quot;</span><span class="p">,</span> <span class="s2">&quot;RET_YN&quot;</span><span class="p">,</span> <span class="s2">&quot;RET_VAL&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fill_null</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">&quot;forward&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fill_null</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">&quot;backward&quot;</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
-<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">puf</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
-<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>
-<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a><span class="c1"># %%</span>
-<a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 1 - recodes&quot;</span><span class="p">)</span>
-<a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a><span class="n">df</span> <span class="o">=</span> <span class="n">puf</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
-<a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a>    <span class="n">worked</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_YN&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a>    <span class="n">earnings</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_VAL&quot;</span><span class="p">),</span>
-<a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a>    <span class="n">has_retirement</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;RET_YN&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a>    <span class="n">retirement</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;RET_VAL&quot;</span><span class="p">),</span>
-<a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a><span class="p">)</span>
-<a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a>
-<a id="__codelineno-3-39" name="__codelineno-3-39" href="#__codelineno-3-39"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
-<a id="__codelineno-3-40" name="__codelineno-3-40" href="#__codelineno-3-40"></a>    <span class="n">df</span><span class="p">,</span>
-<a id="__codelineno-3-41" name="__codelineno-3-41" href="#__codelineno-3-41"></a>    <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">],</span>
-<a id="__codelineno-3-42" name="__codelineno-3-42" href="#__codelineno-3-42"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="s2">&quot;gereg&quot;</span><span class="p">],</span>
-<a id="__codelineno-3-43" name="__codelineno-3-43" href="#__codelineno-3-43"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-3-44" name="__codelineno-3-44" href="#__codelineno-3-44"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-3-45" name="__codelineno-3-45" href="#__codelineno-3-45"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
-<a id="__codelineno-3-46" name="__codelineno-3-46" href="#__codelineno-3-46"></a><span class="p">)</span>
-<a id="__codelineno-3-47" name="__codelineno-3-47" href="#__codelineno-3-47"></a>
-<a id="__codelineno-3-48" name="__codelineno-3-48" href="#__codelineno-3-48"></a><span class="c1"># %%</span>
-<a id="__codelineno-3-49" name="__codelineno-3-49" href="#__codelineno-3-49"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 2 - the variables. missing= and yn_missing= clear the allocated values, and&quot;</span><span class="p">)</span>
-<a id="__codelineno-3-50" name="__codelineno-3-50" href="#__codelineno-3-50"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;universe= limits retirement income to people 62 and over&quot;</span><span class="p">)</span>
-<a id="__codelineno-3-51" name="__codelineno-3-51" href="#__codelineno-3-51"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNVAL&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNYN&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-3-52" name="__codelineno-3-52" href="#__codelineno-3-52"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span>
-<a id="__codelineno-3-53" name="__codelineno-3-53" href="#__codelineno-3-53"></a>    <span class="s2">&quot;retirement&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;has_retirement&quot;</span><span class="p">,</span>
-<a id="__codelineno-3-54" name="__codelineno-3-54" href="#__codelineno-3-54"></a>    <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_RET&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_RET&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-3-55" name="__codelineno-3-55" href="#__codelineno-3-55"></a>    <span class="n">universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;a_age&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">,</span>
-<a id="__codelineno-3-56" name="__codelineno-3-56" href="#__codelineno-3-56"></a><span class="p">)</span>  <span class="c1"># fmt: skip</span>
-<a id="__codelineno-3-57" name="__codelineno-3-57" href="#__codelineno-3-57"></a>
-<a id="__codelineno-3-58" name="__codelineno-3-58" href="#__codelineno-3-58"></a><span class="c1"># %%</span>
-<a id="__codelineno-3-59" name="__codelineno-3-59" href="#__codelineno-3-59"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 3 - check srmi.df before running: allocated values are now missing, and people&quot;</span><span class="p">)</span>
-<a id="__codelineno-3-60" name="__codelineno-3-60" href="#__codelineno-3-60"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;under 62 are out of universe for retirement income&quot;</span><span class="p">)</span>
-<a id="__codelineno-3-61" name="__codelineno-3-61" href="#__codelineno-3-61"></a><span class="n">new</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;has_retirement&quot;</span><span class="p">,</span> <span class="s2">&quot;retirement&quot;</span><span class="p">]</span>
-<a id="__codelineno-3-62" name="__codelineno-3-62" href="#__codelineno-3-62"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;ERN_YN&quot;</span><span class="p">,</span> <span class="s2">&quot;I_ERNYN&quot;</span><span class="p">,</span> <span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="s2">&quot;ERN_VAL&quot;</span><span class="p">,</span> <span class="s2">&quot;I_ERNVAL&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
-<a id="__codelineno-3-63" name="__codelineno-3-63" href="#__codelineno-3-63"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;RET_YN&quot;</span><span class="p">,</span> <span class="s2">&quot;I_RET&quot;</span><span class="p">,</span> <span class="s2">&quot;has_retirement&quot;</span><span class="p">,</span> <span class="s2">&quot;retirement&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
-<a id="__codelineno-3-64" name="__codelineno-3-64" href="#__codelineno-3-64"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Values to impute:&quot;</span><span class="p">)</span>
-<a id="__codelineno-3-65" name="__codelineno-3-65" href="#__codelineno-3-65"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">new</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
-<a id="__codelineno-3-66" name="__codelineno-3-66" href="#__codelineno-3-66"></a>
-<a id="__codelineno-3-67" name="__codelineno-3-67" href="#__codelineno-3-67"></a><span class="c1"># %%</span>
-<a id="__codelineno-3-68" name="__codelineno-3-68" href="#__codelineno-3-68"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<a id="__codelineno-3-69" name="__codelineno-3-69" href="#__codelineno-3-69"></a>
-<a id="__codelineno-3-70" name="__codelineno-3-70" href="#__codelineno-3-70"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<a id="__codelineno-3-71" name="__codelineno-3-71" href="#__codelineno-3-71"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Missing after imputation:&quot;</span><span class="p">)</span>
-<a id="__codelineno-3-72" name="__codelineno-3-72" href="#__codelineno-3-72"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">new</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
-<a id="__codelineno-3-73" name="__codelineno-3-73" href="#__codelineno-3-73"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Mean retirement income, in and out of universe:&quot;</span><span class="p">)</span>
-<a id="__codelineno-3-74" name="__codelineno-3-74" href="#__codelineno-3-74"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="n">in_universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;a_age&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;retirement&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()))</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="sd">&quot;&quot;&quot;</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="sd">Universes and allocation flags: imputing again what a public-use file has</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="sd">already allocated, and variables with a restricted universe.</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="sd">&quot;&quot;&quot;</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
+<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>
+<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="c1"># Make the synthetic data look like a public-use file: 1/2 codes for yes/no,</span>
+<a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="c1">#   and item nonresponse allocated, with a flag (I_...) for each allocated value</span>
+<a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="n">survey</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">fraction</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a><span class="n">puf</span> <span class="o">=</span> <span class="n">survey</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
+<a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a>    <span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="s2">&quot;gereg&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a>    <span class="n">ERN_YN</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="o">~</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
+<a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a>    <span class="n">ERN_VAL</span><span class="o">=</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a>    <span class="n">RET_YN</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="s2">&quot;ret_yn&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="o">~</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ret_yn&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
+<a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a>    <span class="n">RET_VAL</span><span class="o">=</span><span class="s2">&quot;ret_val&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-24" name="__codelineno-7-24" href="#__codelineno-7-24"></a>    <span class="n">I_ERNYN</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_null</span><span class="p">()</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int8</span><span class="p">),</span>
+<a id="__codelineno-7-25" name="__codelineno-7-25" href="#__codelineno-7-25"></a>    <span class="n">I_ERNVAL</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ern_val&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_null</span><span class="p">()</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int8</span><span class="p">),</span>
+<a id="__codelineno-7-26" name="__codelineno-7-26" href="#__codelineno-7-26"></a>    <span class="n">I_RET</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ret_yn&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_null</span><span class="p">()</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int8</span><span class="p">),</span>
+<a id="__codelineno-7-27" name="__codelineno-7-27" href="#__codelineno-7-27"></a><span class="p">)</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_YN&quot;</span><span class="p">,</span> <span class="s2">&quot;ERN_VAL&quot;</span><span class="p">,</span> <span class="s2">&quot;RET_YN&quot;</span><span class="p">,</span> <span class="s2">&quot;RET_VAL&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fill_null</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">&quot;forward&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">fill_null</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="s2">&quot;backward&quot;</span><span class="p">))</span>  <span class="c1"># fmt: skip</span>
+<a id="__codelineno-7-28" name="__codelineno-7-28" href="#__codelineno-7-28"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">puf</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
+<a id="__codelineno-7-29" name="__codelineno-7-29" href="#__codelineno-7-29"></a>
+<a id="__codelineno-7-30" name="__codelineno-7-30" href="#__codelineno-7-30"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-31" name="__codelineno-7-31" href="#__codelineno-7-31"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 1 - recodes&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-32" name="__codelineno-7-32" href="#__codelineno-7-32"></a><span class="n">df</span> <span class="o">=</span> <span class="n">puf</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span>
+<a id="__codelineno-7-33" name="__codelineno-7-33" href="#__codelineno-7-33"></a>    <span class="n">worked</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_YN&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-7-34" name="__codelineno-7-34" href="#__codelineno-7-34"></a>    <span class="n">earnings</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ERN_VAL&quot;</span><span class="p">),</span>
+<a id="__codelineno-7-35" name="__codelineno-7-35" href="#__codelineno-7-35"></a>    <span class="n">has_retirement</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;RET_YN&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-7-36" name="__codelineno-7-36" href="#__codelineno-7-36"></a>    <span class="n">retirement</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;RET_VAL&quot;</span><span class="p">),</span>
+<a id="__codelineno-7-37" name="__codelineno-7-37" href="#__codelineno-7-37"></a><span class="p">)</span>
+<a id="__codelineno-7-38" name="__codelineno-7-38" href="#__codelineno-7-38"></a>
+<a id="__codelineno-7-39" name="__codelineno-7-39" href="#__codelineno-7-39"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
+<a id="__codelineno-7-40" name="__codelineno-7-40" href="#__codelineno-7-40"></a>    <span class="n">df</span><span class="p">,</span>
+<a id="__codelineno-7-41" name="__codelineno-7-41" href="#__codelineno-7-41"></a>    <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">],</span>
+<a id="__codelineno-7-42" name="__codelineno-7-42" href="#__codelineno-7-42"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="s2">&quot;gereg&quot;</span><span class="p">],</span>
+<a id="__codelineno-7-43" name="__codelineno-7-43" href="#__codelineno-7-43"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-7-44" name="__codelineno-7-44" href="#__codelineno-7-44"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-7-45" name="__codelineno-7-45" href="#__codelineno-7-45"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
+<a id="__codelineno-7-46" name="__codelineno-7-46" href="#__codelineno-7-46"></a><span class="p">)</span>
+<a id="__codelineno-7-47" name="__codelineno-7-47" href="#__codelineno-7-47"></a>
+<a id="__codelineno-7-48" name="__codelineno-7-48" href="#__codelineno-7-48"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-49" name="__codelineno-7-49" href="#__codelineno-7-49"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 2 - the variables. missing= and yn_missing= clear the allocated values, and&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-50" name="__codelineno-7-50" href="#__codelineno-7-50"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;universe= limits retirement income to people 62 and over&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-51" name="__codelineno-7-51" href="#__codelineno-7-51"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNVAL&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_ERNYN&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-7-52" name="__codelineno-7-52" href="#__codelineno-7-52"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span>
+<a id="__codelineno-7-53" name="__codelineno-7-53" href="#__codelineno-7-53"></a>    <span class="s2">&quot;retirement&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;has_retirement&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-54" name="__codelineno-7-54" href="#__codelineno-7-54"></a>    <span class="n">missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_RET&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">yn_missing</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;I_RET&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-7-55" name="__codelineno-7-55" href="#__codelineno-7-55"></a>    <span class="n">universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;a_age&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">,</span>
+<a id="__codelineno-7-56" name="__codelineno-7-56" href="#__codelineno-7-56"></a><span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<a id="__codelineno-7-57" name="__codelineno-7-57" href="#__codelineno-7-57"></a>
+<a id="__codelineno-7-58" name="__codelineno-7-58" href="#__codelineno-7-58"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-59" name="__codelineno-7-59" href="#__codelineno-7-59"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 3 - check srmi.df before running: allocated values are now missing, and people&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-60" name="__codelineno-7-60" href="#__codelineno-7-60"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;under 62 are out of universe for retirement income&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-61" name="__codelineno-7-61" href="#__codelineno-7-61"></a><span class="n">new</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;has_retirement&quot;</span><span class="p">,</span> <span class="s2">&quot;retirement&quot;</span><span class="p">]</span>
+<a id="__codelineno-7-62" name="__codelineno-7-62" href="#__codelineno-7-62"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;ERN_YN&quot;</span><span class="p">,</span> <span class="s2">&quot;I_ERNYN&quot;</span><span class="p">,</span> <span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="s2">&quot;ERN_VAL&quot;</span><span class="p">,</span> <span class="s2">&quot;I_ERNVAL&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
+<a id="__codelineno-7-63" name="__codelineno-7-63" href="#__codelineno-7-63"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;RET_YN&quot;</span><span class="p">,</span> <span class="s2">&quot;I_RET&quot;</span><span class="p">,</span> <span class="s2">&quot;has_retirement&quot;</span><span class="p">,</span> <span class="s2">&quot;retirement&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
+<a id="__codelineno-7-64" name="__codelineno-7-64" href="#__codelineno-7-64"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Values to impute:&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-65" name="__codelineno-7-65" href="#__codelineno-7-65"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">new</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
+<a id="__codelineno-7-66" name="__codelineno-7-66" href="#__codelineno-7-66"></a>
+<a id="__codelineno-7-67" name="__codelineno-7-67" href="#__codelineno-7-67"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-68" name="__codelineno-7-68" href="#__codelineno-7-68"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<a id="__codelineno-7-69" name="__codelineno-7-69" href="#__codelineno-7-69"></a>
+<a id="__codelineno-7-70" name="__codelineno-7-70" href="#__codelineno-7-70"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<a id="__codelineno-7-71" name="__codelineno-7-71" href="#__codelineno-7-71"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Missing after imputation:&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-72" name="__codelineno-7-72" href="#__codelineno-7-72"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">new</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
+<a id="__codelineno-7-73" name="__codelineno-7-73" href="#__codelineno-7-73"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Mean retirement income, in and out of universe:&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-74" name="__codelineno-7-74" href="#__codelineno-7-74"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="n">in_universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;a_age&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;retirement&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()))</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">

@@ -15,8 +15,10 @@ from .variable import Variable
 _TEMPORARY = ["___value___", "___missing___", "___universe___", "___all_missing___"]
 
 
-def add(srmi, name, value, missing, universe, parent, unit, no_value, first_alone, before, settings) -> None:
-    _check(srmi, [name], parent, unit, before)
+def add(srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings) -> None:
+    _check(srmi, [name], unit, before)
+    asked = universe
+    parent, universe = _split_universe(srmi, name, universe, before)
     df = _with_columns(
         srmi,
         {
@@ -54,12 +56,15 @@ def add(srmi, name, value, missing, universe, parent, unit, no_value, first_alon
     _drop_after_run([variable], name, universe)
     variables = _split_first(srmi, variable) if first_alone else [variable]
     _append(srmi, {name: variables}, before, everything="model" not in settings)
+    srmi.universes[name] = asked
 
 
 def add_two_part(
-    srmi, name, yn_var, value, yn, missing, yn_missing, universe, parent, unit, shared, first_alone, before, settings
+    srmi, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared, first_alone, before, settings
 ) -> None:
-    _check(srmi, [yn_var, name], parent, unit, before)
+    _check(srmi, [yn_var, name], unit, before)
+    asked = universe
+    parent, universe = _split_universe(srmi, name, universe, before)
     amount = nw.col("___value___")
     from_amount = yn is None and yn_var not in srmi.df.columns
     df = _with_columns(
@@ -125,6 +130,7 @@ def add_two_part(
         amounts = _split_first(srmi, amount_variable)
     _drop_after_run(amounts, name, universe)
     _append(srmi, {yn_var: yns, name: amounts}, before, everything="model" not in settings)
+    srmi.universes[name] = asked
 
 
 def _split_first(srmi, variable: Variable) -> list[Variable]:
@@ -148,6 +154,7 @@ def finish(srmi) -> None:
     """In run(): what needs every variable to have been added."""
     if not srmi.added:
         return
+    srmi.universes = {}
     if srmi.groups:
         #   Again, from the data as it is now
         unit_groups.validate(srmi.df, srmi.groups)
@@ -198,21 +205,92 @@ def _append(srmi, variables: dict[str, list[Variable]], before: str | None, ever
             at += 1
 
 
-def _check(srmi, names: list[str], parent: str | None, unit: str | None, before: str | None) -> None:
+def _check(srmi, names: list[str], unit: str | None, before: str | None) -> None:
     problem = None
     if again := [name for name in names if name in srmi.added]:
         problem = f"{again[0]} was already added"
-    elif parent is not None and parent not in srmi.df.columns:
-        problem = f"parent={parent!r} has to be added first"
+    elif early := [
+        (name, other) for other, asked in srmi.universes.items() for name in names if _uses(srmi.df, asked, name)
+    ]:
+        problem = f"{early[0][1]}'s universe uses {early[0][0]}, so {early[0][0]} has to be added before it"
     elif before is not None and before not in srmi.added:
         problem = f"before={before!r} hasn't been added"
-    elif parent is not None and before is not None and parent in srmi.added[srmi.added.index(before):]:
-        problem = f"before={before!r} puts it ahead of its parent {parent!r}"
     elif unit is not None and unit not in srmi.groups:
         problem = f"unit={unit!r} isn't in SRMI(groups=...)"
     if problem:
-        logger.error(f"{names[-1]}: {problem}")
-        raise ValueError(f"{names[-1]}: {problem}")
+        _fail(names[-1], problem)
+
+
+def _fail(name: str, problem: str) -> None:
+    logger.error(f"{name}: {problem}")
+    raise ValueError(f"{name}: {problem}")
+
+
+def _uses(df, universe, name: str) -> bool:
+    """Whether a universe (a column's name or an expression) uses this column."""
+    if universe is None or isinstance(universe, str):
+        return universe == name
+    df = nw.from_native(df).lazy()
+    if name not in df.collect_schema().names():
+        return False
+    try:
+        apply_expr(df.drop(name), "select", universe.alias("___universe___")).collect_schema()
+    except Exception:
+        return True
+    return False
+
+
+def _split_universe(srmi, name: str, universe, before: str | None):
+    """
+    A universe as (the y/n being imputed that it depends on, the rest of it).
+
+    The y/n changes as it's imputed, so it's the Variable's parent. The rest
+    doesn't, so it's worked out once: the universe if that y/n is a "yes".
+    """
+    if universe is None:
+        return None, None
+    df = nw.from_native(srmi.df)
+    schema = df.collect_schema()
+    parents = {v.impute_var: getattr(v, "parent", None) for v in srmi.variables}
+    if isinstance(universe, str):
+        if universe not in schema.names():
+            _fail(name, f"universe={universe!r} has to be added first, or be a column in the data")
+        if schema[universe] != nw.Boolean:
+            _fail(name, f"universe={universe!r} has to be True/False. Use an expression, such as pl.col({universe!r}) == 1")
+        parent, rest = universe, None
+    else:
+        imputed = [v for v in parents if not v.startswith("___") and _uses(df, universe, v)]
+        if not imputed:
+            return None, universe
+
+        def chain(var: str) -> list[str]:
+            above = []
+            while var is not None and var not in above:
+                above.append(var)
+                var = parents.get(var)
+            return above
+
+        def asked(no: str | None = None):
+            """Who's in the universe if everyone's a "yes", except to `no`."""
+            fixed = df.with_columns(*[nw.lit(v != no).alias(v) for v in imputed])
+            column = apply_expr(fixed, "select", universe.alias("___asked___"))["___asked___"]
+            return column.fill_null(False) if column.dtype == nw.Boolean else None
+
+        #   The lowest one in a chain: a "yes" means the ones above it are too
+        parent = next((v for v in imputed if set(imputed) <= set(chain(v))), None)
+        yes_nos = all(schema[v] == nw.Boolean for v in imputed)
+        rest = asked() if parent is not None and yes_nos else None
+        if rest is None or asked(no=parent).any():
+            _fail(
+                name,
+                f"its universe uses {', '.join(imputed)}, which {'is' if len(imputed) == 1 else 'are'} imputed. "
+                "It can use one imputed y/n that has to be a yes, alone or with & and conditions on variables "
+                "that aren't imputed. Other conditions on imputed variables aren't supported",
+            )
+        rest = None if rest.all() else rest
+    if before is not None and parent in srmi.added[srmi.added.index(before) :]:
+        _fail(name, f"before={before!r} puts it ahead of {parent!r}, which its universe uses")
+    return parent, rest
 
 
 def _with_columns(srmi, columns: dict):
@@ -227,7 +305,7 @@ def _with_columns(srmi, columns: dict):
 
 
 def _outside(parent: str | None) -> nw.Expr:
-    """Not asked: outside the universe, or the parent is "no"."""
+    """Not in the universe, or its y/n is "no"."""
     outside = ~nw.col("___universe___")
     return outside if parent is None else outside | ~nw.col(parent).fill_null(True)
 

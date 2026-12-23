@@ -45,8 +45,8 @@ def srmi_with(**settings) -> SRMI:
 def with_add(**settings) -> SRMI:
     srmi = srmi_with(predictors=demographics, **settings)
     srmi.add_two_part("ern_val", yn_var="ern_yn")
-    srmi.add("hrswk", parent="ern_yn")
-    srmi.add("senior", parent="ern_yn", universe=c("a_age") >= 40)
+    srmi.add("hrswk", universe="ern_yn")
+    srmi.add("senior", universe=c("ern_yn") & (c("a_age") >= 40))
     return srmi
 
 

@@ -69,8 +69,8 @@ logger.info("Step 2 - the variables, in imputation order")
 #   Receipt, then the amount among recipients
 srmi.add_two_part("ern_val", yn_var="ern_yn")
 #   Universe: workers, reported or imputed
-srmi.add("ern_se", parent="ern_yn")
-srmi.add("hrswk", parent="ern_yn")
+srmi.add("ern_se", universe="ern_yn")
+srmi.add("hrswk", universe="ern_yn")
 #   Interest, with joint accounts
 srmi.add_two_part("int_val", yn_var="int_yn")
 #   Universe: 62 and over

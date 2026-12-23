@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=b45aced4">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=220bdc56">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7519,8 +7519,9 @@ a.anchor-link {
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
-<span class="sd">Households and couples: other members' values as predictors, spouses drawn</span>
-<span class="sd">conditional on each other, joint accounts, and household-level variables.</span>
+<span class="sd">Households and couples: using the spouse's and other household members' values</span>
+<span class="sd">as predictors, keeping joint accounts the same, and imputing SNAP once per</span>
+<span class="sd">household.</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
@@ -7536,7 +7537,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=378fcc1c">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=e4409dd2">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7588,7 +7589,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3e6bd206">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=25b9112f">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7636,7 +7637,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1f2ed0b1">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=f5f83d77">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7796,14 +7797,14 @@ shape: (1, 6)
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
@@ -7858,7 +7859,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/8bc4v6s4.srmi',implicate=1,iteration=1,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/ok23cujn.srmi',implicate=1,iteration=1,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -7902,7 +7903,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/8bc4v6s4.srmi',implicate=2,iteration=1,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/ok23cujn.srmi',implicate=2,iteration=1,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -7914,7 +7915,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>..............</pre>
+<pre>.................</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -7922,7 +7923,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_n_g09x5z.py
+    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_x43q8rgr.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -7936,7 +7937,7 @@ Iteration #1
 #########################################################
      Variable: 1.1
      Name:     ern_yn
-        Excluding from the first pass: ['ern_val', 'int_yn', 'int_val', '___couple_int_val_same___', 'hfoodsp', 'hh_oth_ern_val', 'couple_oth_ern_val', 'couple_oth_ern_yn', 'couple_oth_int_yn', 'couple_oth_int_val']
+        Excluding from the first pass: ['ern_val', 'int_yn', 'int_val', '___couple_int_val_same___', 'hfoodsp', 'hh_oth_ern_val', 'couple_oth_ern_val', 'couple_oth_int_val', 'couple_oth_int_yn', 'couple_oth_ern_yn']
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2963425802}
      Iterations:                        40
 Model:     ern_yn=f(a_age, a_sex, a_hga, gereg, hh_n_oth, couple_n_oth)
@@ -7981,7 +7982,7 @@ Categorical features: []
 
 
 Calling _two_part_value_consistency
-        Excluding from the first pass: ['int_yn', 'int_val', '___couple_int_val_same___', 'hfoodsp', 'hh_oth_ern_val', 'couple_oth_ern_val', 'couple_oth_int_yn', 'couple_oth_int_val']
+        Excluding from the first pass: ['int_yn', 'int_val', '___couple_int_val_same___', 'hfoodsp', 'hh_oth_ern_val', 'couple_oth_ern_val', 'couple_oth_int_val', 'couple_oth_int_yn']
 Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 576619994}
      Iterations:                        46
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hh_n_oth, couple_n_oth, couple_oth_ern_yn)
@@ -8023,7 +8024,7 @@ Categorical features: []
 #########################################################
      Variable: 1.3
      Name:     int_yn
-        Excluding from the first pass: ['int_val', '___couple_int_val_same___', 'hfoodsp', 'couple_oth_int_yn', 'couple_oth_int_val']
+        Excluding from the first pass: ['int_val', '___couple_int_val_same___', 'hfoodsp', 'couple_oth_int_val', 'couple_oth_int_yn']
 Running lightgbm model with parameters: {'num_leaves': 17, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3603849114}
      Iterations:                        44
 Model:     int_yn=f(a_age, a_sex, a_hga, gereg, hh_n_oth, couple_n_oth, hh_oth_ern_val, couple_oth_ern_yn, couple_oth_ern_val, ern_yn, ern_val)
@@ -8280,8 +8281,8 @@ Imputation statistics after iteration #1
 END: Iteration #1
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/1.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/1.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -8333,7 +8334,7 @@ PRINT OUTPUT END
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/002_run_implicate_async_ewzbs_76.py
+    FILE:       survey_kit/.scratch/temp_files/002_run_implicate_async_hrw42h3u.py
 SHELL LOG/ERROR BEGIN
 Running implicate #2
 *********************************************************
@@ -8691,8 +8692,8 @@ Imputation statistics after iteration #1
 END: Iteration #1
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/2.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -8756,7 +8757,7 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 2 seconds
+<pre>Starting call at 3 seconds
 </pre>
 </div>
 </div>
@@ -8781,7 +8782,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/8bc4v6s4.srmi',implicate=1,iteration=2,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/ok23cujn.srmi',implicate=1,iteration=2,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -8800,7 +8801,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 2 seconds
+<pre>Starting call at 3 seconds
 </pre>
 </div>
 </div>
@@ -8825,7 +8826,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/8bc4v6s4.srmi',implicate=2,iteration=2,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/ok23cujn.srmi',implicate=2,iteration=2,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -8837,7 +8838,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>................</pre>
+<pre>...................</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8845,7 +8846,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/003_run_implicate_async__r2pofal.py
+    FILE:       survey_kit/.scratch/temp_files/003_run_implicate_async_akbgge98.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -9197,8 +9198,8 @@ Imputation statistics after iteration #2
 END: Iteration #2
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/1.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/1.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -9250,7 +9251,7 @@ PRINT OUTPUT END
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/004_run_implicate_async__e7pi2kt.py
+    FILE:       survey_kit/.scratch/temp_files/004_run_implicate_async_b1cqftkr.py
 SHELL LOG/ERROR BEGIN
 Running implicate #2
 *********************************************************
@@ -9602,8 +9603,8 @@ Imputation statistics after iteration #2
 END: Iteration #2
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/2.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -9667,7 +9668,7 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 6 seconds
+<pre>Starting call at 7 seconds
 </pre>
 </div>
 </div>
@@ -9692,7 +9693,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/8bc4v6s4.srmi',implicate=1,iteration=3,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/ok23cujn.srmi',implicate=1,iteration=3,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -9711,7 +9712,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 6 seconds
+<pre>Starting call at 7 seconds
 </pre>
 </div>
 </div>
@@ -9736,7 +9737,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/8bc4v6s4.srmi',implicate=2,iteration=3,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/ok23cujn.srmi',implicate=2,iteration=3,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -9748,7 +9749,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>................</pre>
+<pre>....................</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -9756,7 +9757,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/005_run_implicate_async__fzdlli9.py
+    FILE:       survey_kit/.scratch/temp_files/005_run_implicate_async__pxgsawg.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -10244,7 +10245,7 @@ Final Estimates by Iteration
 │       2.0 ┆                   hfoodsp ┆       6052.0 ┆  0.1274 ┆  0.3334 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 │       3.0 ┆                   hfoodsp ┆       6052.0 ┆  0.1297 ┆   0.336 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 └───────────┴───────────────────────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/1.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -10296,7 +10297,7 @@ PRINT OUTPUT END
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/006_run_implicate_async_r1p0ulo1.py
+    FILE:       survey_kit/.scratch/temp_files/006_run_implicate_async_v672euox.py
 SHELL LOG/ERROR BEGIN
 Running implicate #2
 *********************************************************
@@ -10784,7 +10785,7 @@ Final Estimates by Iteration
 │       2.0 ┆                   hfoodsp ┆       6052.0 ┆  0.1314 ┆  0.3378 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 │       3.0 ┆                   hfoodsp ┆       6052.0 ┆  0.1348 ┆  0.3416 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 └───────────┴───────────────────────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Removing existing directory survey_kit/.scratch/temp_files/8bc4v6s4.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/ok23cujn.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -10847,7 +10848,7 @@ PRINT OUTPUT END
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4048c5c5">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=63f5a165">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -10891,7 +10892,7 @@ PRINT OUTPUT END
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=8421833f">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=f346e9e2">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>

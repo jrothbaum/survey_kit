@@ -2,46 +2,70 @@
 
 ## Universes
 
-| The universe depends on | Use | Example |
-|---|---|---|
-| another imputed variable | `parent=` | hours, for workers |
-| anything else | `universe=` | retirement income, for people 62 and over |
+`universe=` takes the name of a yes/no variable:
+
+```python
+srmi.add("hours", universe="worked")
+```
+
+It also takes an expression:
 
 ```python
 srmi.add_two_part("retirement", yn_var="has_retirement", universe=c("age") >= 62)
+srmi.add("tenure", universe=c("worked") & (c("age") >= 62))
 ```
 
-(`c` is `pl.col`.) People out of universe get "no" and 0 (`add()` takes `no_value=` for anything
-else). They aren't donors and aren't in the model.
+(`c` is `pl.col`.)
 
-A parent's universe can change between iterations, because the parent is imputed too. SRMI
-keeps the children consistent with it.
+People outside the universe are set to "no" and 0. To set them to something else, use
+`no_value=` in `add()`.
+
+**Universes that are imputed.** Whether someone worked can be imputed too. SRMI updates the
+universe for hours each time it imputes `worked`. Add `worked` before the variables that use it.
+
+**Skip patterns with several levels.** Give each variable the yes/no just above it:
+
+```python
+srmi.add("worked")
+srmi.add("self_employed", universe="worked")
+srmi.add("farm", universe="self_employed")
+```
 
 ## Allocation flags
 
-Public-use files usually arrive with item nonresponse already allocated, and a flag for each
-allocated value. Recode the variables as you normally would, then pass the flags. Flagged
-values are cleared and imputed again, and are never used as donors:
+Use `missing=` to impute values that the file has already allocated. SRMI sets the flagged values
+to missing and imputes them:
 
 ```python
-df = df.with_columns(
-    worked=c("ERN_YN") == 1,
-    earnings=c("ERN_VAL"),
-    hours=c("HRSWK"),
-)
+df = df.with_columns(hours=c("HRSWK"))
 srmi = SRMI(df, ...)
-srmi.add_two_part("earnings", yn_var="worked", missing=c("I_ERNVAL") > 0, yn_missing=c("I_ERNYN") > 0)
-srmi.add("hours", parent="worked", missing=c("I_HRSWK") > 0)
+srmi.add("hours", missing=c("I_HRSWK") > 0)
 ```
 
-- `missing=` is where to impute, in addition to nulls. `yn_missing=` is the same for receipt.
-- If receipt is missing, so is the amount. If a parent is missing, so are its children, even
-  where the file has an allocated value for them.
-- For whole-supplement nonresponse, `SRMI(..., missing=...)` clears every variable you add on
-  those records. In the CPS ASEC, that's `missing=c("FL_665") != 1`.
+Values that are null are always imputed.
 
-The recodes can go in the call instead. `value=` is the recode for the variable, and `yn=` is
-the recode for receipt:
+`add_two_part` has a flag for the amount, `missing=`, and a flag for the yes/no, `yn_missing=`:
+
+```python
+srmi.add_two_part("earnings", yn_var="worked", missing=c("I_ERNVAL") > 0, yn_missing=c("I_ERNYN") > 0)
+```
+
+If the yes/no is missing, the amount is set to missing too. If `worked` is missing, so is every
+variable with `worked` as its universe.
+
+## Whole-supplement nonresponse
+
+Use `missing=` in `SRMI()` for people whose whole supplement was imputed. It applies to every
+variable you add:
+
+```python
+srmi = SRMI(df, ..., missing=c("FL_665") != 1)
+```
+
+## Recodes
+
+You can recode a variable in the call instead of beforehand. `value=` is the recode for the
+variable, and `yn=` is the recode for the yes/no:
 
 ```python
 srmi.add_two_part(
@@ -51,8 +75,9 @@ srmi.add_two_part(
 )
 ```
 
-Each `add()` updates `srmi.df` right away, so you can tabulate what will be imputed before you
-run anything.
+## Check before you run
+
+Each `add()` changes `srmi.df` right away, so you can see what will be imputed.
 
 ## Walkthrough
 

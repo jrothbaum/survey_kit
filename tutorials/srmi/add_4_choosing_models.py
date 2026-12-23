@@ -33,8 +33,8 @@ srmi.add_two_part(
     parameters=Parameters.LightGBM(quantiles=[0.1, 0.25, 0.5, 0.75, 0.9]),
 )  # fmt: skip
 
-logger.info("Hours: the default model, with chosen predictors")
-srmi.add("hrswk", parent="ern_yn", model=["a_age", "a_sex", "ern_val"])
+logger.info("Hours: LightGBM, with a different prediction model (model=)")
+srmi.add("hrswk", universe="ern_yn", model=["a_age", "a_sex", "ern_val"])
 
 logger.info("Health insurance: a logit, with predictive mean matching")
 srmi.add(
@@ -52,7 +52,7 @@ for variable in srmi.variables:
 srmi.run()
 logger.info("Warnings from the run:")
 logger.info(srmi.warnings())
-logger.info("Each model's predictors, after SRMI's exclusions (a parent and its children are")
-logger.info("left out of each other's models):")
+logger.info("Each variable's predictors. Variables are left out of the model for a yes/no that")
+logger.info("decides their universe, and it's left out of theirs:")
 for variable in srmi.variables:
     logger.info(f"{variable.impute_var}: {variable.model}")

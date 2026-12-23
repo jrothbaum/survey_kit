@@ -4,8 +4,8 @@ Survey questions often depend on earlier answers. Only people who worked are ask
 they were self-employed, and only the self-employed how much they made from it. When
 "worked?" is imputed, its follow-ups have to agree with whatever was drawn.
 
-`srmi.add(..., parent=, universe=)` sets these up, including the data. This page is how they
-work, and how to do it with `Variable`s you build yourself.
+`srmi.add(..., universe=)` sets these up, including the data. This page is how to do it with
+`Variable`s you build yourself.
 
 ## `parent=`
 

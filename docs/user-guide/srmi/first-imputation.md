@@ -1,7 +1,6 @@
 # 1. Your First Imputation
 
-`srmi.add()` sets up a chained (SRMI) imputation one variable at a time. You give the skip
-pattern, and SRMI builds the models:
+An imputation has four steps:
 
 ```python
 srmi = SRMI(
@@ -12,45 +11,76 @@ srmi = SRMI(
     n_implicates=5,
     n_iterations=10,
 )
-srmi.add_two_part("earnings", yn_var="worked")   # receipt, then amount
-srmi.add("hours", parent="worked")               # in universe if worked
-srmi.add("insured")                              # everyone in universe
+srmi.add("insured")
+srmi.add_two_part("earnings", yn_var="worked")
+srmi.add("hours", universe="worked")
 srmi.run()
 
-implicates = srmi.df_implicates                  # a list of completed files
+implicates = srmi.df_implicates
 ```
 
-## What it does
+1. `SRMI()` has the data and the settings for the whole imputation.
+2. `srmi.add()` adds a variable to impute.
+3. `srmi.add_two_part()` adds an amount that some people don't have.
+4. `srmi.run()` imputes them.
 
-- **Model.** Each variable is predicted from `predictors`, every other variable you add, and
-  other household members' values if you [set up groups](households-and-couples.md). The
-  default is [LightGBM](lightgbm.md), which finds interactions and nonlinearities itself.
-- **Draw.** Predictive mean matching: each recipient gets the reported value of one of the 10
-  donors with the closest predictions. Models are fit to, and donors come from, reported
-  values only.
-- **Amounts.** `add_two_part` imputes receipt, then the amount among recipients.
-- **Skip patterns.** With `parent="worked"`, hours is modeled and imputed only for workers, and
-  is 0 for everyone else, including people imputed as not working.
-- **Uncertainty.** Each implicate has its own Bayesian bootstrap of the sample, so the
-  implicates vary with the models' uncertainty as well as the draws.
+## `SRMI()`
 
-**Order.** Variables are imputed in the order you add them, and a parent has to come before
-its children. In the first iteration, each model leaves out the variables that haven't been
-imputed yet. After that, it uses all of them except its own parent and children, which are left
-out throughout.
+- `index=` is the column, or columns, that identify a record.
+- `weight=` is the survey weight.
+- `predictors=` is the list of columns that predict every variable.
+- `n_implicates=` is how many completed files to make. The differences between them measure the
+  uncertainty from imputing.
+- `n_iterations=` is how many times to go through all of the variables. Each time, the variables
+  are imputed again using the latest values of the others.
 
-**Predictors.** LightGBM, the other tree models and the hot deck accept missing values in
-`predictors`. `Regression` models don't. To have a predictor's own missing values imputed, add
-it as a variable instead.
+## `srmi.add()`
 
-## Add a variable
-
-It takes one line before `srmi.run()`. The new variable goes into every other model, and
-they go into its model:
+`srmi.add()` adds one variable, such as insurance coverage or hours worked:
 
 ```python
-srmi.add_two_part("child_support", yn_var="has_child_support")
+srmi.add("insured")
 ```
+
+**Predictors.** The model for a variable is its list of predictors: everything in `predictors=`
+plus the other variables you add. For `insured`, it's age, sex, education, worked, earnings and
+hours. To define a different prediction model for a specific variable, use `model=`:
+
+```python
+srmi.add("insured", model=["age", "earnings"])
+```
+
+**Universe.** `universe=` says who is in the variable's universe. Hours is only asked of workers:
+
+```python
+srmi.add("hours", universe="worked")
+```
+
+Hours is imputed for workers and set to 0 for everyone else.
+
+## `srmi.add_two_part()`
+
+`srmi.add_two_part()` adds two variables: whether someone has an amount, and the amount.
+
+```python
+srmi.add_two_part("earnings", yn_var="worked")
+```
+
+`worked` is imputed first. `earnings` is then imputed for people who worked, and set to 0 for
+everyone else.
+
+It takes `model=` and `universe=` too.
+
+## `srmi.run()`
+
+`srmi.run()` imputes the variables in the order you added them. The completed files are in
+`srmi.df_implicates`, one for each implicate.
+
+The default method is [LightGBM](lightgbm.md) with predictive mean matching. For each variable,
+LightGBM predicts a value for everyone in the universe. Each person with a missing value is
+matched to the 10 people with the closest predictions who reported the variable, and gets the
+value of one of them, picked at random. [Choosing Models](choosing-models.md) shows how to use
+another method.
 
 ## Walkthrough
 

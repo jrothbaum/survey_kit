@@ -1,24 +1,23 @@
 # 5. A Whole Survey
 
-A synthetic file shaped like the CPS ASEC, imputed end to end: earnings with follow-ups for
-workers, interest with joint accounts, retirement income for people 62 and over, health
-insurance, and household SNAP receipt. It ends with estimates whose standard errors combine
-replicate weights with the variance between implicates (Rubin's rules).
+This page imputes a synthetic file laid out like the CPS ASEC, then estimates means from it.
 
-The variables take seven lines:
+These are the variables:
 
 ```python
 srmi.add_two_part("ern_val", yn_var="ern_yn")
-srmi.add("ern_se", parent="ern_yn")
-srmi.add("hrswk", parent="ern_yn")
+srmi.add("ern_se", universe="ern_yn")
+srmi.add("hrswk", universe="ern_yn")
 srmi.add_two_part("int_val", yn_var="int_yn")
 srmi.add_two_part("ret_val", yn_var="ret_yn", universe=c("a_age") >= 62)
 srmi.add("hi_yn")
 srmi.add("hfoodsp", unit="hh")
 ```
 
-The run also resamples whole households in the bootstrap, with
-`bootstrap=SRMI.Bootstrap(index=["h_seq"])`, since members of a household aren't independent.
+`bootstrap=SRMI.Bootstrap(index=["h_seq"])` resamples households instead of people.
+
+The standard errors combine sampling error, from the replicate weights, with the uncertainty from
+imputing, from the differences between implicates.
 
 ## Walkthrough
 

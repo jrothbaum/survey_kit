@@ -2,7 +2,7 @@
 SRMI.add() and add_two_part(): set up an imputation one variable at a time.
 
     - what's missing and who a question applies to: flags, rows where
-      everything is missing, universes, parents (a missing parent makes it
+      everything is missing, universes (a missing y/n it depends on makes it
       missing, a "no" makes it a "no"), household questions (the
       householder's flag counts), y/n's read from amounts
     - the same SRMI as from Variables built by hand
@@ -58,7 +58,7 @@ for expr in [pl, nw]:
         missing=col("I_PAY") > 0, yn_missing=col("I_WORK") > 0,
     )
     assert returned is srmi
-    srmi.add("hours", value=col("HOURS"), parent="worked", before="pay")
+    srmi.add("hours", value=col("HOURS"), universe="worked" if expr is pl else col("worked"), before="pay")
     srmi.add_two_part("gift", yn_var="any_gift", value=col("GIFT"), missing=col("I_GIFT") > 0)
     srmi.add_two_part("pension", yn_var="has_pension", value=col("PENSION"), universe=col("age") >= 60)
     srmi.add("food", value=col("FOOD") == 1, unit="hh")
@@ -106,7 +106,10 @@ def fails(text: str, **kwargs):
 
 
 fails("hours was already added", name="hours")
-fails("parent='worked' has to be added first", name="pay", value=c("PAY"), parent="worked")
+fails("universe='worked' has to be added first", name="pay", value=c("PAY"), universe="worked")
+fails("universe='WORK' has to be True/False", name="pay", value=c("PAY"), universe="WORK")
+#   (what's imputed changes, so the universe would too)
+fails("uses hours, which is imputed", name="pay", value=c("PAY"), universe=c("hours") >= 35)
 fails("before='pay' hasn't been added", name="food", value=c("FOOD"), before="pay")
 fails("unit='hh' isn't in", name="food", value=c("FOOD"), unit="hh")
 fails("yn=pl.col('WORK') == 1", name="pay", value=c("PAY"), yn_var="WORK")
@@ -115,11 +118,58 @@ fails("pass no_value=", name="letter", value=c("x").cast(pl.String))
 srmi = SRMI(tiny, index="age", predictors=["x"], parallel=False)
 srmi.add("food", value=c("FOOD") == 1).add("worked", value=c("WORK") == 1)
 try:
-    srmi.add("hours", value=c("HOURS"), parent="worked", before="food")
+    srmi.add("hours", value=c("HOURS"), universe="worked", before="food")
 except ValueError as e:
-    assert "ahead of its parent 'worked'" in str(e), e
+    assert "ahead of 'worked', which its universe uses" in str(e), e
 else:
-    raise AssertionError("before= put a variable ahead of its parent")
+    raise AssertionError("before= put a variable ahead of its universe's y/n")
+
+#   A universe as the y/n it depends on and the rest, as polars or narwhals
+chain = pl.DataFrame(
+    {
+        "id": range(8),
+        "age": [30, 40, 50, 60, 70, 80, 65, 66],
+        "worked": [True, True, True, None, True, False, True, None],
+        "self": [True, False, None, None, True, False, True, None],
+        "alone": [True, False, True, False, None, True, False, True],
+    }
+)
+for col in [pl.col, nw.col]:
+
+    def universe_of(universe):
+        srmi = SRMI(chain, index="id", predictors=["age"], parallel=False)
+        srmi.add("worked").add("self", universe="worked").add("alone")
+        srmi.add("y", value=c("age") * 1.0, universe=universe)
+        return srmi.variables[-1].parent, srmi.df["y"].to_list()
+
+    after_worked = [30, 40, 50, None, 70, 0, 65, None]
+    assert universe_of("worked") == ("worked", after_worked)
+    assert universe_of(col("worked")) == ("worked", after_worked)
+    assert universe_of(col("age") >= 60) == (None, [0, 0, 0, 60, 70, 80, 65, 66])
+    both = ("worked", [0, 0, 0, None, 70, 0, 65, None])
+    assert universe_of(col("worked") & (col("age") >= 60)) == both
+    assert universe_of((col("age") >= 60) & (col("worked") == True)) == both  # noqa: E712
+    #   A chain: the lowest one is enough
+    lowest = ("self", [30, 0, None, None, 70, 0, 65, None])
+    assert universe_of(col("self")) == universe_of(col("worked") & col("self")) == lowest
+    for universe in [~col("worked"), col("worked") | (col("age") > 60), col("worked") & col("alone")]:
+        try:
+            universe_of(universe)
+        except ValueError as e:
+            assert "aren't supported" in str(e), e
+        else:
+            raise AssertionError("no error for a universe that can't be kept up to date")
+
+#   A universe that uses something added after it
+for universe in ["worked", c("worked"), c("worked") & (c("age") > 40)]:
+    srmi = SRMI(chain, index="id", predictors=["age"], parallel=False)
+    srmi.add("alone", universe=universe)
+    try:
+        srmi.add("worked")
+    except ValueError as e:
+        assert "alone's universe uses worked" in str(e), e
+    else:
+        raise AssertionError("no error for a universe added too early")
 
 #   A real run, against the same thing built by hand
 rng = np.random.default_rng(8)
@@ -209,7 +259,7 @@ with tempfile.TemporaryDirectory() as path:
     srmi.add("worked", missing=c("flag_worked"))
     srmi.df = srmi.df.with_columns(x_squared=c("x") ** 2)
     srmi.defaults.predictors.append("x_squared")
-    srmi.add("pay", parent="worked", missing=c("flag"), model=["x"])
+    srmi.add("pay", universe="worked", missing=c("flag"), model=["x"])
     srmi.variables[-1].transforms.post.append(
         Variable.PrePost.NarwhalsExpression(nw.col("pay").clip(upper_bound=50).alias("pay"))
     )
@@ -220,7 +270,7 @@ with tempfile.TemporaryDirectory() as path:
     assert out["pay"].max() == 50 and (out.filter(~c("worked"))["pay"] == 0).all()
     assert out.select("worked", "pay").null_count().sum_horizontal().item() == 0
 
-#   A universe with a parent, and on a household question, as polars or narwhals
+#   A universe with an imputed y/n, and for a household variable, as polars or narwhals
 people = data.with_columns(head=c("id") % 2 == 0, age=pl.Series(rng.integers(20, 80, n)), rent=c("x") * 10)
 for expr in [pl, nw]:
     col = expr.col
@@ -231,7 +281,7 @@ for expr in [pl, nw]:
             parallel=False, missing=col("whole"),
         )
         srmi.add("worked", missing=col("flag_worked"))
-        srmi.add_two_part("pay", yn_var="paid", parent="worked", universe=col("age") < 60, missing=col("flag"))
+        srmi.add_two_part("pay", yn_var="paid", universe=col("worked") & (col("age") < 60), missing=col("flag"))
         srmi.add("rent", unit="couple", universe=col("couple") % 3 == 0, missing=col("flag"))
         srmi.run()
         for out in srmi.df_implicates:
