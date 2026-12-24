@@ -9,7 +9,7 @@ nav:
     - Imputation/SRMI:
       - Overview: user-guide/srmi/index.md
       - Start Here:
-        - 1. Your First Imputation: user-guide/srmi/first-imputation.md
+        - 1. Setting Up an Imputation Model: user-guide/srmi/first-imputation.md
         - 2. Universes and Allocation Flags: user-guide/srmi/who-was-asked.md
         - 3. Households and Couples: user-guide/srmi/households-and-couples.md
         - 4. Choosing Models: user-guide/srmi/choosing-models.md

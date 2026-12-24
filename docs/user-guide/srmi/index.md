@@ -103,7 +103,7 @@ df_imputed = srmi.df_implicates
 
 Each variable is predicted from `predictors`, all of the other variables, and the spouse's and
 other household members' earnings, by LightGBM with predictive mean matching. Start with
-**[Your First Imputation](first-imputation.md)**, the first of five short tutorials that build
+**[Setting Up an Imputation Model](first-imputation.md)**, the first of five short tutorials that build
 up to a whole survey.
 
 If your data has no such structure, `SRMI.simple_model()` is shorter still: it finds the
@@ -123,7 +123,7 @@ The pages below take each piece in turn.
 
 **Start here** - five short tutorials using `srmi.add()`
 
-1. [Your First Imputation](first-imputation.md) - receipt and amount, a skip pattern, and what
+1. [Setting Up an Imputation Model](first-imputation.md) - receipt and amount, a skip pattern, and what
    SRMI does with them
 2. [Universes and Allocation Flags](who-was-asked.md) - restricted universes, and re-imputing
    values a public-use file has already allocated

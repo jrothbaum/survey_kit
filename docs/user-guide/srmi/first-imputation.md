@@ -1,8 +1,10 @@
-# 1. Your First Imputation
+# 1. Setting Up an Imputation Model
 
 An imputation has four steps:
 
 ```python
+from survey_kit.imputation.srmi import SRMI
+
 srmi = SRMI(
     df,
     index="person_id",
@@ -42,9 +44,19 @@ implicates = srmi.df_implicates
 srmi.add("insured")
 ```
 
-**Predictors.** The model for a variable is its list of predictors: everything in `predictors=`
-plus the other variables you add. For `insured`, it's age, sex, education, worked, earnings and
-hours. To define a different prediction model for a specific variable, use `model=`:
+**Model.** Each variable is predicted from `predictors`. Each model also includes the other
+variables you impute (unless you add them to the list to be excluded). The default model is
+[LightGBM](lightgbm.md), which finds interactions and nonlinearities itself.
+
+To exclude a variable from a model, use `Variable.Predictors(exclude=[...])`:
+
+```python
+from survey_kit.imputation.variable import Variable
+
+srmi.add("insured", predictors=Variable.Predictors(exclude=["hours"]))
+```
+
+To define a different prediction model for a specific variable, use `model=`:
 
 ```python
 srmi.add("insured", model=["age", "earnings"])
@@ -76,11 +88,10 @@ It takes `model=` and `universe=` too.
 `srmi.run()` imputes the variables in the order you added them. The completed files are in
 `srmi.df_implicates`, one for each implicate.
 
-The default method is [LightGBM](lightgbm.md) with predictive mean matching. For each variable,
-LightGBM predicts a value for everyone in the universe. Each person with a missing value is
-matched to the 10 people with the closest predictions who reported the variable, and gets the
-value of one of them, picked at random. [Choosing Models](choosing-models.md) shows how to use
-another method.
+Missing values are filled by predictive mean matching. For each variable, LightGBM predicts a
+value for everyone in the universe. Each person with a missing value is matched to the 10 people
+with the closest predictions who reported the variable, and gets the value of one of them, picked
+at random. [Choosing Models](choosing-models.md) shows how to use another method.
 
 ## Walkthrough
 

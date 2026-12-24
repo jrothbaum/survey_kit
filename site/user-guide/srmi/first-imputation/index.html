@@ -20,7 +20,7 @@
     
     
       
-        <title>1. Your First Imputation - Survey-Kit</title>
+        <title>1. Setting Up an Imputation Model - Survey-Kit</title>
       
     
     
@@ -70,7 +70,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#1-your-first-imputation" class="md-skip">
+        <a href="#1-setting-up-an-imputation-model" class="md-skip">
           Skip to content
         </a>
       
@@ -106,7 +106,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              1. Your First Imputation
+              1. Setting Up an Imputation Model
             
           </span>
         </div>
@@ -488,7 +488,7 @@
   
   
   <span class="md-ellipsis">
-    1. Your First Imputation
+    1. Setting Up an Imputation Model
     
   </span>
   
@@ -501,7 +501,7 @@
   
   
   <span class="md-ellipsis">
-    1. Your First Imputation
+    1. Setting Up an Imputation Model
     
   </span>
   
@@ -1567,22 +1567,24 @@
   
 
 
-<h1 id="1-your-first-imputation">1. Your First Imputation<a class="headerlink" href="#1-your-first-imputation" title="Permanent link">&para;</a></h1>
+<h1 id="1-setting-up-an-imputation-model">1. Setting Up an Imputation Model<a class="headerlink" href="#1-setting-up-an-imputation-model" title="Permanent link">&para;</a></h1>
 <p>An imputation has four steps:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">df</span><span class="p">,</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">index</span><span class="o">=</span><span class="s2">&quot;person_id&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;weight&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;education&quot;</span><span class="p">],</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">)</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;insured&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="n">implicates</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">df</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">index</span><span class="o">=</span><span class="s2">&quot;person_id&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;weight&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;education&quot;</span><span class="p">],</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">)</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;insured&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="n">implicates</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span>
 </code></pre></div>
 <ol>
 <li><code>SRMI()</code> has the data and the settings for the whole imputation.</li>
@@ -1604,18 +1606,24 @@
 <p><code>srmi.add()</code> adds one variable, such as insurance coverage or hours worked:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;insured&quot;</span><span class="p">)</span>
 </code></pre></div>
-<p><strong>Predictors.</strong> The model for a variable is its list of predictors: everything in <code>predictors=</code>
-plus the other variables you add. For <code>insured</code>, it's age, sex, education, worked, earnings and
-hours. To define a different prediction model for a specific variable, use <code>model=</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;insured&quot;</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">])</span>
+<p><strong>Model.</strong> Each variable is predicted from <code>predictors</code>. Each model also includes the other
+variables you impute (unless you add them to the list to be excluded). The default model is
+<a href="../lightgbm/">LightGBM</a>, which finds interactions and nonlinearities itself.</p>
+<p>To exclude a variable from a model, use <code>Variable.Predictors(exclude=[...])</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.variable</span><span class="w"> </span><span class="kn">import</span> <span class="n">Variable</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;insured&quot;</span><span class="p">,</span> <span class="n">predictors</span><span class="o">=</span><span class="n">Variable</span><span class="o">.</span><span class="n">Predictors</span><span class="p">(</span><span class="n">exclude</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;hours&quot;</span><span class="p">]))</span>
+</code></pre></div>
+<p>To define a different prediction model for a specific variable, use <code>model=</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;insured&quot;</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">])</span>
 </code></pre></div>
 <p><strong>Universe.</strong> <code>universe=</code> says who is in the variable's universe. Hours is only asked of workers:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p>Hours is imputed for workers and set to 0 for everyone else.</p>
 <h2 id="srmiadd_two_part"><code>srmi.add_two_part()</code><a class="headerlink" href="#srmiadd_two_part" title="Permanent link">&para;</a></h2>
 <p><code>srmi.add_two_part()</code> adds two variables: whether someone has an amount, and the amount.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p><code>worked</code> is imputed first. <code>earnings</code> is then imputed for people who worked, and set to 0 for
 everyone else.</p>
@@ -1623,78 +1631,77 @@ everyone else.</p>
 <h2 id="srmirun"><code>srmi.run()</code><a class="headerlink" href="#srmirun" title="Permanent link">&para;</a></h2>
 <p><code>srmi.run()</code> imputes the variables in the order you added them. The completed files are in
 <code>srmi.df_implicates</code>, one for each implicate.</p>
-<p>The default method is <a href="../lightgbm/">LightGBM</a> with predictive mean matching. For each variable,
-LightGBM predicts a value for everyone in the universe. Each person with a missing value is
-matched to the 10 people with the closest predictions who reported the variable, and gets the
-value of one of them, picked at random. <a href="../choosing-models/">Choosing Models</a> shows how to use
-another method.</p>
+<p>Missing values are filled by predictive mean matching. For each variable, LightGBM predicts a
+value for everyone in the universe. Each person with a missing value is matched to the 10 people
+with the closest predictions who reported the variable, and gets the value of one of them, picked
+at random. <a href="../choosing-models/">Choosing Models</a> shows how to use another method.</p>
 <h2 id="walkthrough">Walkthrough<a class="headerlink" href="#walkthrough" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Code</label><label for="__tabbed_1_2">Log</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">&quot;&quot;&quot;</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="sd">A chained imputation of earnings, hours and health insurance with srmi.add():</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="sd">receipt and amount, a variable with a skip pattern, and one with no universe.</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="sd">&quot;&quot;&quot;</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
-<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>
-<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="c1"># %%</span>
-<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="c1"># Synthetic data shaped like the CPS ASEC, one record per adult. Item</span>
-<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="c1">#   nonresponse is null</span>
-<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="c1">#</span>
-<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="c1">#   h_seq, a_lineno               household and line number</span>
-<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="c1">#   a_age, a_sex, a_hga, gereg    age, sex, education, region</span>
-<a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="c1">#   ern_yn, ern_val               worked last year, and earnings</span>
-<a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="c1">#   hrswk                         usual weekly hours (universe: ern_yn)</span>
-<a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="c1">#   hi_yn                         health insurance coverage</span>
-<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="s2">&quot;gereg&quot;</span><span class="p">,</span> <span class="s2">&quot;ern_yn&quot;</span><span class="p">,</span> <span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="s2">&quot;hi_yn&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
-<a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Item nonresponse:&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
-<a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a>
-<a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a><span class="c1"># %%</span>
-<a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 1 - the file, its predictors, and the number of implicates and iterations&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-31" name="__codelineno-5-31" href="#__codelineno-5-31"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
-<a id="__codelineno-5-32" name="__codelineno-5-32" href="#__codelineno-5-32"></a>    <span class="n">df</span><span class="p">,</span>
-<a id="__codelineno-5-33" name="__codelineno-5-33" href="#__codelineno-5-33"></a>    <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">],</span>
-<a id="__codelineno-5-34" name="__codelineno-5-34" href="#__codelineno-5-34"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="s2">&quot;gereg&quot;</span><span class="p">],</span>
-<a id="__codelineno-5-35" name="__codelineno-5-35" href="#__codelineno-5-35"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-5-36" name="__codelineno-5-36" href="#__codelineno-5-36"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-5-37" name="__codelineno-5-37" href="#__codelineno-5-37"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
-<a id="__codelineno-5-38" name="__codelineno-5-38" href="#__codelineno-5-38"></a><span class="p">)</span>
-<a id="__codelineno-5-39" name="__codelineno-5-39" href="#__codelineno-5-39"></a>
-<a id="__codelineno-5-40" name="__codelineno-5-40" href="#__codelineno-5-40"></a><span class="c1"># %%</span>
-<a id="__codelineno-5-41" name="__codelineno-5-41" href="#__codelineno-5-41"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 2 - the variables, in imputation order&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-42" name="__codelineno-5-42" href="#__codelineno-5-42"></a><span class="c1">#   Receipt, then the amount among recipients</span>
-<a id="__codelineno-5-43" name="__codelineno-5-43" href="#__codelineno-5-43"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-44" name="__codelineno-5-44" href="#__codelineno-5-44"></a><span class="c1">#   In universe if they worked, reported or imputed</span>
-<a id="__codelineno-5-45" name="__codelineno-5-45" href="#__codelineno-5-45"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-46" name="__codelineno-5-46" href="#__codelineno-5-46"></a><span class="c1">#   Everyone is in universe</span>
-<a id="__codelineno-5-47" name="__codelineno-5-47" href="#__codelineno-5-47"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hi_yn&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-48" name="__codelineno-5-48" href="#__codelineno-5-48"></a>
-<a id="__codelineno-5-49" name="__codelineno-5-49" href="#__codelineno-5-49"></a><span class="c1"># %%</span>
-<a id="__codelineno-5-50" name="__codelineno-5-50" href="#__codelineno-5-50"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 3 - run it&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-51" name="__codelineno-5-51" href="#__codelineno-5-51"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<a id="__codelineno-5-52" name="__codelineno-5-52" href="#__codelineno-5-52"></a>
-<a id="__codelineno-5-53" name="__codelineno-5-53" href="#__codelineno-5-53"></a><span class="c1"># %%</span>
-<a id="__codelineno-5-54" name="__codelineno-5-54" href="#__codelineno-5-54"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;srmi.df_implicates has one completed file per implicate. The first records in&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-55" name="__codelineno-5-55" href="#__codelineno-5-55"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;each: reported values are the same, and imputed values vary between implicates&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-56" name="__codelineno-5-56" href="#__codelineno-5-56"></a><span class="k">for</span> <span class="n">completed</span> <span class="ow">in</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">:</span>
-<a id="__codelineno-5-57" name="__codelineno-5-57" href="#__codelineno-5-57"></a>    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">completed</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
-<a id="__codelineno-5-58" name="__codelineno-5-58" href="#__codelineno-5-58"></a>
-<a id="__codelineno-5-59" name="__codelineno-5-59" href="#__codelineno-5-59"></a><span class="c1"># %%</span>
-<a id="__codelineno-5-60" name="__codelineno-5-60" href="#__codelineno-5-60"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;No missing values, and no earnings or hours for people out of universe&quot;</span><span class="p">)</span>
-<a id="__codelineno-5-61" name="__codelineno-5-61" href="#__codelineno-5-61"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<a id="__codelineno-5-62" name="__codelineno-5-62" href="#__codelineno-5-62"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
-<a id="__codelineno-5-63" name="__codelineno-5-63" href="#__codelineno-5-63"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="o">~</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="s2">&quot;hrswk&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="sd">&quot;&quot;&quot;</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="sd">A chained imputation of earnings, hours and health insurance with srmi.add():</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="sd">receipt and amount, a variable with a skip pattern, and one with no universe.</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="sd">&quot;&quot;&quot;</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="c1"># Synthetic data shaped like the CPS ASEC, one record per adult. Item</span>
+<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="c1">#   nonresponse is null</span>
+<a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="c1">#</span>
+<a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="c1">#   h_seq, a_lineno               household and line number</span>
+<a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="c1">#   a_age, a_sex, a_hga, gereg    age, sex, education, region</span>
+<a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="c1">#   ern_yn, ern_val               worked last year, and earnings</span>
+<a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="c1">#   hrswk                         usual weekly hours (universe: ern_yn)</span>
+<a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="c1">#   hi_yn                         health insurance coverage</span>
+<a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a><span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-6-24" name="__codelineno-6-24" href="#__codelineno-6-24"></a><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="s2">&quot;gereg&quot;</span><span class="p">,</span> <span class="s2">&quot;ern_yn&quot;</span><span class="p">,</span> <span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="s2">&quot;hi_yn&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
+<a id="__codelineno-6-26" name="__codelineno-6-26" href="#__codelineno-6-26"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Item nonresponse:&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-27" name="__codelineno-6-27" href="#__codelineno-6-27"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
+<a id="__codelineno-6-28" name="__codelineno-6-28" href="#__codelineno-6-28"></a>
+<a id="__codelineno-6-29" name="__codelineno-6-29" href="#__codelineno-6-29"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-30" name="__codelineno-6-30" href="#__codelineno-6-30"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 1 - the file, its predictors, and the number of implicates and iterations&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-31" name="__codelineno-6-31" href="#__codelineno-6-31"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
+<a id="__codelineno-6-32" name="__codelineno-6-32" href="#__codelineno-6-32"></a>    <span class="n">df</span><span class="p">,</span>
+<a id="__codelineno-6-33" name="__codelineno-6-33" href="#__codelineno-6-33"></a>    <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="s2">&quot;a_lineno&quot;</span><span class="p">],</span>
+<a id="__codelineno-6-34" name="__codelineno-6-34" href="#__codelineno-6-34"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="s2">&quot;gereg&quot;</span><span class="p">],</span>
+<a id="__codelineno-6-35" name="__codelineno-6-35" href="#__codelineno-6-35"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-6-36" name="__codelineno-6-36" href="#__codelineno-6-36"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-6-37" name="__codelineno-6-37" href="#__codelineno-6-37"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
+<a id="__codelineno-6-38" name="__codelineno-6-38" href="#__codelineno-6-38"></a><span class="p">)</span>
+<a id="__codelineno-6-39" name="__codelineno-6-39" href="#__codelineno-6-39"></a>
+<a id="__codelineno-6-40" name="__codelineno-6-40" href="#__codelineno-6-40"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-41" name="__codelineno-6-41" href="#__codelineno-6-41"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 2 - the variables, in imputation order&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-42" name="__codelineno-6-42" href="#__codelineno-6-42"></a><span class="c1">#   Receipt, then the amount among recipients</span>
+<a id="__codelineno-6-43" name="__codelineno-6-43" href="#__codelineno-6-43"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-44" name="__codelineno-6-44" href="#__codelineno-6-44"></a><span class="c1">#   In universe if they worked, reported or imputed</span>
+<a id="__codelineno-6-45" name="__codelineno-6-45" href="#__codelineno-6-45"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-46" name="__codelineno-6-46" href="#__codelineno-6-46"></a><span class="c1">#   Everyone is in universe</span>
+<a id="__codelineno-6-47" name="__codelineno-6-47" href="#__codelineno-6-47"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hi_yn&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-48" name="__codelineno-6-48" href="#__codelineno-6-48"></a>
+<a id="__codelineno-6-49" name="__codelineno-6-49" href="#__codelineno-6-49"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-50" name="__codelineno-6-50" href="#__codelineno-6-50"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Step 3 - run it&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-51" name="__codelineno-6-51" href="#__codelineno-6-51"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<a id="__codelineno-6-52" name="__codelineno-6-52" href="#__codelineno-6-52"></a>
+<a id="__codelineno-6-53" name="__codelineno-6-53" href="#__codelineno-6-53"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-54" name="__codelineno-6-54" href="#__codelineno-6-54"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;srmi.df_implicates has one completed file per implicate. The first records in&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-55" name="__codelineno-6-55" href="#__codelineno-6-55"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;each: reported values are the same, and imputed values vary between implicates&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-56" name="__codelineno-6-56" href="#__codelineno-6-56"></a><span class="k">for</span> <span class="n">completed</span> <span class="ow">in</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">:</span>
+<a id="__codelineno-6-57" name="__codelineno-6-57" href="#__codelineno-6-57"></a>    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">completed</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
+<a id="__codelineno-6-58" name="__codelineno-6-58" href="#__codelineno-6-58"></a>
+<a id="__codelineno-6-59" name="__codelineno-6-59" href="#__codelineno-6-59"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-60" name="__codelineno-6-60" href="#__codelineno-6-60"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;No missing values, and no earnings or hours for people out of universe&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-61" name="__codelineno-6-61" href="#__codelineno-6-61"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<a id="__codelineno-6-62" name="__codelineno-6-62" href="#__codelineno-6-62"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
+<a id="__codelineno-6-63" name="__codelineno-6-63" href="#__codelineno-6-63"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="o">~</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="s2">&quot;hrswk&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
