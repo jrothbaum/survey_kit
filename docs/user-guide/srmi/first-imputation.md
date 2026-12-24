@@ -70,6 +70,10 @@ srmi.add("hours", universe="worked")
 
 Hours is imputed for workers and set to 0 for everyone else.
 
+Setting the universe also updates the list of excluded variables. `worked` is excluded from the
+model for hours, because everyone in the universe worked. Hours is excluded from the model for
+`worked`, because only workers have hours.
+
 ## `srmi.add_two_part()`
 
 `srmi.add_two_part()` adds two variables: whether someone has an amount, and the amount.
