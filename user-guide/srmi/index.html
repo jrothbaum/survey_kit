@@ -477,7 +477,7 @@
   
   
   <span class="md-ellipsis">
-    1. Your First Imputation
+    1. Setting Up an Imputation Model
     
   </span>
   
@@ -1589,7 +1589,7 @@ spouse's line number (<code>spouse</code>, 0 for none):</p>
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">)</span>
 <a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>   <span class="c1"># receipt, then amount</span>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>               <span class="c1"># in universe if worked</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>             <span class="c1"># in universe if worked</span>
 <a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;hh&quot;</span><span class="p">)</span>                      <span class="c1"># one value per household</span>
 <a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>
@@ -1597,7 +1597,7 @@ spouse's line number (<code>spouse</code>, 0 for none):</p>
 </code></pre></div>
 <p>Each variable is predicted from <code>predictors</code>, all of the other variables, and the spouse's and
 other household members' earnings, by LightGBM with predictive mean matching. Start with
-<strong><a href="first-imputation/">Your First Imputation</a></strong>, the first of five short tutorials that build
+<strong><a href="first-imputation/">Setting Up an Imputation Model</a></strong>, the first of five short tutorials that build
 up to a whole survey.</p>
 <p>If your data has no such structure, <code>SRMI.simple_model()</code> is shorter still: it finds the
 columns with missing values and picks a model for each.</p>
@@ -1610,7 +1610,7 @@ and the two can be mixed: <code>srmi.variables</code> is the list of them.</p>
 <h2 id="learn-more">Learn More<a class="headerlink" href="#learn-more" title="Permanent link">&para;</a></h2>
 <p><strong>Start here</strong> - five short tutorials using <code>srmi.add()</code></p>
 <ol>
-<li><a href="first-imputation/">Your First Imputation</a> - receipt and amount, a skip pattern, and what
+<li><a href="first-imputation/">Setting Up an Imputation Model</a> - receipt and amount, a skip pattern, and what
    SRMI does with them</li>
 <li><a href="who-was-asked/">Universes and Allocation Flags</a> - restricted universes, and re-imputing
    values a public-use file has already allocated</li>
@@ -1702,13 +1702,13 @@ tutorials share one synthetic CPS ASEC-like file
         
         
           
-          <a href="first-imputation/" class="md-footer__link md-footer__link--next" aria-label="Next: 1. Your First Imputation">
+          <a href="first-imputation/" class="md-footer__link md-footer__link--next" aria-label="Next: 1. Setting Up an Imputation Model">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                1. Your First Imputation
+                1. Setting Up an Imputation Model
               </div>
             </div>
             <div class="md-footer__button md-icon">

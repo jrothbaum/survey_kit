@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=a00337ca">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=c3581848">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7536,7 +7536,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=198bdbc0">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=a9d9b205">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7560,7 +7560,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=5e3dd09d">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=31e03095">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7575,8 +7575,8 @@ a.anchor-link {
     <span class="n">parameters</span><span class="o">=</span><span class="n">Parameters</span><span class="o">.</span><span class="n">LightGBM</span><span class="p">(</span><span class="n">quantiles</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]),</span>
 <span class="p">)</span>  <span class="c1"># fmt: skip</span>
 
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Hours: the default model, with chosen predictors"</span><span class="p">)</span>
-<span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"hrswk"</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">"ern_yn"</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="p">[</span><span class="s2">"a_age"</span><span class="p">,</span> <span class="s2">"a_sex"</span><span class="p">,</span> <span class="s2">"ern_val"</span><span class="p">])</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Hours: LightGBM, with a different prediction model (model=)"</span><span class="p">)</span>
+<span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"hrswk"</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">"ern_yn"</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="p">[</span><span class="s2">"a_age"</span><span class="p">,</span> <span class="s2">"a_sex"</span><span class="p">,</span> <span class="s2">"ern_val"</span><span class="p">])</span>
 
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Health insurance: a logit, with predictive mean matching"</span><span class="p">)</span>
 <span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
@@ -7610,7 +7610,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Hours: the default model, with chosen predictors
+<pre>Hours: LightGBM, with a different prediction model (model=)
 </pre>
 </div>
 </div>
@@ -7624,12 +7624,12 @@ a.anchor-link {
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[3]:</div>
 <div class="jp-RenderedText jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/plain" tabindex="0">
-<pre>&lt;survey_kit.imputation.srmi.SRMI at 0x75c06cd11be0&gt;</pre>
+<pre>&lt;survey_kit.imputation.srmi.SRMI at 0x7a954041dbe0&gt;</pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3d7e7c15">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=826e4bb3">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7686,7 +7686,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=b30a1df9">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=ce23626b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7697,8 +7697,8 @@ a.anchor-link {
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Warnings from the run:"</span><span class="p">)</span>
 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">warnings</span><span class="p">())</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Each model's predictors, after SRMI's exclusions (a parent and its children are"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"left out of each other's models):"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Each variable's predictors. Variables are left out of the model for a yes/no that"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"decides their universe, and it's left out of theirs:"</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">variable</span> <span class="ow">in</span> <span class="n">srmi</span><span class="o">.</span><span class="n">variables</span><span class="p">:</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="o">.</span><span class="n">impute_var</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">variable</span><span class="o">.</span><span class="n">model</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
@@ -7776,14 +7776,14 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/1.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/2.srmi.implicate
+<pre>Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
@@ -7838,7 +7838,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/b5ejmi3u.srmi',implicate=1,iteration=1,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/mqhmjy2k.srmi',implicate=1,iteration=1,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -7882,7 +7882,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/b5ejmi3u.srmi',implicate=2,iteration=1,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/mqhmjy2k.srmi',implicate=2,iteration=1,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -7894,7 +7894,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>...........</pre>
+<pre>............</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -7902,7 +7902,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_2d0exvzh.py
+    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_xso0wivf.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -7969,22 +7969,22 @@ Weight:    bbweight__1
 Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.25, 'seed': 279721240}
      Iterations:                        40
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.5, 'seed': 1180631}
-     Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
+     Iterations:                        40
 Weight:    bbweight__1
-Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 1411911725}
-     Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 1059626486}
      Iterations:                        40
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 1059626486}
+Weight:    bbweight__1
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
+     Iterations:                        40
+Categorical features: []
+Weight:    bbweight__1
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
+Categorical features: []
 Weight:    bbweight__1
 Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1493621511}
@@ -8116,8 +8116,8 @@ Imputation statistics after iteration #1
 END: Iteration #1
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/1.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/1.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -8150,7 +8150,7 @@ PRINT OUTPUT END
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/002_run_implicate_async_xq3l3mvh.py
+    FILE:       survey_kit/.scratch/temp_files/002_run_implicate_async_wewo07kl.py
 SHELL LOG/ERROR BEGIN
 Running implicate #2
 *********************************************************
@@ -8217,23 +8217,23 @@ Weight:    bbweight__1
 Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.25, 'seed': 3690426157}
      Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.5, 'seed': 1454013403}
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
      Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
+Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 2472684485}
+     Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
+Weight:    bbweight__1
+Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 1555570079}
-Categorical features: []
-     Iterations:                        40
-Weight:    bbweight__1
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
 Weight:    bbweight__1
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg)
-Weight:    bbweight__1
-Categorical features: []
-Categorical features: []
 Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2621195476}
      Iterations:                        40
@@ -8364,8 +8364,8 @@ Imputation statistics after iteration #1
 END: Iteration #1
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/2.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -8435,7 +8435,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/b5ejmi3u.srmi',implicate=1,iteration=2,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/mqhmjy2k.srmi',implicate=1,iteration=2,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -8479,7 +8479,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/b5ejmi3u.srmi',implicate=2,iteration=2,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/mqhmjy2k.srmi',implicate=2,iteration=2,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -8491,7 +8491,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>...........</pre>
+<pre>............</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8499,7 +8499,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/003_run_implicate_async_rx10e8e6.py
+    FILE:       survey_kit/.scratch/temp_files/003_run_implicate_async_hbnwnbwd.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -8573,11 +8573,11 @@ Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 4199401782}
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 4109187563}
+     Iterations:                        40
      Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 4109187563}
 Weight:    bbweight__1
-     Iterations:                        40
 Categorical features: []
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
@@ -8709,8 +8709,8 @@ Imputation statistics after iteration #2
 END: Iteration #2
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/1.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/1.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -8743,7 +8743,7 @@ PRINT OUTPUT END
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/004_run_implicate_async_4y3gpr2l.py
+    FILE:       survey_kit/.scratch/temp_files/004_run_implicate_async_8fw8yqz6.py
 SHELL LOG/ERROR BEGIN
 Running implicate #2
 *********************************************************
@@ -8818,12 +8818,12 @@ Weight:    bbweight__1
 Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 1308606240}
      Iterations:                        40
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 938347115}
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
-     Iterations:                        40
 Weight:    bbweight__1
-Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Categorical features: []
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 938347115}
+     Iterations:                        40
+Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4000691658}
@@ -8953,8 +8953,8 @@ Imputation statistics after iteration #2
 END: Iteration #2
 *********************************************************
 *********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/2.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -9024,7 +9024,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/b5ejmi3u.srmi',implicate=1,iteration=3,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/mqhmjy2k.srmi',implicate=1,iteration=3,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -9068,7 +9068,7 @@ from survey_kit.utilities.logging import set_logging, PrintLogger
 set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
 capture_prints_log = PrintLogger('.',to_console=False)
 from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/b5ejmi3u.srmi',implicate=2,iteration=3,variable_start=0,variable_end=0)
+run_implicate_async(path_model='survey_kit/.scratch/temp_files/mqhmjy2k.srmi',implicate=2,iteration=3,variable_start=0,variable_end=0)
 
 
 END CODE
@@ -9080,7 +9080,7 @@ END CODE
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>...........</pre>
+<pre>............</pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -9088,7 +9088,7 @@ END CODE
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/005_run_implicate_async_segrlm34.py
+    FILE:       survey_kit/.scratch/temp_files/005_run_implicate_async_59j8xxya.py
 SHELL LOG/ERROR BEGIN
 Running implicate #1
 *********************************************************
@@ -9378,7 +9378,7 @@ Final Estimates by Iteration
 │       2.0 ┆    hi_yn ┆       3972.0 ┆  0.7195 ┆  0.4493 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 │       3.0 ┆    hi_yn ┆       3972.0 ┆  0.7203 ┆  0.4489 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 └───────────┴──────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/1.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/1.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -9410,8 +9410,21 @@ PRINT OUTPUT END
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
 <pre>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>.</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>
 LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/006_run_implicate_async_v80x820n.py
+    FILE:       survey_kit/.scratch/temp_files/006_run_implicate_async_2bdzzijm.py
 SHELL LOG/ERROR BEGIN
 Running implicate #2
 *********************************************************
@@ -9486,11 +9499,11 @@ Weight:    bbweight__1
 Categorical features: []
 Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 2349392379}
      Iterations:                        40
+Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 3670446320}
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
+     Iterations:                        40
 Weight:    bbweight__1
 Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 3670446320}
-     Iterations:                        40
 Model:     ern_val=f(a_age, a_sex, a_hga, gereg, hrswk, hi_yn)
 Weight:    bbweight__1
 Categorical features: []
@@ -9701,7 +9714,7 @@ Final Estimates by Iteration
 │       2.0 ┆    hi_yn ┆       3972.0 ┆   0.718 ┆    0.45 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 │       3.0 ┆    hi_yn ┆       3972.0 ┆  0.7178 ┆  0.4501 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
 └───────────┴──────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Removing existing directory survey_kit/.scratch/temp_files/b5ejmi3u.srmi/2.srmi.implicate
+Removing existing directory survey_kit/.scratch/temp_files/mqhmjy2k.srmi/2.srmi.implicate
 SHELL LOG/ERROR END
 
 PRINT OUTPUT BEGIN
@@ -9766,14 +9779,14 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Each model's predictors, after SRMI's exclusions (a parent and its children are
+<pre>Each variable's predictors. Variables are left out of the model for a yes/no that
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>left out of each other's models):
+<pre>decides their universe, and it's left out of theirs:
 </pre>
 </div>
 </div>

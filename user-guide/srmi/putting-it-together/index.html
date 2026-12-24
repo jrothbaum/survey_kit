@@ -477,7 +477,7 @@
   
   
   <span class="md-ellipsis">
-    1. Your First Imputation
+    1. Setting Up an Imputation Model
     
   </span>
   
@@ -1558,9 +1558,9 @@ them in <code>srmi.variables</code>. Use <code>add()</code> for most variables a
 <td>the same</td>
 </tr>
 <tr>
-<td>restrict the universe by another imputed variable</td>
-<td><code>parent="worked"</code></td>
-<td>the same (<a href="../universes/">parents and universes</a>)</td>
+<td>restrict the universe by an imputed yes/no</td>
+<td><code>universe="worked"</code></td>
+<td><code>parent="worked"</code> (<a href="../universes/">parents and universes</a>)</td>
 </tr>
 <tr>
 <td>restrict it by anything else</td>
@@ -1723,8 +1723,8 @@ them in <code>srmi.variables</code>. Use <code>add()</code> for most variables a
 <a id="__codelineno-0-59" name="__codelineno-0-59" href="#__codelineno-0-59"></a><span class="n">logit</span> <span class="o">=</span> <span class="n">Parameters</span><span class="o">.</span><span class="n">Regression</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">Parameters</span><span class="o">.</span><span class="n">RegressionModel</span><span class="o">.</span><span class="n">Logit</span><span class="p">)</span>
 <a id="__codelineno-0-60" name="__codelineno-0-60" href="#__codelineno-0-60"></a>
 <a id="__codelineno-0-61" name="__codelineno-0-61" href="#__codelineno-0-61"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="n">quantiles</span><span class="p">)</span>
-<a id="__codelineno-0-62" name="__codelineno-0-62" href="#__codelineno-0-62"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;ern_se&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-63" name="__codelineno-0-63" href="#__codelineno-0-63"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-62" name="__codelineno-0-62" href="#__codelineno-0-62"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;ern_se&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-63" name="__codelineno-0-63" href="#__codelineno-0-63"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
 <a id="__codelineno-0-64" name="__codelineno-0-64" href="#__codelineno-0-64"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;int_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;int_yn&quot;</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="n">quantiles</span><span class="p">)</span>
 <a id="__codelineno-0-65" name="__codelineno-0-65" href="#__codelineno-0-65"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;ret_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;ret_yn&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;a_age&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">)</span>
 <a id="__codelineno-0-66" name="__codelineno-0-66" href="#__codelineno-0-66"></a>

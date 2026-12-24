@@ -479,7 +479,7 @@
   
   
   <span class="md-ellipsis">
-    1. Your First Imputation
+    1. Setting Up an Imputation Model
     
   </span>
   
@@ -1514,21 +1514,19 @@
 
 
 <h1 id="5-a-whole-survey">5. A Whole Survey<a class="headerlink" href="#5-a-whole-survey" title="Permanent link">&para;</a></h1>
-<p>A synthetic file shaped like the CPS ASEC, imputed end to end: earnings with follow-ups for
-workers, interest with joint accounts, retirement income for people 62 and over, health
-insurance, and household SNAP receipt. It ends with estimates whose standard errors combine
-replicate weights with the variance between implicates (Rubin's rules).</p>
-<p>The variables take seven lines:</p>
+<p>This page imputes a synthetic file laid out like the CPS ASEC, then estimates means from it.</p>
+<p>These are the variables:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;ern_se&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;ern_se&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;int_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;int_yn&quot;</span><span class="p">)</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;ret_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;ret_yn&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;a_age&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">62</span><span class="p">)</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hi_yn&quot;</span><span class="p">)</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hfoodsp&quot;</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;hh&quot;</span><span class="p">)</span>
 </code></pre></div>
-<p>The run also resamples whole households in the bootstrap, with
-<code>bootstrap=SRMI.Bootstrap(index=["h_seq"])</code>, since members of a household aren't independent.</p>
+<p><code>bootstrap=SRMI.Bootstrap(index=["h_seq"])</code> resamples households instead of people.</p>
+<p>The standard errors combine sampling error, from the replicate weights, with the uncertainty from
+imputing, from the differences between implicates.</p>
 <h2 id="walkthrough">Walkthrough<a class="headerlink" href="#walkthrough" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Code</label><label for="__tabbed_1_2">Log</label></div>
 <div class="tabbed-content">
@@ -1604,8 +1602,8 @@ replicate weights with the variance between implicates (Rubin's rules).</p>
 <a id="__codelineno-1-69" name="__codelineno-1-69" href="#__codelineno-1-69"></a><span class="c1">#   Receipt, then the amount among recipients</span>
 <a id="__codelineno-1-70" name="__codelineno-1-70" href="#__codelineno-1-70"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-71" name="__codelineno-1-71" href="#__codelineno-1-71"></a><span class="c1">#   Universe: workers, reported or imputed</span>
-<a id="__codelineno-1-72" name="__codelineno-1-72" href="#__codelineno-1-72"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;ern_se&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
-<a id="__codelineno-1-73" name="__codelineno-1-73" href="#__codelineno-1-73"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-72" name="__codelineno-1-72" href="#__codelineno-1-72"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;ern_se&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
+<a id="__codelineno-1-73" name="__codelineno-1-73" href="#__codelineno-1-73"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-74" name="__codelineno-1-74" href="#__codelineno-1-74"></a><span class="c1">#   Interest, with joint accounts</span>
 <a id="__codelineno-1-75" name="__codelineno-1-75" href="#__codelineno-1-75"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;int_val&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;int_yn&quot;</span><span class="p">)</span>
 <a id="__codelineno-1-76" name="__codelineno-1-76" href="#__codelineno-1-76"></a><span class="c1">#   Universe: 62 and over</span>

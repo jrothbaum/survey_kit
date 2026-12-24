@@ -477,7 +477,7 @@
   
   
   <span class="md-ellipsis">
-    1. Your First Imputation
+    1. Setting Up an Imputation Model
     
   </span>
   
@@ -1553,8 +1553,8 @@
 <p>Survey questions often depend on earlier answers. Only people who worked are asked whether
 they were self-employed, and only the self-employed how much they made from it. When
 "worked?" is imputed, its follow-ups have to agree with whatever was drawn.</p>
-<p><code>srmi.add(..., parent=, universe=)</code> sets these up, including the data. This page is how they
-work, and how to do it with <code>Variable</code>s you build yourself.</p>
+<p><code>srmi.add(..., universe=)</code> sets these up, including the data. This page is how to do it with
+<code>Variable</code>s you build yourself.</p>
 <h2 id="parent"><code>parent=</code><a class="headerlink" href="#parent" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">Variable</span><span class="p">(</span><span class="n">impute_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">Variable</span><span class="p">(</span><span class="n">impute_var</span><span class="o">=</span><span class="s2">&quot;self_employed&quot;</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
