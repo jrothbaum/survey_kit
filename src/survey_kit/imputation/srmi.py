@@ -1,4 +1,5 @@
 from __future__ import annotations
+import copy
 import os
 import re
 import numpy as np
@@ -112,13 +113,6 @@ class SRMI(Serializable):
         random seed. By default 5, 10 and none; see SRMI.Replication.
     path_model : str, optional
         The folder to save the run in; see storage.
-    pre_check : bool | float, optional
-        Before the run, warn about predictors that may give a variable away:
-        follow-up questions added without a universe=, and anything that lets
-        LightGBM predict it almost perfectly, such as a column calculated from
-        it. The threshold for that is an AUC for y/n's and categories and an R2
-        for numbers: True is 0.9, or pass your own. False turns it off. By
-        default True.
     imputation_stats : list[str], optional
         Summary statistics saved for each imputed variable after each
         imputation (used by convergence()). By default n, n|notmissing,
@@ -534,7 +528,6 @@ class SRMI(Serializable):
         n_iterations: int | str | SRMI.Convergence | None = None,
         seed: int | None = None,
         path_model: str | None = None,
-        pre_check: bool | float = True,
     ):
         defaults = _options(
             SRMI.Defaults, "defaults", defaults, weight=weight, predictors=predictors,
@@ -624,7 +617,6 @@ class SRMI(Serializable):
             self.parallel.call_inputs = CallInputs.budget()
 
         self.imputation_stats = imputation_stats
-        self.pre_check = pre_check
 
         self.setup_complete = False
 
@@ -698,7 +690,6 @@ class SRMI(Serializable):
         parallel: SRMI.Parallel | bool | CallInputs | None = None,
         storage: SRMI.Storage = None,
         bootstrap: SRMI.Bootstrap = None,
-        pre_check: bool | float = True,
     ) -> SRMI:
         """
         Build an SRMI with a model picked for every column that has
@@ -785,10 +776,6 @@ class SRMI(Serializable):
             Same as passing these directly to SRMI(...) - unrelated to
             the auto-detection above. By default None (each group's own
             defaults).
-        pre_check : bool | float, optional
-            Same as SRMI(pre_check=...): before the run, warn about
-            predictors that may give a variable away. Leave one out with
-            exclude=. By default True.
 
         Returns
         -------
@@ -824,7 +811,6 @@ class SRMI(Serializable):
             parallel=parallel,
             storage=storage,
             bootstrap=bootstrap,
-            pre_check=pre_check,
         )
         srmi.simple_model_records = decisions
         if nw_type_input is not None and srmi.nw_type is not None:
@@ -1136,28 +1122,11 @@ class SRMI(Serializable):
         )
         variable._universe_set = True
 
-    def _run_pre_check(self) -> None:
-        """SRMI(pre_check=...): warn about predictors that give a variable away."""
-        setting = getattr(self, "pre_check", False)
-        if setting is False or setting is None:
-            return
-        logger.info("Checking for predictors that give a variable away")
-        found, failed = pre_check.find(
-            self,
-            predictors_of=lambda variable: _model_predictors(variable)[0],
-            threshold=pre_check.THRESHOLD if setting is True else float(setting),
-        )
-        for name in failed:
-            self._warn(f"pre_check: the check of {name} didn't finish - see the log", variable=name)
-        for name, message in pre_check.messages(found).items():
-            if getattr(self, "simple_model_records", None):
-                message += (
-                    " (simple_model() has no universe=: use yn_pairs= or exclude=, or build it with SRMI() and add().)"
-                )
-            self._warn(message, variable=name)
-
-    def _exclude_universe_relatives(self) -> None:
-        """Drop each variable's ancestors and descendants (by parent) from its predictors."""
+    def _exclude_universe_relatives(self, donate: bool = True) -> None:
+        """
+        Drop each variable's ancestors and descendants (by parent) from its
+        predictors and, with donate, set up _donate_follow_ups().
+        """
         parents = {
             v.impute_var: v.parent
             for v in self.variables
@@ -1176,10 +1145,13 @@ class SRMI(Serializable):
                 child for child in parents if var in ancestors(child)
             ]
             if related:
-                logger.info(f"     {var}: excluding universe relatives {related}")
+                if donate:
+                    logger.info(f"     {var}: excluding universe relatives {related}")
                 variable.exclude_variables_from_models(
                     df=self.df, additional_exclude=related
                 )
+        if not donate:
+            return
         for variable in self.variables:
             self._donate_follow_ups(
                 variable,
@@ -1219,6 +1191,63 @@ class SRMI(Serializable):
         variable.parameters = {**parameters, "donate_list": [*donated, *follow_ups]}
         variable.follow_ups = follow_ups
         variable.group_refresh = [*getattr(variable, "group_refresh", []), *follow_ups]
+
+    def pre_check(self, threshold: float = pre_check.THRESHOLD) -> pl.DataFrame:
+        """
+        Look for predictors that (nearly) perfectly predict a variable, before run().
+
+        They could be a sign of a modeling issue, such as follow-up questions
+        added without a universe= (hours in the model for whether someone
+        worked) or a column calculated from the variable. Call it after adding the variables. It
+        doesn't change the SRMI, so you can fix what it finds and call it
+        again.
+
+        Parameters
+        ----------
+        threshold : float, optional
+            What counts as almost perfectly: the AUC for a y/n or a category,
+            and the R2 for a number. By default 0.9.
+
+        Returns
+        -------
+        pl.DataFrame
+            One row for each variable with a possible problem: variable,
+            predictors (the ones that may give it away) and message. Empty if
+            nothing was found.
+
+        Examples
+        --------
+        >>> srmi.add("worked")
+        >>> srmi.add("hours")
+        >>> srmi.pre_check()    # hours gives worked away: it needs universe="worked"
+        """
+        #   The models as run() would set them up, on a copy
+        srmi = copy.copy(self)
+        srmi.variables = [copy.copy(v) for v in self.variables]
+        for variable in srmi.variables:
+            variable.model = copy.copy(variable.model)
+            variable.parameters = copy.copy(variable.parameters)
+        add_variables.finish(srmi)
+        srmi._exclude_universe_relatives(donate=False)
+
+        found, failed = pre_check.find(
+            srmi, predictors_of=lambda variable: _model_predictors(variable)[0], threshold=threshold
+        )
+        records = pre_check.messages(found) + [
+            dict(variable=name, predictors=[], message=f"The check of {name} didn't finish - see the log")
+            for name in failed
+        ]
+        for record in records:
+            if self.simple_model_records and record["predictors"]:
+                record["message"] += (
+                    " (simple_model() has no universe=: use yn_pairs= or exclude=, or build it with SRMI() and add().)"
+                )
+            logger.warning(record["message"])
+        if not records:
+            logger.info("pre_check: no predictors that give a variable away")
+        return pl.DataFrame(
+            records, schema={"variable": pl.String, "predictors": pl.List(pl.String), "message": pl.String}
+        )
 
     def run(self) -> None:
         """
@@ -1275,7 +1304,6 @@ class SRMI(Serializable):
             if len(missing_cols) > 0:
                 self.df = nw.from_native(self.df).with_columns(missing_cols).to_native()
             self._exclude_universe_relatives()
-            self._run_pre_check()
             self._preprocess()
 
             #   Done, save the srmi information

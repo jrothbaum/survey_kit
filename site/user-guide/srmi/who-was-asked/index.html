@@ -1453,7 +1453,8 @@ put the condition in <code>SRMI()</code>, and it applies to every variable you a
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;hours&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
 </code></pre></div>
 <p>If a number is much larger than the number of people who skipped the question, you probably forgot a
-universe.</p>
+universe. <code>srmi.pre_check()</code> looks for forgotten universes too. See
+<a href="../running-and-reviewing/#before-you-run">Before you run</a>.</p>
 <h2 id="the-full-example">The full example<a class="headerlink" href="#the-full-example" title="Permanent link">&para;</a></h2>
 <p>This starts from a made-up public file, with 1 and 2 for yes and no, every blank filled in, and flags for
 the values that were.</p>

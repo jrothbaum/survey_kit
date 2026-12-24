@@ -3,6 +3,25 @@
 A test run takes a minute. A real one, with many variables, 5 or more completed files and 10 or more
 iterations, can take hours. This page covers how to run it safely, and how to tell whether to trust it.
 
+## Before you run
+
+`pre_check()` looks for predictors that (nearly) perfectly predict a variable, which could be a sign of a modeling
+issue. Call it once you've added the variables:
+
+```python
+srmi.pre_check()
+```
+
+It takes a few seconds, and returns a table with one row for each possible problem: the variable, the predictors
+behind it, and what to do. If the table is empty, it didn't find any. There are two usual causes:
+
+- **A forgotten skip pattern.** Only people who work were asked their hours, so hours tell you exactly who
+  works. That's no help for the people who didn't answer. Set `universe=`, as in
+  [Who Was Asked](who-was-asked.md)
+- **A column calculated from the variable**, such as the log of earnings. Leave it out of that variable's model.
+
+It doesn't change anything, so if a predictor belongs there, you can ignore it. `run()` doesn't do this check for you.
+
 ## Issue 1: You don't want to lose a long run
 
 Give the run a folder. SRMI saves its progress there after every iteration:
@@ -52,16 +71,6 @@ first.select(c("insured", "worked", "earnings", "hours").null_count())
 If a model fails, `run()` stops with an error that says which variable it was. `warnings()` lists smaller problems,
 such as a model that couldn't be estimated the usual way. Missing values usually mean that you forgot to add a
 variable.
-
-Before the models run, SRMI also checks for predictors that give a variable away, and adds what it finds to
-`warnings()`. There are two usual causes:
-
-- **A forgotten skip pattern.** Only people who work were asked their hours, so hours tell you exactly who
-  works. That's no help for the people who didn't answer. Set `universe=`, as in
-  [Who Was Asked?](who-was-asked.md)
-- **A column calculated from the variable**, such as the log of earnings. Leave it out of that variable's model.
-
-It only warns, so if a predictor belongs there, you can ignore it. `SRMI(..., pre_check=False)` turns it off.
 
 ## Issue 4: Has it settled?
 

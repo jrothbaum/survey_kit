@@ -1,17 +1,20 @@
 """
-SRMI(pre_check=...): warnings about predictors that give a variable away.
+SRMI.pre_check(): predictors that give a variable away, before the run.
 
     - set up properly: nothing to say
     - a forgotten universe, and a column calculated from the variable: a
-      warning that names them, and suggests universe= for the first
-    - the threshold can be changed, and the check is on by default
-    - it only warns: the imputed values are the same with it or without
+      row that names them, and suggests universe= for the first
+    - the threshold can be changed
+    - it leaves the SRMI as it was: fix what it finds and check again, and the
+      imputed values are the same with it or without
 """
 
 import polars as pl
 
 from survey_kit.imputation import pre_check
+from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
+from survey_kit.imputation.variable import Variable
 from survey_kit.orchestration.utilities import CallInputs
 from survey_kit.tutorials.data import synthetic_survey
 
@@ -29,53 +32,72 @@ df = (
 )
 
 
-def run(setting, universe=True, extra=(), parallel=False) -> SRMI:
+def build(universe=True, extra=(), parallel=False) -> SRMI:
     srmi = SRMI(
         df, index="id", predictors=["age", "sex", "education", "region", *extra],
-        n_implicates=1, n_iterations=1, seed=1, parallel=parallel, pre_check=setting,
-    )
+        n_implicates=1, n_iterations=1, seed=1, parallel=parallel,
+    )  # fmt: skip
     srmi.add_two_part("earnings", yn_var="worked")
     srmi.add("hours", universe="worked" if universe else None)
     srmi.add_two_part("retirement", yn_var="has_retirement", universe=c("age") >= 62 if universe else None)
     srmi.add("insured")
-    srmi.run()
     return srmi
 
 
-def warned(srmi: SRMI) -> dict[str, str]:
-    found = srmi.warnings().filter(c("message").str.starts_with("pre_check"))
-    return dict(zip(found["variable"], found["message"]))
+def found(srmi: SRMI, **kwargs) -> dict[str, tuple[list[str], str]]:
+    checked = srmi.pre_check(**kwargs)
+    assert checked.columns == ["variable", "predictors", "message"]
+    #   It has its own table
+    assert srmi.warnings().height == 0
+    return {row["variable"]: (row["predictors"], row["message"]) for row in checked.iter_rows(named=True)}
 
 
 if __name__ == "__main__":
-    assert SRMI(df, index="id").pre_check is True
-    checked = run(True)
-    assert warned(checked) == {}, warned(checked)
+    checked = build()
+    models = [(v.impute_var, list(v.model)) for v in checked.variables]
+    assert found(checked) == {}
+    assert [(v.impute_var, list(v.model)) for v in checked.variables] == models
 
-    messages = warned(run(True, universe=False))
-    print(messages)
-    assert "hours" in messages["worked"] and 'universe="worked"' in messages["worked"]
+    forgot = found(build(universe=False))
+    print(forgot)
+    assert "hours" in forgot["worked"][0] and 'universe="worked"' in forgot["worked"][1]
     #   Only asked at 62 and over
-    assert "mostly by age" in messages["has_retirement"] and "set its universe=" in messages["has_retirement"]
-    assert "insured" not in messages
+    assert "age" in forgot["has_retirement"][0] and "set its universe=" in forgot["has_retirement"][1]
+    assert "insured" not in forgot
 
-    messages = warned(run(True, extra=["full_time", "log_earnings"]))
-    print(messages)
-    assert "full_time" in messages["worked"] and "log_earnings" in messages["worked"]
-    assert "mostly by log_earnings" in messages["earnings"]
+    extra = ["full_time", "log_earnings"]
+    calculated = found(build(extra=extra))
+    print(calculated)
+    assert set(extra) <= set(calculated["worked"][0])
+    assert calculated["earnings"][0] == ["log_earnings"]
 
-    #   The same in a parallel run
-    limits = CallInputs.budget(max_cpus=4, max_mem_in_mb=8_000, mem_per_job_mb=2_000)
-    assert warned(run(True, extra=["full_time", "log_earnings"], parallel=limits)) == messages
+    #   With limits on the CPUs
+    limits = CallInputs.budget(max_cpus=1, max_mem_in_mb=8_000, mem_per_job_mb=2_000)
+    assert found(build(extra=extra, parallel=limits)) == calculated
 
     #   A stricter threshold
-    assert "has_retirement" not in warned(run(0.99, universe=False)) or "by age" not in warned(
-        run(0.99, universe=False)
-    )["has_retirement"]
+    assert "age" not in found(build(universe=False), threshold=0.99).get("has_retirement", ([],))[0]
 
-    #   A check that fails doesn't stop the run
+    #   Spouses' and households' answers are predictors too
+    households = SRMI(
+        df.with_columns(couple=c("id") // 2), index="id", predictors=["age"], parallel=False,
+        groups={"couple": SRMI.Group(index="couple", sources=["earnings"])},
+    )  # fmt: skip
+    households.add_two_part("earnings", yn_var="worked").add("hours", universe="worked")
+    assert found(households) == {}
+    assert found(households.add("full_time"))["worked"][0] == ["full_time"]
+
+    #   A hot deck's cells are left as they were
+    hotdeck = SRMI(df, index="id", predictors=["age"], parallel=False)
+    hotdeck.add("worked", modeltype=Variable.ModelType.HotDeck, parameters=Parameters.HotDeck(model_list=["sex", "hours"]))
+    hotdeck.add("hours", universe="worked")
+    cells = str(hotdeck.variables[0].parameters["model_list"])
+    hotdeck.pre_check()
+    assert str(hotdeck.variables[0].parameters["model_list"]) == cells
+
+    #   One that fails doesn't stop the others
     check, pre_check.check = pre_check.check, lambda *_: 1 / 0
-    assert "didn't finish" in warned(run(True))["worked"]
+    assert "didn't finish" in found(build())["worked"][1]
     pre_check.check = check
 
     #   simple_model() doesn't know who was asked: quiet once it's told
@@ -85,13 +107,15 @@ if __name__ == "__main__":
             index="id", yn_pairs={"earnings": "worked"}, exclude=exclude, parallel=False,
             replication=SRMI.Replication(n_implicates=1, n_iterations=1, seed=1),
         )  # fmt: skip
-        srmi.run()
-        found = warned(srmi)
-        print(found)
-        assert list(found) == expected
-        assert all("exclude=" in message for message in found.values())
+        simple = found(srmi)
+        print(simple)
+        assert list(simple) == expected
+        assert all("exclude=" in message for _, message in simple.values())
 
-    unchecked = run(False)
-    assert warned(unchecked) == {}
+    unchecked = build()
+    unchecked.run()
+    checked.run()
     assert unchecked.df_implicates[0].collect().equals(checked.df_implicates[0].collect())
+    #   And after the run
+    assert checked.pre_check().height == 0
     print("PASSED")

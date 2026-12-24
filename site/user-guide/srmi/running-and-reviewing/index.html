@@ -618,6 +618,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#before-you-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      Before you run
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#issue-1-you-dont-want-to-lose-a-long-run" class="md-nav__link">
     <span class="md-ellipsis">
       Issue 1: You don't want to lose a long run
@@ -1288,6 +1297,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#before-you-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      Before you run
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#issue-1-you-dont-want-to-lose-a-long-run" class="md-nav__link">
     <span class="md-ellipsis">
       Issue 1: You don't want to lose a long run
@@ -1363,51 +1381,56 @@
 <h1 id="5-running-and-checking">5. Running and Checking<a class="headerlink" href="#5-running-and-checking" title="Permanent link">&para;</a></h1>
 <p>A test run takes a minute. A real one, with many variables, 5 or more completed files and 10 or more
 iterations, can take hours. This page covers how to run it safely, and how to tell whether to trust it.</p>
+<h2 id="before-you-run">Before you run<a class="headerlink" href="#before-you-run" title="Permanent link">&para;</a></h2>
+<p><code>pre_check()</code> looks for predictors that (nearly) perfectly predict a variable, which could be a sign of a modeling
+issue. Call it once you've added the variables:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">pre_check</span><span class="p">()</span>
+</code></pre></div>
+<p>It takes a few seconds, and returns a table with one row for each possible problem: the variable, the predictors
+behind it, and what to do. If the table is empty, it didn't find any. There are two usual causes:</p>
+<ul>
+<li><strong>A forgotten skip pattern.</strong> Only people who work were asked their hours, so hours tell you exactly who
+  works. That's no help for the people who didn't answer. Set <code>universe=</code>, as in
+  <a href="../who-was-asked/">Who Was Asked</a></li>
+<li><strong>A column calculated from the variable</strong>, such as the log of earnings. Leave it out of that variable's model.</li>
+</ul>
+<p>It doesn't change anything, so if a predictor belongs there, you can ignore it. <code>run()</code> doesn't do this check for you.</p>
 <h2 id="issue-1-you-dont-want-to-lose-a-long-run">Issue 1: You don't want to lose a long run<a class="headerlink" href="#issue-1-you-dont-want-to-lose-a-long-run" title="Permanent link">&para;</a></h2>
 <p>Give the run a folder. SRMI saves its progress there after every iteration:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">path_model</span><span class="o">=</span><span class="s2">&quot;output/income&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">path_model</span><span class="o">=</span><span class="s2">&quot;output/income&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p>If it's interrupted, load it and carry on from where it stopped:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">&quot;output/income&quot;</span><span class="p">)</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">&quot;output/income&quot;</span><span class="p">)</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 </code></pre></div>
 <p>If you change the variables or settings, use a new folder. SRMI stops with an error if you start a new run in a
 folder that already has one. To delete what's there and start over, replace <code>path_model=</code> with
 <code>storage=SRMI.Storage(path_model="output/income", force_start=True)</code>.</p>
 <h2 id="issue-2-it-uses-too-much-of-the-computer">Issue 2: It uses too much of the computer<a class="headerlink" href="#issue-2-it-uses-too-much-of-the-computer" title="Permanent link">&para;</a></h2>
 <p>The completed files are made at the same time, using all of the CPUs. To set limits:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.orchestration.utilities</span><span class="w"> </span><span class="kn">import</span> <span class="n">CallInputs</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="o">...</span><span class="p">,</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">parallel</span><span class="o">=</span><span class="n">CallInputs</span><span class="o">.</span><span class="n">budget</span><span class="p">(</span><span class="n">max_cpus</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">max_mem_in_mb</span><span class="o">=</span><span class="mi">12_000</span><span class="p">,</span> <span class="n">mem_per_job_mb</span><span class="o">=</span><span class="mi">3_000</span><span class="p">),</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.orchestration.utilities</span><span class="w"> </span><span class="kn">import</span> <span class="n">CallInputs</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="o">...</span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">parallel</span><span class="o">=</span><span class="n">CallInputs</span><span class="o">.</span><span class="n">budget</span><span class="p">(</span><span class="n">max_cpus</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">max_mem_in_mb</span><span class="o">=</span><span class="mi">12_000</span><span class="p">,</span> <span class="n">mem_per_job_mb</span><span class="o">=</span><span class="mi">3_000</span><span class="p">),</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="p">)</span>
 </code></pre></div>
 <p>This runs as many at once as fit in 8 CPUs and 12 GB, and stops any that uses more than 3 GB. To run them
 one at a time, use <code>parallel=False</code>.</p>
 <h2 id="issue-3-did-it-work">Issue 3: Did it work?<a class="headerlink" href="#issue-3-did-it-work" title="Permanent link">&para;</a></h2>
 <p>Check these after every run:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">warnings</span><span class="p">()</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">first</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;insured&quot;</span><span class="p">,</span> <span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;hours&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">warnings</span><span class="p">()</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">first</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;insured&quot;</span><span class="p">,</span> <span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;hours&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
 </code></pre></div>
 <p>If a model fails, <code>run()</code> stops with an error that says which variable it was. <code>warnings()</code> lists smaller problems,
 such as a model that couldn't be estimated the usual way. Missing values usually mean that you forgot to add a
 variable.</p>
-<p>Before the models run, SRMI also checks for predictors that give a variable away, and adds what it finds to
-<code>warnings()</code>. There are two usual causes:</p>
-<ul>
-<li><strong>A forgotten skip pattern.</strong> Only people who work were asked their hours, so hours tell you exactly who
-  works. That's no help for the people who didn't answer. Set <code>universe=</code>, as in
-  <a href="../who-was-asked/">Who Was Asked?</a></li>
-<li><strong>A column calculated from the variable</strong>, such as the log of earnings. Leave it out of that variable's model.</li>
-</ul>
-<p>It only warns, so if a predictor belongs there, you can ignore it. <code>SRMI(..., pre_check=False)</code> turns it off.</p>
 <h2 id="issue-4-has-it-settled">Issue 4: Has it settled?<a class="headerlink" href="#issue-4-has-it-settled" title="Permanent link">&para;</a></h2>
 <p>SRMI goes through the variables several times because each one helps to predict the others. If you stop too
 early, the imputed values still depend on where they started.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">plot_convergence</span><span class="p">()</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">plot_convergence</span><span class="p">()</span>
 </code></pre></div>
 <p>This shows the average of the imputed values after each iteration, with a line for each completed file. The
 lines should cross each other and have no trend, up or down:</p>
@@ -1444,14 +1467,14 @@ lines should cross each other and have no trend, up or down:</p>
 </table>
 <p>With only a few iterations or completed files, these numbers jump around, so look at the plot too.</p>
 <p>If it hasn't settled, keep going. This continues the run up to 20 iterations in total:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="mi">20</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="mi">20</span><span class="p">)</span>
 </code></pre></div>
 <p>Or let SRMI decide when to stop:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">n_iterations</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Convergence</span><span class="p">(</span><span class="n">min_iterations</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">max_iterations</span><span class="o">=</span><span class="mi">50</span><span class="p">))</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">n_iterations</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Convergence</span><span class="p">(</span><span class="n">min_iterations</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">max_iterations</span><span class="o">=</span><span class="mi">50</span><span class="p">))</span>
 </code></pre></div>
 <h2 id="issue-5-do-the-values-look-reasonable">Issue 5: Do the values look reasonable?<a class="headerlink" href="#issue-5-do-the-values-look-reasonable" title="Permanent link">&para;</a></h2>
 <p>Compare imputed values to reported ones:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">plot_imputation_quality</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">plot_imputation_quality</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">)</span>
 </code></pre></div>
 <iframe src="../../../tutorials/srmi/diagnostics/quality_density.html"
     style="width: 100%; height: 650px; border: none;">
@@ -1461,7 +1484,7 @@ lines should cross each other and have no trend, up or down:</p>
 look more like older people's. What you're looking for is a difference you can't explain.</p>
 <p><code>plot_propensity()</code> is a fairer comparison. It compares people who were about equally likely to skip the
 question, so differences are harder to explain away:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">plot_propensity</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">plot_propensity</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">)</span>
 </code></pre></div>
 <iframe src="../../../tutorials/srmi/diagnostics/propensity_density.html"
     style="width: 100%; height: 650px; border: none;">
@@ -1471,79 +1494,85 @@ question, so differences are harder to explain away:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Code</label><label for="__tabbed_1_2">Log</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="sd">&quot;&quot;&quot;</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="sd">Running and checking: save the run, check it for warnings and missing values,</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="sd">see if it has settled, add iterations, and compare imputed to reported values.</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="sd">&quot;&quot;&quot;</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>
-<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
-<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>
-<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span><span class="p">,</span> <span class="n">logger</span>
-<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
-<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
-<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>
-<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
-<a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a><span class="n">pl</span><span class="o">.</span><span class="n">Config</span><span class="o">.</span><span class="n">set_tbl_cols</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a>
-<a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a><span class="c1"># %%</span>
-<a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a><span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
-<a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a>    <span class="n">household_id</span><span class="o">=</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="n">person_number</span><span class="o">=</span><span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;repwt_0&quot;</span><span class="p">,</span>
-<a id="__codelineno-9-21" name="__codelineno-9-21" href="#__codelineno-9-21"></a>    <span class="n">age</span><span class="o">=</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="n">sex</span><span class="o">=</span><span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="n">education</span><span class="o">=</span><span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="s2">&quot;gereg&quot;</span><span class="p">,</span>
-<a id="__codelineno-9-22" name="__codelineno-9-22" href="#__codelineno-9-22"></a>    <span class="n">insured</span><span class="o">=</span><span class="s2">&quot;hi_yn&quot;</span><span class="p">,</span> <span class="n">worked</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">,</span> <span class="n">earnings</span><span class="o">=</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="n">hours</span><span class="o">=</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span>
-<a id="__codelineno-9-23" name="__codelineno-9-23" href="#__codelineno-9-23"></a><span class="p">)</span>  <span class="c1"># fmt: skip</span>
-<a id="__codelineno-9-24" name="__codelineno-9-24" href="#__codelineno-9-24"></a>
-<a id="__codelineno-9-25" name="__codelineno-9-25" href="#__codelineno-9-25"></a><span class="c1"># %%</span>
-<a id="__codelineno-9-26" name="__codelineno-9-26" href="#__codelineno-9-26"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;A run that&#39;s saved in a folder. force_start=True deletes what&#39;s in it and starts over&quot;</span><span class="p">)</span>
-<a id="__codelineno-9-27" name="__codelineno-9-27" href="#__codelineno-9-27"></a><span class="n">path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">config</span><span class="o">.</span><span class="n">path_temp_files</span><span class="si">}</span><span class="s2">/tutorial_running_and_checking&quot;</span>
-<a id="__codelineno-9-28" name="__codelineno-9-28" href="#__codelineno-9-28"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
-<a id="__codelineno-9-29" name="__codelineno-9-29" href="#__codelineno-9-29"></a>    <span class="n">df</span><span class="p">,</span>
-<a id="__codelineno-9-30" name="__codelineno-9-30" href="#__codelineno-9-30"></a>    <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span> <span class="s2">&quot;person_number&quot;</span><span class="p">],</span>
-<a id="__codelineno-9-31" name="__codelineno-9-31" href="#__codelineno-9-31"></a>    <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;weight&quot;</span><span class="p">,</span>
-<a id="__codelineno-9-32" name="__codelineno-9-32" href="#__codelineno-9-32"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;education&quot;</span><span class="p">,</span> <span class="s2">&quot;region&quot;</span><span class="p">],</span>
-<a id="__codelineno-9-33" name="__codelineno-9-33" href="#__codelineno-9-33"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
-<a id="__codelineno-9-34" name="__codelineno-9-34" href="#__codelineno-9-34"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span>
-<a id="__codelineno-9-35" name="__codelineno-9-35" href="#__codelineno-9-35"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
-<a id="__codelineno-9-36" name="__codelineno-9-36" href="#__codelineno-9-36"></a>    <span class="n">storage</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Storage</span><span class="p">(</span><span class="n">path_model</span><span class="o">=</span><span class="n">path</span><span class="p">,</span> <span class="n">force_start</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
-<a id="__codelineno-9-37" name="__codelineno-9-37" href="#__codelineno-9-37"></a><span class="p">)</span>
-<a id="__codelineno-9-38" name="__codelineno-9-38" href="#__codelineno-9-38"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;insured&quot;</span><span class="p">)</span>
-<a id="__codelineno-9-39" name="__codelineno-9-39" href="#__codelineno-9-39"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
-<a id="__codelineno-9-40" name="__codelineno-9-40" href="#__codelineno-9-40"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
-<a id="__codelineno-9-41" name="__codelineno-9-41" href="#__codelineno-9-41"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<a id="__codelineno-9-42" name="__codelineno-9-42" href="#__codelineno-9-42"></a>
-<a id="__codelineno-9-43" name="__codelineno-9-43" href="#__codelineno-9-43"></a><span class="c1"># %%</span>
-<a id="__codelineno-9-44" name="__codelineno-9-44" href="#__codelineno-9-44"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Check 1 - warnings, and anything still missing&quot;</span><span class="p">)</span>
-<a id="__codelineno-9-45" name="__codelineno-9-45" href="#__codelineno-9-45"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">warnings</span><span class="p">())</span>
-<a id="__codelineno-9-46" name="__codelineno-9-46" href="#__codelineno-9-46"></a><span class="n">imputed</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;insured&quot;</span><span class="p">,</span> <span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;hours&quot;</span><span class="p">]</span>
-<a id="__codelineno-9-47" name="__codelineno-9-47" href="#__codelineno-9-47"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">imputed</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
-<a id="__codelineno-9-48" name="__codelineno-9-48" href="#__codelineno-9-48"></a>
-<a id="__codelineno-9-49" name="__codelineno-9-49" href="#__codelineno-9-49"></a><span class="c1"># %%</span>
-<a id="__codelineno-9-50" name="__codelineno-9-50" href="#__codelineno-9-50"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Check 2 - has it settled? psrf near 1, and drift between -2 and 2&quot;</span><span class="p">)</span>
-<a id="__codelineno-9-51" name="__codelineno-9-51" href="#__codelineno-9-51"></a>
-<a id="__codelineno-9-52" name="__codelineno-9-52" href="#__codelineno-9-52"></a>
-<a id="__codelineno-9-53" name="__codelineno-9-53" href="#__codelineno-9-53"></a><span class="k">def</span><span class="w"> </span><span class="nf">last_iteration</span><span class="p">(</span><span class="n">table</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
-<a id="__codelineno-9-54" name="__codelineno-9-54" href="#__codelineno-9-54"></a>    <span class="k">return</span> <span class="n">table</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;.it&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">c</span><span class="p">(</span><span class="s2">&quot;.it&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
-<a id="__codelineno-9-55" name="__codelineno-9-55" href="#__codelineno-9-55"></a>
-<a id="__codelineno-9-56" name="__codelineno-9-56" href="#__codelineno-9-56"></a>
-<a id="__codelineno-9-57" name="__codelineno-9-57" href="#__codelineno-9-57"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">last_iteration</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">convergence</span><span class="p">()))</span>
-<a id="__codelineno-9-58" name="__codelineno-9-58" href="#__codelineno-9-58"></a>
-<a id="__codelineno-9-59" name="__codelineno-9-59" href="#__codelineno-9-59"></a><span class="c1">#   The plots on this tutorial&#39;s page</span>
-<a id="__codelineno-9-60" name="__codelineno-9-60" href="#__codelineno-9-60"></a><span class="n">plots</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">code_root</span><span class="p">,</span> <span class="s2">&quot;..&quot;</span><span class="p">,</span> <span class="s2">&quot;..&quot;</span><span class="p">,</span> <span class="s2">&quot;docs&quot;</span><span class="p">,</span> <span class="s2">&quot;tutorials&quot;</span><span class="p">,</span> <span class="s2">&quot;srmi&quot;</span><span class="p">,</span> <span class="s2">&quot;diagnostics&quot;</span><span class="p">)</span>
-<a id="__codelineno-9-61" name="__codelineno-9-61" href="#__codelineno-9-61"></a><span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-9-62" name="__codelineno-9-62" href="#__codelineno-9-62"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">plot_convergence</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="s2">&quot;convergence_trace.html&quot;</span><span class="p">))</span>
-<a id="__codelineno-9-63" name="__codelineno-9-63" href="#__codelineno-9-63"></a>
-<a id="__codelineno-9-64" name="__codelineno-9-64" href="#__codelineno-9-64"></a><span class="c1"># %%</span>
-<a id="__codelineno-9-65" name="__codelineno-9-65" href="#__codelineno-9-65"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Not sure? Continue the saved run, up to 10 iterations&quot;</span><span class="p">)</span>
-<a id="__codelineno-9-66" name="__codelineno-9-66" href="#__codelineno-9-66"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-<a id="__codelineno-9-67" name="__codelineno-9-67" href="#__codelineno-9-67"></a><span class="n">srmi</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
-<a id="__codelineno-9-68" name="__codelineno-9-68" href="#__codelineno-9-68"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">last_iteration</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">convergence</span><span class="p">()))</span>
-<a id="__codelineno-9-69" name="__codelineno-9-69" href="#__codelineno-9-69"></a>
-<a id="__codelineno-9-70" name="__codelineno-9-70" href="#__codelineno-9-70"></a><span class="c1"># %%</span>
-<a id="__codelineno-9-71" name="__codelineno-9-71" href="#__codelineno-9-71"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Check 3 - do the imputed values look reasonable next to the reported ones?&quot;</span><span class="p">)</span>
-<a id="__codelineno-9-72" name="__codelineno-9-72" href="#__codelineno-9-72"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">plot_imputation_quality</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="s2">&quot;quality_density.html&quot;</span><span class="p">))</span>
-<a id="__codelineno-9-73" name="__codelineno-9-73" href="#__codelineno-9-73"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">plot_propensity</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="s2">&quot;propensity_density.html&quot;</span><span class="p">))</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="sd">&quot;&quot;&quot;</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="sd">Running and checking: save the run, check it for warnings and missing values,</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="sd">see if it has settled, add iterations, and compare imputed to reported values.</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="sd">&quot;&quot;&quot;</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>
+<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span><span class="p">,</span> <span class="n">logger</span>
+<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
+<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
+<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>
+<a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
+<a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="n">pl</span><span class="o">.</span><span class="n">Config</span><span class="o">.</span><span class="n">set_tbl_cols</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>
+<a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a><span class="c1"># %%</span>
+<a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a><span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
+<a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a>    <span class="n">household_id</span><span class="o">=</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="n">person_number</span><span class="o">=</span><span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;repwt_0&quot;</span><span class="p">,</span>
+<a id="__codelineno-10-21" name="__codelineno-10-21" href="#__codelineno-10-21"></a>    <span class="n">age</span><span class="o">=</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="n">sex</span><span class="o">=</span><span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="n">education</span><span class="o">=</span><span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="s2">&quot;gereg&quot;</span><span class="p">,</span>
+<a id="__codelineno-10-22" name="__codelineno-10-22" href="#__codelineno-10-22"></a>    <span class="n">insured</span><span class="o">=</span><span class="s2">&quot;hi_yn&quot;</span><span class="p">,</span> <span class="n">worked</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">,</span> <span class="n">earnings</span><span class="o">=</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="n">hours</span><span class="o">=</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span>
+<a id="__codelineno-10-23" name="__codelineno-10-23" href="#__codelineno-10-23"></a><span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<a id="__codelineno-10-24" name="__codelineno-10-24" href="#__codelineno-10-24"></a>
+<a id="__codelineno-10-25" name="__codelineno-10-25" href="#__codelineno-10-25"></a><span class="c1"># %%</span>
+<a id="__codelineno-10-26" name="__codelineno-10-26" href="#__codelineno-10-26"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;A run that&#39;s saved in a folder. force_start=True deletes what&#39;s in it and starts over&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-27" name="__codelineno-10-27" href="#__codelineno-10-27"></a><span class="n">path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">config</span><span class="o">.</span><span class="n">path_temp_files</span><span class="si">}</span><span class="s2">/tutorial_running_and_checking&quot;</span>
+<a id="__codelineno-10-28" name="__codelineno-10-28" href="#__codelineno-10-28"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
+<a id="__codelineno-10-29" name="__codelineno-10-29" href="#__codelineno-10-29"></a>    <span class="n">df</span><span class="p">,</span>
+<a id="__codelineno-10-30" name="__codelineno-10-30" href="#__codelineno-10-30"></a>    <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span> <span class="s2">&quot;person_number&quot;</span><span class="p">],</span>
+<a id="__codelineno-10-31" name="__codelineno-10-31" href="#__codelineno-10-31"></a>    <span class="n">weight</span><span class="o">=</span><span class="s2">&quot;weight&quot;</span><span class="p">,</span>
+<a id="__codelineno-10-32" name="__codelineno-10-32" href="#__codelineno-10-32"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;education&quot;</span><span class="p">,</span> <span class="s2">&quot;region&quot;</span><span class="p">],</span>
+<a id="__codelineno-10-33" name="__codelineno-10-33" href="#__codelineno-10-33"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+<a id="__codelineno-10-34" name="__codelineno-10-34" href="#__codelineno-10-34"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span>
+<a id="__codelineno-10-35" name="__codelineno-10-35" href="#__codelineno-10-35"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
+<a id="__codelineno-10-36" name="__codelineno-10-36" href="#__codelineno-10-36"></a>    <span class="n">storage</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Storage</span><span class="p">(</span><span class="n">path_model</span><span class="o">=</span><span class="n">path</span><span class="p">,</span> <span class="n">force_start</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+<a id="__codelineno-10-37" name="__codelineno-10-37" href="#__codelineno-10-37"></a><span class="p">)</span>
+<a id="__codelineno-10-38" name="__codelineno-10-38" href="#__codelineno-10-38"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;insured&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-39" name="__codelineno-10-39" href="#__codelineno-10-39"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-40" name="__codelineno-10-40" href="#__codelineno-10-40"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-41" name="__codelineno-10-41" href="#__codelineno-10-41"></a>
+<a id="__codelineno-10-42" name="__codelineno-10-42" href="#__codelineno-10-42"></a><span class="c1"># %%</span>
+<a id="__codelineno-10-43" name="__codelineno-10-43" href="#__codelineno-10-43"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Before running it: does any predictor give a variable away? (none, if this is empty)&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-44" name="__codelineno-10-44" href="#__codelineno-10-44"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">pre_check</span><span class="p">())</span>
+<a id="__codelineno-10-45" name="__codelineno-10-45" href="#__codelineno-10-45"></a>
+<a id="__codelineno-10-46" name="__codelineno-10-46" href="#__codelineno-10-46"></a><span class="c1"># %%</span>
+<a id="__codelineno-10-47" name="__codelineno-10-47" href="#__codelineno-10-47"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<a id="__codelineno-10-48" name="__codelineno-10-48" href="#__codelineno-10-48"></a>
+<a id="__codelineno-10-49" name="__codelineno-10-49" href="#__codelineno-10-49"></a><span class="c1"># %%</span>
+<a id="__codelineno-10-50" name="__codelineno-10-50" href="#__codelineno-10-50"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Check 1 - warnings, and anything still missing&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-51" name="__codelineno-10-51" href="#__codelineno-10-51"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">warnings</span><span class="p">())</span>
+<a id="__codelineno-10-52" name="__codelineno-10-52" href="#__codelineno-10-52"></a><span class="n">imputed</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;insured&quot;</span><span class="p">,</span> <span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;hours&quot;</span><span class="p">]</span>
+<a id="__codelineno-10-53" name="__codelineno-10-53" href="#__codelineno-10-53"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">imputed</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
+<a id="__codelineno-10-54" name="__codelineno-10-54" href="#__codelineno-10-54"></a>
+<a id="__codelineno-10-55" name="__codelineno-10-55" href="#__codelineno-10-55"></a><span class="c1"># %%</span>
+<a id="__codelineno-10-56" name="__codelineno-10-56" href="#__codelineno-10-56"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Check 2 - has it settled? psrf near 1, and drift between -2 and 2&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-57" name="__codelineno-10-57" href="#__codelineno-10-57"></a>
+<a id="__codelineno-10-58" name="__codelineno-10-58" href="#__codelineno-10-58"></a>
+<a id="__codelineno-10-59" name="__codelineno-10-59" href="#__codelineno-10-59"></a><span class="k">def</span><span class="w"> </span><span class="nf">last_iteration</span><span class="p">(</span><span class="n">table</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<a id="__codelineno-10-60" name="__codelineno-10-60" href="#__codelineno-10-60"></a>    <span class="k">return</span> <span class="n">table</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;.it&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">c</span><span class="p">(</span><span class="s2">&quot;.it&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+<a id="__codelineno-10-61" name="__codelineno-10-61" href="#__codelineno-10-61"></a>
+<a id="__codelineno-10-62" name="__codelineno-10-62" href="#__codelineno-10-62"></a>
+<a id="__codelineno-10-63" name="__codelineno-10-63" href="#__codelineno-10-63"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">last_iteration</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">convergence</span><span class="p">()))</span>
+<a id="__codelineno-10-64" name="__codelineno-10-64" href="#__codelineno-10-64"></a>
+<a id="__codelineno-10-65" name="__codelineno-10-65" href="#__codelineno-10-65"></a><span class="c1">#   The plots on this tutorial&#39;s page</span>
+<a id="__codelineno-10-66" name="__codelineno-10-66" href="#__codelineno-10-66"></a><span class="n">plots</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">code_root</span><span class="p">,</span> <span class="s2">&quot;..&quot;</span><span class="p">,</span> <span class="s2">&quot;..&quot;</span><span class="p">,</span> <span class="s2">&quot;docs&quot;</span><span class="p">,</span> <span class="s2">&quot;tutorials&quot;</span><span class="p">,</span> <span class="s2">&quot;srmi&quot;</span><span class="p">,</span> <span class="s2">&quot;diagnostics&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-67" name="__codelineno-10-67" href="#__codelineno-10-67"></a><span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-10-68" name="__codelineno-10-68" href="#__codelineno-10-68"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">plot_convergence</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="s2">&quot;convergence_trace.html&quot;</span><span class="p">))</span>
+<a id="__codelineno-10-69" name="__codelineno-10-69" href="#__codelineno-10-69"></a>
+<a id="__codelineno-10-70" name="__codelineno-10-70" href="#__codelineno-10-70"></a><span class="c1"># %%</span>
+<a id="__codelineno-10-71" name="__codelineno-10-71" href="#__codelineno-10-71"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Not sure? Continue the saved run, up to 10 iterations&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-72" name="__codelineno-10-72" href="#__codelineno-10-72"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+<a id="__codelineno-10-73" name="__codelineno-10-73" href="#__codelineno-10-73"></a><span class="n">srmi</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+<a id="__codelineno-10-74" name="__codelineno-10-74" href="#__codelineno-10-74"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">last_iteration</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">convergence</span><span class="p">()))</span>
+<a id="__codelineno-10-75" name="__codelineno-10-75" href="#__codelineno-10-75"></a>
+<a id="__codelineno-10-76" name="__codelineno-10-76" href="#__codelineno-10-76"></a><span class="c1"># %%</span>
+<a id="__codelineno-10-77" name="__codelineno-10-77" href="#__codelineno-10-77"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Check 3 - do the imputed values look reasonable next to the reported ones?&quot;</span><span class="p">)</span>
+<a id="__codelineno-10-78" name="__codelineno-10-78" href="#__codelineno-10-78"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">plot_imputation_quality</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="s2">&quot;quality_density.html&quot;</span><span class="p">))</span>
+<a id="__codelineno-10-79" name="__codelineno-10-79" href="#__codelineno-10-79"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">plot_propensity</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="s2">&quot;propensity_density.html&quot;</span><span class="p">))</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">

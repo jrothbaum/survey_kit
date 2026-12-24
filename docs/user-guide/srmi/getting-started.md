@@ -63,7 +63,8 @@ srmi = SRMI.simple_model(
 )
 ```
 
-If you miss one, `run()` warns you about it. See [Did it work?](running-and-reviewing.md#issue-3-did-it-work)
+To look for any you missed, call `srmi.pre_check()` before `srmi.run()`. See
+[Before you run](running-and-reviewing.md#before-you-run).
 
 To impute only some of the columns, list them in `variables_to_impute=["income"]`.
 

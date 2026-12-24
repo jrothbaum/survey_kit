@@ -54,6 +54,9 @@ srmi = SRMI.simple_model(
 logger.info("Check what it chose before running it")
 logger.info(srmi.simple_model_summary().select("variable", "class", "class_from", "modeltype", "predictors"))
 
+logger.info("Does any predictor give a variable away? (none, if this is empty)")
+logger.info(srmi.pre_check())
+
 # %%
 srmi.run()
 first = srmi.df_implicates[0].lazy().collect()

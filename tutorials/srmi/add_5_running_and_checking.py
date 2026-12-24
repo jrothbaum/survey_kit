@@ -38,6 +38,12 @@ srmi = SRMI(
 srmi.add("insured")
 srmi.add_two_part("earnings", yn_var="worked")
 srmi.add("hours", universe="worked")
+
+# %%
+logger.info("Before running it: does any predictor give a variable away? (none, if this is empty)")
+logger.info(srmi.pre_check())
+
+# %%
 srmi.run()
 
 # %%

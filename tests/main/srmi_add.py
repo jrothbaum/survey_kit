@@ -291,7 +291,7 @@ for label, n_variables, extra in [
     with tempfile.TemporaryDirectory() as path:
         srmi = SRMI(
             data, predictors=["x"], path_model=f"{path}/t", index="id", n_implicates=1, n_iterations=2, parallel=False,
-            groups={"couple": SRMI.Group(index="couple", sources=["pay"])}, pre_check=False,
+            groups={"couple": SRMI.Group(index="couple", sources=["pay"])},
         )
         transforms = Variable.Transforms(
             pre=Variable.PrePost.Function(step, parameters={"name": "pre"}),

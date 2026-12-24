@@ -109,7 +109,8 @@ srmi.df.select(c("worked", "earnings", "hours").null_count())
 ```
 
 If a number is much larger than the number of people who skipped the question, you probably forgot a
-universe.
+universe. `srmi.pre_check()` looks for forgotten universes too. See
+[Before you run](running-and-reviewing.md#before-you-run).
 
 ## The full example
 

@@ -1,5 +1,5 @@
 """
-SRMI(pre_check=...): before the run, look for predictors that give a variable
+SRMI.pre_check(): before the run, look for predictors that give a variable
 away. A column that's calculated from it, or only asked of some of its values,
 predicts it almost perfectly where both are known, and is no help where the
 variable is missing.
@@ -77,7 +77,7 @@ def find(srmi, predictors_of, threshold: float = THRESHOLD) -> tuple[list[dict],
 
     found, failed = [], []
     for name, (predictors, where) in checks.items():
-        #   It's only a check: a problem in it shouldn't stop the run
+        #   It's only a check: a problem in it shouldn't stop the others
         try:
             asked = df if where is None else apply_expr(df, "filter", where)
             rows = _sample(asked.filter(pl.col(name).is_not_null()).select(name, *predictors), name)
@@ -119,12 +119,12 @@ def check(rows: pl.DataFrame, name: str, threshold: float, threads: int) -> list
     return [dict(variable=name, follow_ups=follow_ups, important=important, score=score, measure=measure)]
 
 
-def messages(found: list[dict]) -> dict[str, str]:
-    """One warning per variable."""
-    out = {}
+def messages(found: list[dict]) -> list[dict]:
+    """One warning per variable: variable, predictors and message."""
+    out = []
     for f in found:
         name = f["variable"]
-        message = f"pre_check: predictors may give {name} away."
+        message = f"Predictors may give {name} away."
         if f["follow_ups"]:
             message += (
                 f" Always 0 or missing when {name} is a no: {', '.join(f['follow_ups'])}. If it was only asked after a "
@@ -138,7 +138,7 @@ def messages(found: list[dict]) -> dict[str, str]:
                 f"{name} only asked of some people? Then set its universe=. Or is one calculated from the other? "
                 f"Then leave it out of the model for {name}."
             )
-        out[name] = message
+        out.append(dict(variable=name, predictors=f["follow_ups"] + other, message=message))
     return out
 
 
