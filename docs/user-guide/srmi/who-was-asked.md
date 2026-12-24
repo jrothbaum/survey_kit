@@ -20,10 +20,36 @@ srmi.add("tenure", universe=c("worked") & (c("age") >= 62))
 People outside the universe are set to "no" and 0. To set them to something else, use
 `no_value=` in `add()`.
 
-**Universes that are imputed.** Whether someone worked can be imputed too. SRMI updates the
-universe for hours each time it imputes `worked`. Add `worked` before the variables that use it.
+If the yes/no is imputed too, add it before the variables that use it.
 
-**Skip patterns with several levels.** Give each variable the yes/no just above it:
+## Why the universe matters
+
+Without `universe=`, SRMI doesn't know that hours depends on `worked`. Someone could be imputed as
+not working and still get 40 hours a week. With `universe="worked"`, SRMI does four things.
+
+**It keeps hours consistent with `worked`.** Workers get hours. Everyone else gets 0, including
+people who were imputed as not working.
+
+**It imputes hours from workers only.** People who didn't work aren't used to predict hours, and
+their zeros aren't given to workers.
+
+**It excludes `worked` and hours from each other's models.** Hours would give away whether someone
+worked.
+
+**It updates hours when `worked` changes.** `worked` is imputed again in every iteration, so the
+same person can be imputed as not working in one and as working in the next. When that happens:
+
+1. The person takes the hours and earnings of the donor for `worked`, along with every other
+   variable that has `worked` as its universe.
+2. Each of those variables is then imputed over, in order.
+
+Without the first step, the person would still have 0 hours from the last iteration. The model for
+earnings would treat them as someone who works 0 hours, and their imputed earnings would be too
+low.
+
+## Skip patterns with several levels
+
+Give each variable the yes/no just above it:
 
 ```python
 srmi.add("worked")

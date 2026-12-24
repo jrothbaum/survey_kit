@@ -70,9 +70,9 @@ srmi.add("hours", universe="worked")
 
 Hours is imputed for workers and set to 0 for everyone else.
 
-Setting the universe also updates the list of excluded variables. `worked` is excluded from the
-model for hours, because everyone in the universe worked. Hours is excluded from the model for
-`worked`, because only workers have hours.
+Always set the universe for a variable that has one. SRMI uses it to choose the donors, to decide
+which variables to exclude from each model, and to keep hours consistent when `worked` is imputed.
+See [Why the universe matters](who-was-asked.md#why-the-universe-matters).
 
 ## `srmi.add_two_part()`
 
