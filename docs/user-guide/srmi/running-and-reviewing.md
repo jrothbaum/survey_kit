@@ -1,26 +1,30 @@
-# Running: Weights, Parallel, Saving
+# 5. Running and Checking
 
-## Survey weights
+A test run takes a minute. A real one, with many variables, 5 or more completed files and 10 or more
+iterations, can take hours. This page covers how to run it safely, and how to tell whether to trust it.
 
-```python
-srmi = SRMI(..., defaults=SRMI.Defaults(weight="weight"))
-```
+## Issue 1: You don't want to lose a long run
 
-The models and each variable's summary statistics are then weighted.
-
-## Implicates and iterations
+Give the run a folder. SRMI saves its progress there after every iteration:
 
 ```python
-replication=SRMI.Replication(n_implicates=5, n_iterations=10, seed=1234)
+srmi = SRMI(..., path_model="output/income")
 ```
 
-Each implicate is an independent chain: its own bootstrap of the data (on by default,
-`SRMI.Bootstrap`), its own draws. `n_iterations="auto"` or `SRMI.Convergence(...)` runs until
-the chains have mixed - see [Convergence](diagnostics-convergence.md).
+If it's interrupted, load it and carry on from where it stopped:
 
-## Parallel
+```python
+srmi = SRMI.load("output/income")
+srmi.run()
+```
 
-Implicates run in parallel by default, sharing the machine's CPUs. To cap what a run may use:
+If you change the variables or settings, use a new folder. SRMI stops with an error if you start a new run in a
+folder that already has one. To delete what's there and start over, replace `path_model=` with
+`storage=SRMI.Storage(path_model="output/income", force_start=True)`.
+
+## Issue 2: It uses too much of the computer
+
+The completed files are made at the same time, using all of the CPUs. To set limits:
 
 ```python
 from survey_kit.orchestration.utilities import CallInputs
@@ -31,38 +35,109 @@ srmi = SRMI(
 )
 ```
 
-`budget` runs as many implicates at once as the CPUs and memory allow, splits the CPUs among
-them, and stops a job that goes over `mem_per_job_mb`. `parallel=False` runs them one after
-another. The same `parallel=` argument works for the standard-error functions (see the
-[Statistics guide](../statistics.md)).
+This runs as many at once as fit in 8 CPUs and 12 GB, and stops any that uses more than 3 GB. To run them
+one at a time, use `parallel=False`.
 
-## Saving, resuming and extending
+## Issue 3: Did it work?
 
-```python
-storage=SRMI.Storage(path_model="/data/imputation/my_run")
-```
-
-Progress is saved after each iteration. After an interruption, load the run and call `run()`
-again to pick up where it stopped:
-
-```python
-srmi = SRMI.load("/data/imputation/my_run")
-srmi.run()
-```
-
-To add iterations to a finished run (after the diagnostics show it hasn't settled), call
-`srmi.extend(n_iterations)` - in memory or after `SRMI.load()`. Each implicate continues from
-its own state. `force_start=True` in `Storage` deletes anything saved and starts over.
-
-`srmi.df_implicates` gives the completed data, one frame per implicate, read from the saved
-run (polars results are lazy frames - `.collect()` them).
-
-## Warnings
+Check these after every run:
 
 ```python
 srmi.warnings()
+
+first = srmi.df_implicates[0].lazy().collect()
+first.select(c("insured", "worked", "earnings", "hours").null_count())
 ```
 
-Anything that needs your attention - a model that couldn't be fit the usual way, chains that
-didn't converge - in one table, with the implicate, iteration and variable it came from. They
-are also repeated at the end of the log and saved with the run.
+If a model fails, `run()` stops with an error that says which variable it was. `warnings()` lists smaller problems,
+such as a model that couldn't be estimated the usual way. Missing values usually mean that you forgot to add a
+variable.
+
+Before the models run, SRMI also checks for predictors that give a variable away, and adds what it finds to
+`warnings()`. There are two usual causes:
+
+- **A forgotten skip pattern.** Only people who work were asked their hours, so hours tell you exactly who
+  works. That's no help for the people who didn't answer. Set `universe=`, as in
+  [Who Was Asked?](who-was-asked.md)
+- **A column calculated from the variable**, such as the log of earnings. Leave it out of that variable's model.
+
+It only warns, so if a predictor belongs there, you can ignore it. `SRMI(..., pre_check=False)` turns it off.
+
+## Issue 4: Has it settled?
+
+SRMI goes through the variables several times because each one helps to predict the others. If you stop too
+early, the imputed values still depend on where they started.
+
+```python
+srmi.plot_convergence()
+```
+
+This shows the average of the imputed values after each iteration, with a line for each completed file. The
+lines should cross each other and have no trend, up or down:
+
+<iframe src="../../../tutorials/srmi/diagnostics/convergence_trace.html"
+    style="width: 100%; height: 700px; border: none;">
+</iframe>
+
+`srmi.convergence()` has the same thing in numbers, for each variable and iteration:
+
+| Column | What it measures | What you want |
+|---|---|---|
+| `psrf` | Whether the completed files agree with each other (also called R-hat) | Close to 1 |
+| `drift` | Whether they're all still moving in the same direction | Between -2 and 2 |
+| `ac` | How much each iteration depends on the last | Close to 0 |
+
+With only a few iterations or completed files, these numbers jump around, so look at the plot too.
+
+If it hasn't settled, keep going. This continues the run up to 20 iterations in total:
+
+```python
+srmi.extend(20)
+```
+
+Or let SRMI decide when to stop:
+
+```python
+srmi = SRMI(..., n_iterations=SRMI.Convergence(min_iterations=10, max_iterations=50))
+```
+
+## Issue 5: Do the values look reasonable?
+
+Compare imputed values to reported ones:
+
+```python
+srmi.plot_imputation_quality("hours")
+```
+
+<iframe src="../../../tutorials/srmi/diagnostics/quality_density.html"
+    style="width: 100%; height: 650px; border: none;">
+</iframe>
+
+They don't have to match. If older people are more likely to skip the question, the imputed values *should*
+look more like older people's. What you're looking for is a difference you can't explain.
+
+`plot_propensity()` is a fairer comparison. It compares people who were about equally likely to skip the
+question, so differences are harder to explain away:
+
+```python
+srmi.plot_propensity("hours")
+```
+
+<iframe src="../../../tutorials/srmi/diagnostics/propensity_density.html"
+    style="width: 100%; height: 650px; border: none;">
+</iframe>
+
+## The full example
+
+=== "Code"
+    ```python
+    --8<-- "tutorials/srmi/add_5_running_and_checking.py"
+    ```
+
+=== "Log"
+    [View in separate window](../../tutorials/srmi/add_5_running_and_checking.html){:target="_blank"}
+    <iframe src="../../../tutorials/srmi/add_5_running_and_checking.html"
+        style="width: 100%; height: 800px; border: none;">
+    </iframe>
+
+**Next:** [A Whole Survey](impute-a-survey.md)

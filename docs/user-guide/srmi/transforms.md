@@ -1,49 +1,78 @@
-# Transforms and Predictors
+# Your Own Steps
 
-The settings on this page work the same in `srmi.add(...)` and in a `Variable` you build
-yourself.
+Sometimes the imputation needs a step that's particular to your survey: an edit rule, or a predictor you
+calculate yourself. If it uses imputed values, it has to be repeated every time those values change.
 
-## Transforms
+`transforms=` runs your code just before or after a variable is imputed, in every iteration. It's part of
+`srmi.add()` and `srmi.add_two_part()`.
 
-`Variable.Transforms` runs your own steps around a variable's imputation. Each step is a
-narwhals or polars expression (anything `with_columns` takes), or a function that takes the
-data and returns it:
+## Issue 1: An edit rule
+
+Suppose everyone 65 and over who skipped the insurance question should be counted as insured, because they
+have Medicare. Use `post=`, which runs just after the variable is imputed:
 
 ```python
-Variable(
-    impute_var="earnings",
-    ...,
+from survey_kit.imputation.variable import Variable
+
+srmi.add(
+    "insured",
     transforms=Variable.Transforms(
-        pre=...,             # before each imputation of this variable
-        post=(nw.col("earnings") + 1).log().alias("log_earnings"),   # after each one
-        pre_initialize=...,  # once, before the first iteration
-        post_finalize=...,   # once, after the last iteration (e.g. drop scratch columns)
+        post=pl.when(c("insured_missing") & (c("age") >= 65))
+        .then(True)
+        .otherwise("insured")
+        .alias("insured"),
     ),
 )
 ```
 
-A function goes in `Variable.PrePost.Function(my_function, parameters={...})`; it's called as
-`my_function(df=df, **parameters)`.
+`insured_missing` is a column you create before you start, so that the rule doesn't change what people
+reported. Applying the rule here, and not after the run, means that the other variables are predicted from the
+corrected values.
 
-A `post` transform is how a derived predictor stays current: recompute it from the variable
-that changes it, and every later model sees the new values. With
-`post_between_draws=True` it also runs between the members' draws within a household (see
-[How Households Work](households.md)).
+## Issue 2: A predictor calculated from imputed values
 
-## Controlling predictors
+SNAP depends on the household's earnings per adult. That changes each time earnings is imputed. Use `pre=`,
+which runs just before the variable is imputed, to recalculate it:
 
-`Variable.Predictors` adjusts a variable's model:
+```python
+earnings_per_adult = c("earnings").mean().over("household_id").alias("earnings_per_adult")
 
-- `exclude=[...]` - keep columns out of this variable's model.
-- `exclude_first_iteration=[...]` - leave columns out of iteration 1 only. In iteration 1,
-  imputed variables that haven't been imputed yet are left out automatically. A derived column
-  built from one of them (like `log_earnings` above) isn't known to be pending, so list it
-  here. It adds to the automatic list.
-- `require=[...]` - always keep these, whatever variable selection decides.
+srmi.add(
+    "snap",
+    unit="hh",
+    model=["earnings_per_adult", "age", "region"],
+    transforms=Variable.Transforms(pre=earnings_per_adult),
+)
+```
 
-[`parent=`](universes.md) and [groups](households.md) do their own exclusions.
+The column has to be in your file before you create `SRMI()`. Add earnings before SNAP, so that no one's
+earnings are missing when it's calculated.
 
-## Walkthrough
+## Issue 3: A total
+
+If nothing is predicted from it, a total doesn't need to be part of the imputation. Calculate it afterwards, in
+every completed file:
+
+```python
+completed = [
+    d.lazy().collect().with_columns(income=c("earnings") + c("retirement"))
+    for d in srmi.df_implicates
+]
+```
+
+## More options
+
+- **A function.** `Variable.PrePost.Function(my_function, parameters={...})` calls
+  `my_function(df=df, ...)` and uses the data it returns. Use it for steps that don't fit in an expression.
+- **Once, not every iteration.** `pre_initialize=` runs before the first iteration, and `post_finalize=` after
+  the last, for example to drop columns you no longer need.
+- **Leaving out a predictor at first.** If a variable is imputed before the values its predictor is calculated
+  from, the predictor is still missing in the first iteration. Add
+  `predictors=Variable.Predictors(exclude_first_iteration=["earnings_per_adult"])`.
+- **Two-part variables.** `add_two_part()` takes `transforms=` too. `pre=` runs before the yes/no is imputed, and
+  `post=` after the amount is, so your step sees both. If it changes one, change the other to match.
+
+## The full example
 
 === "Code"
     ```python

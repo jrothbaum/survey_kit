@@ -68,8 +68,8 @@ logger.info(f"with 5,000+ informative donors and 5 below that ({n_donors:,} dono
 results = [compare("regression + pmm", impute("regression", Parameters.LightGBM()))]
 
 # %%
-logger.info("Quantile models: predict several quantiles of earnings, and match donors on all of")
-logger.info("them - donors are similar in where they'd fall in the distribution, not just the mean")
+logger.info("Quantile models: estimate a distribution of earnings for each person and draw from it.")
+logger.info("Reported values are then assigned in the order of those draws")
 quantiles = Parameters.LightGBM(quantiles=[0.1, 0.25, 0.5, 0.75, 0.9])
 results.append(compare("quantiles + pmm", impute("quantiles", quantiles)))
 

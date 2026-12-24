@@ -1,97 +1,80 @@
+"""
+Your own steps in the imputation: a predictor calculated from imputed values,
+an edit rule, and a total at the end.
+"""
+
 import narwhals as nw
 import polars as pl
 
+from survey_kit import logger
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
-from survey_kit.imputation.parameters import Parameters
 from survey_kit.tutorials.data import synthetic_survey
-from survey_kit import logger, config
 
-
-# %%
-# The earnings block and health insurance, with derived predictors that
-#   have to stay current as the variables they come from are imputed
-df = synthetic_survey().to_df(compress=False).select(
-    "h_seq", "a_lineno", "a_age", "a_sex", "a_hga", "gereg", "ern_yn", "hrswk", "ern_val", "hi_yn"
-)
-demographics = ["a_age", "a_sex", "a_hga", "gereg"]
-v_worked = Variable(
-    impute_var="ern_yn",
-    model=demographics,
-    modeltype=Variable.ModelType.Regression,
-    parameters=Parameters.Regression(model=Parameters.RegressionModel.Logit),
-)
+c = pl.col
+pl.Config.set_tbl_cols(-1)
 
 # %%
-logger.info("A derived predictor: log earnings, recomputed every time earnings is imputed")
-log_earnings = (nw.col("ern_val") + 1).log().alias("log_ern_val")
-df = df.with_columns(pl.col("ern_val").add(1).log().alias("log_ern_val"))
-
-v_earnings = Variable(
-    impute_var="ern_val",
-    model=demographics + ["hrswk"],
-    parent="ern_yn",
-    modeltype=Variable.ModelType.LightGBM,
-    parameters=Parameters.LightGBM(),
-    #   post: after each imputation of earnings (any expression or function)
-    transforms=Variable.Transforms(post=log_earnings),
-)
-
-logger.info("hours is imputed before earnings, so in iteration 1 log_ern_val is still missing")
-logger.info("for the people whose earnings are missing. Imputed variables that haven't been")
-logger.info("imputed yet are left out of iteration 1 automatically; a derived column isn't, so say so")
-v_hours = Variable(
-    impute_var="hrswk",
-    model=demographics + ["log_ern_val"],
-    parent="ern_yn",
-    modeltype=Variable.ModelType.Regression,
-    parameters=Parameters.Regression(),
-    predictors=Variable.Predictors(exclude_first_iteration=["log_ern_val"]),
-)
+df = synthetic_survey(n_households=2_000).to_df(compress=False)
+df = df.select(
+    household_id="h_seq", person_number="a_lineno",
+    age="a_age", sex="a_sex", education="a_hga", region="gereg",
+    worked="ern_yn", earnings="ern_val", has_retirement="ret_yn", retirement="ret_val",
+    insured="hi_yn", snap="hfoodsp",
+    #   Who skipped the insurance question, for the edit rule below
+    insured_missing=c("hi_yn").is_null(),
+)  # fmt: skip
 
 # %%
-logger.info("pre: before each imputation of the variable - e.g. a custom function")
-
-
-def flag_high_earners(df, threshold: float):
-    return nw.from_native(df).with_columns((nw.col("ern_val") > threshold).alias("high_earner")).to_native()
-
-
-df = df.with_columns(high_earner=pl.col("ern_val") > 40_000)
-v_insured = Variable(
-    impute_var="hi_yn",
-    model=demographics + ["hrswk", "log_ern_val", "high_earner"],
-    modeltype=Variable.ModelType.Regression,
-    parameters=Parameters.Regression(model=Parameters.RegressionModel.Logit),
-    transforms=Variable.Transforms(
-        pre=Variable.PrePost.Function(flag_high_earners, parameters={"threshold": 40_000}),
-        #   post_finalize: once, after the last iteration - drop the scratch columns
-        post_finalize=Variable.PrePost.Function(
-            lambda df: nw.from_native(df).drop("high_earner", "log_ern_val").to_native()
-        ),
-    ),
-    #   Keep a column out of this one model
-    predictors=Variable.Predictors(exclude=["a_age"]),
+#   Mean earnings of the adults in the household. It's missing for now if anyone's are
+earnings_per_adult = (
+    pl.when(c("earnings").is_null().any().over("household_id").not_())
+    .then(c("earnings").mean().over("household_id"))
+    .alias("earnings_per_adult")
 )
+df = df.with_columns(earnings_per_adult)
 
 srmi = SRMI(
-    df=df,
-    variables=[v_worked, v_hours, v_earnings, v_insured],
-    index=["h_seq", "a_lineno"],
-    replication=SRMI.Replication(n_implicates=2, n_iterations=3),
-    parallel=SRMI.Parallel(enabled=False),
-    storage=SRMI.Storage(path_model=f"{config.path_temp_files}/tutorial_transforms", force_start=True),
+    df,
+    index=["household_id", "person_number"],
+    predictors=["age", "sex", "education", "region"],
+    groups={"hh": SRMI.Group(index="household_id", representative=nw.col("person_number") == 1)},
+    n_implicates=2,
+    n_iterations=3,
+    seed=1234,
+)
+srmi.add_two_part("earnings", yn_var="worked")
+srmi.add_two_part("retirement", yn_var="has_retirement", universe=c("age") >= 62)
+
+# %%
+logger.info("An edit rule: anyone 65 or over who skipped the insurance question has Medicare")
+srmi.add(
+    "insured",
+    transforms=Variable.Transforms(
+        post=pl.when(c("insured_missing") & (c("age") >= 65)).then(True).otherwise("insured").alias("insured"),
+    ),
+)
+
+logger.info("A predictor that's recalculated from the latest earnings just before SNAP is imputed")
+srmi.add(
+    "snap",
+    unit="hh",
+    model=["earnings_per_adult", "age", "region"],
+    transforms=Variable.Transforms(pre=earnings_per_adult),
 )
 srmi.run()
 
 # %%
-logger.info("Models after setup (a_age is out of hi_yn's)")
-for variable in srmi.variables:
-    logger.info(f"  {variable.impute_var:>7}: {variable.model}")
+first = srmi.df_implicates[0].lazy().collect()
+logger.info("The edit: 65 and over who skipped the question are all insured")
+logger.info(first.filter(c("insured_missing")).group_by(over_65=c("age") >= 65).agg(c("insured").mean()))
 
-completed = srmi.df_implicates[0].collect()
-logger.info(f"Columns at the end (scratch columns dropped): {completed.columns}")
-logger.info(completed.select(pl.col("ern_yn", "hrswk", "ern_val", "hi_yn").mean()))
+logger.info("earnings_per_adult matches the imputed earnings (differences should be 0)")
+check = c("earnings").mean().over("household_id") - c("earnings_per_adult")
+logger.info(first.select(biggest_difference=check.abs().max(), missing=c("earnings_per_adult").null_count()))
 
-logger.info("For a derived column that must update between spouses' draws within a household,")
-logger.info("see Transforms(post_between_draws=True) on the households page")
+# %%
+logger.info("A total, once everything is imputed. It doesn't need to be part of the imputation")
+completed = [d.lazy().collect().with_columns(income=c("earnings") + c("retirement")) for d in srmi.df_implicates]
+for d in completed:
+    logger.info(d.select(c("income").mean()))

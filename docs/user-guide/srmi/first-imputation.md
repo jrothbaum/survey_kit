@@ -1,103 +1,191 @@
 # 1. Setting Up an Imputation Model
 
-An imputation has four steps:
+This page shows how to set up an imputation for a survey. It starts with one variable, and then adds the issues
+you run into with survey data one at a time, with the code that handles each. For what SRMI is and how it works,
+see the [overview](index.md).
+
+The example is an income survey like the CPS ASEC, with one row for each adult:
+
+| Question | Who is asked | Variables |
+|---|---|---|
+| Do you have health insurance? | Everyone | `insured` |
+| Did you work last year? How much did you earn? | Everyone | `worked`, `earnings` |
+| How many hours a week did you work? | People who worked | `hours` |
+| Do you have retirement income? How much? | People 62 and over | `has_retirement`, `retirement` |
+| Do you have interest income? How much? | Everyone | `has_interest`, `interest` |
+| Does your household get SNAP? | One answer per household | `snap` |
+
+The data are made up and come with the package, so you can run the full example below as it is. In the file,
+an answer is null if the person skipped the question, and yes/no answers are True or False.
+
+## Start simple
+
+This imputes health insurance:
 
 ```python
 from survey_kit.imputation.srmi import SRMI
 
 srmi = SRMI(
     df,
-    index="person_id",
+    index=["household_id", "person_number"],
     weight="weight",
-    predictors=["age", "sex", "education"],
+    predictors=["age", "sex", "education", "region"],
     n_implicates=5,
     n_iterations=10,
 )
+
 srmi.add("insured")
-srmi.add_two_part("earnings", yn_var="worked")
-srmi.add("hours", universe="worked")
+
 srmi.run()
-
-implicates = srmi.df_implicates
 ```
 
-1. `SRMI()` has the data and the settings for the whole imputation.
-2. `srmi.add()` adds a variable to impute.
-3. `srmi.add_two_part()` adds an amount that some people don't have.
-4. `srmi.run()` imputes them.
+`SRMI()` describes the file: which columns identify a person, the survey weight, and what information you want to use to model the missing variables (`predictors=`). `add()` names a variable to impute, and `run()` imputes it.
 
-## `SRMI()`
+`n_implicates=` is the number of completed files to make, and `n_iterations=` is the number of iterations for each.
 
-- `index=` is the column, or columns, that identify a record.
-- `weight=` is the survey weight.
-- `predictors=` is the list of columns that predict every variable.
-- `n_implicates=` is how many completed files to make. The differences between them measure the
-  uncertainty from imputing.
-- `n_iterations=` is how many times to go through all of the variables. Each time, the variables
-  are imputed again using the latest values of the others.
+Every variable you add is also used to predict the others, so you don't need to list them in `predictors=`.
 
-## `srmi.add()`
+Everything below is added between `SRMI()` and `run()`.
 
-`srmi.add()` adds one variable, such as insurance coverage or hours worked:
+## Issue 1: "Did you have any? How much?"
 
-```python
-srmi.add("insured")
-```
+Most income questions come in two parts. If you impute the parts separately, they can disagree: someone
+didn't work, but earned $40,000. And if you only impute the amount, the many people with 0 distort the
+predictions for everyone else.
 
-**Model.** Each variable is predicted from `predictors`. Each model also includes the other
-variables you impute (unless you add them to the list to be excluded). The default model is
-[LightGBM](lightgbm.md), which finds interactions and nonlinearities itself.
-
-To exclude a variable from a model, use `Variable.Predictors(exclude=[...])`:
-
-```python
-from survey_kit.imputation.variable import Variable
-
-srmi.add("insured", predictors=Variable.Predictors(exclude=["hours"]))
-```
-
-To define a different prediction model for a specific variable, use `model=`:
-
-```python
-srmi.add("insured", model=["age", "earnings"])
-```
-
-**Universe.** `universe=` says who is in the variable's universe. Hours is only asked of workers:
-
-```python
-srmi.add("hours", universe="worked")
-```
-
-Hours is imputed for workers and set to 0 for everyone else.
-
-Always set the universe for a variable that has one. SRMI uses it to choose the donors, to decide
-which variables to exclude from each model, and to keep hours consistent when `worked` is imputed.
-See [Why the universe matters](who-was-asked.md#why-the-universe-matters).
-
-## `srmi.add_two_part()`
-
-`srmi.add_two_part()` adds two variables: whether someone has an amount, and the amount.
+`add_two_part()` keeps the two together. Give it the amount, and then the yes/no variable:
 
 ```python
 srmi.add_two_part("earnings", yn_var="worked")
 ```
 
-`worked` is imputed first. `earnings` is then imputed for people who worked, and set to 0 for
-everyone else.
+SRMI first imputes whether the person worked. It then imputes earnings for people who did, using only
+other workers, and sets earnings to 0 for people who didn't. Someone who said they worked, but not how
+much they earned, only has their earnings imputed.
 
-It takes `model=` and `universe=` too.
+## Issue 2: Questions only some people were asked
 
-## `srmi.run()`
+A worker with no answer for hours skipped the question. A retiree with no answer was never asked it, and
+shouldn't be given any hours.
 
-`srmi.run()` imputes the variables in the order you added them. The completed files are in
-`srmi.df_implicates`, one for each implicate.
+`universe=` says who was asked. It can be a yes/no variable, or a condition:
 
-Missing values are filled by predictive mean matching. For each variable, LightGBM predicts a
-value for everyone in the universe. Each person with a missing value is matched to the 10 people
-with the closest predictions who reported the variable, and gets the value of one of them, picked
-at random. [Choosing Models](choosing-models.md) shows how to use another method.
+```python
+import polars as pl
 
-## Walkthrough
+c = pl.col
+
+srmi.add("hours", universe="worked")
+srmi.add_two_part("retirement", yn_var="has_retirement", universe=c("age") >= 62)
+```
+
+Everyone else gets 0, or False for a yes/no variable. This works even when `worked` is itself imputed:
+people imputed as working get hours, and people imputed as not working get 0. Just add `worked` first,
+as `add_two_part("earnings", yn_var="worked")` did above.
+
+[Who Was Asked](who-was-asked.md) has more, including what to do if your file has
+already been imputed.
+
+## Issue 3: People live together
+
+Someone's earnings say something about their spouse's earnings, and about whether the household gets
+SNAP. If you impute each person as if they lived alone, you'll get couples and households that don't look
+like real ones.
+
+`groups=` in `SRMI()` says who lives together, and which of their answers are useful to know:
+
+```python
+import narwhals as nw
+
+groups = {
+    "hh": SRMI.Group(
+        index="household_id",
+        sources=["earnings"],
+        representative=nw.col("person_number") == 1,
+    ),
+    "couple": SRMI.Group.pairs(
+        unit="household_id",
+        line="person_number",
+        pointer="spouse_number",
+        sources=["earnings", "interest"],
+    ),
+}
+
+srmi = SRMI(..., groups=groups)
+```
+
+The spouse's earnings and interest, and the earnings of the rest of the household, now help to predict
+every variable. `spouse_number` is the person number of someone's spouse, or 0 if they don't have one.
+
+### One answer for the whole household
+
+A household either gets SNAP or it doesn't, so everyone in it needs the same answer. `unit=` imputes it
+once for the household:
+
+```python
+srmi.add("snap", unit="hh")
+```
+
+### Joint accounts
+
+Couples with a joint account often report exactly the same interest. Two separate imputations would
+almost never match. With `shared="couple"`, SRMI checks which amounts couples tend to report identically.
+For those, it imputes whether the second spouse has the same amount as the first, and only imputes a
+different amount if not:
+
+```python
+srmi = SRMI(..., groups=groups, shared="couple")
+
+srmi.add_two_part("interest", yn_var="has_interest")
+```
+
+[Households and Couples](households-and-couples.md) explains each of these settings.
+
+## Issue 4: Some amounts are hard to predict
+
+A salaried worker and a self-employed person can have the same average earnings, but the self-employed
+person's could be far higher or lower. A model of the average alone would treat them as the same.
+
+With `quantiles=`, SRMI models the range of likely earnings, and draws values that reflect it. Use it in place
+of the line for earnings above:
+
+```python
+from survey_kit.imputation.parameters import Parameters
+
+srmi.add_two_part(
+    "earnings",
+    yn_var="worked",
+    parameters=Parameters.LightGBM(quantiles=[0.1, 0.25, 0.5, 0.75, 0.9]),
+)
+```
+
+It's slower, so save it for the amounts that matter most. [Choosing Models](choosing-models.md) covers
+this and other methods.
+
+## Get the results
+
+After `srmi.run()`, `srmi.df_implicates` has the completed files, one for each implicate:
+
+```python
+first = srmi.df_implicates[0].lazy().collect()
+```
+
+Use all of them for your estimates, not only the first. [A Whole Survey](impute-a-survey.md) shows how.
+
+## All together
+
+Add each variable the way its question was asked:
+
+| The question | Code |
+|---|---|
+| Everyone was asked | `srmi.add("insured")` |
+| Any? How much? | `srmi.add_two_part("earnings", yn_var="worked")` |
+| Only asked after a yes to another question | `srmi.add("hours", universe="worked")` |
+| Only asked at some ages | `srmi.add_two_part("retirement", yn_var="has_retirement", universe=c("age") >= 62)` |
+| One answer per household | `srmi.add("snap", unit="hh")` |
+
+This is the full example. It uses 2 implicates and 3 iterations so that it runs quickly. Start with 5 and
+10 for real results.
 
 === "Code"
     ```python
@@ -110,4 +198,7 @@ at random. [Choosing Models](choosing-models.md) shows how to use another method
         style="width: 100%; height: 800px; border: none;">
     </iframe>
 
-**Next:** [Universes and Allocation Flags](who-was-asked.md)
+Before you use the results, see [Running and Checking](running-and-reviewing.md) for how to save a long run and
+what to check.
+
+**Next:** [Who Was Asked](who-was-asked.md)

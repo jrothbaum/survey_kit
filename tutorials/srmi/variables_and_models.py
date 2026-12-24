@@ -35,7 +35,7 @@ v_hours = Variable(
     impute_var="hrswk",
     model=demographics,
     #   Only workers: imputed where ern_yn is True, 0 where not (see the
-    #       universes tutorial)
+    #       Who Was Asked tutorial)
     parent="ern_yn",
     #   Predictive mean matching (Regression's default draw): OLS, then
     #       a donor among the 10 nearest predictions

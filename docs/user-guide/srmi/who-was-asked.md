@@ -1,55 +1,62 @@
-# 2. Universes and Allocation Flags
+# 2. Who Was Asked
 
-## Universes
+A blank in a survey file can mean two things: the person skipped the question, or they were never asked.
+Only the first should be imputed. And in many public files there are no blanks at all, because someone has
+already filled them in.
 
-`universe=` takes the name of a yes/no variable:
+This page covers both. The people a question applies to are called its **universe**.
+
+## Issue 1: The question wasn't asked of everyone
+
+Only workers are asked about hours, and in our survey only people 62 and over are asked about retirement
+income. Say so with `universe=`, which can be a yes/no variable or a condition:
 
 ```python
+import polars as pl
+
+c = pl.col
+
+srmi.add_two_part("earnings", yn_var="worked")
 srmi.add("hours", universe="worked")
+srmi.add_two_part("retirement", yn_var="has_retirement", universe=c("age") >= 62)
 ```
 
-It also takes an expression:
+You can combine them:
 
 ```python
-srmi.add_two_part("retirement", yn_var="has_retirement", universe=c("age") >= 62)
-srmi.add("tenure", universe=c("worked") & (c("age") >= 62))
+srmi.add("job_tenure", universe=c("worked") & (c("age") >= 62))
 ```
 
-(`c` is `pl.col`.)
+People outside the universe get 0, or False for a yes/no variable. For another value, such as -1, use
+`no_value=-1`.
 
-People outside the universe are set to "no" and 0. To set them to something else, use
-`no_value=` in `add()`.
+**Why not leave it out?** Without a universe, SRMI would treat the zeros of people who didn't work as
+real answers about hours. Then:
 
-If the yes/no is imputed too, add it before the variables that use it.
+- Someone could be imputed as not working, but 40 hours a week.
+- A worker who skipped the hours question could be given the 0 hours of someone who didn't work.
+- Hours would give away who worked, so the model for `worked` would ignore age, education and everything
+  else.
 
-## Why the universe matters
+## Issue 2: Whether they were asked is also missing
 
-Without `universe=`, SRMI doesn't know that hours depends on `worked`. Someone could be imputed as
-not working and still get 40 hours a week. With `universe="worked"`, SRMI does four things.
+If someone didn't say whether they worked, you don't know if they should have hours. SRMI imputes
+`worked` first, and then hours only if they were imputed as working.
 
-**It keeps hours consistent with `worked`.** Workers get hours. Everyone else gets 0, including
-people who were imputed as not working.
+You only have to add `worked` before the variables that depend on it.
 
-**It imputes hours from workers only.** People who didn't work aren't used to predict hours, and
-their zeros aren't given to workers.
+??? note "What happens when the answer changes between iterations?"
+    SRMI goes through the variables several times, so someone can be imputed as not working the first
+    time and working the second. Their hours are still 0 at that point, which would make their predicted
+    earnings much too low.
 
-**It excludes `worked` and hours from each other's models.** Hours would give away whether someone
-worked.
+    SRMI avoids this by temporarily giving them the earnings and hours of the worker they were matched to.
+    Each is then imputed properly when its turn comes.
 
-**It updates hours when `worked` changes.** `worked` is imputed again in every iteration, so the
-same person can be imputed as not working in one and as working in the next. When that happens:
+## Issue 3: Questions that follow from other questions
 
-1. The person takes the hours and earnings of the donor for `worked`, along with every other
-   variable that has `worked` as its universe.
-2. Each of those variables is then imputed over, in order.
-
-Without the first step, the person would still have 0 hours from the last iteration. The model for
-earnings would treat them as someone who works 0 hours, and their imputed earnings would be too
-low.
-
-## Skip patterns with several levels
-
-Give each variable the yes/no just above it:
+Workers are asked if they were self-employed, and the self-employed are asked if they had a farm. Give
+each variable the question just before it:
 
 ```python
 srmi.add("worked")
@@ -57,55 +64,57 @@ srmi.add("self_employed", universe="worked")
 srmi.add("farm", universe="self_employed")
 ```
 
-## Allocation flags
+You don't need to mention `worked` for `farm`. Someone who didn't work can't be self-employed.
 
-Use `missing=` to impute values that the file has already allocated. SRMI sets the flagged values
-to missing and imputes them:
+## Issue 4: The file has already been imputed { #allocation-flags }
 
-```python
-df = df.with_columns(hours=c("HRSWK"))
-srmi = SRMI(df, ...)
-srmi.add("hours", missing=c("I_HRSWK") > 0)
-```
+Public files often have no missing values, only flags for the ones that were filled in, called allocation
+flags. If you leave those values in, SRMI will learn from them as if people had reported them.
 
-Values that are null are always imputed.
-
-`add_two_part` has a flag for the amount, `missing=`, and a flag for the yes/no, `yn_missing=`:
+`missing=` says which values to throw out and impute again. In these examples, the flags are the columns
+that start with `I_`:
 
 ```python
-srmi.add_two_part("earnings", yn_var="worked", missing=c("I_ERNVAL") > 0, yn_missing=c("I_ERNYN") > 0)
+srmi.add("hours", universe="worked", missing=c("I_HOURS") > 0)
 ```
 
-If the yes/no is missing, the amount is set to missing too. If `worked` is missing, so is every
-variable with `worked` as its universe.
-
-## Whole-supplement nonresponse
-
-Use `missing=` in `SRMI()` for people whose whole supplement was imputed. It applies to every
-variable you add:
-
-```python
-srmi = SRMI(df, ..., missing=c("FL_665") != 1)
-```
-
-## Recodes
-
-You can recode a variable in the call instead of beforehand. `value=` is the recode for the
-variable, and `yn=` is the recode for the yes/no:
+With `add_two_part()`, `missing=` is for the amount and `yn_missing=` is for the yes/no variable:
 
 ```python
 srmi.add_two_part(
-    "earnings", yn_var="worked",
-    value=c("ERN_VAL"), missing=c("I_ERNVAL") > 0,
-    yn=c("ERN_YN") == 1, yn_missing=c("I_ERNYN") > 0,
+    "earnings",
+    yn_var="worked",
+    missing=c("I_ERNVAL") > 0,
+    yn_missing=c("I_ERNYN") > 0,
 )
+```
+
+Null values are always imputed, flagged or not.
+
+## Issue 5: Some people didn't answer anything
+
+Some people skip a whole section, and all of their answers are filled in. Rather than flag each variable,
+put the condition in `SRMI()`, and it applies to every variable you add:
+
+```python
+srmi = SRMI(..., missing=c("answered_income_section") == 2)
 ```
 
 ## Check before you run
 
-Each `add()` changes `srmi.df` right away, so you can see what will be imputed.
+`srmi.df` is updated as you add variables. This shows how many values will be imputed:
 
-## Walkthrough
+```python
+srmi.df.select(c("worked", "earnings", "hours").null_count())
+```
+
+If a number is much larger than the number of people who skipped the question, you probably forgot a
+universe.
+
+## The full example
+
+This starts from a made-up public file, with 1 and 2 for yes and no, every blank filled in, and flags for
+the values that were.
 
 === "Code"
     ```python

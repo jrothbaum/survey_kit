@@ -12,7 +12,7 @@
         <link rel="prev" href="../impute-a-survey/">
       
       
-        <link rel="next" href="../variable-types-and-models/">
+        <link rel="next" href="../transforms/">
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
@@ -20,7 +20,7 @@
     
     
       
-        <title>Getting Started - Survey-Kit</title>
+        <title>A Shortcut: simple_model() - Survey-Kit</title>
       
     
     
@@ -70,7 +70,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#getting-started-with-simple_model" class="md-skip">
+        <a href="#a-shortcut-simple_model" class="md-skip">
           Skip to content
         </a>
       
@@ -106,7 +106,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Getting Started
+              A Shortcut: simple_model()
             
           </span>
         </div>
@@ -373,8 +373,6 @@
       
         
       
-        
-      
     
     
     
@@ -434,6 +432,8 @@
       
         
       
+        
+      
     
     
     
@@ -450,7 +450,7 @@
   
   
   <span class="md-ellipsis">
-    Start Here
+    Step-by-step walkthrough
     
   </span>
   
@@ -461,7 +461,7 @@
         <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_2_2_label" aria-expanded="false">
           <label class="md-nav__title" for="__nav_2_2_2">
             <span class="md-nav__icon md-icon"></span>
-            Start Here
+            Step-by-step walkthrough
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -500,7 +500,7 @@
   
   
   <span class="md-ellipsis">
-    2. Universes and Allocation Flags
+    2. Who Was Asked
     
   </span>
   
@@ -564,12 +564,35 @@
   
   
     <li class="md-nav__item">
+      <a href="../running-and-reviewing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    5. Running and Checking
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../impute-a-survey/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    5. A Whole Survey
+    6. A Whole Survey
     
   </span>
   
@@ -587,58 +610,6 @@
   
 
               
-            
-              
-                
-  
-  
-    
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2_3" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_2_2_3" id="__nav_2_2_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    No Survey Structure (simple_model)
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_2_3_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_2_2_3">
-            <span class="md-nav__icon md-icon"></span>
-            No Survey Structure (simple_model)
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -661,7 +632,7 @@
   
   
   <span class="md-ellipsis">
-    Getting Started
+    A Shortcut: simple_model()
     
   </span>
   
@@ -674,7 +645,7 @@
   
   
   <span class="md-ellipsis">
-    Getting Started
+    A Shortcut: simple_model()
     
   </span>
   
@@ -697,18 +668,54 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#walkthrough" class="md-nav__link">
+  <a href="#issue-1-is-it-a-number-or-a-category" class="md-nav__link">
     <span class="md-ellipsis">
-      Walkthrough
+      Issue 1: Is it a number or a category?
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-to-do-next" class="md-nav__link">
+  <a href="#issue-2-any-how-much" class="md-nav__link">
     <span class="md-ellipsis">
-      What to do next
+      Issue 2: "Any? How much?"
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#issue-3-a-column-gives-away-the-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      Issue 3: A column gives away the answer
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#issue-4-people-in-the-same-place-are-alike" class="md-nav__link">
+    <span class="md-ellipsis">
+      Issue 4: People in the same place are alike
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-what-it-chose" class="md-nav__link">
+    <span class="md-ellipsis">
+      Check what it chose
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-full-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      The full example
     </span>
   </a>
   
@@ -729,114 +736,8 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../variable-types-and-models/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Variable Types & Models
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../categorical-and-group-effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Categorical Predictors & Group Effects
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../semicontinuous-variables/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Semicontinuous Variables
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../controlling-predictors/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Controlling Predictors
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
     
     
-      
-        
-      
-        
-      
-        
       
         
       
@@ -882,104 +783,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../putting-it-together/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    A Whole Survey, With More Control
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../variables-and-models/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Variables and Models
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../universes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Parents and Universes
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../households/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    How Households Work
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../transforms/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    Transforms and Predictors
+    Your Own Steps
     
   </span>
   
@@ -1002,84 +811,7 @@
   
   
   <span class="md-ellipsis">
-    LightGBM
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_2_5" id="__nav_2_2_5_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    Running and Checking
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_2_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_2_5">
-            <span class="md-nav__icon md-icon"></span>
-            Running and Checking
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../running-and-reviewing/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Weights, Parallel, Saving
+    LightGBM Settings
     
   </span>
   
@@ -1097,35 +829,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../diagnostics-convergence/" class="md-nav__link">
+      <a href="../variables-and-models/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    Convergence
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../diagnostics-quality-propensity/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Imputation Quality & Propensity
+    Building Variables by Hand
     
   </span>
   
@@ -1477,18 +1186,54 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#walkthrough" class="md-nav__link">
+  <a href="#issue-1-is-it-a-number-or-a-category" class="md-nav__link">
     <span class="md-ellipsis">
-      Walkthrough
+      Issue 1: Is it a number or a category?
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-to-do-next" class="md-nav__link">
+  <a href="#issue-2-any-how-much" class="md-nav__link">
     <span class="md-ellipsis">
-      What to do next
+      Issue 2: "Any? How much?"
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#issue-3-a-column-gives-away-the-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      Issue 3: A column gives away the answer
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#issue-4-people-in-the-same-place-are-alike" class="md-nav__link">
+    <span class="md-ellipsis">
+      Issue 4: People in the same place are alike
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-what-it-chose" class="md-nav__link">
+    <span class="md-ellipsis">
+      Check what it chose
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-full-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      The full example
     </span>
   </a>
   
@@ -1513,116 +1258,150 @@
   
 
 
-<h1 id="getting-started-with-simple_model">Getting Started with <code>simple_model()</code><a class="headerlink" href="#getting-started-with-simple_model" title="Permanent link">&para;</a></h1>
-<p><code>SRMI.simple_model()</code> is the fastest way to go from a raw dataframe to a working multiple
-imputation. Give it a dataframe and an id column, and it does the rest:</p>
-<ol>
-<li>Looks at every other column and finds the ones with missing values.</li>
-<li>For each one, decides whether it's binary (only two values, like a yes/no flag) or
-   continuous (any other number).</li>
-<li>Picks a model for each - LightGBM by default, which works well for both.</li>
-<li>Builds the <a href="../../../api/srmi/">Variable</a> objects and hands them to <code>SRMI</code>, ready to run.</li>
-</ol>
-<p>Nothing here is hidden or magic - it's building exactly the same <code>Variable</code>/<code>SRMI</code> objects
-you'd build by hand (see <a href="../variables-and-models/">Variables and Models</a>), just
-picking sensible defaults for you. You can always inspect what it decided before running
-anything, and override any part of it - later pages in this section show how.</p>
-<p>To see what it chose, use <code>srmi.simple_model_summary()</code>. It returns a table with one row per
-variable: its model, its predictors (and which are treated as categories), any group effects,
-whether it was treated as binary, continuous, or categorical, and whether that was detected
-from the data or something you specified.</p>
-<h2 id="walkthrough">Walkthrough<a class="headerlink" href="#walkthrough" title="Permanent link">&para;</a></h2>
+<h1 id="a-shortcut-simple_model">A Shortcut: <code>simple_model()</code><a class="headerlink" href="#a-shortcut-simple_model" title="Permanent link">&para;</a></h1>
+<p>If your file has one row per person, and no skip patterns or households to worry about, you don't have to add
+variables one at a time. <code>simple_model()</code> finds every column with missing values and picks a model for each:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">df</span><span class="o">=</span><span class="n">df</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">index</span><span class="o">=</span><span class="s2">&quot;person_id&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">replication</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Replication</span><span class="p">(</span><span class="n">n_implicates</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">n_iterations</span><span class="o">=</span><span class="mi">10</span><span class="p">),</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">)</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">completed</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span>
+</code></pre></div>
+<p>If you do have skip patterns or households, start with
+<a href="../first-imputation/">Setting Up an Imputation Model</a> instead.</p>
+<p>It can't work out everything from the data. These are the things to tell it.</p>
+<h2 id="issue-1-is-it-a-number-or-a-category">Issue 1: Is it a number or a category?<a class="headerlink" href="#issue-1-is-it-a-number-or-a-category" title="Permanent link">&para;</a></h2>
+<p>It can tell yes/no variables from other numbers, but not that education is a category, or what order the
+levels go in:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.variable</span><span class="w"> </span><span class="kn">import</span> <span class="n">Variable</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="o">...</span><span class="p">,</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    <span class="n">classes</span><span class="o">=</span><span class="p">{</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>        <span class="s2">&quot;education&quot;</span><span class="p">:</span> <span class="n">Variable</span><span class="o">.</span><span class="n">Class</span><span class="o">.</span><span class="n">ordered_categorical</span><span class="p">,</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>        <span class="s2">&quot;marital&quot;</span><span class="p">:</span> <span class="n">Variable</span><span class="o">.</span><span class="n">Class</span><span class="o">.</span><span class="n">unordered_categorical</span><span class="p">,</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="p">},</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">ordered_categories</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;education&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;less than high school&quot;</span><span class="p">,</span> <span class="s2">&quot;high school&quot;</span><span class="p">,</span> <span class="s2">&quot;some college&quot;</span><span class="p">,</span> <span class="s2">&quot;college&quot;</span><span class="p">]},</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="p">)</span>
+</code></pre></div>
+<p>If a text column has no missing values and is only a predictor, list it in <code>categorical_predictors=["region"]</code>.</p>
+<h2 id="issue-2-any-how-much">Issue 2: "Any? How much?"<a class="headerlink" href="#issue-2-any-how-much" title="Permanent link">&para;</a></h2>
+<p>Many people have no interest income. <code>yn_pairs=</code> imputes whether they have any, and then the amount for
+people who do. Give it the amount and its yes/no variable:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">yn_pairs</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;interest&quot;</span><span class="p">:</span> <span class="s2">&quot;has_interest&quot;</span><span class="p">})</span>
+</code></pre></div>
+<h2 id="issue-3-a-column-gives-away-the-answer">Issue 3: A column gives away the answer<a class="headerlink" href="#issue-3-a-column-gives-away-the-answer" title="Permanent link">&para;</a></h2>
+<p>Every column is used to predict every other column. If hours is 0 for everyone who isn't employed, it gives
+away <code>employed</code>. Leave it out of that model, or out of all of them:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="o">...</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">exclude</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;employed&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;hours&quot;</span><span class="p">]},</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="n">exclude_global</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;interview_notes&quot;</span><span class="p">],</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">)</span>
+</code></pre></div>
+<p>If you miss one, <code>run()</code> warns you about it. See <a href="../running-and-reviewing/#issue-3-did-it-work">Did it work?</a></p>
+<p>To impute only some of the columns, list them in <code>variables_to_impute=["income"]</code>.</p>
+<h2 id="issue-4-people-in-the-same-place-are-alike">Issue 4: People in the same place are alike<a class="headerlink" href="#issue-4-people-in-the-same-place-are-alike" title="Permanent link">&para;</a></h2>
+<p>People in the same state have things in common that aren't in your file. <code>group_levels=</code> estimates a
+difference for each state. States with few people are pulled toward the overall average, so a handful of
+unusual answers doesn't count for too much:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">group_levels</span><span class="o">=</span><span class="s2">&quot;state&quot;</span><span class="p">)</span>
+</code></pre></div>
+<p>For groups within groups, list them from largest to smallest, such as <code>["state", "county"]</code>. The columns can't
+have missing values. You need at least a few dozen groups for this to work well.</p>
+<p>For yes/no variables imputed with a logit, or with a LightGBM model that has a binary objective, install
+<code>survey-kit[polyagamma]</code>.</p>
+<h2 id="check-what-it-chose">Check what it chose<a class="headerlink" href="#check-what-it-chose" title="Permanent link">&para;</a></h2>
+<p>Before you run it, look at the model and predictors for each variable:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">simple_model_summary</span><span class="p">()</span>
+</code></pre></div>
+<p>To change a model, use <code>model=</code>. This uses a random forest for every number:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    <span class="o">...</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="p">{</span><span class="n">Variable</span><span class="o">.</span><span class="n">Class</span><span class="o">.</span><span class="n">continuous</span><span class="p">:</span> <span class="n">Variable</span><span class="o">.</span><span class="n">ModelType</span><span class="o">.</span><span class="n">RandomForest</span><span class="p">}</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="p">)</span>
+</code></pre></div>
+<h2 id="the-full-example">The full example<a class="headerlink" href="#the-full-example" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Code</label><label for="__tabbed_1_2">Log</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.dataframe</span><span class="w"> </span><span class="kn">import</span> <span class="n">summary</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span><span class="p">,</span> <span class="n">config</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.utilities.random</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomData</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># %%</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="c1"># Random data: income and has_disability have missing values</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">df</span> <span class="o">=</span> <span class="p">(</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">RandomData</span><span class="p">(</span><span class="n">n_rows</span><span class="o">=</span><span class="mi">5_000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">20260913</span><span class="p">)</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">&quot;person_id&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="o">.</span><span class="n">integer</span><span class="p">(</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="mi">18</span><span class="p">,</span> <span class="mi">89</span><span class="p">)</span>
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="o">.</span><span class="n">integer</span><span class="p">(</span><span class="s2">&quot;education_years&quot;</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">19</span><span class="p">)</span>
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">&quot;x1&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">&quot;x2&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">&quot;income&quot;</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mi">40_000</span> <span class="o">+</span> <span class="mi">8_000</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;x1&quot;</span><span class="p">)</span> <span class="o">-</span> <span class="mi">3_000</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;x2&quot;</span><span class="p">),</span> <span class="n">sd</span><span class="o">=</span><span class="mi">5_000</span><span class="p">)</span>
-<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>    <span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="s2">&quot;u&quot;</span><span class="p">,</span> <span class="n">mean</span><span class="o">=</span><span class="mf">0.5</span> <span class="o">*</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;x1&quot;</span><span class="p">))</span>
-<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>    <span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">has_disability</span><span class="o">=</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;u&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">1.0</span><span class="p">)</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">Int64</span><span class="p">))</span>
-<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>    <span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s2">&quot;x1&quot;</span><span class="p">,</span> <span class="s2">&quot;x2&quot;</span><span class="p">,</span> <span class="s2">&quot;u&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>    <span class="o">.</span><span class="n">missing</span><span class="p">(</span><span class="s2">&quot;income&quot;</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)</span>
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>    <span class="o">.</span><span class="n">missing</span><span class="p">(</span><span class="s2">&quot;has_disability&quot;</span><span class="p">,</span> <span class="mf">0.15</span><span class="p">)</span>
-<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>    <span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="p">)</span>
-<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
-<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>
-<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>
-<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="c1"># %%</span>
-<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;That&#39;s it - point SRMI.simple_model() at the dataframe and an id column&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>    <span class="s2">&quot;It finds every column with missing values, figures out whether each one is &quot;</span>
-<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>    <span class="s2">&quot;binary or continuous, and picks a sensible model for each - no Variable objects &quot;</span>
-<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>    <span class="s2">&quot;to build by hand.&quot;</span>
-<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a><span class="p">)</span>
-<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a>
-<a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span>
-<a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>    <span class="n">df</span><span class="o">=</span><span class="n">df</span><span class="p">,</span>
-<a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>    <span class="n">index</span><span class="o">=</span><span class="s2">&quot;person_id&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>    <span class="n">replication</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Replication</span><span class="p">(</span><span class="n">n_implicates</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">n_iterations</span><span class="o">=</span><span class="mi">3</span><span class="p">),</span>
-<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>    <span class="n">parallel</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Parallel</span><span class="p">(</span><span class="n">enabled</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
-<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>    <span class="n">bootstrap</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Bootstrap</span><span class="p">(</span><span class="n">enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
-<a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>    <span class="n">storage</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Storage</span><span class="p">(</span>
-<a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>        <span class="n">path_model</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">config</span><span class="o">.</span><span class="n">path_temp_files</span><span class="si">}</span><span class="s2">/tutorial_simple_model_getting_started&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>        <span class="n">force_start</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>    <span class="p">),</span>
-<a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a><span class="p">)</span>
-<a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>
-<a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a><span class="c1"># %%</span>
-<a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Inspect what it decided before running anything&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-<a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>    <span class="n">srmi</span><span class="o">.</span><span class="n">simple_model_summary</span><span class="p">()</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
-<a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>        <span class="s2">&quot;variable&quot;</span><span class="p">,</span> <span class="s2">&quot;class&quot;</span><span class="p">,</span> <span class="s2">&quot;class_from&quot;</span><span class="p">,</span> <span class="s2">&quot;modeltype&quot;</span><span class="p">,</span> <span class="s2">&quot;predictors&quot;</span>
-<a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>    <span class="p">)</span>
-<a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a><span class="p">)</span>
-<a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a>
-<a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a><span class="c1"># %%</span>
-<a id="__codelineno-0-58" name="__codelineno-0-58" href="#__codelineno-0-58"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Now actually run the imputation&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-59" name="__codelineno-0-59" href="#__codelineno-0-59"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<a id="__codelineno-0-60" name="__codelineno-0-60" href="#__codelineno-0-60"></a>
-<a id="__codelineno-0-61" name="__codelineno-0-61" href="#__codelineno-0-61"></a><span class="c1"># %%</span>
-<a id="__codelineno-0-62" name="__codelineno-0-62" href="#__codelineno-0-62"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Look at one completed implicate&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-63" name="__codelineno-0-63" href="#__codelineno-0-63"></a><span class="n">_</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="o">.</span><span class="n">pipe</span><span class="p">(</span><span class="n">summary</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="sd">&quot;&quot;&quot;</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="sd">simple_model(): impute every column with missing values, without listing them.</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="sd">&quot;&quot;&quot;</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.variable</span><span class="w"> </span><span class="kn">import</span> <span class="n">Variable</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
+<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="n">pl</span><span class="o">.</span><span class="n">Config</span><span class="o">.</span><span class="n">set_tbl_cols</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>
+<a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="c1"># The synthetic survey, one row per adult, with education and region as text</span>
+<a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="n">levels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;less than high school&quot;</span><span class="p">,</span> <span class="s2">&quot;high school&quot;</span><span class="p">,</span> <span class="s2">&quot;some college&quot;</span><span class="p">,</span> <span class="s2">&quot;college&quot;</span><span class="p">]</span>
+<a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a><span class="n">regions</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Northeast&quot;</span><span class="p">,</span> <span class="s2">&quot;Midwest&quot;</span><span class="p">,</span> <span class="s2">&quot;South&quot;</span><span class="p">,</span> <span class="s2">&quot;West&quot;</span><span class="p">]</span>
+<a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">with_row_index</span><span class="p">(</span><span class="s2">&quot;person_id&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
+<a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a>    <span class="s2">&quot;person_id&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a>    <span class="n">age</span><span class="o">=</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a>    <span class="n">sex</span><span class="o">=</span><span class="s2">&quot;a_sex&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-24" name="__codelineno-7-24" href="#__codelineno-7-24"></a>    <span class="c1">#   Missing for one person in ten</span>
+<a id="__codelineno-7-25" name="__codelineno-7-25" href="#__codelineno-7-25"></a>    <span class="n">education</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;person_id&quot;</span><span class="p">)</span> <span class="o">%</span> <span class="mi">10</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span>
+<a id="__codelineno-7-26" name="__codelineno-7-26" href="#__codelineno-7-26"></a>        <span class="n">c</span><span class="p">(</span><span class="s2">&quot;a_hga&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">replace_strict</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">enumerate</span><span class="p">(</span><span class="n">levels</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">)),</span> <span class="n">return_dtype</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">String</span><span class="p">)</span>
+<a id="__codelineno-7-27" name="__codelineno-7-27" href="#__codelineno-7-27"></a>    <span class="p">),</span>
+<a id="__codelineno-7-28" name="__codelineno-7-28" href="#__codelineno-7-28"></a>    <span class="n">region</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;gereg&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">replace_strict</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="nb">enumerate</span><span class="p">(</span><span class="n">regions</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">)),</span> <span class="n">return_dtype</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">String</span><span class="p">),</span>
+<a id="__codelineno-7-29" name="__codelineno-7-29" href="#__codelineno-7-29"></a>    <span class="n">insured</span><span class="o">=</span><span class="s2">&quot;hi_yn&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-30" name="__codelineno-7-30" href="#__codelineno-7-30"></a>    <span class="n">has_interest</span><span class="o">=</span><span class="s2">&quot;int_yn&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-31" name="__codelineno-7-31" href="#__codelineno-7-31"></a>    <span class="n">interest</span><span class="o">=</span><span class="s2">&quot;int_val&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-32" name="__codelineno-7-32" href="#__codelineno-7-32"></a><span class="p">)</span>
+<a id="__codelineno-7-33" name="__codelineno-7-33" href="#__codelineno-7-33"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">5</span><span class="p">))</span>
+<a id="__codelineno-7-34" name="__codelineno-7-34" href="#__codelineno-7-34"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">null_count</span><span class="p">())</span>
+<a id="__codelineno-7-35" name="__codelineno-7-35" href="#__codelineno-7-35"></a>
+<a id="__codelineno-7-36" name="__codelineno-7-36" href="#__codelineno-7-36"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-37" name="__codelineno-7-37" href="#__codelineno-7-37"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Tell it what it can&#39;t work out from the data, and it does the rest&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-38" name="__codelineno-7-38" href="#__codelineno-7-38"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span>
+<a id="__codelineno-7-39" name="__codelineno-7-39" href="#__codelineno-7-39"></a>    <span class="n">df</span><span class="o">=</span><span class="n">df</span><span class="p">,</span>
+<a id="__codelineno-7-40" name="__codelineno-7-40" href="#__codelineno-7-40"></a>    <span class="n">index</span><span class="o">=</span><span class="s2">&quot;person_id&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-41" name="__codelineno-7-41" href="#__codelineno-7-41"></a>    <span class="c1">#   education is a category, with an order</span>
+<a id="__codelineno-7-42" name="__codelineno-7-42" href="#__codelineno-7-42"></a>    <span class="n">classes</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;education&quot;</span><span class="p">:</span> <span class="n">Variable</span><span class="o">.</span><span class="n">Class</span><span class="o">.</span><span class="n">ordered_categorical</span><span class="p">},</span>
+<a id="__codelineno-7-43" name="__codelineno-7-43" href="#__codelineno-7-43"></a>    <span class="n">ordered_categories</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;education&quot;</span><span class="p">:</span> <span class="n">levels</span><span class="p">},</span>
+<a id="__codelineno-7-44" name="__codelineno-7-44" href="#__codelineno-7-44"></a>    <span class="c1">#   interest is &quot;any? how much?&quot;</span>
+<a id="__codelineno-7-45" name="__codelineno-7-45" href="#__codelineno-7-45"></a>    <span class="n">yn_pairs</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;interest&quot;</span><span class="p">:</span> <span class="s2">&quot;has_interest&quot;</span><span class="p">},</span>
+<a id="__codelineno-7-46" name="__codelineno-7-46" href="#__codelineno-7-46"></a>    <span class="c1">#   region is text, and only used as a predictor</span>
+<a id="__codelineno-7-47" name="__codelineno-7-47" href="#__codelineno-7-47"></a>    <span class="n">categorical_predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;region&quot;</span><span class="p">],</span>
+<a id="__codelineno-7-48" name="__codelineno-7-48" href="#__codelineno-7-48"></a>    <span class="c1">#   Keep a column out of one variable&#39;s model</span>
+<a id="__codelineno-7-49" name="__codelineno-7-49" href="#__codelineno-7-49"></a>    <span class="n">exclude</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;insured&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;interest&quot;</span><span class="p">]},</span>
+<a id="__codelineno-7-50" name="__codelineno-7-50" href="#__codelineno-7-50"></a>    <span class="n">replication</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Replication</span><span class="p">(</span><span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_iterations</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">),</span>
+<a id="__codelineno-7-51" name="__codelineno-7-51" href="#__codelineno-7-51"></a><span class="p">)</span>
+<a id="__codelineno-7-52" name="__codelineno-7-52" href="#__codelineno-7-52"></a>
+<a id="__codelineno-7-53" name="__codelineno-7-53" href="#__codelineno-7-53"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-54" name="__codelineno-7-54" href="#__codelineno-7-54"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Check what it chose before running it&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-55" name="__codelineno-7-55" href="#__codelineno-7-55"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">simple_model_summary</span><span class="p">()</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;variable&quot;</span><span class="p">,</span> <span class="s2">&quot;class&quot;</span><span class="p">,</span> <span class="s2">&quot;class_from&quot;</span><span class="p">,</span> <span class="s2">&quot;modeltype&quot;</span><span class="p">,</span> <span class="s2">&quot;predictors&quot;</span><span class="p">))</span>
+<a id="__codelineno-7-56" name="__codelineno-7-56" href="#__codelineno-7-56"></a>
+<a id="__codelineno-7-57" name="__codelineno-7-57" href="#__codelineno-7-57"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-58" name="__codelineno-7-58" href="#__codelineno-7-58"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<a id="__codelineno-7-59" name="__codelineno-7-59" href="#__codelineno-7-59"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<a id="__codelineno-7-60" name="__codelineno-7-60" href="#__codelineno-7-60"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Nothing is missing:&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-61" name="__codelineno-7-61" href="#__codelineno-7-61"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
+<a id="__codelineno-7-62" name="__codelineno-7-62" href="#__codelineno-7-62"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Interest is 0 for everyone without any:&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-63" name="__codelineno-7-63" href="#__codelineno-7-63"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">&quot;has_interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">smallest</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="n">largest</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<p><a href="../../../tutorials/srmi/simple_model_getting_started.html" target="_blank">View in separate window</a>
-<iframe src="../../../tutorials/srmi/simple_model_getting_started.html"
+<p><a href="../../../tutorials/srmi/simple_model.html" target="_blank">View in separate window</a>
+<iframe src="../../../tutorials/srmi/simple_model.html"
     style="width: 100%; height: 800px; border: none;">
 </iframe></p>
 </div>
 </div>
 </div>
-<h2 id="what-to-do-next">What to do next<a class="headerlink" href="#what-to-do-next" title="Permanent link">&para;</a></h2>
-<p>Once you've run something like the above, the natural next questions are usually:</p>
-<ul>
-<li>"One of my columns is really a category, not just binary/continuous" → see
-  <a href="../variable-types-and-models/">Variable Types &amp; Models</a></li>
-<li>"One of my predictors is a category, or I want to borrow strength across a grouping
-  variable" → see <a href="../categorical-and-group-effects/">Categorical Predictors &amp; Group Effects</a></li>
-<li>"One of my variables is mostly zero, with a real amount for everyone else" → see
-  <a href="../semicontinuous-variables/">Semicontinuous Variables</a></li>
-<li>"I need to keep a variable out of a model" → see
-  <a href="../controlling-predictors/">Controlling Predictors</a></li>
-<li>"Did this actually converge, and do the imputed values look right?" → see
-  <a href="../diagnostics-convergence/">Convergence Diagnostics</a> and
-  <a href="../diagnostics-quality-propensity/">Imputation Quality &amp; Propensity Diagnostics</a></li>
-</ul>
 
 
 
@@ -1658,7 +1437,7 @@ from the data or something you specified.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../impute-a-survey/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 5. A Whole Survey">
+          <a href="../impute-a-survey/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 6. A Whole Survey">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1668,20 +1447,20 @@ from the data or something you specified.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                5. A Whole Survey
+                6. A Whole Survey
               </div>
             </div>
           </a>
         
         
           
-          <a href="../variable-types-and-models/" class="md-footer__link md-footer__link--next" aria-label="Next: Variable Types &amp; Models">
+          <a href="../transforms/" class="md-footer__link md-footer__link--next" aria-label="Next: Your Own Steps">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Variable Types & Models
+                Your Own Steps
               </div>
             </div>
             <div class="md-footer__button md-icon">

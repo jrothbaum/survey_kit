@@ -1,69 +1,94 @@
-# Variables and Models
+# Building Variables by Hand
 
-Each [`srmi.add()`](first-imputation.md) makes one or more `Variable`s: which column to impute,
-what predicts it, and how. You can make them yourself instead, and hand the list to `SRMI` (or
-add one to the rest with `srmi.AddVariable(...)`):
+`srmi.add()` is a shortcut. Each time you call it, it makes one or more `Variable` objects and puts them in
+`srmi.variables`. You can make them yourself when you need something `add()` doesn't do, or when you're
+generating a long list of variables with code.
+
+You can mix the two. Use `add()` for most variables, and `AddVariable()` for the exceptions:
 
 ```python
-from survey_kit.imputation.srmi import SRMI
-from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.parameters import Parameters
+from survey_kit.imputation.variable import Variable
 
-variables = [
+srmi.add_two_part("earnings", yn_var="worked")
+
+srmi.AddVariable(
     Variable(
-        impute_var="employed",
-        model=["age", "x", "region"],
-        modeltype=Variable.ModelType.Regression,
-        parameters=Parameters.Regression(model=Parameters.RegressionModel.Logit),
-    ),
-    Variable(
-        impute_var="earnings",
-        model="~age + x + C(region) + hours",   # an R-style formula works too
-        parent="employed",                      # only for the employed - see Parents and Universes
+        "insured",
+        model=["age", "sex", "education", "earnings"],
         modeltype=Variable.ModelType.LightGBM,
         parameters=Parameters.LightGBM(),
-    ),
-]
-
-srmi = SRMI(
-    df=df,
-    variables=variables,
-    index="id",
-    replication=SRMI.Replication(n_implicates=5, n_iterations=10),
-    storage=SRMI.Storage(path_model="/data/imputation/my_run"),
+    )
 )
-srmi.run()
-completed = srmi.df_implicates       # one completed dataframe per implicate
 ```
 
-Variables are imputed in the order given, and each iteration repeats the whole list, so every
-model uses the other variables' latest imputed values.
+`model=` can also be an R-style formula, such as `"~age + sex + C(region)"`.
+
+## The same thing, both ways
+
+| | With `add()` | By hand |
+|---|---|---|
+| Any? How much? | `srmi.add_two_part("earnings", yn_var="worked")` | `df, variables = Variable.two_part(df, "earnings", yn_var="worked", ...)` |
+| Only asked after a yes | `universe="worked"` | `parent="worked"` |
+| Only asked of a known group | `universe=c("age") >= 62` | `sample=Variable.Sample(Where=nw.col("age") >= 62)` |
+| One answer per household | `unit="hh"` | `unit="hh"` |
+| Joint accounts | `shared="couple"` | `df, variables = Variable.shared_value(df, amount, groups, "couple")` |
+| Predictors | Everything, unless you use `model=` | Only what's in `model=` |
+
+`two_part()` and `shared_value()` add columns to the data, so use the `df` they return when you create
+`SRMI()`. `shared_value()` takes the amount variable that `two_part()` made, and its variables replace that
+amount in your list.
+
+## What you have to take care of
+
+`add()` does these for you:
+
+1. **Order.** Variables are imputed in the order of the list. Put a parent before the variables that depend on
+   it.
+2. **Values outside a fixed universe.** `sample=` leaves everyone else alone. They should already have 0, or
+   whatever value means "not asked".
+3. **Other people's answers.** Creating a group adds columns to the data, but you have to put the ones you want
+   in `model=`:
+
+    | Column | What it is |
+    |---|---|
+    | `couple_oth_earnings` | The spouse's earnings |
+    | `hh_oth_earnings` | The total for everyone else in the household |
+    | `hh_tot_earnings` | The total for the whole household, if the group has `total=True` |
+    | `hh_n_oth` | The number of other people in the household |
+
+4. **Household answers.** A variable with `unit="hh"` is imputed from one person's row, so use predictors that
+   describe the household, such as `hh_tot_earnings`.
+
+SRMI still does the rest. It updates the group columns as earnings are imputed. It keeps a variable and the ones
+that depend on it out of each other's models. And if `couple_oth_earnings` is in the model for `earnings`, it
+imputes one spouse and then uses that value for the other.
 
 ## Model types
 
-Every variable needs a `modeltype` and matching `parameters`:
-
 | `Variable.ModelType` | `Parameters` | What it does |
 |---|---|---|
-| `Regression` | `Regression(model=OLS or Logit)` | Fit a regression, then draw (by default predicted mean matching: `parameters_pmm=Parameters.pmm(knearest=10)` sets the donor pool) |
-| `LightGBM` | `LightGBM()` | Gradient boosting, with quantile models and tuning - see [LightGBM](lightgbm.md) |
-| `HotDeck`, `StatMatch` | `HotDeck(model_list=[...])` | Donors from matching cells, coarsened when a cell has no donor |
+| `Regression` | `Regression(model=OLS or Logit)` | Fit a regression, then draw (by default, by predictive mean matching. `parameters_pmm=Parameters.pmm(knearest=10)` sets how many people to match to) |
+| `LightGBM` | `LightGBM()` | Gradient boosting, with quantile models and tuning. See [LightGBM Settings](lightgbm.md) |
+| `HotDeck` | `HotDeck(model_list=[...])` | Donors from the same cell, from arrays kept while going through the file |
+| `StatMatch` | `StatMatch(model_list=[...])` | Donors from the same cell, by joining recipients to donors |
 | `RandomForest`, `XGBoost`, `CatBoost` | `RandomForest()`, ... | Other tree ensembles |
 | `SklearnModel` | `SklearnModel(factory=...)` | Any scikit-learn-style estimator (`factory` returns a new one) |
 | `Multinomial`, `OrderedCategorical` | `Multinomial()`, `OrderedCategorical(categories=[...])` | Unordered and ordered categories |
+| `TwoSampleRegression` | `TwoSampleRegression(path_save=...)` | Estimate a regression in one place and draw in another, such as with secure data. See [Choosing Models](choosing-models.md#issue-5-the-model-and-the-missing-values-are-in-different-places) |
 
-How values are drawn is set with `error=` on most of them: `Parameters.ErrorDraw.pmm` (the
-default: a real value from one of the donors with the closest predictions), `Random` (the
-prediction plus a drawn residual), or `leaf` (a donor from the same tree leaves).
+For most of them, `error=` sets how the imputed value is chosen:
 
-## Where a variable applies
+- `Parameters.ErrorDraw.pmm`, the default, uses the answer of someone with a similar prediction.
+- `Parameters.ErrorDraw.Random` uses the prediction plus a random error.
+- `Parameters.ErrorDraw.leaf` uses the answer of someone in the same leaves of the trees.
 
-- `parent="employed"`: only where another imputed variable is True - see
-  [Parents and Universes](universes.md).
-- `sample=Variable.Sample(Where=nw.col("age") >= 62)`: a fixed condition.
-- `By=["state"]`: separate models within each group.
+The first two work differently with LightGBM's `quantiles=`. See
+[LightGBM Settings](lightgbm.md#issue-1-the-same-average-but-a-different-range).
 
-## Walkthrough
+To estimate separate models for each state, use `By=["state"]`.
+
+## Example: every variable by hand
 
 === "Code"
     ```python
@@ -73,5 +98,22 @@ prediction plus a drawn residual), or `leaf` (a donor from the same tree leaves)
 === "Log"
     [View in separate window](../../tutorials/srmi/variables_and_models.html){:target="_blank"}
     <iframe src="../../../tutorials/srmi/variables_and_models.html"
+        style="width: 100%; height: 800px; border: none;">
+    </iframe>
+
+## Example: a whole survey, mixing both
+
+This is the survey from [A Whole Survey](impute-a-survey.md), with a different model for each variable, a
+[calculated predictor](transforms.md) and a hand-built hot deck. It has limits on CPUs and memory, and runs
+until it settles.
+
+=== "Code"
+    ```python
+    --8<-- "tutorials/srmi/putting_it_together.py"
+    ```
+
+=== "Log"
+    [View in separate window](../../tutorials/srmi/putting_it_together.html){:target="_blank"}
+    <iframe src="../../../tutorials/srmi/putting_it_together.html"
         style="width: 100%; height: 800px; border: none;">
     </iframe>

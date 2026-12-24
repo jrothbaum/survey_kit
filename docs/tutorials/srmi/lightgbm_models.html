@@ -8330,8 +8330,8 @@ Final Estimates by Iteration
 <div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Quantile models: predict several quantiles of earnings, and match donors on all of"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"them - donors are similar in where they'd fall in the distribution, not just the mean"</span><span class="p">)</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Quantile models: estimate a distribution of earnings for each person and draw from it."</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Reported values are then assigned in the order of those draws"</span><span class="p">)</span>
 <span class="n">quantiles</span> <span class="o">=</span> <span class="n">Parameters</span><span class="o">.</span><span class="n">LightGBM</span><span class="p">(</span><span class="n">quantiles</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">])</span>
 <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">compare</span><span class="p">(</span><span class="s2">"quantiles + pmm"</span><span class="p">,</span> <span class="n">impute</span><span class="p">(</span><span class="s2">"quantiles"</span><span class="p">,</span> <span class="n">quantiles</span><span class="p">)))</span>
 </pre></div>
@@ -8346,14 +8346,14 @@ Final Estimates by Iteration
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Quantile models: predict several quantiles of earnings, and match donors on all of
+<pre>Quantile models: estimate a distribution of earnings for each person and draw from it.
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>them - donors are similar in where they'd fall in the distribution, not just the mean
+<pre>Reported values are then assigned in the order of those draws
 </pre>
 </div>
 </div>

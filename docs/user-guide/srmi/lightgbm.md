@@ -1,59 +1,82 @@
-# LightGBM: Quantiles, Cross-Fitting and Tuning
+# LightGBM Settings
 
-LightGBM is the default model for binary and continuous variables. It finds interactions and
-nonlinearities without you specifying them.
+SRMI imputes with LightGBM unless you choose [another method](choosing-models.md). The defaults are a good
+place to start, and you may never need this page. It explains what they do and how to change them.
 
-## Predicted mean matching
+## How a value is chosen
 
-By default (`error=Parameters.ErrorDraw.pmm`) each recipient gets the observed value of one of
-the donors with the closest predictions, so imputed values are always real values from the
-data.
+In each iteration, SRMI draws a new value for everyone who skipped the question, conditional on their predictors
+and the latest values of the other variables. There are several ways to make that draw. This is the default,
+called predictive mean matching.
 
-## Quantile models
+LightGBM predicts a value for everyone. Each person who skipped the question is then matched to the 10 people
+with the closest predictions who answered it, and gets the answer of one of them, picked at random. With
+this method, imputed values are always ones that someone reported, so you won't get negative hours. Other methods,
+such as a prediction plus a random error, don't have that property. See `error=` in
+[Building Variables by Hand](variables-and-models.md#model-types).
+
+## Issue 1: The same average, but a different range
+
+The expected value isn't always enough to describe what someone might earn. With `quantiles=`, SRMI estimates a
+distribution of values for each person and draws from it. See
+[Choosing Models](choosing-models.md#issue-2-people-with-the-same-average-can-be-very-different).
 
 ```python
 Parameters.LightGBM(quantiles=[0.1, 0.25, 0.5, 0.75, 0.9])
 ```
 
-Instead of one prediction of the mean, fit a model for each quantile and match donors on all
-of them. Donors are then similar in where they would fall in the distribution, not just in
-their expected value. This helps most for skewed amounts whose spread varies, like earnings.
+How the imputed value is drawn depends on `error=`:
 
-## Cross-fitting
+- **`Parameters.ErrorDraw.pmm`** (the default) takes several steps:
+    1. Draw from each person's estimated distribution. This is only used for their rank: where they fall
+       compared to the other people being imputed.
+    2. Estimate the marginal distribution of the imputed values, using reported values from predictive mean
+       matching.
+    3. Give each person the value at the rank they drew.
+- **`Parameters.ErrorDraw.Random`** uses the draw itself as the imputed value, interpolating between the
+  quantiles and extrapolating beyond the lowest and highest.
 
-Donors are matched on out-of-fold predictions: the donors are split into folds, and each
-donor's prediction comes from a model that didn't see it. Otherwise a flexible model's
-in-sample predictions for donors would be overfit and look closer to their own values than a
-recipient's ever could. `cv_folds="auto"` (the default) uses 3 folds when there are at least
-5,000 informative donors (nonzero amounts, or the rarer class of a y/n) and 5 below that.
-`cv_folds=0` turns it off.
+With `pmm`, the imputed values are always ones that people reported. With `Random`, they don't have to be.
 
-## Default settings
+## Issue 2: The model fits people it has already seen too well
 
-Untuned, LightGBM's settings are scaled to the number of informative donors: smaller trees and
-fewer rounds for small samples, where LightGBM's own defaults (31 leaves, 100 rounds) fit noise
-and blur weak relationships, and those defaults for large ones. Leaves always hold at least 50
-donors (fewer for tiny samples). The scaling comes from tuned models of CPS ASEC income items;
-it's fast and good enough for most variables. Anything you set in `parameters=` wins.
+A flexible model can nearly memorize the people it was estimated from. Its predictions for them would be too
+close to their real answers, and they'd be matched to the wrong people.
 
-| Informative donors | Leaves | Rounds |
+SRMI handles this by splitting the people who answered into groups, and predicting each group with a model
+estimated from the others. This is called cross-fitting. By default there are 5 groups, or 3 if at least 5,000
+people answered. To change it, use `cv_folds=`, with 0 to turn it off.
+
+For amounts, only people with an amount other than 0 count toward the 5,000. For yes/no variables, it's the
+less common answer that counts.
+
+## Issue 3: Small samples
+
+LightGBM's own settings are meant for large files. With 1,000 people, they'd find patterns that are only noise.
+SRMI uses simpler models when fewer people answered:
+
+| People who answered | Leaves | Rounds |
 |---|---|---|
 | 1,000 | 12 | 33 |
 | 5,000 | 23 | 59 |
-| 20,000+ | 31 | ~100 |
+| 20,000 or more | 31 | About 100 |
 
-## Tuning
+Your own values take priority over these. Set them with
+`Parameters.LightGBM(parameters={"num_leaves": 20})`.
+
+## Issue 4: Finding better settings
+
+`tune=True` tries 20 combinations of settings and keeps the one that predicts best for people it hasn't seen:
 
 ```python
-Parameters.LightGBM(tune=True)
+srmi.add("hours", universe="worked", parameters=Parameters.LightGBM(tune=True))
 ```
 
-Searches the settings you didn't set (leaves, leaf size, learning rate, rounds) with optuna:
-20 trials, scored on held-out error (mse for a yes/no, mae for an amount). Slower, and usually
-somewhat better than the defaults. To control the search, pass your own tuner:
+It does this once for each variable, before the first iteration. To control the search, or to save the results
+and use them again in later runs, make your own `Tuner`:
 
 ```python
-from survey_kit.imputation.utilities.tuning import Tuner, HyperparameterSpace, IntRange, FloatRange
+from survey_kit.imputation.utilities.tuning import FloatRange, HyperparameterSpace, IntRange, Tuner
 
 tuner = Tuner(
     space=HyperparameterSpace(
@@ -63,18 +86,20 @@ tuner = Tuner(
         num_iterations=IntRange(50, 400, log=True),
     ),
     n_trials=50,
-    path_save_dir="/data/imputation/tuning",
+    path_save_dir="output/tuning",
 )
-Parameters.LightGBM(tune=True, tuner=tuner)
+srmi.add("hours", universe="worked", parameters=Parameters.LightGBM(tune=True, tuner=tuner))
 ```
 
-Tuning runs once per variable, before the first iteration, on the observed values. Each trial
-holds out one fold's share of the donors, so it trains on as many as a cross-fit model will.
-Results are saved by variable (in the tuner's `path_save_dir`, or the run's own folder) and
-reused by later runs (and by a variable's other passes); `Tuner(overwrite=True)` redoes them.
-The same tuner can be shared by many variables.
+You can use the same tuner for many variables. To ignore the saved results and search again, add
+`overwrite=True`.
 
-## Walkthrough
+Tuning doesn't always help. It looks for the best predictions, which isn't quite the same as the best imputed
+values.
+
+## The full example
+
+This removes some earnings that we know, imputes them three ways, and compares the results to the truth.
 
 === "Code"
     ```python

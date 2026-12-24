@@ -1,49 +1,113 @@
-# Getting Started with `simple_model()`
+# A Shortcut: `simple_model()`
 
-`SRMI.simple_model()` is the fastest way to go from a raw dataframe to a working multiple
-imputation. Give it a dataframe and an id column, and it does the rest:
+If your file has one row per person, and no skip patterns or households to worry about, you don't have to add
+variables one at a time. `simple_model()` finds every column with missing values and picks a model for each:
 
-1. Looks at every other column and finds the ones with missing values.
-2. For each one, decides whether it's binary (only two values, like a yes/no flag) or
-   continuous (any other number).
-3. Picks a model for each - LightGBM by default, which works well for both.
-4. Builds the [Variable](../../api/srmi.md) objects and hands them to `SRMI`, ready to run.
+```python
+from survey_kit.imputation.srmi import SRMI
 
-Nothing here is hidden or magic - it's building exactly the same `Variable`/`SRMI` objects
-you'd build by hand (see [Variables and Models](variables-and-models.md)), just
-picking sensible defaults for you. You can always inspect what it decided before running
-anything, and override any part of it - later pages in this section show how.
+srmi = SRMI.simple_model(
+    df=df,
+    index="person_id",
+    replication=SRMI.Replication(n_implicates=5, n_iterations=10),
+)
+srmi.run()
 
-To see what it chose, use `srmi.simple_model_summary()`. It returns a table with one row per
-variable: its model, its predictors (and which are treated as categories), any group effects,
-whether it was treated as binary, continuous, or categorical, and whether that was detected
-from the data or something you specified.
+completed = srmi.df_implicates
+```
 
-## Walkthrough
+If you do have skip patterns or households, start with
+[Setting Up an Imputation Model](first-imputation.md) instead.
+
+It can't work out everything from the data. These are the things to tell it.
+
+## Issue 1: Is it a number or a category?
+
+It can tell yes/no variables from other numbers, but not that education is a category, or what order the
+levels go in:
+
+```python
+from survey_kit.imputation.variable import Variable
+
+srmi = SRMI.simple_model(
+    ...,
+    classes={
+        "education": Variable.Class.ordered_categorical,
+        "marital": Variable.Class.unordered_categorical,
+    },
+    ordered_categories={"education": ["less than high school", "high school", "some college", "college"]},
+)
+```
+
+If a text column has no missing values and is only a predictor, list it in `categorical_predictors=["region"]`.
+
+## Issue 2: "Any? How much?"
+
+Many people have no interest income. `yn_pairs=` imputes whether they have any, and then the amount for
+people who do. Give it the amount and its yes/no variable:
+
+```python
+srmi = SRMI.simple_model(..., yn_pairs={"interest": "has_interest"})
+```
+
+## Issue 3: A column gives away the answer
+
+Every column is used to predict every other column. If hours is 0 for everyone who isn't employed, it gives
+away `employed`. Leave it out of that model, or out of all of them:
+
+```python
+srmi = SRMI.simple_model(
+    ...,
+    exclude={"employed": ["hours"]},
+    exclude_global=["interview_notes"],
+)
+```
+
+If you miss one, `run()` warns you about it. See [Did it work?](running-and-reviewing.md#issue-3-did-it-work)
+
+To impute only some of the columns, list them in `variables_to_impute=["income"]`.
+
+## Issue 4: People in the same place are alike
+
+People in the same state have things in common that aren't in your file. `group_levels=` estimates a
+difference for each state. States with few people are pulled toward the overall average, so a handful of
+unusual answers doesn't count for too much:
+
+```python
+srmi = SRMI.simple_model(..., group_levels="state")
+```
+
+For groups within groups, list them from largest to smallest, such as `["state", "county"]`. The columns can't
+have missing values. You need at least a few dozen groups for this to work well.
+
+For yes/no variables imputed with a logit, or with a LightGBM model that has a binary objective, install
+`survey-kit[polyagamma]`.
+
+## Check what it chose
+
+Before you run it, look at the model and predictors for each variable:
+
+```python
+srmi.simple_model_summary()
+```
+
+To change a model, use `model=`. This uses a random forest for every number:
+
+```python
+srmi = SRMI.simple_model(
+    ..., model={Variable.Class.continuous: Variable.ModelType.RandomForest}
+)
+```
+
+## The full example
 
 === "Code"
     ```python
-    --8<-- "tutorials/srmi/simple_model_getting_started.py"
+    --8<-- "tutorials/srmi/simple_model.py"
     ```
 
 === "Log"
-    [View in separate window](../../tutorials/srmi/simple_model_getting_started.html){:target="_blank"}
-    <iframe src="../../../tutorials/srmi/simple_model_getting_started.html"
+    [View in separate window](../../tutorials/srmi/simple_model.html){:target="_blank"}
+    <iframe src="../../../tutorials/srmi/simple_model.html"
         style="width: 100%; height: 800px; border: none;">
     </iframe>
-
-## What to do next
-
-Once you've run something like the above, the natural next questions are usually:
-
-- "One of my columns is really a category, not just binary/continuous" → see
-  [Variable Types & Models](variable-types-and-models.md)
-- "One of my predictors is a category, or I want to borrow strength across a grouping
-  variable" → see [Categorical Predictors & Group Effects](categorical-and-group-effects.md)
-- "One of my variables is mostly zero, with a real amount for everyone else" → see
-  [Semicontinuous Variables](semicontinuous-variables.md)
-- "I need to keep a variable out of a model" → see
-  [Controlling Predictors](controlling-predictors.md)
-- "Did this actually converge, and do the imputed values look right?" → see
-  [Convergence Diagnostics](diagnostics-convergence.md) and
-  [Imputation Quality & Propensity Diagnostics](diagnostics-quality-propensity.md)

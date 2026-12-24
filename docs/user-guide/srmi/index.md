@@ -25,15 +25,15 @@ This package was built to handle production-scale multiple imputation for comple
 
 * **Survey structure built in** - Real survey data has intricate relationships, and the package handles them directly:
 
-    * **Follow-up questions** - impute "worked?", then self-employment only for workers, then their earnings, all consistent with each other ([Parents and Universes](universes.md))
-    * **Households and couples** - use the spouse's and other members' values as predictors, draw spouses one at a time, keep joint accounts shared, and impute household items once per household ([Households and Couples](households.md))
-    * **Point masses at zero** - two-part models for amounts most people don't have ([Semicontinuous Variables](semicontinuous-variables.md))
+    * **Follow-up questions** - impute "worked?", then self-employment only for workers, then their earnings, all consistent with each other ([Who Was Asked](who-was-asked.md))
+    * **Households and couples** - use the spouse's and other members' values as predictors, draw spouses one at a time, keep joint accounts shared, and impute household items once per household ([Households and Couples](households-and-couples.md))
+    * **Point masses at zero** - two-part models for amounts most people don't have ([Setting Up an Imputation Model](first-imputation.md))
 
     No reshaping, and no separate runs that would break SRMI's iteration.
 
-* **Arbitrary Pre/Post Processing** - Run your own expressions or functions before or after any variable's imputation: recompute derived variables, apply edits, update household totals ([Transforms and Predictors](transforms.md)).
+* **Arbitrary Pre/Post Processing** - Run your own expressions or functions before or after any variable's imputation: recompute derived variables, apply edits, update household totals ([Your Own Steps](transforms.md)).
 
-* **Modern Methods** - Gradient boosting ([LightGBM](https://lightgbm.readthedocs.io/en/stable/)) with quantile models, cross-fitted predicted mean matching and hyperparameter tuning ([LightGBM](lightgbm.md)), plus convergence checks that can stop the run or extend it ([Convergence](diagnostics-convergence.md)).
+* **Modern Methods** - Gradient boosting ([LightGBM](https://lightgbm.readthedocs.io/en/stable/)) with quantile models, cross-fitted predicted mean matching and hyperparameter tuning ([LightGBM Settings](lightgbm.md)), plus convergence checks that can stop the run or extend it ([Running and Checking](running-and-reviewing.md)).
 
 Other tools can be integrated into this package, but the default is LightGBM for its speed and accuracy (some other tools include [XGBoost](https://xgboost.readthedocs.io/en/stable/python/python_intro.html), [Catboost](https://catboost.ai/docs/en/), [random forest](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html)).
 
@@ -103,7 +103,7 @@ df_imputed = srmi.df_implicates
 
 Each variable is predicted from `predictors`, all of the other variables, and the spouse's and
 other household members' earnings, by LightGBM with predictive mean matching. Start with
-**[Setting Up an Imputation Model](first-imputation.md)**, the first of five short tutorials that build
+**[Setting Up an Imputation Model](first-imputation.md)**, the first of six short tutorials that build
 up to a whole survey.
 
 If your data has no such structure, `SRMI.simple_model()` is shorter still: it finds the
@@ -117,49 +117,29 @@ srmi.run()
 For full control, build each model yourself as a `Variable`. That's what `add()` does for you,
 and the two can be mixed: `srmi.variables` is the list of them.
 
-The pages below take each piece in turn.
-
 ## Learn More
 
-**Start here** - five short tutorials using `srmi.add()`
+Each page takes the issues you run into in a survey one at a time, and shows the code that handles each one.
+The examples all use the same made-up income survey, which comes with the package
+(`survey_kit.tutorials.data.synthetic_survey()`), so you can run them as they are.
 
-1. [Setting Up an Imputation Model](first-imputation.md) - receipt and amount, a skip pattern, and what
-   SRMI does with them
-2. [Universes and Allocation Flags](who-was-asked.md) - restricted universes, and re-imputing
-   values a public-use file has already allocated
-3. [Households and Couples](households-and-couples.md) - other members' values as predictors,
-   joint accounts, and household-level variables
-4. [Choosing Models](choosing-models.md) - a different method for a variable
-5. [A Whole Survey](impute-a-survey.md) - end to end, through to standard errors
+**Step-by-step walkthrough**:
 
-**No survey structure: `simple_model()`**
+1. [Setting Up an Imputation Model](first-imputation.md): the main issues in imputing a survey, and the code
+   for each
+2. [Who Was Asked](who-was-asked.md): questions only some people were asked, and files that have already been
+   imputed
+3. [Households and Couples](households-and-couples.md): spouses, joint accounts, and one answer for the whole
+   household
+4. [Choosing Models](choosing-models.md): categories, amounts that vary a lot, regressions and hot decks
+5. [Running and Checking](running-and-reviewing.md): saving a long run, and whether to trust the results
+6. [A Whole Survey](impute-a-survey.md): from start to finish, with standard errors
 
-- [Getting Started](getting-started.md) - from raw data to completed imputations
-- [Variable Types & Models](variable-types-and-models.md) - categorical variables, and which
-  model imputes which variable
-- [Categorical Predictors & Group Effects](categorical-and-group-effects.md) - categorical
-  predictors, and borrowing strength across groups (like states)
-- [Semicontinuous Variables](semicontinuous-variables.md) - a y/n plus an amount
-- [Controlling Predictors](controlling-predictors.md) - keeping columns out of models
+**In a hurry?** [`simple_model()`](getting-started.md) imputes every column with missing values, if your file has
+no skip patterns or households.
 
-**When you need more control** - how the pieces work, building each `Variable` by hand. These
-tutorials share one synthetic CPS ASEC-like file
-(`survey_kit.tutorials.data.synthetic_survey()`), and each adds one piece
+**When you need more control:**
 
-- [Variables and Models](variables-and-models.md) - one `Variable` per column, any model
-- [Parents and Universes](universes.md) - follow-up questions that depend on earlier answers
-- [How Households Work](households.md) - other members' values, spouses, joint accounts,
-  household items
-- [Transforms and Predictors](transforms.md) - your own steps before and after imputations
-- [LightGBM](lightgbm.md) - quantile models, cross-fitting and tuning
-
-**Running and checking**
-
-- [Running: Weights, Parallel, Saving](running-and-reviewing.md) - weights, machine budgets,
-  resuming and extending runs, warnings
-- [Convergence](diagnostics-convergence.md) - did the iterations settle?
-- [Imputation Quality & Propensity](diagnostics-quality-propensity.md) - do the imputed values
-  look plausible?
-
-**[A Whole Survey, With More Control](putting-it-together.md)** - the whole survey again, mixing
-`add()` with your own steps and models, and an "I want to..." table
+- [Your Own Steps](transforms.md): edit rules, and predictors calculated from imputed values
+- [LightGBM Settings](lightgbm.md): how values are matched, and tuning
+- [Building Variables by Hand](variables-and-models.md): what `add()` does for you, and every type of model
