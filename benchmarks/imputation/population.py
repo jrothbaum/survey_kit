@@ -222,7 +222,12 @@ def build_population(year: int = 2025) -> pl.DataFrame:
     return df_pop
 
 
-def load_population(year: int = 2025, rebuild: bool = False) -> pl.DataFrame:
+def load_population(year: int | str = 2025, rebuild: bool = False) -> pl.DataFrame:
+    """One year's population, or several years' together, e.g. "2021-2025" (for large samples)."""
+    if isinstance(year, str) and "-" in year:
+        first, last = (int(y) for y in year.split("-"))
+        years = [load_population(y, rebuild).drop("id") for y in range(first, last + 1)]
+        return pl.concat(years).with_row_index("id").with_columns(pl.col("id").cast(pl.Int64))
     path = path_population(year)
     if rebuild or not path.exists():
         df = build_population(year)

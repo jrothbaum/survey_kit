@@ -75,7 +75,12 @@ _STUDY_KEYS = ["year", "n", "rate", "implicates", "n_boot", "seed", "design", "s
 _STUDY_KEY_DEFAULTS = {"design": "earnings", "sampling": "srs"}
 
 #   --design -> module
-DESIGNS = {"earnings": "scenarios", "work": "scenarios_work"}
+DESIGNS = {
+    "earnings": "scenarios",
+    "work": "scenarios_work",
+    "complex": "scenarios_complex",
+    "complex_real": "scenarios_complex_real",
+}
 
 #   SRMI's survey weight column when --sampling pps
 DESIGN_WEIGHT = "design_weight"
@@ -87,7 +92,12 @@ def load_design(name: str):
 
 def design_models(design) -> dict:
     """The design's models: its defaults plus any extras (MODELS_EXTRA)."""
-    return {**design.MODELS, **getattr(design, "MODELS_EXTRA", {})}
+    return {**design.MODELS, **getattr(design, "MODELS_EXTRA", {}), **external_models(design)}
+
+
+def external_models(design) -> dict:
+    """Models that aren't SRMI's: (df, m, maxit, seed) -> the completed datasets."""
+    return getattr(design, "MODELS_EXTERNAL", {})
 
 
 def cell_seed(*parts) -> int:
@@ -244,7 +254,15 @@ def run_reps(
                 cell = f"rep{rep:04d}__{mechanism_name}__{model_name}"
 
                 def impute_and_analyze():
-                    set_seed(cell_seed(args.seed, rep, mechanism_name, model_name))
+                    seed = cell_seed(args.seed, rep, mechanism_name, model_name)
+                    set_seed(seed)
+                    if model_name in external_models(design):
+                        if weighted:
+                            raise ValueError(f"{model_name} doesn't use weights: --sampling srs only")
+                        implicates = external_models(design)[model_name](
+                            df_missing, args.implicates, design.N_ITERATIONS, seed
+                        )
+                        return design.analyze_implicates(implicates, df_weights, replicates)
                     df_in, variables = design_models(design)[model_name](df_missing)
                     srmi = SRMI(
                         df=df_in,
@@ -375,7 +393,9 @@ def main():
     )
     parser.add_argument("--label", required=True, help="study name (output folder)")
     parser.add_argument("--reps", default="0-9", help="e.g. 0-9 or 0,3,5-7")
-    parser.add_argument("--year", type=int, default=2025)
+    parser.add_argument(
+        "--year", type=lambda y: y if "-" in y else int(y), default=2025, help='e.g. 2025, or "2021-2025" together'
+    )
     parser.add_argument("--n", type=int, default=5_000, help="sample size per replication")
     parser.add_argument("--rate", type=float, default=0.3, help="missing rate")
     parser.add_argument("--implicates", type=int, default=5)

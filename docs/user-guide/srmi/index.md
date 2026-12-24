@@ -143,3 +143,8 @@ no skip patterns or households.
 - [Your Own Steps](transforms.md): edit rules, and predictors calculated from imputed values
 - [LightGBM Settings](lightgbm.md): how values are matched, and tuning
 - [Building Variables by Hand](variables-and-models.md): what `add()` does for you, and every type of model
+
+**If you use R's `mice`:**
+
+- [Coming from mice](coming-from-mice.md): the same imputation in both, and where to find each `mice` setting
+- [A Small Test Against mice](mice-comparison.md): accuracy and speed, on data where the answers are known

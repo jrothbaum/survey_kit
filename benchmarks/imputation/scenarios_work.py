@@ -44,7 +44,8 @@ from survey_kit.imputation.variable import Variable
 from survey_kit.statistics.statistics import Statistics
 from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 
-from population import COVARIATES
+from mice_models import mice_model
+from population import CATEGORICAL, COVARIATES
 from scenarios import HOTDECK_CELLS
 from scenarios import MECHANISMS as _EARNINGS_MECHANISMS
 from scenarios import X_EARN, make_analyses
@@ -341,6 +342,21 @@ MODELS_EXTRA = {
 MODELS_EXTRA["randomforest_x"] = MODELS["randomforest"]
 MODELS_EXTRA["rf_fast_x"] = MODELS_EXTRA["rf_fast"]
 
+#   R's mice (--models to add): run outside SRMI, on the same data
+MODELS_EXTERNAL = {
+    f"mice_{variant}": mice_model(
+        variant,
+        targets=TARGETS,
+        covariates=COVARIATES_WORK,
+        factors=[c for c in CATEGORICAL if c in COVARIATES_WORK] + ["state", "dtocc"],
+        formula=(
+            "poly(age, 2) + female * educ + race + hispanic + married + state + lfstat + clswkr + dtocc"
+            " + disabled + in_school + noncitizen + log_hh_other_earn + hh_size"
+        ),
+    )
+    for variant in ["default", "rf", "expert"]
+}
+
 # ---------------------------------------------------------------------------
 #   Analyses
 # ---------------------------------------------------------------------------
@@ -385,8 +401,9 @@ def analysis_columns(df) -> pl.DataFrame:
         pl.col("earn", "weeks", "hours").cast(pl.Int64)
     ).with_columns(
         pl.when(worked).then(pl.col("weeks").log()).alias("log_weeks"),
-        pl.when(worked).then(pl.col("hours").log()).alias("log_hours"),
-        pl.when(worked)
+        pl.when(pl.col("hours") > 0).then(pl.col("hours").log()).alias("log_hours"),
+        #   (a model without the skip pattern can impute weeks and no hours)
+        pl.when(worked & (pl.col("hours") > 0))
         .then(pl.col("earn") / (pl.col("weeks") * pl.col("hours")))
         .otherwise(0.0)
         .alias("wage"),

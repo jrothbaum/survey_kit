@@ -234,7 +234,8 @@ def make_analyses(statistics, by, regressions, analysis_columns):
     def frame(df, spec, weighted):
         if spec["earners_only"]:
             df = df.filter(pl.col("earn") > 0)
-        return df.select([spec["y"]] + spec["x"] + ([WEIGHT] if weighted else []))
+        #   (nulls: earnings with 0 weeks or hours, from a model without the skip pattern)
+        return df.select([spec["y"]] + spec["x"] + ([WEIGHT] if weighted else [])).drop_nulls()
 
     def analyze_truth(df_pop: pl.DataFrame) -> pl.DataFrame:
         """Population values of every estimand (no SEs, unweighted)."""

@@ -20,6 +20,9 @@ nav:
         - Your Own Steps: user-guide/srmi/transforms.md
         - LightGBM Settings: user-guide/srmi/lightgbm.md
         - Building Variables by Hand: user-guide/srmi/variables-and-models.md
+      - Compared with mice:
+        - Coming from mice: user-guide/srmi/coming-from-mice.md
+        - A Small Test: user-guide/srmi/mice-comparison.md
     - Statistics/Standard Errors: user-guide/statistics.md
     - Regression Adapters: user-guide/adapters.md
     - Plotting: user-guide/plot.md
