@@ -522,14 +522,22 @@ class Parameters:
         up with mismatched Enum dtypes between them) both work the same
         way. This is the dtype XGBoost/CatBoost's sklearn APIs actually
         need for native categorical handling.
+
+        Categories are the values as text (an Enum's have to be), without
+        nulls - cast numeric codes to String before the Enum.
         """
         import polars as pl
 
         dtypes = {}
         for coli in categorical_feature:
+            #   Not in this fit (left out of the first iteration, say)
+            if any(coli not in dfi.columns for dfi in dfs):
+                continue
             categories = set()
             for dfi in dfs:
-                categories |= set(dfi[coli].unique().to_list())
+                categories |= set(
+                    dfi[coli].cast(pl.String).drop_nulls().unique().to_list()
+                )
             dtypes[coli] = pl.Enum(sorted(categories))
         return dtypes
 
@@ -550,11 +558,29 @@ class Parameters:
                 categorical_feature, df_model, df_impute
             )
             for coli, enum_dtype in dtypes.items():
-                df_model = df_model.with_columns(pl.col(coli).cast(enum_dtype))
-                df_impute = df_impute.with_columns(pl.col(coli).cast(enum_dtype))
+                as_enum = pl.col(coli).cast(pl.String).cast(enum_dtype)
+                df_model = df_model.with_columns(as_enum)
+                df_impute = df_impute.with_columns(as_enum)
             return df_model, df_impute
 
         return _prepare_data
+
+    @staticmethod
+    def _with_categorical_feature(
+        parameters: dict, categorical_feature: list[str]
+    ) -> dict:
+        """
+        A copy of parameters with a different categorical_feature. Setting
+        parameters["categorical_feature"] alone isn't enough for
+        XGBoost()/CatBoost(): their estimator is built with the list too.
+        """
+        parameters = {**parameters, "categorical_feature": categorical_feature}
+        estimator = parameters.get("estimator")
+        if isinstance(estimator, _CategoricalEstimator):
+            estimator = estimator.with_categorical_feature(categorical_feature)
+            parameters["estimator"] = estimator
+            parameters["estimator_prepare_data"] = estimator.prepare_data
+        return parameters
 
     @staticmethod
     def _tabular_ml_params(
@@ -971,24 +997,17 @@ class Parameters:
             **(parameters or {}),
         }
 
-        def _factory():
-            from xgboost import XGBRegressor
-
-            return XGBRegressor(enable_categorical=bool(cat_list), **parameters)
+        factory = _XGBoostEstimator(parameters, cat_list)
 
         return Parameters._sklearn_model_params(
             method_name="XGBoost",
-            model_factory=_factory,
+            model_factory=factory,
             error=error,
             random_share=random_share,
             cv_folds=cv_folds,
             categorical_feature=categorical_feature,
             parameters_pmm=parameters_pmm,
-            prepare_data=(
-                Parameters._categorical_enum_prepare_data(cat_list)
-                if cat_list
-                else None
-            ),
+            prepare_data=factory.prepare_data,
             group_levels=group_levels,
             group_shrinkage_k=group_shrinkage_k,
             tune=tune,
@@ -1081,26 +1100,17 @@ class Parameters:
             **(parameters or {}),
         }
 
-        def _factory():
-            from catboost import CatBoostRegressor
-
-            return CatBoostRegressor(
-                cat_features=cat_features_list, verbose=0, **parameters
-            )
+        factory = _CatBoostEstimator(parameters, cat_features_list)
 
         return Parameters._sklearn_model_params(
             method_name="CatBoost",
-            model_factory=_factory,
+            model_factory=factory,
             error=error,
             random_share=random_share,
             cv_folds=cv_folds,
             categorical_feature=categorical_feature,
             parameters_pmm=parameters_pmm,
-            prepare_data=(
-                Parameters._categorical_enum_prepare_data(cat_features_list)
-                if cat_features_list
-                else None
-            ),
+            prepare_data=factory.prepare_data,
             group_levels=group_levels,
             group_shrinkage_k=group_shrinkage_k,
             tune=tune,
@@ -1569,3 +1579,75 @@ class Parameters:
             path_load = path_save
 
         return deepcopy(locals())
+
+
+class _CategoricalEstimator:
+    """
+    The "estimator" of XGBoost()/CatBoost(): call it for a fresh, unfitted
+    model. Holds the categorical predictors, which the model and the data prep
+    have to agree on - see Parameters._with_categorical_feature.
+    """
+
+    def __init__(self, parameters: dict, categorical_feature: list[str]):
+        self.parameters = parameters
+        self.categorical_feature = list(categorical_feature)
+
+    def with_categorical_feature(self, categorical_feature: list[str]):
+        return type(self)(self.parameters, categorical_feature)
+
+    def prepare_data(self, df_model, df_impute):
+        to_enum = Parameters._categorical_enum_prepare_data(self.categorical_feature)
+        return to_enum(df_model, df_impute)
+
+
+class _XGBoostEstimator(_CategoricalEstimator):
+    def __call__(self):
+        from xgboost import XGBRegressor
+
+        return XGBRegressor(
+            enable_categorical=bool(self.categorical_feature), **self.parameters
+        )
+
+
+class _CatBoostEstimator(_CategoricalEstimator):
+    def __call__(self):
+        from catboost import CatBoostRegressor
+
+        return CatBoostRegressor(
+            cat_features=self.categorical_feature, verbose=0, **self.parameters
+        )
+
+    def prepare_data(self, df_model, df_impute):
+        """
+        Also, for CatBoost:
+            - nulls in a categorical column become their own category (it
+              doesn't take nulls there)
+            - a text column not declared categorical is an error. CatBoost
+              would read it as a number, which usually kills Python
+              (segfault, catboost 1.2.10) instead of raising
+        """
+        import polars as pl
+
+        undeclared = [
+            coli
+            for coli, dtype in df_model.schema.items()
+            if dtype in (pl.String, pl.Categorical, pl.Enum)
+            and coli not in self.categorical_feature
+        ]
+        if undeclared:
+            message = (
+                f"CatBoost: text predictor(s) {undeclared} aren't declared "
+                f"categorical - name them in "
+                f"Parameters.CatBoost(categorical_feature=...)."
+            )
+            logger.error(message)
+            raise ValueError(message)
+
+        fill = [
+            pl.col(coli).cast(pl.String).fill_null("___missing___")
+            for coli in self.categorical_feature
+            if coli in df_model.columns
+        ]
+        return super().prepare_data(
+            df_model.with_columns(fill), df_impute.with_columns(fill)
+        )

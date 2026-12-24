@@ -270,6 +270,45 @@ with tempfile.TemporaryDirectory() as path:
     assert out["pay"].max() == 50 and (out.filter(~c("worked"))["pay"] == 0).all()
     assert out.select("worked", "pay").null_count().sum_horizontal().item() == 0
 
+#   add_two_part(transforms=): pre once before the y/n and post once after the amount, however many
+#       variables it takes, and the steps two_part() has of its own still run
+steps = []
+
+
+def step(df, name: str):
+    d = nw.from_native(df).lazy().collect().to_polars()
+    steps.append((name, d.filter(c("worked").is_null() | c("pay").is_null()).height))
+    return df
+
+
+cap = nw.when(nw.col("pay") > 50).then(50.0).otherwise(nw.col("pay")).alias("pay")
+for label, n_variables, extra in [
+    ("y/n and amount", 2, {}),
+    ("no y/n missing", 1, dict(yn_missing=None)),
+    ("first_alone", 3, dict(first_alone=True)),
+]:
+    steps.clear()
+    with tempfile.TemporaryDirectory() as path:
+        srmi = SRMI(
+            data, predictors=["x"], path_model=f"{path}/t", index="id", n_implicates=1, n_iterations=2, parallel=False,
+            groups={"couple": SRMI.Group(index="couple", sources=["pay"])}, pre_check=False,
+        )
+        transforms = Variable.Transforms(
+            pre=Variable.PrePost.Function(step, parameters={"name": "pre"}),
+            post=[cap, Variable.PrePost.Function(step, parameters={"name": "post"})],
+            post_finalize=Variable.PrePost.Function(step, parameters={"name": "end"}),
+        )
+        srmi.add_two_part(
+            "pay", yn_var="worked", missing=c("flag"),
+            **{"yn_missing": c("flag_worked"), "transforms": transforms, **extra},
+        )
+        assert len(srmi.variables) == n_variables, (label, [v.impute_var for v in srmi.variables])
+        assert len(transforms.pre) == 1 and len(transforms.post) == 2, "the caller's is unchanged"
+        out = result(srmi)
+    assert [name for name, _ in steps] == ["pre", "post", "pre", "post", "end"], (label, steps)
+    assert steps[0][1] > 0 and all(missing == 0 for _, missing in steps[1:]), (label, steps)
+    assert out["pay"].max() == 50 and (out.filter(~c("worked"))["pay"] == 0).all(), label
+
 #   A universe with an imputed y/n, and for a household variable, as polars or narwhals
 people = data.with_columns(head=c("id") % 2 == 0, age=pl.Series(rng.integers(20, 80, n)), rent=c("x") * 10)
 for expr in [pl, nw]:

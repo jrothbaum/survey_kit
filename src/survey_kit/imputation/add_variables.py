@@ -60,7 +60,8 @@ def add(srmi, name, value, missing, universe, unit, no_value, first_alone, befor
 
 
 def add_two_part(
-    srmi, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared, first_alone, before, settings
+    srmi, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared, first_alone, before, transforms,
+    settings,
 ) -> None:
     _check(srmi, [yn_var, name], unit, before)
     asked = universe
@@ -128,9 +129,21 @@ def add_two_part(
             srmi.df = with_group_index(srmi.df, srmi.groups)
     if first_alone and len(amounts) == 1:
         amounts = _split_first(srmi, amount_variable)
+    if transforms is not None:
+        _add_transforms(yns + amounts, transforms)
     _drop_after_run(amounts, name, universe)
     _append(srmi, {yn_var: yns, name: amounts}, before, everything="model" not in settings)
     srmi.universes[name] = asked
+
+
+def _add_transforms(variables: list[Variable], transforms: Variable.Transforms) -> None:
+    """One variable imputed in steps: pre before the first and post after the last, around their own."""
+    first, last = variables[0].transforms, variables[-1].transforms
+    first.pre = transforms.pre + first.pre
+    first.pre_initialize = transforms.pre_initialize + first.pre_initialize
+    last.post = last.post + transforms.post
+    last.post_finalize = last.post_finalize + transforms.post_finalize
+    last.post_between_draws = last.post_between_draws or transforms.post_between_draws
 
 
 def _split_first(srmi, variable: Variable) -> list[Variable]:

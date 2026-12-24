@@ -1340,6 +1340,16 @@ class Variable(Serializable):
                 if vari not in exclude_list and vari != self.impute_var
             ]
 
+        #   ...and in the categoricals declared to the model (LightGBM's own,
+        #       under "parameters", are checked against the data when it's fit)
+        categorical_feature = self.parameters.get("categorical_feature")
+        if categorical_feature:
+            keep = [c for c in categorical_feature if c not in exclude_list]
+            if keep != list(categorical_feature):
+                self.parameters = Parameters._with_categorical_feature(
+                    self.parameters, keep
+                )
+
     def process_model(
         self, df: IntoFrameT, NoConstant: bool = False
     ) -> tuple[FormulaBuilder, FormulaBuilder, list[str]]:

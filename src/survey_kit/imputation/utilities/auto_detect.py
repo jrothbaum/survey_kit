@@ -160,10 +160,23 @@ def _default_parameters(
 
 
 def _apply_categorical_feature(
-    modeltype: Variable.ModelType, parameters: dict, cat_feature_list: list[str]
+    modeltype: Variable.ModelType,
+    parameters: dict,
+    cat_feature_list: list[str],
+    predictors: list[str],
 ) -> dict:
-    if not cat_feature_list:
+    """
+    Declare cat_feature_list categorical in parameters, along with any of
+    this variable's predictors that parameters already declared (an explicit
+    (modeltype, parameters) tuple in simple_model()'s `model=`).
+    """
+    current = parameters.get("parameters") if modeltype == Variable.ModelType.LightGBM else parameters
+    if not cat_feature_list and "categorical_feature" not in (current or {}):
         return parameters
+    declared = _as_list((current or {}).get("categorical_feature"))
+    cat_feature_list = [
+        p for p in predictors if p in cat_feature_list or p in declared
+    ]
     parameters = dict(parameters)
     if modeltype == Variable.ModelType.LightGBM:
         #   LightGBM()'s own Parameters nest the raw lgbm kwargs under
@@ -173,7 +186,7 @@ def _apply_categorical_feature(
         nested["categorical_feature"] = cat_feature_list
         parameters["parameters"] = nested
     else:
-        parameters["categorical_feature"] = cat_feature_list
+        parameters = Parameters._with_categorical_feature(parameters, cat_feature_list)
     return parameters
 
 
@@ -356,7 +369,14 @@ def build_simple_model_variables(
         model_spec, cat_feature_list = _predictor_spec(
             predictors, categorical_predictors, native_cat
         )
-        parameters = _apply_categorical_feature(modeltype, parameters, cat_feature_list)
+        parameters = _apply_categorical_feature(
+            modeltype, parameters, cat_feature_list, predictors
+        )
+        #   The y/n's own exclude, not the amount's
+        yn_predictors = [c for c in _predictors_for(yn_var) if c != value_var]
+        yn_model_spec, yn_cat_feature_list = _predictor_spec(
+            yn_predictors, categorical_predictors, native_cat
+        )
 
         logger.info(
             f"auto_detect: {value_var!r} (yn={yn_var!r}) -> class={var_class.name}, "
@@ -369,12 +389,18 @@ def build_simple_model_variables(
             model=model_spec,
             modeltype=modeltype,
             parameters=parameters,
-            yn_model=model_spec,
+            yn_model=yn_model_spec,
             yn_var=yn_var,
         )
         result_variables.extend(new_vars)
         for new_var in new_vars:
             if new_var.impute_var == yn_var:
+                new_var.parameters = _apply_categorical_feature(
+                    new_var.modeltype,
+                    new_var.parameters,
+                    yn_cat_feature_list,
+                    yn_predictors,
+                )
                 decisions.append(
                     _decision_record(
                         new_var,
@@ -409,7 +435,9 @@ def build_simple_model_variables(
         model_spec, cat_feature_list = _predictor_spec(
             predictors, categorical_predictors, native_cat
         )
-        parameters = _apply_categorical_feature(modeltype, parameters, cat_feature_list)
+        parameters = _apply_categorical_feature(
+            modeltype, parameters, cat_feature_list, predictors
+        )
 
         logger.info(
             f"auto_detect: {var!r} -> class={var_class.name}, "

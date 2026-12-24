@@ -59,7 +59,7 @@ from .parameters import Parameters
 from .selection import Selection
 from .implicate import Implicate
 from .impute import Impute
-from . import add_variables
+from . import add_variables, pre_check
 
 from ..serializable import Serializable
 from .. import logger
@@ -112,6 +112,13 @@ class SRMI(Serializable):
         random seed. By default 5, 10 and none; see SRMI.Replication.
     path_model : str, optional
         The folder to save the run in; see storage.
+    pre_check : bool | float, optional
+        Before the run, warn about predictors that may give a variable away:
+        follow-up questions added without a universe=, and anything that lets
+        LightGBM predict it almost perfectly, such as a column calculated from
+        it. The threshold for that is an AUC for y/n's and categories and an R2
+        for numbers: True is 0.9, or pass your own. False turns it off. By
+        default True.
     imputation_stats : list[str], optional
         Summary statistics saved for each imputed variable after each
         imputation (used by convergence()). By default n, n|notmissing,
@@ -391,7 +398,8 @@ class SRMI(Serializable):
             path_model : str, optional
                 Directory to save model data and temporary files.
             force_start : bool, optional
-                Restart imputation even if existing run exists, by default False.
+                Delete any run already saved in path_model and start over. By
+                default False: a folder with a saved run is an error.
                 Not persisted - see _save_exclude_items above.
             save_every_variable : bool, optional
                 Save data after each variable is imputed, by default False.
@@ -526,6 +534,7 @@ class SRMI(Serializable):
         n_iterations: int | str | SRMI.Convergence | None = None,
         seed: int | None = None,
         path_model: str | None = None,
+        pre_check: bool | float = True,
     ):
         defaults = _options(
             SRMI.Defaults, "defaults", defaults, weight=weight, predictors=predictors,
@@ -615,6 +624,7 @@ class SRMI(Serializable):
             self.parallel.call_inputs = CallInputs.budget()
 
         self.imputation_stats = imputation_stats
+        self.pre_check = pre_check
 
         self.setup_complete = False
 
@@ -631,10 +641,19 @@ class SRMI(Serializable):
         if not self.storage.path_model.endswith(".srmi"):
             self.storage.path_model = self.storage.path_model + ".srmi"
 
-        #   Force start? - then delete any saved data
+        #   Force start? - then delete any saved data. Otherwise a new run would
+        #       return the saved one's values
+        loading = self.storage.__dict__.pop("_loading", False)
         if os.path.isdir(self.storage.path_model) and self.storage.force_start:
             logger.info(f"Removing existing directory {self.storage.path_model}")
             shutil.rmtree(self.storage.path_model)
+        elif not loading and os.path.isdir(f"{self.storage.path_model}/SRMI.{self._save_suffix}"):
+            message = (
+                f"{self.storage.path_model} already has a saved run. To replace it, use "
+                "storage=SRMI.Storage(path_model=..., force_start=True)"
+            )
+            logger.error(message)
+            raise ValueError(message)
 
         #   Columns add() and add_two_part() made, in imputation order
         self.added = []
@@ -679,6 +698,7 @@ class SRMI(Serializable):
         parallel: SRMI.Parallel | bool | CallInputs | None = None,
         storage: SRMI.Storage = None,
         bootstrap: SRMI.Bootstrap = None,
+        pre_check: bool | float = True,
     ) -> SRMI:
         """
         Build an SRMI with a model picked for every column that has
@@ -765,6 +785,10 @@ class SRMI(Serializable):
             Same as passing these directly to SRMI(...) - unrelated to
             the auto-detection above. By default None (each group's own
             defaults).
+        pre_check : bool | float, optional
+            Same as SRMI(pre_check=...): before the run, warn about
+            predictors that may give a variable away. Leave one out with
+            exclude=. By default True.
 
         Returns
         -------
@@ -800,6 +824,7 @@ class SRMI(Serializable):
             parallel=parallel,
             storage=storage,
             bootstrap=bootstrap,
+            pre_check=pre_check,
         )
         srmi.simple_model_records = decisions
         if nw_type_input is not None and srmi.nw_type is not None:
@@ -1003,6 +1028,7 @@ class SRMI(Serializable):
         shared: str | None = None,
         first_alone: bool = False,
         before: str | None = None,
+        transforms: Variable.Transforms | None = None,
         **settings,
     ) -> SRMI:
         """
@@ -1034,6 +1060,10 @@ class SRMI(Serializable):
             As for add(), for the amount. (Shared amounts always do this.)
         before : str, optional
             As for add().
+        transforms : Variable.Transforms, optional
+            Your own steps, expressions or functions, for the two together:
+            pre runs before the y/n is imputed, and post after the amount
+            is. By default None.
         **settings
             model=, modeltype=, parameters= (or anything else
             Variable.two_part() takes) for this variable, instead of the
@@ -1046,7 +1076,7 @@ class SRMI(Serializable):
         """
         add_variables.add_two_part(
             self, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared,
-            first_alone, before, settings,
+            first_alone, before, transforms, settings,
         )
         return self
 
@@ -1105,6 +1135,26 @@ class SRMI(Serializable):
             ),
         )
         variable._universe_set = True
+
+    def _run_pre_check(self) -> None:
+        """SRMI(pre_check=...): warn about predictors that give a variable away."""
+        setting = getattr(self, "pre_check", False)
+        if setting is False or setting is None:
+            return
+        logger.info("Checking for predictors that give a variable away")
+        found, failed = pre_check.find(
+            self,
+            predictors_of=lambda variable: _model_predictors(variable)[0],
+            threshold=pre_check.THRESHOLD if setting is True else float(setting),
+        )
+        for name in failed:
+            self._warn(f"pre_check: the check of {name} didn't finish - see the log", variable=name)
+        for name, message in pre_check.messages(found).items():
+            if getattr(self, "simple_model_records", None):
+                message += (
+                    " (simple_model() has no universe=: use yn_pairs= or exclude=, or build it with SRMI() and add().)"
+                )
+            self._warn(message, variable=name)
 
     def _exclude_universe_relatives(self) -> None:
         """Drop each variable's ancestors and descendants (by parent) from its predictors."""
@@ -1193,6 +1243,7 @@ class SRMI(Serializable):
         create_folders_if_needed(self.storage.path_model, quietly=True)
 
         #   Create/Load the implicates
+        n_before = len(self.implicates)
         self._initialize_implicates()
 
         if not self.setup_complete:
@@ -1224,10 +1275,14 @@ class SRMI(Serializable):
             if len(missing_cols) > 0:
                 self.df = nw.from_native(self.df).with_columns(missing_cols).to_native()
             self._exclude_universe_relatives()
+            self._run_pre_check()
             self._preprocess()
 
             #   Done, save the srmi information
             self.setup_complete = True
+            self.save()
+        elif len(self.implicates) > n_before:
+            #   Implicates were added: parallel jobs read how many from disk
             self.save()
 
         convergence = self.replication.convergence
@@ -1368,11 +1423,48 @@ class SRMI(Serializable):
                 impi = Implicate(parent=self, number=number, load=True)
                 impi.parent = self
                 self.implicates.append(impi)
+            if not self.parallel.testing:
+                self._raise_if_failed(f_implicates)
 
         else:
             #   Just run it
             for impi in self.implicates:
                 impi.run()
+
+    def _raise_if_failed(self, jobs: list) -> None:
+        """
+        An error if a parallel job failed: its implicate stopped there, with
+        values still missing. (Not in parallel, the error stops the run itself.)
+        """
+        final = self.replication.iterations_final
+        unfinished = [
+            impi.number
+            for impi in self.implicates
+            if not impi.status_iteration_complete
+            or impi.status_iteration < self.replication.n_iterations
+            or (final and impi.df_unfinalized is None)
+        ]
+        if not unfinished:
+            return
+        lines = []
+        for number in unfinished:
+            lines.append(f"  Implicate {number}: didn't finish")
+            for job in jobs:
+                text = f"{job.call_status.stderr or ''}\n{job.call_status.log or ''}"
+                #   The error itself, not the traceback above it
+                error = re.findall(r"^(?:KILLED: .+|[\w.]*(?:Error|Exception)\b.*)$", text, re.MULTILINE)
+                if job.parameters["implicate"] == number and error:
+                    variable = re.findall(r"^\s*Name:\s+(\S+)", text, re.MULTILINE)
+                    where = f"iteration {job.parameters['iteration']}" + (f", {variable[-1]}" if variable else "")
+                    lines[-1] = f"  Implicate {number} ({where}): {error[-1]}"
+                    break
+        message = (
+            f"The imputation failed for {len(unfinished)} of {self.replication.n_implicates} implicates:\n"
+            + "\n".join(lines)
+            + f"\nThe logs are in {self.storage.path_model}/logs"
+        )
+        logger.error(message)
+        raise RuntimeError(message)
 
     def _run_until_converged(self) -> None:
         """
@@ -1544,14 +1636,18 @@ class SRMI(Serializable):
             #       own m = len(self.implicates)) silently corrupts on
             #       the phantom extras. Skip any number already present.
             existing_numbers = {impi.number for impi in self.implicates}
+            #   Implicate k's seed is the k-th draw from the run's seed, so ones
+            #       added to a finished run are what they'd have been from the
+            #       start, and not copies of the first ones
+            seed = self.replication.seed
+            rng = random.Random(seed) if seed else random
             for impi in range(self.replication.n_implicates):
                 number = impi + 1
+                seed = rng.randint(1, 2**32 - 1)
                 if number in existing_numbers:
                     continue
 
-                this_implicate = Implicate(
-                    parent=self, number=number, seed=random.randint(1, 2**32 - 1)
-                )
+                this_implicate = Implicate(parent=self, number=number, seed=seed)
 
                 if not this_implicate.in_progress:
                     this_implicate.df = df_initial
@@ -3065,6 +3161,8 @@ class SRMI(Serializable):
 
     @classmethod
     def _init_from_dict(cls, data: dict):
+        #   (its folder has a saved run: this one)
+        data["storage"]._loading = True
         return super()._init_from_dict(data)
 
     @classmethod
