@@ -1621,9 +1621,9 @@ variables you impute (unless you add them to the list to be excluded). The defau
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p>Hours is imputed for workers and set to 0 for everyone else.</p>
-<p>Setting the universe also updates the list of excluded variables. <code>worked</code> is excluded from the
-model for hours, because everyone in the universe worked. Hours is excluded from the model for
-<code>worked</code>, because only workers have hours.</p>
+<p>Always set the universe for a variable that has one. SRMI uses it to choose the donors, to decide
+which variables to exclude from each model, and to keep hours consistent when <code>worked</code> is imputed.
+See <a href="../who-was-asked/#why-the-universe-matters">Why the universe matters</a>.</p>
 <h2 id="srmiadd_two_part"><code>srmi.add_two_part()</code><a class="headerlink" href="#srmiadd_two_part" title="Permanent link">&para;</a></h2>
 <p><code>srmi.add_two_part()</code> adds two variables: whether someone has an amount, and the amount.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>

@@ -556,6 +556,24 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#why-the-universe-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      Why the universe matters
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#skip-patterns-with-several-levels" class="md-nav__link">
+    <span class="md-ellipsis">
+      Skip patterns with several levels
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#allocation-flags" class="md-nav__link">
     <span class="md-ellipsis">
       Allocation flags
@@ -1522,6 +1540,24 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#why-the-universe-matters" class="md-nav__link">
+    <span class="md-ellipsis">
+      Why the universe matters
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#skip-patterns-with-several-levels" class="md-nav__link">
+    <span class="md-ellipsis">
+      Skip patterns with several levels
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#allocation-flags" class="md-nav__link">
     <span class="md-ellipsis">
       Allocation flags
@@ -1597,9 +1633,28 @@
 <p>(<code>c</code> is <code>pl.col</code>.)</p>
 <p>People outside the universe are set to "no" and 0. To set them to something else, use
 <code>no_value=</code> in <code>add()</code>.</p>
-<p><strong>Universes that are imputed.</strong> Whether someone worked can be imputed too. SRMI updates the
-universe for hours each time it imputes <code>worked</code>. Add <code>worked</code> before the variables that use it.</p>
-<p><strong>Skip patterns with several levels.</strong> Give each variable the yes/no just above it:</p>
+<p>If the yes/no is imputed too, add it before the variables that use it.</p>
+<h2 id="why-the-universe-matters">Why the universe matters<a class="headerlink" href="#why-the-universe-matters" title="Permanent link">&para;</a></h2>
+<p>Without <code>universe=</code>, SRMI doesn't know that hours depends on <code>worked</code>. Someone could be imputed as
+not working and still get 40 hours a week. With <code>universe="worked"</code>, SRMI does four things.</p>
+<p><strong>It keeps hours consistent with <code>worked</code>.</strong> Workers get hours. Everyone else gets 0, including
+people who were imputed as not working.</p>
+<p><strong>It imputes hours from workers only.</strong> People who didn't work aren't used to predict hours, and
+their zeros aren't given to workers.</p>
+<p><strong>It excludes <code>worked</code> and hours from each other's models.</strong> Hours would give away whether someone
+worked.</p>
+<p><strong>It updates hours when <code>worked</code> changes.</strong> <code>worked</code> is imputed again in every iteration, so the
+same person can be imputed as not working in one and as working in the next. When that happens:</p>
+<ol>
+<li>The person takes the hours and earnings of the donor for <code>worked</code>, along with every other
+   variable that has <code>worked</code> as its universe.</li>
+<li>Each of those variables is then imputed over, in order.</li>
+</ol>
+<p>Without the first step, the person would still have 0 hours from the last iteration. The model for
+earnings would treat them as someone who works 0 hours, and their imputed earnings would be too
+low.</p>
+<h2 id="skip-patterns-with-several-levels">Skip patterns with several levels<a class="headerlink" href="#skip-patterns-with-several-levels" title="Permanent link">&para;</a></h2>
+<p>Give each variable the yes/no just above it:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;self_employed&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;farm&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;self_employed&quot;</span><span class="p">)</span>
