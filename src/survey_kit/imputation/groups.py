@@ -65,6 +65,16 @@ class Group(Serializable):
         you impute in several steps. (Otherwise it's always 0: SRMI leaves a
         source's columns out of the models until it's been imputed.) By
         default False.
+    prefix : str, optional
+        Start the names with this instead: {prefix}{v} for {name}_oth_{v},
+        and {prefix}tot_{v}, {prefix}miss_{v} and {prefix}n_oth. E.g. "sp_"
+        for spouses makes sp_earnings.
+    alone_value : float, optional
+        The sum over the other members for a row without any. By default 0;
+        None makes it missing.
+    in_every_model : bool, optional
+        Add its columns to the models that add() makes. By default True. If
+        False, they're only in the models you put them in.
     """
 
     _save_suffix = "srmi.group"
@@ -77,6 +87,9 @@ class Group(Serializable):
         representative: nw.Expr | None = None,
         total: bool = False,
         count_missing: bool = False,
+        prefix: str | None = None,
+        alone_value: float | None = 0,
+        in_every_model: bool = True,
     ):
         self.index = index if isinstance(index, list) else [index]
         self.sources = list(sources) if sources is not None else []
@@ -84,6 +97,9 @@ class Group(Serializable):
         self.representative = representative
         self.total = total
         self.count_missing = count_missing
+        self.prefix = prefix
+        self.alone_value = alone_value
+        self.in_every_model = in_every_model
 
     @classmethod
     def pairs(
@@ -125,16 +141,30 @@ class Group(Serializable):
             for i, ci in enumerate(self.index)
         ]
 
-    def feature_names(self, name: str, var: str) -> list[str]:
-        return (
-            [f"{name}_oth_{var}"]
-            + ([f"{name}_tot_{var}"] if self.total else [])
-            #   (groups saved before count_missing existed load without it)
-            + ([f"{name}_miss_{var}"] if getattr(self, "count_missing", False) else [])
-        )
+    #   (groups saved before count_missing and prefix existed load without them)
+    def _start(self, name: str) -> str:
+        return getattr(self, "prefix", None) or f"{name}_"
+
+    def others_name(self, name: str, var: str) -> str:
+        """The sum over the other members."""
+        prefix = getattr(self, "prefix", None)
+        return f"{prefix}{var}" if prefix else f"{name}_oth_{var}"
+
+    def total_name(self, name: str, var: str) -> str:
+        return f"{self._start(name)}tot_{var}"
+
+    def missing_name(self, name: str, var: str) -> str:
+        return f"{self._start(name)}miss_{var}"
 
     def n_name(self, name: str) -> str:
-        return f"{name}_n_oth"
+        return f"{self._start(name)}n_oth"
+
+    def feature_names(self, name: str, var: str) -> list[str]:
+        return (
+            [self.others_name(name, var)]
+            + ([self.total_name(name, var)] if self.total else [])
+            + ([self.missing_name(name, var)] if getattr(self, "count_missing", False) else [])
+        )
 
     def _member(self, name: str) -> nw.Expr:
         if self.members is not None:
@@ -161,13 +191,19 @@ class Group(Serializable):
         value = nw.col(var).cast(nw.Int64 if boolean else nw.Float64).fill_null(0)
         own = nw.when(self._member(name)).then(value).otherwise(0)
         total = own.sum().over(*self.index_columns(name))
-        exprs = [(total - own).alias(f"{name}_oth_{var}")]
+        others = total - own
+        alone_value = getattr(self, "alone_value", 0)
+        if alone_value != 0:
+            member = self._member(name).cast(nw.Int64)
+            n_others = member.sum().over(*self.index_columns(name)) - member
+            others = nw.when(n_others > 0).then(others).otherwise(nw.lit(alone_value))
+        exprs = [others.alias(self.others_name(name, var))]
         if self.total:
-            exprs.append(total.alias(f"{name}_tot_{var}"))
+            exprs.append(total.alias(self.total_name(name, var)))
         if getattr(self, "count_missing", False):
             missing = (self._member(name) & nw.col(var).is_null()).cast(nw.Int64)
             exprs.append(
-                (missing.sum().over(*self.index_columns(name)) - missing).alias(f"{name}_miss_{var}")
+                (missing.sum().over(*self.index_columns(name)) - missing).alias(self.missing_name(name, var))
             )
         return exprs
 
@@ -318,7 +354,7 @@ def shared_value(
 
     g = groups[group]
     v = variable.impute_var
-    oth = f"{group}_oth_{v}"
+    oth = g.others_name(group, v)
     if v not in g.sources:
         raise ValueError(f"shared_value: {v!r} isn't a source of group {group!r}")
     if g.members is not None:

@@ -5,7 +5,9 @@ applies to, worked out on srmi.df, and its Variable added to srmi.variables.
 
 from __future__ import annotations
 
+import re
 import narwhals as nw
+import polars as pl
 
 from .. import logger
 from ..utilities.dataframe import apply_expr
@@ -168,6 +170,7 @@ def finish(srmi) -> None:
     if not srmi.added:
         return
     srmi.universes = {}
+    _partner_categories(srmi)
     if srmi.groups:
         #   Again, from the data as it is now
         unit_groups.validate(srmi.df, srmi.groups)
@@ -175,6 +178,8 @@ def finish(srmi) -> None:
     imputed = [v.impute_var for v in srmi.variables if not v.impute_var.startswith("___")]
     model = list(dict.fromkeys(srmi.defaults.predictors + srmi.added + imputed))
     for name, group in srmi.groups.items():
+        if not getattr(group, "in_every_model", True):
+            continue
         model.append(group.n_name(name))
         for source in group.sources:
             model.extend(group.feature_names(name, source))
@@ -182,6 +187,56 @@ def finish(srmi) -> None:
         if getattr(variable, "predict_from_everything", False):
             variable.model = list(model)
             variable.exclude_variables_from_models(df=srmi.df)
+    _check_household(srmi)
+
+
+def _check_household(srmi) -> None:
+    """
+    Its columns are in a model, and not missing in a regression, which can't use
+    missing values (people without a partner have them by default).
+    """
+    models = [(v, v.model if isinstance(v.model, list) else re.findall(r"\w+", v.model or "")) for v in srmi.variables]
+    in_models = {name for _, model in models for name in model}
+    if unused := [c for c in getattr(srmi, "household_columns", []) if c not in in_models and c != "no_partner"]:
+        srmi._warn(f"household= made {unused}, which aren't in any model. Add them to predictors= or a model=")
+    can_be = getattr(srmi, "household_can_be_missing", [])
+    schema = srmi.df.schema if can_be else {}
+    missing = {
+        name
+        for name in can_be
+        if name in schema
+        and (schema[name].is_numeric() or schema[name] == pl.Boolean)
+        and srmi.df[name].null_count()
+    }
+    for variable, model in models if missing else []:
+        found = sorted(missing & set(model))
+        if found and variable.modeltype == Variable.ModelType.Regression:
+            message = (
+                f"{variable.impute_var}: {found} are missing for people without a partner (or who live alone), and a "
+                "regression can't use missing values. Set missing_value=0 in SRMI.Household(...)"
+            )
+            logger.error(message)
+            raise ValueError(message)
+
+
+def _partner_categories(srmi) -> None:
+    """A partner's column is a category (categorical_feature=) if the one it's from is."""
+    partners = getattr(srmi, "partner_columns", {})
+    for variable in srmi.variables if partners else []:
+        if not getattr(variable, "predict_from_everything", False):
+            continue
+        parameters = dict(variable.parameters or {})
+        #   (LightGBM's is with its own settings)
+        nested = parameters.get("parameters")
+        for settings in [parameters, dict(nested)] if isinstance(nested, dict) else [parameters]:
+            given = settings.get("categorical_feature")
+            if given:
+                given = [given] if isinstance(given, str) else list(given)
+                extra = [name for name, c in partners.items() if c in given and name not in given]
+                settings["categorical_feature"] = given + extra
+                if settings is not parameters:
+                    parameters["parameters"] = settings
+        variable.parameters = parameters
 
 
 def with_group_index(df, groups: dict):
@@ -226,6 +281,12 @@ def _check(srmi, names: list[str], unit: str | None, before: str | None) -> None
         (name, other) for other, asked in srmi.universes.items() for name in names if _uses(srmi.df, asked, name)
     ]:
         problem = f"{early[0][1]}'s universe uses {early[0][0]}, so {early[0][0]} has to be added before it"
+    elif copied := [p for p, c in getattr(srmi, "partner_columns", {}).items() if c in names]:
+        name = srmi.partner_columns[copied[0]]
+        problem = (
+            f"{name} is in partner_characteristics=, so {copied[0]} wouldn't change as it's imputed. "
+            "Put it in partner_answers= instead"
+        )
     elif before is not None and before not in srmi.added:
         problem = f"before={before!r} hasn't been added"
     elif unit is not None and unit not in srmi.groups:

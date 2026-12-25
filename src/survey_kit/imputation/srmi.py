@@ -56,6 +56,7 @@ from .utilities.propensity_diagnostics import (
 from .variable import Variable, default_parameters
 from . import groups as unit_groups
 from .groups import Group
+from .household import Household
 from .parameters import Parameters
 from .selection import Selection
 from .implicate import Implicate
@@ -141,6 +142,10 @@ class SRMI(Serializable):
         ({group}_oth_{v}, {group}_tot_{v}, {group}_n_oth), and makes
         unit-level variables (Variable(unit=name)) and member-by-member
         draws possible. See the Households and Couples guide.
+    household : SRMI.Household, optional
+        Who lives together. Makes columns about the partner and the other
+        household members, for the models you put household.columns() in, and
+        the groups "hh" and "couple".
 
     Raises
     ------
@@ -181,6 +186,7 @@ class SRMI(Serializable):
     _save_exclude_items = ["implicates"]
 
     Group = Group
+    Household = Household
 
     class Convergence(Serializable):
         """
@@ -528,6 +534,7 @@ class SRMI(Serializable):
         n_iterations: int | str | SRMI.Convergence | None = None,
         seed: int | None = None,
         path_model: str | None = None,
+        household: Household | None = None,
     ):
         defaults = _options(
             SRMI.Defaults, "defaults", defaults, weight=weight, predictors=predictors,
@@ -541,6 +548,11 @@ class SRMI(Serializable):
 
         self.replication = replication if replication is not None else SRMI.Replication()
         self.groups = groups if groups is not None else {}
+        if household is not None:
+            made = household.groups()
+            if both := [name for name in made if name in self.groups]:
+                raise ValueError(f"SRMI: household= makes the groups {both}, so they can't be in groups= too")
+            self.groups = {**made, **self.groups}
         self.parallel = SRMI.Parallel.from_setting(parallel)
         self.storage = storage if storage is not None else SRMI.Storage()
         self.bootstrap = bootstrap if bootstrap is not None else SRMI.Bootstrap()
@@ -612,6 +624,20 @@ class SRMI(Serializable):
             if "___rownumber" in df_pl.columns:
                 df_pl = df_pl.drop("___rownumber")
             self.df = df_pl.with_row_index(name="___rownumber")
+
+        #   Made by household=, and {partner's column: the variable it's from}
+        self.household_columns = []
+        self.partner_columns = {}
+        #   Household columns that can be missing for people who live without a partner or alone
+        self.household_can_be_missing = []
+        if household is not None:
+            if self.df is None:
+                raise ValueError("SRMI: household= needs df=")
+            self.df = household.add_to(self.df)
+            self.household_columns = household.columns()
+            self.partner_columns = {household.partner_prefix + c: c for c in household.partner_characteristics}
+            if household.missing_value is None:
+                self.household_can_be_missing = household.columns()
 
         if self.parallel.enabled and self.parallel.call_inputs is None:
             self.parallel.call_inputs = CallInputs.budget()

@@ -56,6 +56,48 @@ So a spouse's earnings help to predict someone's insurance and SNAP, as well as 
 If both spouses skipped the question, SRMI imputes one first and uses that value to predict the other. The two are
 then related, as they are for couples who answered.
 
+??? tip "A shorter way, with their characteristics too"
+    Spouses' ages and education help as well as their answers. `SRMI.Household` makes both groups and all of the new
+    columns from one description:
+
+    ```python
+    people = SRMI.Household(
+        unit="household_id",
+        line="person_number",
+        partner="spouse_number",
+        head=pl.col("person_number") == 1,
+        partner_characteristics=["age", "sex", "education"],
+        partner_answers=["earnings", "interest"],
+        others={"children": (pl.col("age") < 18).sum()},
+        others_answers=["earnings"],
+    )
+    ```
+
+    `_characteristics` are variables you don't impute, and `_answers` are ones you do, updated as they're imputed. The
+    new columns are only in the models you put them in. `people` gives you their names, for all the variables or
+    the ones you ask for:
+
+    ```python
+    people.partner_columns()  # sp_age, sp_sex, sp_education, sp_earnings, sp_interest and no_partner
+    people.unit_columns()     # unit_children and unit_earnings
+    people.columns()          # both
+    people.columns("age")     # sp_age, no_partner and unit_children
+    ```
+
+    To have them in every model, or only in one:
+
+    ```python
+    predictors = ["age", "sex", "education"]
+    srmi = SRMI(df, predictors=[*predictors, *people.columns()], household=people, shared="couple")
+
+    srmi.add("hours", model=[*predictors, *people.columns("age", "sex")])
+    ```
+
+    For people without a partner, the `sp_` columns are missing. LightGBM can use them that way. Regressions can't, so
+    set `missing_value=0` for those: people without a partner get 0, and `no_partner` tells them apart from a real 0.
+
+    For other names, set `partner_prefix=` and `unit_prefix=`.
+
 ## Issue 3: Joint accounts
 
 Couples with a joint account often report exactly the same interest. Two separate imputations almost never
