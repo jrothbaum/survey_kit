@@ -100,7 +100,12 @@ MODELS_EXTRA = {
     ),
 }
 _mice = dict(targets=TARGETS, covariates=COVARIATES_WORK, factors=FACTORS, formula=" + ".join(COVARIATES_WORK))
-MODELS_EXTERNAL = {"mice_main": mice_model("expert", **_mice), "mice_rf": mice_model("rf", **_mice)}
+MODELS_EXTERNAL = {
+    "mice_main": mice_model("expert", **_mice),
+    "mice_rf": mice_model("rf", **_mice),
+    #   mice_main with a curve for age, and the effect of education different for men and women
+    "mice_expert": work.MODELS_EXTERNAL["mice_expert"],
+}
 
 PAIRS = ["educ_age", "educ_female", "educ_professional", "married_female"]
 BY = {**work.BY, **{pair: [pair] for pair in PAIRS}}

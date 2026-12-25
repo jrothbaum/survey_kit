@@ -354,7 +354,9 @@ MODELS_EXTERNAL = {
         covariates=COVARIATES_WORK,
         factors=[c for c in CATEGORICAL if c in COVARIATES_WORK] + ["state", "dtocc"],
         formula=(
-            "poly(age, 2) + female * educ + race + hispanic + married + state + lfstat + clswkr + dtocc"
+            #   Not poly(age, 2): its columns shrink with the sample, and mice drops predictors with
+            #       a variance under 1e-4 (both of them, with 50,000 people)
+            "age + I((age - 45)^2) + female * educ + race + hispanic + married + state + lfstat + clswkr + dtocc"
             " + disabled + in_school + noncitizen + log_hh_other_earn + hh_size"
         ),
     )
