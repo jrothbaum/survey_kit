@@ -2,10 +2,10 @@
 Predictive mean matching: for each recipient, pick one donor at random from
 the knearest donors closest on a single match value (the model's
 prediction), optionally only among donors in the recipient's own donate_by
-group.
+group. match_nearest_k does the same on several match values (pmm's
+match_on), with a k-d tree.
 
-pmm always matches on one number, so instead of a k-d tree this sorts the
-donors and binary-searches each recipient's position: in one dimension a
+On one number, instead of a k-d tree match_nearest sorts the donors and binary-searches each recipient's position: in one dimension a
 recipient's k nearest donors all lie within k places of that position on
 either side. All groups are matched in one vectorized pass (sorted by
 group, then value), so many small donate_by groups cost no per-group work.
@@ -203,6 +203,90 @@ def match_nearest(
         pick_closer = candidates[rows, nearest_first[rows, np.minimum(slot, k_chunk - 1)]]
         chosen[lo:hi] = np.where(slot < n_closer, pick_closer, pick_tied)
     return order[chosen], k
+
+
+def match_nearest_k(
+    donor_values: np.ndarray,
+    recipient_values: np.ndarray,
+    knearest: int,
+    rng: np.random.Generator,
+    donor_groups: np.ndarray | None = None,
+    recipient_groups: np.ndarray | None = None,
+    chunk_size: int = 500_000,
+    near_tie: float = 1e-9,
+    workers: int = 1,
+) -> np.ndarray:
+    """
+    The same draw as match_nearest, on several match values (the columns of
+    2-D arrays): one donor at random from the k nearest in the recipient's
+    group, k capped at the group's donor count.
+
+    Distance is Euclidean, with each column divided by its standard
+    deviation over the donors, so they count equally whatever their units.
+    Donors with the same values (within near_tie standard deviations) are
+    one point of the tree: they're equally likely, however many there are,
+    and cost nothing extra to search. All groups share one tree, with the
+    groups set far apart on an additional axis.
+
+    Returns the donor row index for each recipient. Raises ValueError if
+    any recipient's group has no donors.
+    """
+    from scipy.spatial import cKDTree
+
+    donor_values = np.asarray(donor_values, dtype=float)
+    recipient_values = np.asarray(recipient_values, dtype=float)
+    n_recipients = len(recipient_values)
+    if n_recipients == 0:
+        return np.empty(0, dtype=np.int64)
+    if len(donor_values) == 0:
+        raise ValueError("recipients in a group with no donors")
+
+    center = donor_values.mean(axis=0)
+    scale = donor_values.std(axis=0)
+    scale = np.where(scale > 0, scale, 1.0)
+    donors = np.round((donor_values - center) / scale / near_tie) * near_tie
+    recipients = (recipient_values - center) / scale
+
+    k = np.full(n_recipients, min(knearest, len(donors)))
+    if donor_groups is not None:
+        n_groups = int(max(donor_groups.max(), recipient_groups.max()) + 1)
+        k = np.minimum(knearest, np.bincount(donor_groups, minlength=n_groups)[recipient_groups])
+        if np.any(k == 0):
+            raise ValueError("recipients in a group with no donors")
+        #   Farther apart than any two points can be within a group
+        both = np.concatenate([donors, recipients])
+        apart = 2 * float(np.linalg.norm(np.ptp(both, axis=0))) + 1
+        donors = np.column_stack([donors, donor_groups * apart])
+        recipients = np.column_stack([recipients, recipient_groups * apart])
+
+    #   Distinct points, and the donors at each: members[start : start + size]
+    columns = [f"x{i}" for i in range(donors.shape[1])]
+    df_points = (
+        pl.DataFrame(donors, schema=columns)
+        .with_row_index("row")
+        .group_by(columns, maintain_order=True)
+        .agg(pl.col("row"))
+    )
+    members = df_points["row"].explode().to_numpy()
+    size = df_points["row"].list.len().to_numpy().astype(np.int64)
+    start = np.cumsum(size) - size
+    tree = cKDTree(df_points.select(columns).to_numpy())
+
+    #   The k nearest donors are at the k nearest points or fewer. Pick one of
+    #       k places, find the point it falls in counting outward, and take any
+    #       donor there - so the last point's donors share the places left.
+    n_points = min(knearest, len(size))
+    places = np.floor(rng.uniform(size=n_recipients) * k).astype(np.int64)
+    within = rng.uniform(size=n_recipients)
+    chosen = np.empty(n_recipients, dtype=np.int64)
+    for lo in range(0, n_recipients, chunk_size):
+        hi = min(lo + chunk_size, n_recipients)
+        _, points = tree.query(recipients[lo:hi], k=np.arange(1, n_points + 1), workers=workers)
+        up_to = np.cumsum(size[points], axis=1)
+        nth = (up_to <= places[lo:hi, None]).sum(axis=1)
+        point = points[np.arange(hi - lo), nth]
+        chosen[lo:hi] = members[start[point] + np.floor(within[lo:hi] * size[point]).astype(np.int64)]
+    return chosen
 
 
 def match_nearest_brute(

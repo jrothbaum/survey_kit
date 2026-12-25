@@ -5,6 +5,7 @@ from enum import Enum
 from typing import Callable
 
 from .. import logger
+from .utilities.match_targets import check_match_on
 
 
 def _sklearn_forest_kwargs(parameters: dict) -> dict:
@@ -147,11 +148,20 @@ class Parameters:
                     logger.warning(message)
 
     @staticmethod
+    def _no_match_on(method_name: str, parameters_pmm: dict) -> None:
+        """Raise if parameters_pmm sets match_on, for a method that can't use it yet."""
+        if parameters_pmm.get("match_on"):
+            message = f"Parameters.{method_name}(): pmm's match_on is only available for LightGBM() so far"
+            logger.error(message)
+            raise NotImplementedError(message)
+
+    @staticmethod
     def pmm(
         knearest: int = 10,
         donate_list: list[str] = None,
         winsor: tuple[float, float] = [0, 1],
         donate_by: list[str] | str | None = None,
+        match_on: list | None = None,
     ) -> dict:
         """
         Donor-matching settings for predictive mean matching, passed as
@@ -173,12 +183,35 @@ class Parameters:
             Winsorization percentiles, by default [0, 1]
         donate_by : list[str] | str | None, optional
             Grouping variables for donation, by default None
+        match_on : list, optional
+            Match on the predicted means of several transformations of the
+            variable, not only the variable itself. Each entry is None (the
+            variable as is), a formula string, or a narwhals or polars
+            expression. y in it is the variable being imputed, so the same
+            setting works for several variables (its own name works too, but
+            no other column). By default None, the same as [None].
+
+            For example, [None, "log1p(y)"] predicts both earnings
+            and log earnings, and matches people to donors who are close on
+            both. [None, pl.col("y").log1p()] is the same. An
+            entry can also be True/False ("I(y > 100000)"), to match
+            on the predicted probability.
+
+            One model is fit per entry, with the same predictors and
+            settings. Each prediction is divided by its standard deviation,
+            so entries count equally (two similar ones count twice), and
+            what's imputed is the donor's actual value. Each entry has to be
+            defined for every donor (not the log of a loss), which is
+            checked when the variable is added. Not used for
+            True/False variables. LightGBM() only for now, without
+            quantiles or group_levels.
 
         Returns
         -------
         dict
             PMM parameter dictionary
         """
+        match_on = check_match_on(match_on)
 
         if donate_by is None:
             donate_by = []
@@ -292,6 +325,21 @@ class Parameters:
             from .utilities.tuning import Tuner
 
             tuner = Tuner.default(fixed=list(parameters or {}))
+
+        if (parameters_pmm or {}).get("match_on"):
+            unavailable = [
+                name
+                for name, used in [
+                    ("quantiles", quantiles),
+                    ("group_levels", group_levels),
+                    (f"error={error}", error != Parameters.ErrorDraw.pmm),
+                ]
+                if used
+            ]
+            if unavailable:
+                message = f"LightGBM: pmm's match_on isn't available with {', '.join(unavailable)}"
+                logger.error(message)
+                raise ValueError(message)
 
         return Parameters._tabular_ml_params(
             method_name="LightGBM",
@@ -501,6 +549,7 @@ class Parameters:
                 parameters_pmm = Parameters.pmm()
             else:
                 parameters_pmm = {}
+        Parameters._no_match_on("Regression", parameters_pmm)
 
         for keyi, valuei in parameters_pmm.items():
             if keyi != "model":
@@ -682,6 +731,9 @@ class Parameters:
                 if error in (Parameters.ErrorDraw.pmm, Parameters.ErrorDraw.leaf)
                 else {}
             )
+
+        if method_name != "LightGBM":
+            Parameters._no_match_on(method_name, parameters_pmm)
 
         if tuner is None:
             #   Can't tune without a tuner!

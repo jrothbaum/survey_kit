@@ -24,11 +24,11 @@ from population import CATEGORICAL
 from scenarios import make_analyses
 from scenarios_work import (  # noqa: F401 (part of the design)
     COVARIATES_WORK,
-    MECHANISMS,
     N_ITERATIONS,
     TARGETS,
     apply_missingness,
 )
+from survey_kit.imputation.evaluation import Missingness
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.variable import Variable
 
@@ -57,6 +57,17 @@ def population(df_pop: pl.DataFrame) -> pl.DataFrame:
     return population_real(df_pop).with_columns(pl.when(c("earn") > 0).then(earn).otherwise(0.0).alias("earn"))
 
 
+MECHANISMS = {
+    **work.MECHANISMS,
+    #   The same as mar_empirical, but with weeks and hours known
+    "mar_empirical_earn_only": lambda rate, pop: Missingness.MAR(
+        rate=rate,
+        score=c("empirical_logit"),
+        strength=float(pop["empirical_logit"].std()),
+        name="mar_empirical_earn_only",
+    ),
+}
+
 FACTORS = [v for v in CATEGORICAL if v in COVARIATES_WORK] + ["state", "dtocc"]
 _FORMULA = "~1+" + "+".join(f"C({v})" if v in FACTORS else v for v in COVARIATES_WORK)
 
@@ -69,9 +80,24 @@ MODELS = {
         yn_model=_FORMULA,
     ),
 }
+_MEAN_AND_LOG = Parameters.LightGBM(parameters_pmm=Parameters.pmm(match_on=[None, "log1p(y)"]))
 MODELS_EXTRA = {
     #   Settings searched for each variable (20 trials), rather than set by the number of donors
     "lightgbm_tuned": work._ml(Variable.ModelType.LightGBM, Parameters.LightGBM(tune=True)),
+    "lightgbm_k3": work._ml(
+        Variable.ModelType.LightGBM, Parameters.LightGBM(parameters_pmm=Parameters.pmm(knearest=3))
+    ),
+    "lightgbm_log": work.MODELS_EXTRA["lightgbm_log"],
+    "lightgbm_q": work.MODELS_EXTRA["lightgbm_q"],
+    #   Donors matched on the predicted mean and mean log together
+    "lightgbm_2d": work._ml(Variable.ModelType.LightGBM, _MEAN_AND_LOG),
+    #   ... for earnings only
+    "lightgbm_2d_earn": work._block(
+        Variable.ModelType.LightGBM,
+        parameters_for=lambda target: _MEAN_AND_LOG if target == "earn" else Parameters.LightGBM(),
+        model_for=lambda target: COVARIATES_WORK + work._others(target),
+        yn_model=COVARIATES_WORK,
+    ),
 }
 _mice = dict(targets=TARGETS, covariates=COVARIATES_WORK, factors=FACTORS, formula=" + ".join(COVARIATES_WORK))
 MODELS_EXTERNAL = {"mice_main": mice_model("expert", **_mice), "mice_rf": mice_model("rf", **_mice)}

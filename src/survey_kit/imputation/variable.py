@@ -19,6 +19,7 @@ from ..utilities.compress import compress_df
 #   SRMI modules
 from .selection import Selection
 from .parameters import Parameters
+from .utilities.match_targets import with_target
 
 from ..serializable import Serializable
 from .. import logger
@@ -1381,7 +1382,7 @@ class Variable(Serializable):
             model_vars = fb.columns
         return (fb, fb_rhs, model_vars)
 
-    def validate_inputs(self, df: IntoFrameT):
+    def validate_inputs(self, df: IntoFrameT, added: list[Variable] | None = None):
         # """
         # Try to catch some variable specification errors upfront rather than
         #     finding out later that things don't work'
@@ -1390,6 +1391,8 @@ class Variable(Serializable):
         # ----------
         # df : IntoFrameT
         #     Input imputation data.
+        # added : list[Variable] | None
+        #     The variables already added to the SRMI
 
         # Returns
         # -------
@@ -1439,6 +1442,9 @@ class Variable(Serializable):
         if self.modeltype == Variable.ModelType.LightGBM:
             #   If impute_var is a dummy variable, can't run quantile gbm
             self._validate_lightgbm_boolean_quantile(df=df)
+
+        #   A bad pmm match_on entry: a typo, the log of a negative value, ...
+        self._validate_match_on(df=df, added=added or [])
 
         if self.modeltype == Variable.ModelType.TwoSampleRegression:
             self._validate_two_sample_regression_numeric_only()
@@ -1542,6 +1548,40 @@ class Variable(Serializable):
                 )
                 logger.error(message)
                 raise Exception(message)
+
+    def _validate_match_on(self, df: IntoFrameT, added: list[Variable]):
+        """
+        Calculate pmm's match_on entries for the donors there are now. If
+        the user's steps for the variable (or for its y/n) can still change
+        it, or its Where needs a column that isn't there yet, check only
+        that they can be calculated.
+        """
+        match_on = (self.parameters or {}).get("match_on")
+        schema = nw.from_native(df).lazy().collect_schema()
+        if not match_on or schema.get(self.impute_var) in (None, nw.Boolean):
+            return
+        names = (self.impute_var, getattr(self, "parent", None))
+        steps = [
+            step
+            for v in [self, *(v for v in added if v.impute_var in names)]
+            for step in v.transforms.pre + v.transforms.pre_initialize
+        ]
+        #   (two_part() and the like have steps of their own, which don't)
+        check_values = all(
+            (getattr(getattr(step, "delegate", None), "__module__", None) or "").startswith("survey_kit.")
+            for step in steps
+        )
+        try:
+            donors = self.df_predict_where(df, keep_vars=[self.impute_var])
+        except Exception:
+            donors, check_values = nw.from_native(df).select(self.impute_var).to_native(), False
+        donors = nw.from_native(donors).filter(~nw.col(self.impute_var).is_null()).to_native()
+        try:
+            for entry in range(len(match_on)):
+                with_target(donors, self.impute_var, match_on, entry, check_values=check_values)
+        except ValueError as e:
+            logger.error(str(e))
+            raise
 
     def _validate_two_sample_regression_numeric_only(self):
         """

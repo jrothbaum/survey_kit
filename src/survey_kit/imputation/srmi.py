@@ -916,7 +916,7 @@ class SRMI(Serializable):
         variable.exclude_variables_from_models(df=self.df)
 
         #   Do some pre-checks to catch any errors that will stop things later
-        variable.validate_inputs(df=self.df)
+        variable.validate_inputs(df=self.df, added=self.variables)
 
         self.variables.append(variable)
 

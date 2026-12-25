@@ -60,6 +60,8 @@ N_ITERATIONS = 5
 #       (block), and of all rows missing weeks / hours alone (item)
 BLOCK_SHARE = 0.5
 ITEM_RATE = 0.05
+#   Mechanisms whose name ends with this hide earnings alone
+EARN_ONLY = "_earn_only"
 
 #   region is a function of state, occ of dtocc
 COVARIATES_WORK = [c for c in COVARIATES if c not in ("region", "occ")] + [
@@ -126,9 +128,11 @@ def apply_missingness(mechanism: Missingness, df: pl.DataFrame, seed: int):
     miss_earn = mechanism.draw(df, seed=seed)
     set_seed(seed)
     u = RandomNumberGenerator().uniform(size=(df.height, 3))
-    block = miss_earn & (u[:, 0] < BLOCK_SHARE)
-    miss_weeks = block | (u[:, 1] < ITEM_RATE)
-    miss_hours = block | (u[:, 2] < ITEM_RATE)
+    #   (weeks and hours stay observed under an EARN_ONLY mechanism)
+    earn_only = mechanism.name.endswith(EARN_ONLY)
+    block = miss_earn & (u[:, 0] < BLOCK_SHARE) & (not earn_only)
+    miss_weeks = block | ((u[:, 1] < ITEM_RATE) & (not earn_only))
+    miss_hours = block | ((u[:, 2] < ITEM_RATE) & (not earn_only))
 
     def null_where(column: str, mask: np.ndarray) -> pl.Expr:
         return (
@@ -173,8 +177,8 @@ def _block(
 
     def build(df: pl.DataFrame):
         #   The first call resolves WORKED's own missing rows (a y/n
-        #       variable, fit on yn_model only) ...
-        df, (yn_variable, earn_variable) = Variable.two_part(
+        #       variable, fit on yn_model only; none if it's all observed) ...
+        df, (*yn_variable, earn_variable) = Variable.two_part(
             df=df,
             impute_var="earn",
             model=model_for("earn"),
@@ -199,7 +203,7 @@ def _block(
                 parameters=parameters_for(target),
                 yn_var=WORKED,
             )
-        return df, [yn_variable] + [variables[t] for t in TARGETS]
+        return df, yn_variable + [variables[t] for t in TARGETS]
 
     return build
 

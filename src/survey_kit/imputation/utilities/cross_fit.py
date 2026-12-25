@@ -59,11 +59,18 @@ def informative_donors(df_model, y: str) -> int:
 
 
 class CrossFit:
-    def __init__(self, cv_folds: int, n_model: int, df_impute, index: list[str]):
+    def __init__(
+        self, cv_folds: int, n_model: int, df_impute, index: list[str], same_folds: CrossFit | None = None
+    ):
         """
         cv_folds folds for n_model donors; df_impute's recipients (identified
-        by index) are each assigned one fold model at random.
+        by index) are each assigned one fold model at random. same_folds:
+        another model's CrossFit on the same rows, to split them its way.
         """
+        if same_folds is not None:
+            self.__dict__.update(same_folds.__dict__)
+            self.models = []
+            return
         rng = RandomNumberGenerator()
         self.cv_folds = cv_folds
         self.index = index

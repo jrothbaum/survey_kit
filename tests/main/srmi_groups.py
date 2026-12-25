@@ -14,7 +14,7 @@ and within-unit rounds, on synthetic households (1-5 people, couples).
      some couples. With rounds the second spouse conditions on the first's
      draw this iteration, so imputed spouses end up close; without, each
      conditions on the other's previous draw and the pair keeps swapping.
-     For OLS pmm, LightGBM, and quantile LightGBM - one fit per variable
+     For OLS pmm, LightGBM (also with match_on), and quantile LightGBM - one fit per variable
      per iteration either way
   6. Variable.shared_value: couples who often hold the same amount (joint
      accounts). Split into first member / same as partner? / the rest,
@@ -198,6 +198,9 @@ lgbm = {"num_iterations": 60, "num_leaves": 7, "min_data_in_leaf": 20, "verbose"
 cases = {
     "ols": (Variable.ModelType.Regression, Parameters.Regression(model=Parameters.RegressionModel.OLS)),
     "lgbm": (Variable.ModelType.LightGBM, Parameters.LightGBM(parameters=dict(lgbm, objective="regression"))),
+    "lgbm_match_on": (Variable.ModelType.LightGBM, Parameters.LightGBM(
+        parameters=dict(lgbm, objective="regression"),
+        parameters_pmm=Parameters.pmm(match_on=[None, "log1p(y)"]))),
     "lgbm_q": (Variable.ModelType.LightGBM,
                Parameters.LightGBM(parameters=dict(lgbm, objective="quantile"), quantiles=[0.25, 0.5, 0.75])),
 }

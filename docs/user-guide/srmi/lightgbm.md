@@ -38,7 +38,53 @@ How the imputed value is drawn depends on `error=`:
 
 With `pmm`, the imputed values are always ones that people reported. With `Random`, they don't have to be.
 
-## Issue 2: The model fits people it has already seen too well
+## Issue 2: One prediction isn't enough to find a similar person
+
+People are matched on their predicted average. For earnings, a few very high values can dominate that prediction, so it
+does less well at telling low earners from middle earners. For self-employment income, the same average could be
+a steady small profit, or a mix of large profits and losses.
+
+`match_on=` predicts several versions of the variable, and matches people who are close on all of them:
+
+```python
+Parameters.LightGBM(
+    parameters_pmm=Parameters.pmm(match_on=[None, "log1p(y)"])
+)
+```
+
+`y` is the variable being imputed, and `None` is the variable as it is. This one matches on predicted earnings
+and predicted log earnings. The imputed value is still the donor's actual answer, so nothing has to be converted back.
+
+For self-employment income, you could match on expected income, the chance of a loss, and log income if it's positive:
+
+```python
+y = pl.col("y")
+
+srmi.add_two_part(
+    "se_income",
+    yn_var="has_se_income",
+    parameters=Parameters.LightGBM(
+        parameters_pmm=Parameters.pmm(
+            match_on=[None, "I(y < 0)", pl.when(y > 0).then(y.log1p()).otherwise(0)]
+        )
+    ),
+)
+```
+
+For a noisy variable with some wild values, you could match on the chance of being in each range instead. A wild
+value then counts the same as any other value in its range:
+
+```python
+match_on=["I(y < 1)", "I(y < 1.03)", "I(y < 1.05)", "I(y < 3)"]
+```
+
+- Each entry is a formula, or a polars or narwhals expression, that only uses `y`. It needs a value for everyone who
+  answered, so the log of a loss is an error. That's checked when you add the variable.
+- Each entry is another model to estimate, so it takes longer.
+- All of the entries count equally, so two similar ones count twice.
+- It isn't available with `quantiles=` or `group_levels=`, and yes/no variables ignore it.
+
+## Issue 3: The model fits people it has already seen too well
 
 A flexible model can nearly memorize the people it was estimated from. Its predictions for them would be too
 close to their real answers, and they'd be matched to the wrong people.
@@ -50,7 +96,7 @@ people answered. To change it, use `cv_folds=`, with 0 to turn it off.
 For amounts, only people with an amount other than 0 count toward the 5,000. For yes/no variables, it's the
 less common answer that counts.
 
-## Issue 3: Small samples
+## Issue 4: Small samples
 
 LightGBM's own settings are meant for large files. With 1,000 people, they'd find patterns that are only noise.
 SRMI uses simpler models when fewer people answered:
@@ -64,7 +110,7 @@ SRMI uses simpler models when fewer people answered:
 Your own values take priority over these. Set them with
 `Parameters.LightGBM(parameters={"num_leaves": 20})`.
 
-## Issue 4: Finding better settings
+## Issue 5: Finding better settings
 
 `tune=True` tries 20 combinations of settings and keeps the one that predicts best for people it hasn't seen:
 

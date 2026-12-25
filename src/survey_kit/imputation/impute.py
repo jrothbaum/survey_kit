@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 import os
 import json
@@ -30,6 +30,7 @@ from ..utilities.compress import compress_df
 from ..utilities.formula_builder import FormulaBuilder
 from ..utilities.inputs import create_folders_if_needed
 
+from ..orchestration.config import Config
 from ..statistics.basic_calculations import calculate_by, quantile_column
 from ..statistics.statistics import Statistics
 from ..statistics.calculator import StatCalculator
@@ -44,7 +45,8 @@ from .utilities.lightgbm_wrapper import is_binary_objective, mean_importance, si
 from .utilities.cross_fit import CrossFit, fold_count, informative_donors
 from .utilities.tuning import load_tuned_params
 from .utilities.leaf_donor_matching import leaf_cooccurrence_match, extract_leaf_indices
-from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute
+from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute, match_nearest_k
+from .utilities.match_targets import prediction_columns, with_target
 from .utilities.category_stats import category_stats_long, category_stats_wide
 from .utilities.random_intercepts import (
     encode_nested_groups,
@@ -428,6 +430,9 @@ class Impute:
             return df
 
         tune_hyperparameter_path = self.variable.parameters["tune_hyperparameter_path"]
+        #   The model for pmm's first match_on entry - y as is, unless it's
+        #       set (_lightgbm_simple fits the others)
+        df_fit = with_target(df_model, self.variable.impute_var, self._match_on(df_model), 0)
         #   Settings scaled to the donors, under anything set or tuned
         parameters = {
             **size_defaults(informative_donors(df_model, self.variable.impute_var)),
@@ -435,7 +440,7 @@ class Impute:
         }
 
         lgbm_model = kit_lightgbm(
-            df=df_model,
+            df=df_fit,
             y=self.variable.impute_var,
             formula=self.variable.model,
             weight=self.weight,
@@ -1652,17 +1657,21 @@ class Impute:
         cv_folds: int,
         predict,
         init_score: np.ndarray | None = None,
+        same_folds: CrossFit | None = None,
     ) -> tuple[CrossFit, np.ndarray, np.ndarray, pl.DataFrame]:
         """
         cv_folds fold models trained like lgbm_model (see CrossFit): returns
         (cross_fit, donor predictions, recipient predictions, mean feature
         importance). predict(model, rows) -> a numpy array of predictions;
-        init_score, if any, is the donors' fixed offset (group intercepts).
+        init_score, if any, is the donors' fixed offset (group intercepts);
+        same_folds, another model's CrossFit whose folds to use.
         """
         self.logging.info(f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models")
         df_model_cv = NarwhalsType(df_model).to_polars().lazy().collect()
         df_impute_cv = NarwhalsType(df_impute).to_polars().lazy().collect()
-        cross_fit = CrossFit(cv_folds, df_model_cv.height, df_impute_cv, self.index)
+        cross_fit = CrossFit(
+            cv_folds, df_model_cv.height, df_impute_cv, self.index, same_folds=same_folds
+        )
 
         def _fit_fold(train_mask):
             fold_lgbm = kit_lightgbm(
@@ -1683,6 +1692,47 @@ class Impute:
             lambda m, mask: predict(m, df_impute_cv.filter(mask)),
         )
         return cross_fit, p_model, p_impute, mean_importance(cross_fit.models)
+
+    def _match_on(self, df_model: IntoFrameT) -> list:
+        """pmm's match_on: [None], y as is, if it's not set or the variable is True/False."""
+        schema = nw.from_native(df_model).lazy().collect_schema()
+        if schema[self.variable.impute_var] == nw.Boolean:
+            return [None]
+        return self.variable.parameters.get("match_on") or [None]
+
+    def _lightgbm_fit_target(
+        self,
+        lgbm_model: kit_lightgbm,
+        df_target: IntoFrameT,
+        df_impute: IntoFrameT,
+        predict: Callable,
+        cross_fit: CrossFit | None,
+    ) -> tuple[np.ndarray, np.ndarray, Callable]:
+        """
+        Another model like lgbm_model (its settings, and cross_fit's folds),
+        fit on df_target: (donor predictions, recipient predictions,
+        predict(rows) for recipients read again).
+        """
+        model = kit_lightgbm(
+            df=df_target,
+            y=self.variable.impute_var,
+            formula=self.variable.model,
+            weight=self.weight,
+            parameters=lgbm_model.model_parameters(),
+        )
+        if cross_fit is not None:
+            fit, p_model, p_impute, _ = self._lightgbm_cross_fit(
+                lgbm_model=model,
+                df_model=df_target,
+                df_impute=df_impute,
+                cv_folds=cross_fit.cv_folds,
+                predict=predict,
+                same_folds=cross_fit,
+            )
+            return p_model, p_impute, lambda rows: fit.predict_rows(rows, predict)
+        model.parameters["seed"] = generate_seed()
+        model.train(show_eval=False)
+        return predict(model, df_target), predict(model, df_impute), lambda rows: predict(model, rows)
 
     def _log_feature_table(
         self,
@@ -1739,6 +1789,7 @@ class Impute:
         binary = is_binary_objective(lgbm_model.parameters)
         raw_score = bool(group_levels) and binary
         u_prior = lgbm_model.init_score
+        match_on = self._match_on(df_model)
 
         def _predict_np(model: kit_lightgbm, rows) -> np.ndarray:
             pred = model.predict(df_predict=rows, name="___prediction", raw_score=raw_score)
@@ -1754,7 +1805,7 @@ class Impute:
         if cv_folds and cv_folds > 1:
             cross_fit, p_model, p_impute, df_importance = self._lightgbm_cross_fit(
                 lgbm_model=lgbm_model,
-                df_model=df_model,
+                df_model=lgbm_model.df,
                 df_impute=df_impute,
                 cv_folds=cv_folds,
                 predict=_predict_np,
@@ -1857,6 +1908,26 @@ class Impute:
                 group_fit["df_group_intercepts"]
             )
 
+        #   Each other match_on entry: its predictions for donors and
+        #       recipients, and predict(rows) for later within-unit rounds
+        predict_others = {}
+        for i, column in enumerate(prediction_columns(match_on)[1:], start=1):
+            p_model, p_impute, predict_others[column] = self._lightgbm_fit_target(
+                lgbm_model=lgbm_model,
+                df_target=with_target(df_model, self.variable.impute_var, match_on, i),
+                df_impute=df_impute,
+                predict=_predict_np,
+                cross_fit=cross_fit,
+            )
+            predict_model = concat_wrapper(
+                [predict_model, NarwhalsType(df_model).from_polars(pl.DataFrame({column: p_model}))],
+                how="horizontal",
+            )
+            predict_impute = concat_wrapper(
+                [predict_impute, NarwhalsType(df_impute).from_polars(pl.DataFrame({column: p_impute}))],
+                how="horizontal",
+            )
+
         df_model = concat_wrapper([df_model, predict_model], how="horizontal")
 
         df_impute = concat_wrapper([df_impute, predict_impute], how="horizontal")
@@ -1942,7 +2013,11 @@ class Impute:
                 )
             else:
                 prediction = lgbm_model.predict(df_predict=rows, name="___prediction")
-            return concat_wrapper([rows, prediction], how="horizontal")
+            others = [
+                NarwhalsType(rows).from_polars(pl.DataFrame({column: predict_other(rows)}))
+                for column, predict_other in predict_others.items()
+            ]
+            return concat_wrapper([rows, prediction, *others], how="horizontal")
 
         df, df_impute = self._draw_rounds(
             df=df,
@@ -2794,7 +2869,7 @@ class Impute:
                 df_model=df_model,
                 df_impute=df_impute,
                 knearest=knearest,
-                match_on=["___prediction"],
+                match_on=prediction_columns(self._match_on(df_model)),
                 donate_vars=donate_vars,
                 donate_by=self.variable.parameters["donate_by"],
             )
@@ -5071,9 +5146,6 @@ class Impute:
         order.
         """
         donate_by = list(donate_by) if donate_by else []
-        if len(match_on) != 1:
-            raise ValueError(f"pmm matches on a single value - got match_on={match_on}")
-        match_col = match_on[0]
         self.logging.info(
             f"     Finding {knearest} nearest neighbors on {match_on}"
             + (f", within donate_by={donate_by} groups" if donate_by else "")
@@ -5083,8 +5155,9 @@ class Impute:
         df_model = nw_model.to_polars().lazy().collect()
         df_impute = NarwhalsType(df_impute).to_polars().lazy().collect()
 
-        donor_values = df_model[match_col].cast(pl.Float64).to_numpy()
-        recipient_values = df_impute[match_col].cast(pl.Float64).to_numpy()
+        donor_values, recipient_values = (
+            df.select(pl.col(match_on).cast(pl.Float64)).to_numpy() for df in (df_model, df_impute)
+        )
 
         #   Exact ties are broken at random per recipient inside
         #       match_nearest - no jitter here (see its docstring)
@@ -5140,14 +5213,11 @@ class Impute:
                 )
 
         self.logging.info(f"     Randomly picking one and donating {donate_vars}")
-        donor_index, _ = match_nearest(
-            donor_values=donor_values,
-            recipient_values=recipient_values,
-            knearest=knearest,
-            rng=rng,
-            donor_groups=donor_groups,
-            recipient_groups=recipient_groups,
-        )
+        how = dict(knearest=knearest, rng=rng, donor_groups=donor_groups, recipient_groups=recipient_groups)
+        if len(match_on) == 1:
+            donor_index, _ = match_nearest(donor_values[:, 0], recipient_values[:, 0], **how)
+        else:
+            donor_index = match_nearest_k(donor_values, recipient_values, workers=Config().cpus, **how)
 
         df_matched = df_model.select(donate_vars + self.index)[donor_index]
 
