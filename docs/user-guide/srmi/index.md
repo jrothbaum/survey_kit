@@ -47,26 +47,6 @@ This package integrates knowledge gained from years of research at the U.S. Cens
 
 It was designed to handle imputing hundreds of variables across multiple iterations (SRMI) with samples ranging from hundreds of thousands to hundreds of millions of records, with complex dependency structures between variables.
 
-### When to Use This vs. Other Packages
-
-**Use this package when you:**
-
-- Work with large datasets (>100K rows) where performance matters
-- Need production reliability with checkpoint/resume capability
-- Want to mix different imputation methods intelligently
-- Have complex variable dependencies that require custom logic
-- Need modern ML approaches (gradient boosting, quantile regression)
-- Require hot deck or statistical matching methods
-
-**Use mice or similar packages when you:**
-
-- Work with smaller datasets (<100K rows)
-- Just want something that works and you can cite
-- Want a simpler API with simpler defaults
-
-
-**Note:** This package assumes familiarity with imputation methodology. It provides powerful, flexible tools for implementing complex imputation strategies correctly at scale. If you need a point-and-click solution with extensive guardrails, traditional packages may be more appropriate.
-
 ## API
 
 See the full [Imputation/SRMI API documentation](../../api/srmi.md)
@@ -144,7 +124,7 @@ no skip patterns or households.
 - [LightGBM Settings](lightgbm.md): how values are matched, and tuning
 - [Building Variables by Hand](variables-and-models.md): what `add()` does for you, and every type of model
 
-**If you use R's `mice`:**
+**Why it works the way it does:** [Design Decisions](design.md) covers the main choices we made, and how they might help you
 
-- [Coming from mice](coming-from-mice.md): the same imputation in both, and where to find each `mice` setting
-- [A Small Test Against mice](mice-comparison.md): accuracy and speed, on data where the answers are known
+**If you use R's `mice`:** [Coming from mice](coming-from-mice.md) has the same imputation in both, and where to find each
+`mice` setting

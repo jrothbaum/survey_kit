@@ -1,0 +1,68 @@
+# Design Decisions
+
+These are the main choices we made in designing SRMI, and how each one might help you. The defaults can all be
+changed.
+
+## You don't have to write out the model
+
+By default, each variable is predicted by LightGBM, using your predictors and the other variables. It looks for
+curves and interactions by itself.
+
+**How it helps:** you don't need to know ahead of time that earnings rise with age and then fall, or that a degree
+pays off more in some jobs. You also don't have to choose a short list of predictors for each variable, which is a lot
+of work when there are dozens of them.
+
+If you do know the model you want, you can use a regression, a hot deck or another method, and a different one for each
+variable. See [Choosing Models](choosing-models.md).
+
+## Imputed values are ones that people reported
+
+By default, someone who skipped a question gets the answer of a person with a similar prediction, not the prediction
+itself.
+
+**How it helps:** amounts keep their usual features, such as round numbers, and there are no impossible values, such as
+negative hours. See [LightGBM Settings](lightgbm.md#how-a-value-is-chosen).
+
+## You say who was asked, once
+
+`universe="worked"` says that only workers were asked a question. SRMI works out the rest: who gets a value, who can be
+matched to whom, and which variables can't be used to predict each other.
+
+**How it helps:** the answers agree with each other, so nobody has hours but no job. This matters more as the number of
+follow-up questions grows. See [Who Was Asked](who-was-asked.md).
+
+## Households and couples are part of the setup
+
+You describe who belongs together, and which answers are useful to know about the others. SRMI then uses spouses'
+answers to predict each other, imputes one spouse before the other, and gives everyone in a household the same answer to
+a household question. If you ask it to, it also looks for amounts that couples share, such as interest on a joint
+account.
+
+**How it helps:** imputed couples and households look more like real ones, and so does anything you calculate from them,
+such as household income. If your data has no groups, leave this out. See
+[Households and Couples](households-and-couples.md).
+
+## Common needs are settings, and the rest is open
+
+Skip patterns, amounts that are often 0, and values that were already filled in are each handled by an option. For
+anything else, you can run your own expressions or functions before or after a variable is imputed.
+
+**How it helps:** the code is mostly a description of your data, so it's shorter and easier to check. See
+[Your Own Steps](transforms.md).
+
+## Large files and long runs are expected
+
+The completed files are made at the same time, with limits on CPUs and memory if you set them. If you give the run a
+folder, it saves its progress after every iteration.
+
+**How it helps:** you can use many predictors and many variables, and pick up where you left off if a run is
+interrupted. See [Running and Checking](running-and-reviewing.md).
+
+## Problems should be easy to see
+
+If a model fails, the run stops and says which variable it was. Smaller problems are listed in `srmi.warnings()`.
+`srmi.pre_check()` looks for common setup mistakes before you run, and there are plots for whether the run has settled
+and whether the values look reasonable.
+
+**How it helps:** you find out about a mistake before you use the results. See
+[Running and Checking](running-and-reviewing.md#before-you-run).

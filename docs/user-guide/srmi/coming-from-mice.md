@@ -121,4 +121,4 @@ everything, as `mice` does, set `modeltype=` and `parameters=` in `SRMI()`.
 at once from one joint model. It's also much more widely used and cited, and
 [van Buuren's book](https://stefvanbuuren.name/fimd) explains it thoroughly.
 
-For how the two compare on accuracy and speed, see [A Small Test Against mice](mice-comparison.md).
+For the thinking behind survey_kit's defaults, see [Design Decisions](design.md).

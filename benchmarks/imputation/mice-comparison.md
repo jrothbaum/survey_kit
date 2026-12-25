@@ -129,7 +129,7 @@ survey_kit uses all of the CPUs by default, and `mice()` uses one. When we split
 completed file, 5,000 people took 5 seconds. We didn't try that with more people.
 
 The number of predictors matters too. These models had state and detailed occupation in them, which is slow for a
-regression. In the [example with 4 predictors](coming-from-mice.md), `mice` took about 4 seconds and survey_kit about
+regression. In the [example with 4 predictors](../../docs/user-guide/srmi/coming-from-mice.md), `mice` took about 4 seconds and survey_kit about
 25, though that had 10 iterations.
 
 ## What the test covers
