@@ -62,6 +62,7 @@ from .selection import Selection
 from .implicate import Implicate
 from .impute import Impute
 from . import add_variables, pre_check
+from .imputer import Imputer, draws
 
 from ..serializable import Serializable
 from .. import logger
@@ -97,7 +98,7 @@ class SRMI(Serializable):
     predictors : list[str], optional
         For add() and add_two_part(): columns that help predict every
         variable, such as age and education. By default None.
-    modeltype : Variable.ModelType, optional
+    modeltype : Variable.ModelType | SRMI.Imputer, optional
         The model for every variable that doesn't set its own. By default
         LightGBM for add() and add_two_part().
     parameters : dict, optional
@@ -187,6 +188,7 @@ class SRMI(Serializable):
 
     Group = Group
     Household = Household
+    Imputer = Imputer
 
     class Convergence(Serializable):
         """
@@ -469,7 +471,7 @@ class SRMI(Serializable):
                 Variable selection method used within the imputation (if any), by default None.
             preselection : Selection, optional
                 Variable selection done before SRMI starts to pre-prune inputs, by default None.
-            modeltype : Variable.ModelType, optional
+            modeltype : Variable.ModelType | SRMI.Imputer, optional
                 Imputation model type from the ModelType enumeration, by default None.
             parameters : dict, optional
                 Model parameters dictionary, by default None.
@@ -1205,7 +1207,14 @@ class SRMI(Serializable):
         if not follow_ups:
             return
         if "donate_list" not in parameters or parameters.get("error") == Parameters.ErrorDraw.Random:
-            if len(follow_ups) + len(donated) > 1:
+            if len(follow_ups) + len(donated) > 1 and draws(variable.modeltype):
+                self._warn(
+                    f"{variable.impute_var}: {variable.modeltype.name} makes its own draws, so there is "
+                    f'no donor. Someone who changes to a yes starts with the "no" values of '
+                    f"{', '.join(follow_ups)} until they're imputed, which can bias them",
+                    variable=variable.impute_var,
+                )
+            elif len(follow_ups) + len(donated) > 1:
                 self._warn(
                     f"{variable.impute_var} is drawn without a donor, so someone who changes to "
                     f"a yes starts with the no values of {list(follow_ups)}, which biases them. "

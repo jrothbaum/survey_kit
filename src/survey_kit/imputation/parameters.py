@@ -1286,6 +1286,48 @@ class Parameters:
         )
 
     @staticmethod
+    def Imputer(
+        error: ErrorDraw = ErrorDraw.pmm,
+        random_share: float = 1.0,
+        cv_folds: int = 5,
+        parameters_pmm: dict | None = None,
+    ) -> dict:
+        """
+        Parameters for a model of your own (SRMI.Imputer) that returns
+        predictions: how SRMI chooses the imputed value from them. A model that
+        returns draws has already chosen, and has no parameters.
+
+        Parameters
+        ----------
+        error : ErrorDraw, optional
+            pmm (the default) uses the answer of someone with a similar
+            prediction. Random uses the prediction plus a random error, for
+            numbers only.
+        random_share : float, optional
+            Share of the people who answered to fit the model to, by default 1.0.
+        cv_folds : int, optional
+            The people who answered are predicted by models that weren't fit to
+            them, from this many groups, by default 5. That's as many more fits.
+            0 turns it off.
+        parameters_pmm : dict, optional
+            Matching settings, from Parameters.pmm(), by default None.
+
+        Returns
+        -------
+        dict
+            For parameters=, with modeltype= your model.
+        """
+        return Parameters._sklearn_model_params(
+            method_name="Imputer",
+            model_factory=None,
+            error=error,
+            random_share=random_share,
+            cv_folds=cv_folds,
+            categorical_feature=None,
+            parameters_pmm=parameters_pmm,
+        )
+
+    @staticmethod
     def Multinomial(
         parameters: dict | None = None,
         donate_list: list[str] | None = None,

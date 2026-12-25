@@ -596,7 +596,10 @@ class Serializable:
 
     def _add_to_items_pickled(self, value: pl.Expr) -> dict:
         buffer = io.BytesIO()
-        pickle.dump(value, buffer)
+        #   recurse: a function or class from the user's own script takes along
+        #       the imports and functions it uses, which a parallel worker or a
+        #       later session doesn't have
+        pickle.dump(value, buffer, recurse=True)
         value_save = list(buffer.getvalue())
         return {"__pickled__": value_save}
 

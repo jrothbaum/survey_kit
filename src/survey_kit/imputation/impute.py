@@ -60,6 +60,7 @@ from .utilities.random_intercepts import (
 )
 from .variable import Variable
 from . import groups as unit_groups
+from . import imputer as own_model
 from .parameters import Parameters, random_forest_classifier
 from .selection import Selection
 
@@ -218,6 +219,8 @@ class Impute:
 
                 if self.variable.modelfunction is not None:
                     df_by[idf] = self.variable.modelfunction(self, df=df_by[idf])
+                elif isinstance(self.variable.modeltype, own_model.Imputer):
+                    df_by[idf] = self.own_model(df=df_by[idf])
                 elif self.variable.modeltype in (
                     Variable.ModelType.Regression,
                     Variable.ModelType.RandomForest,
@@ -633,6 +636,78 @@ class Impute:
             df_model=df_model, df_impute=df_impute, donate_vars=donate_vars
         )
 
+        return df
+
+    def own_model(self, df: IntoFrameT) -> IntoFrameT:
+        """
+        Impute with an SRMI.Imputer. One that returns predictions goes through
+        regression(), as a scikit-learn-style estimator would. One that returns
+        draws is fit here, and they're the imputed values.
+        """
+        imputer = self.variable.modeltype
+        impute_var = self.variable.impute_var
+        if imputer.draws_parameters:
+            #   The survey weight, without the bootstrap
+            self.weight = self.original_variable.weight
+        prepare = own_model.fixed_categories(self.df)
+
+        if not own_model.draws(imputer):
+            self.variable.parameters = {
+                **self.variable.parameters,
+                "estimator": lambda: own_model.Estimator(imputer, impute_var),
+                "estimator_prepare_data": prepare,
+            }
+            return self.regression(df=df)
+
+        self.logging.info(f"     Imputation using {imputer.name}, which makes its own draws")
+        [fb, _, model_vars] = self.variable.process_model(df)
+        weights = [w for w in (self.weight, self.original_variable.weight) if w != ""]
+        keep_vars = list(dict.fromkeys(model_vars + self.index + weights))
+        df_model = self.df_model(df=df, keep_vars=keep_vars)
+        df_impute = self.df_impute(df=df, keep_vars=keep_vars)
+        if safe_height(df_impute) == 0:
+            self.logging.info("No rows to impute")
+            return df
+
+        donors = NarwhalsType(df_model).to_polars().lazy().collect()
+        dtype = donors.schema[impute_var]
+
+        def _matrix(rows: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
+            X, X_rows, _ = self._build_model_matrix(donors, rows, formula=fb.formula)
+            return prepare(X, X_rows)
+
+        nw_rows = NarwhalsType(df_impute)
+        columns = None
+        model = None
+
+        def _draw(rows):
+            nonlocal columns, model
+            rows = NarwhalsType(rows).to_polars().lazy().collect()
+            X, X_rows = _matrix(rows)
+            if model is None:
+                #   Fit once, also when a unit's members are drawn in turn
+                columns = X.columns
+                (y,) = prepare(donors.select(impute_var))
+                model = own_model.fitted(
+                    imputer, X, y[impute_var], donors[self.weight] if self.weight != "" else None
+                )
+            X_rows = X_rows.with_columns(
+                pl.lit(0).alias(c) for c in columns if c not in X_rows.columns
+            ).select(columns)
+            drawn = own_model.predicted(model, X_rows, impute_var, dtype)
+            if dtype in (pl.String, pl.Categorical, pl.Enum):
+                drawn = drawn.cast(dtype)
+            return nw_rows.from_polars(rows.with_columns(drawn))
+
+        df, df_impute = self._draw_rounds(
+            df=df,
+            df_impute=df_impute,
+            draw=_draw,
+            predict=lambda rows: rows,
+            merge_list=impute_var,
+            keep_vars=keep_vars,
+        )
+        self._post_impute_statistics(df_model=df_model, df_impute=df_impute, donate_vars=None)
         return df
 
     def hotdeck(self, df: IntoFrameT | None = None) -> IntoFrameT:
@@ -5294,7 +5369,10 @@ class Impute:
 
         if (
             self.variable.modelfunction is not None
-            or self.variable.modeltype not in self._ROUNDS_MODELTYPES
+            or not (
+                self.variable.modeltype in self._ROUNDS_MODELTYPES
+                or isinstance(self.variable.modeltype, own_model.Imputer)
+            )
         ):
             raise NotImplementedError(
                 f"{self.variable.impute_var}: within-unit rounds aren't available for "

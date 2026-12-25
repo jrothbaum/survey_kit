@@ -19,6 +19,7 @@ from ..utilities.compress import compress_df
 #   SRMI modules
 from .selection import Selection
 from .parameters import Parameters
+from . import imputer as own_model
 from .utilities.match_targets import with_target
 
 from ..serializable import Serializable
@@ -29,7 +30,10 @@ def default_parameters(modeltype: Variable.ModelType, impute_var: str) -> dict:
     """
     The parameters of a Variable that doesn't set any: Parameters.{modeltype}()
     with its defaults. An error for the types that can't work without them.
+    An SRMI.Imputer that makes its own draws has none.
     """
+    if isinstance(modeltype, own_model.Imputer):
+        return {} if own_model.draws(modeltype) else Parameters.Imputer()
     required = {
         "HotDeck": "model_list=[...]",
         "StatMatch": "model_list=[...]",
@@ -557,15 +561,12 @@ class Variable(Serializable):
             ("~age + x + C(region)"). By default "", which uses
             SRMI.Defaults(model=...).
         modelfunction : function delegate, optional
-            Override modeltype completely and just run a custom imputation function, optional
-            The function arguments are
-                df:IntoFrameT - a dataframe with the full srmi data
-                variable:Variable - an SRMI.Variable object ,
-                index:list - the merge key of the data,
-                weight:str - weight variable?
-                sub_log:logging - to write the imputation output to a separate file in the
-                    implicate folder
-        modeltype : Variable.ModelType, optional
+            For a model of your own, use modeltype= with an SRMI.Imputer instead.
+            This replaces the whole imputation step: it's called as
+            modelfunction(impute, df=df), with SRMI's internal Impute object and
+            the full data (or one By group's), and returns that data with the
+            variable imputed.
+        modeltype : Variable.ModelType | SRMI.Imputer, optional
             The model, e.g. Variable.ModelType.LightGBM. By default None,
             which uses SRMI.Defaults(modeltype=...).
         parameters : Parameters, optional
@@ -636,6 +637,7 @@ class Variable(Serializable):
             preselection.preselection = True
 
         self.preselection = preselection
+        own_model.check(modeltype, impute_var)
         self.modeltype = modeltype
         self.modelfunction = modelfunction
 
@@ -919,8 +921,10 @@ class Variable(Serializable):
         )
         trivial_reuse = (Variable.ModelType.HotDeck, Variable.ModelType.StatMatch)
         supported = direct_swap + ordered_categorical_reuse + trivial_reuse
+        own_model.check(modeltype, impute_var)
+        is_own_model = isinstance(modeltype, own_model.Imputer)
 
-        if modeltype not in supported:
+        if modeltype not in supported and not is_own_model:
             message = (
                 f"Variable.two_part(): modeltype={modeltype} isn't a "
                 f"semicontinuous-shaped mean-regression/donation "
@@ -1100,6 +1104,8 @@ class Variable(Serializable):
                     if modeltype in ordered_categorical_reuse
                     else modeltype
                 )
+        elif isinstance(yn_modeltype, own_model.Imputer):
+            yn_parameters = default_parameters(yn_modeltype, yn_var or impute_var)
         elif yn_modeltype is not None:
             message = (
                 f"{impute_var}: two_part() got yn_modeltype without "
@@ -1109,6 +1115,13 @@ class Variable(Serializable):
             )
             logger.error(message)
             raise ValueError(message)
+        elif is_own_model:
+            #   The same model, fit to a True/False variable
+            yn_modeltype = modeltype
+            yn_parameters = deepcopy(parameters)
+            if not own_model.draws(modeltype):
+                yn_parameters["donate_list"] = [impute_var]
+                yn_parameters["error"] = Parameters.ErrorDraw.pmm
         elif modeltype in direct_swap:
             yn_modeltype = modeltype
             yn_parameters = deepcopy(parameters)
@@ -1438,6 +1451,10 @@ class Variable(Serializable):
         #       variables/iterations already succeeded) if an estimator
         #       preset's package isn't installed.
         self._validate_estimator_available(df=df)
+
+        if isinstance(self.modeltype, own_model.Imputer):
+            dtype = nw.from_native(df).lazy().collect_schema().get(self.impute_var)
+            own_model.check_settings(self.modeltype, self.impute_var, self.parameters, dtype)
 
         if self.modeltype == Variable.ModelType.LightGBM:
             #   If impute_var is a dummy variable, can't run quantile gbm

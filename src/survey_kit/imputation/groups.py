@@ -350,6 +350,8 @@ def shared_value(
     """
     from copy import deepcopy
 
+    from .imputer import Imputer, draws
+    from .parameters import Parameters
     from .variable import Variable, default_parameters
 
     g = groups[group]
@@ -447,10 +449,14 @@ def shared_value(
     if eq_modeltype is None:
         eq_modeltype = variable.modeltype
         eq_parameters = deepcopy(variable.parameters)
-        eq_parameters["donate_list"] = []
-        if eq_modeltype == Variable.ModelType.Regression:
-            from .parameters import Parameters
-
+        own = isinstance(eq_modeltype, Imputer)
+        if not draws(eq_modeltype):
+            eq_parameters["donate_list"] = []
+        if own:
+            #   The same model, fit to a True/False variable
+            if not draws(eq_modeltype):
+                eq_parameters["error"] = Parameters.ErrorDraw.pmm
+        elif eq_modeltype == Variable.ModelType.Regression:
             eq_parameters["model"] = Parameters.RegressionModel.Logit
         elif eq_modeltype == Variable.ModelType.LightGBM:
             eq_parameters["parameters"] = {
