@@ -13,6 +13,8 @@ When actually doing the imputation you have several choices:
 
 The tutorials below show how you can make some of these choices.  For example, by choosing the imputation model type and the method for drawing imputed values, you are choosing $f$.  By specifying the imputation formula (either as an R-style formula or a list of variables names), you are specifying $X$.  By setting the number of iterations (n_iterations), you are choosing to/not to do SRMI.  By setting the number of implicates (n_implicates), you choose whether to do single/multiple imputation.
 
+No imputation gets every statistic right. Only the true values would. The aim is estimates and confidence intervals you can trust for the questions you'll ask. A relationship that isn't included in the model, or that the model only partly captures, will usually be too weak in the imputed data. Include the variables you plan to analyze, and check the relationships you care about most.
+
 ## Why Use It
 
 This package was built to handle production-scale multiple imputation for complex survey data. It provides capabilities that go beyond typical imputation packages:
