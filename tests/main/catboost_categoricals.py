@@ -120,7 +120,7 @@ if __name__ == "__main__":
     run((MT.CatBoost, Parameters.CatBoost(parameters=small)), categorical=())
     check_declared()
 
-    #   A model by hand that doesn't
+    #   A model by hand that only names one of them: SRMI finds the other
     srmi = SRMI(
         df.select("id", "age", "region", "state", "hours"), index="id", parallel=False,
         replication=SRMI.Replication(n_implicates=1, n_iterations=1, seed=1),
@@ -130,9 +130,13 @@ if __name__ == "__main__":
         "hours", modeltype=MT.CatBoost,
         parameters=Parameters.CatBoost(parameters=small, categorical_feature=["region"]),
     )  # fmt: skip
+    srmi.run()
+    assert srmi.variables[0].declared_categories() == ["region", "state"]
+
+    #   The model itself won't take one that isn't named
     try:
-        srmi.run()
-    except Exception as e:
+        Parameters.CatBoost(categorical_feature=["region"])["estimator_prepare_data"](*[df.select("region", "state")] * 2)
+    except ValueError as e:
         assert "text predictor(s) ['state']" in str(e), e
     else:
         raise AssertionError("no error for an undeclared text predictor")

@@ -23,9 +23,12 @@ srmi.AddVariable(
 ```
 
 `model=` can also be an R-style formula, such as `"~age + sex + C(region)"`. Text predictors are treated as
-categories either way. `C()` is for categories stored as numbers. XGBoost and CatBoost need text
-predictors named in `categorical_feature=`, and `SklearnModel` gets them as they are. Or name the categories once, in
-`SRMI(categorical=[...], ordered={...})`, and every list of predictors uses them the way its model needs.
+categories either way. `C()` is for categories stored as numbers. With a list, you can name those once instead, in
+`SRMI(categorical=[...], ordered={...})`, and every model uses them the way it needs to. LightGBM, XGBoost and
+CatBoost use categories in a list directly. With a formula, XGBoost and CatBoost get a 0/1 column for each category.
+
+`SklearnModel` gets a 0/1 column for each category. To handle them yourself, make your `factory` a scikit-learn
+`Pipeline`, or use `prepare_data=`.
 
 ## The same thing, both ways
 
@@ -83,9 +86,13 @@ imputes one spouse and then uses that value for the other.
 
 For most of them, `error=` sets how the imputed value is chosen:
 
-- `Parameters.ErrorDraw.pmm`, the default, uses the answer of someone with a similar prediction.
-- `Parameters.ErrorDraw.Random` uses the prediction plus a random error.
-- `Parameters.ErrorDraw.leaf` uses the answer of someone in the same leaves of the trees.
+- `Parameters.ErrorDraw.pmm`, the default, uses the answer of someone with a similar prediction. `match_on=` matches on
+  more than one version of the variable, such as earnings and log earnings. See
+  [LightGBM Settings](lightgbm.md#issue-2-one-prediction-isnt-enough-to-find-a-similar-person).
+- `Parameters.ErrorDraw.Random` uses the prediction plus a random error. For a yes/no variable, it draws a yes with the
+  predicted probability.
+- `Parameters.ErrorDraw.leaf` uses the answer of someone in the same leaves of the trees. It's for `RandomForest`,
+  `XGBoost`, `CatBoost`, `OrderedCategorical`, and a `SklearnModel` with trees.
 
 The first two work differently with LightGBM's `quantiles=`. See
 [LightGBM Settings](lightgbm.md#issue-1-the-same-average-but-a-different-range).

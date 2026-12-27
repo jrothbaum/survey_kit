@@ -1868,36 +1868,11 @@ class _CategoricalEstimator:
         return type(self)(self.parameters, categorical_feature)
 
     def prepare_data(self, df_model, df_impute):
-        to_enum = Parameters._categorical_enum_prepare_data(self.categorical_feature)
-        return to_enum(df_model, df_impute)
-
-
-class _XGBoostEstimator(_CategoricalEstimator):
-    def __call__(self):
-        from xgboost import XGBRegressor
-
-        return XGBRegressor(
-            enable_categorical=bool(self.categorical_feature), **self.parameters
-        )
-
-
-class _CatBoostEstimator(_CategoricalEstimator):
-    def __call__(self):
-        from catboost import CatBoostRegressor
-
-        #   (a tuple, and only if there are any: scikit-learn's clone(), which
-        #       tuning uses, fails for the list CatBoost copies)
-        categorical = {"cat_features": tuple(self.categorical_feature)} if self.categorical_feature else {}
-        return CatBoostRegressor(**{**categorical, "verbose": 0, **self.parameters})
-
-    def prepare_data(self, df_model, df_impute):
         """
-        Also, for CatBoost:
-            - nulls in a categorical column become their own category (it
-              doesn't take nulls there)
-            - a text column not declared categorical is an error. CatBoost
-              would read it as a number, which usually kills Python
-              (segfault, catboost 1.2.10) instead of raising
+        The categorical predictors as Enums. Any other text column is an
+        error (SRMI names the ones in the data, but not one that's made
+        during the run). CatBoost would read it as a number, which
+        usually kills Python (segfault, catboost 1.2.10) instead of raising.
         """
         import polars as pl
 
@@ -1909,12 +1884,42 @@ class _CatBoostEstimator(_CategoricalEstimator):
         ]
         if undeclared:
             message = (
-                f"CatBoost: text predictor(s) {undeclared} aren't declared "
+                f"{self.name}: text predictor(s) {undeclared} aren't declared "
                 f"categorical - name them in "
-                f"Parameters.CatBoost(categorical_feature=...)."
+                f"Parameters.{self.name}(categorical_feature=...)."
             )
             logger.error(message)
             raise ValueError(message)
+
+        to_enum = Parameters._categorical_enum_prepare_data(self.categorical_feature)
+        return to_enum(df_model, df_impute)
+
+
+class _XGBoostEstimator(_CategoricalEstimator):
+    name = "XGBoost"
+
+    def __call__(self):
+        from xgboost import XGBRegressor
+
+        return XGBRegressor(
+            enable_categorical=bool(self.categorical_feature), **self.parameters
+        )
+
+
+class _CatBoostEstimator(_CategoricalEstimator):
+    name = "CatBoost"
+
+    def __call__(self):
+        from catboost import CatBoostRegressor
+
+        #   (a tuple, and only if there are any: scikit-learn's clone(), which
+        #       tuning uses, fails for the list CatBoost copies)
+        categorical = {"cat_features": tuple(self.categorical_feature)} if self.categorical_feature else {}
+        return CatBoostRegressor(**{**categorical, "verbose": 0, **self.parameters})
+
+    def prepare_data(self, df_model, df_impute):
+        """Also, nulls in a categorical column become their own category (CatBoost doesn't take nulls there)."""
+        import polars as pl
 
         fill = [
             pl.col(coli).cast(pl.String).fill_null("___missing___")

@@ -442,7 +442,7 @@ def _check_predictors(srmi) -> None:
     #   (steps of the user's can fill them in, and an earlier run's implicates
     #       have what it imputed: then it's checked when it's imputed)
     can_change = srmi.is_continuing_srmi or any(_has_user_steps(v) for v in srmi.variables)
-    schema = nw.from_native(srmi.df).collect_schema()
+    schema = srmi.df.schema
     for variable in srmi.variables:
         two_sample = variable.modeltype == Variable.ModelType.TwoSampleRegression
         needs_values = two_sample or variable.modeltype == Variable.ModelType.Regression
@@ -588,18 +588,24 @@ def _use_categories(srmi) -> None:
     """
     SRMI(categorical=, ordered=) and add_category(): they're categories in the
     models of the variables they predict, if those have a list of predictors.
-    LightGBM, XGBoost and CatBoost are told which are. For the others, see
+    LightGBM, XGBoost and CatBoost are told which are, and the last two which
+    other predictors are text (LightGBM finds those itself). For the others, see
     Variable.categories_as_indicators() and categories_as_ranks().
     """
-    if not getattr(srmi, "categories", None):
-        return
-    _check_categories(srmi)
-    categories = {**srmi.categories, **_others_categories(srmi)}
+    categories = {}
+    if getattr(srmi, "categories", None):
+        _check_categories(srmi)
+        categories = {**srmi.categories, **_others_categories(srmi)}
+    schema = srmi.df.schema
+    text = {c for c, dtype in schema.items() if dtype in _TEXT}
     for variable in srmi.variables:
-        variable.categories = categories
+        if categories:
+            variable.categories = categories
         if not isinstance(variable.model, list) or variable.modeltype not in Variable._native_categories:
             continue
-        unordered = [c for c in variable.model if c in categories and categories[c] is None]
+        #   (an ordered one is a number in these models)
+        is_text = text if variable.modeltype != Variable.ModelType.LightGBM else {}
+        unordered = [c for c in variable.model if (categories[c] is None if c in categories else c in is_text)]
         if unordered:
             declared = [c for c in variable.declared_categories() if c not in variable.model]
             variable.parameters = _apply_categorical_feature(

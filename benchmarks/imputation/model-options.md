@@ -139,6 +139,7 @@ One at a time, for the kind of variable each model is meant for, with every `err
 | **bootstrap off**<br>No bootstrap | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **missing predictor**<br>A predictor with missing values | ❌ | ❌ | ✅ | ✅ | ✅ |
 | **text predictor**<br>A text predictor, in categorical= | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **text, not declared**<br>A text predictor, without categorical= | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`By=`**<br>A model for each group | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`universe=`**<br>Only some people are asked | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`same_as=`**<br>Often the same as another answer | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -165,6 +166,7 @@ One at a time, for the kind of variable each model is meant for, with every `err
 | **bootstrap off**<br>No bootstrap | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **missing predictor**<br>A predictor with missing values | ✅ | ✅ | ✅ | ✅ | ❌ |
 | **text predictor**<br>A text predictor, in categorical= | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **text, not declared**<br>A text predictor, without categorical= | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`By=`**<br>A model for each group | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`universe=`**<br>Only some people are asked | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`same_as=`**<br>Often the same as another answer | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -191,6 +193,7 @@ One at a time, for the kind of variable each model is meant for, with every `err
 | **bootstrap off**<br>No bootstrap | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **missing predictor**<br>A predictor with missing values | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
 | **text predictor**<br>A text predictor, in categorical= | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| **text, not declared**<br>A text predictor, without categorical= | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
 | **`By=`**<br>A model for each group | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`universe=`**<br>Only some people are asked | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`same_as=`**<br>Often the same as another answer | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -250,7 +253,7 @@ One at a time, for the kind of variable each model is meant for, with every `err
 | match_on= | SklearnModel, trees (leaf) | Parameters.SklearnModel(): pmm's match_on isn't available with error=ErrorDraw.leaf. It's what error=ErrorDraw.pmm matches on |
 | match_on= | XGBoost (leaf) | Parameters.XGBoost(): pmm's match_on isn't available with error=ErrorDraw.leaf. It's what error=ErrorDraw.pmm matches on |
 | missing predictor | Regression, OLS (Random, pmm); Regression, Logit (Random, pmm); SklearnModel, ridge (Random, pmm); TwoSampleRegression | the variable): ['x2'] is missing for some people, and this model can't use missing values. Impute them too, fill them in, or use a model that can, such as LightGBM |
-| text predictor | TwoSampleRegression | the variable): TwoSampleRegression needs numbers as predictors, and ['text'] are categories |
+| text predictor, text, not declared | TwoSampleRegression | the variable): TwoSampleRegression needs numbers as predictors, and ['text'] are categories |
 | two_part | TwoSampleRegression | Variable.two_part(): modeltype=ModelType.TwoSampleRegression isn't a semicontinuous-shaped mean-regression/donation modeltype - supported: ['Regression', 'LightGBM', 'RandomForest', 'XGBoost', 'CatBoost', 'SklearnModel', 'HotDeck', 'StatMatch']. |
 | y/n | LightGBM, quantiles (Random, pmm) | the variable) is boolean. Cannot run quantile regression (objective=quantile) in LightGBM with a boolean dependent variable. |
 | y/n | Your own (SRMI.Imputer) (Random) | the variable): error=Random isn't available for Own with a True/False variable. Use error=pmm |

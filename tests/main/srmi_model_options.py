@@ -5,7 +5,7 @@ benchmarks/imputation/model-options.md; these are the ones that had bugs.
     - y/n with error=Random is a yes or a no, for every model
     - LightGBM uses pmm's winsor=, and donors keep their own values
     - group_levels= with couples drawn one at a time, and with LightGBM's quantiles
-    - a text predictor in a SklearnModel
+    - a text predictor in a SklearnModel, and in XGBoost and CatBoost without naming it
     - tuning without a folder, and with CatBoost
     - a y/n that's nearly the same as a group
     - ones that can't work are errors before the run starts
@@ -156,6 +156,14 @@ for modeltype, parameters in {
 for factory in (Ridge, HistGradientBoostingRegressor):
     impute("y", MT.SklearnModel, Parameters.SklearnModel(factory=factory), predictors=("x", "text"), categorical=["text"])
 
+#   Not named as a category anywhere: the same as if it had been
+for modeltype, parameters in {
+    MT.XGBoost: Parameters.XGBoost(parameters=TREES),
+    MT.CatBoost: Parameters.CatBoost(parameters={"iterations": 20}),
+}.items():
+    unnamed, named = (impute("y", modeltype, parameters, predictors=("x", "text"), categorical=c_) for c_ in (None, ["text"]))
+    assert unnamed.equals(named), modeltype
+
 # %%
 #   Tuning without a folder to save in
 for modeltype, parameters, name in (
@@ -191,6 +199,7 @@ fails(
 )
 fails(lambda: make("y", MT.Regression, Parameters.Regression(), change=gap).run(), "['x'] is missing", "LightGBM")
 fails(lambda: make("y", MT.SklearnModel, Parameters.SklearnModel(factory=Ridge), change=gap).run(), "['x'] is missing")
+fails(lambda: make("y", MT.TwoSampleRegression, Parameters.TwoSampleRegression(), ("x", "text")).run(), "are categories")
 fails(
     lambda: make("y", MT.Regression, Parameters.Regression(), groups={"hh": SRMI.Group(index="hh", sources=["text"])}).run(),
     "is text",

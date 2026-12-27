@@ -38,6 +38,9 @@ How the imputed value is drawn depends on `error=`:
 
 With `pmm`, the imputed values are always ones that people reported. With `Random`, they don't have to be.
 
+With `group_levels=`, a group can have a different effect on each quantile. For example, an occupation could raise high
+earnings more than low ones.
+
 ## Issue 2: One prediction isn't enough to find a similar person
 
 People are matched on their predicted average. For earnings, a few very high values can dominate that prediction, so it

@@ -164,6 +164,7 @@ OPTIONS = {
     "bootstrap off": "No bootstrap",
     "missing predictor": "A predictor with missing values",
     "text predictor": "A text predictor, in categorical=",
+    "text, not declared": "A text predictor, without categorical=",
     "By=": "A model for each group",
     "universe=": "Only some people are asked",
     "same_as=": "Often the same as another answer",
@@ -269,11 +270,12 @@ def run(model: str, target: str, error: str, groups: str, option: str | None = N
     elif option == "missing predictor":
         name = "region" if model in CELLS else "x2"
         df = df.with_columns(pl.when(c("hide_x") > 0.15).then(c(name)).alias(name))
-    elif option == "text predictor":
+    elif option in ("text predictor", "text, not declared"):
         df = df.with_columns(text=pl.format("r{}", (c("region") * 3 + 1) % 4))
         keep.append("text")
         predictors = ["x1", "x2", "sex", "text"]
-        given["categorical"] = ["text"]
+        if option == "text predictor":
+            given["categorical"] = ["text"]
         if model in CELLS:
             settings["model_list"] = [["text", "sex"], ["sex"]]
     elif option == "By=":

@@ -190,16 +190,8 @@ v_no_cat_declared = Variable(
     modeltype=Variable.ModelType.XGBoost,
     parameters=Parameters.XGBoost(error=Parameters.ErrorDraw.pmm),
 )
-try:
-    _build_and_run(df_cat, v_no_cat_declared, "cat_undeclared_crash")
-    raise AssertionError(
-        "expected a raw string predictor to fail when categorical_feature isn't "
-        "declared, even for XGBoost (native support requires the declaration)"
-    )
-except AssertionError:
-    raise
-except Exception as e:
-    logger.info(f"Correctly rejected (categorical_feature not declared): {type(e).__name__}: {e}")
+set_seed(20260911)
+imputed_text = _collect(_build_and_run(df_cat, v_no_cat_declared, "cat_undeclared")).filter(pl.Series(miss_cat))["y"]
 
 v_cat_declared = Variable(
     impute_var="y",
@@ -207,9 +199,11 @@ v_cat_declared = Variable(
     modeltype=Variable.ModelType.XGBoost,
     parameters=Parameters.XGBoost(error=Parameters.ErrorDraw.pmm, categorical_feature=["cat"]),
 )
+set_seed(20260911)
 srmi_cat = _build_and_run(df_cat, v_cat_declared, "cat_declared")
 imputed_cat = _collect(srmi_cat).filter(pl.Series(miss_cat))["y"]
 assert imputed_cat.is_not_null().all(), "categorical_feature=['cat'] should let this run cleanly"
+assert imputed_text.equals(imputed_cat), "a text predictor in a list is a category without naming it"
 logger.info("categorical_feature (native): PASSED")
 
 
