@@ -100,7 +100,7 @@ def bayes_bootstrap_weights(
             ],
             how="horizontal",
         )
-        df_pl = df_pl.join(df_cluster_weights, on=cluster_list, how="left")
+        df_pl = df_pl.join(df_cluster_weights, on=cluster_list, how="left", maintain_order="left")
         df = nw_type.from_polars(df_pl)
 
     if weight != "":

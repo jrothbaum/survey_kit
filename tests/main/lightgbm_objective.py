@@ -8,6 +8,8 @@ Settings LightGBM variables shouldn't need spelled out:
       sample, and nobody outside it changes
 """
 
+from __future__ import annotations
+
 import tempfile
 
 import narwhals as nw

@@ -213,7 +213,7 @@ class Household:
         pairs = (
             df.lazy()
             .select(pl.col(_ROW).alias(_ME), self.unit)
-            .join(df.lazy(), on=self.unit)
+            .join(df.lazy(), on=self.unit, maintain_order="left_right")
             .filter(pl.col(_ME) != pl.col(_ROW))
         )
         found = pairs.group_by(_ME).agg(summaries).collect()

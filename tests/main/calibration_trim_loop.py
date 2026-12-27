@@ -17,6 +17,8 @@ give the same weights as non-strict, and limits that exclude the mean
 (max_val < 1) are rejected.
 """
 
+from __future__ import annotations
+
 import polars as pl
 
 from survey_kit.utilities.random import RandomData

@@ -8,6 +8,8 @@ resolve to the first option that exists, and CheckInputs, which uses the
 same checks to decide whether a fallback path is usable.
 """
 
+from __future__ import annotations
+
 import os
 import shutil
 import tempfile

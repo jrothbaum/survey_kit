@@ -11,6 +11,8 @@ each group, such as an occupation, pulled toward its major group's.
     - mistakes are errors, and leave the SRMI as it was
 """
 
+from __future__ import annotations
+
 import logging
 
 import numpy as np

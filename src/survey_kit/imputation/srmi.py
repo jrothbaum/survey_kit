@@ -3199,7 +3199,7 @@ class SRMI(Serializable):
             implicates_data = []
             for impi in self.implicates:
                 dfi = nw.from_native(impi.df).lazy().collect().to_native()
-                dfi_p = dfi.join(propensity_lookup, on=self.index, how="left")
+                dfi_p = dfi.join(propensity_lookup, on=self.index, how="left", maintain_order="left")
                 imputed_df = (
                     dfi_p.filter(pl.col(flag_col))
                     .select([impute_col, "___propensity"])

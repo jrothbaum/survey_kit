@@ -147,7 +147,7 @@ def category_stats_wide(
 
     df_wide = (
         _side(0, "donors")
-        .join(_side(1, "imputed"), on="Value", how="full", coalesce=True)
+        .join(_side(1, "imputed"), on="Value", how="full", coalesce=True, maintain_order="left_right")
         .with_columns(pl.exclude("Value").fill_null(0))
     )
     df_wide = _fold_to_top(df_wide, "n (donors)", max_categories)

@@ -6,6 +6,7 @@
 #           path and the per-replicate fallback
 import narwhals as nw
 import polars as pl
+from polars.testing import assert_frame_equal
 
 from survey_kit.statistics.bootstrap import bayes_bootstrap
 from survey_kit.statistics.calculator import StatCalculator
@@ -64,7 +65,8 @@ def run(df, statistics, by) -> tuple[pl.DataFrame, pl.DataFrame]:
 def assert_same(a, b, label):
     for part, x, y in zip(["estimates", "ses"], a, b):
         assert x.columns == y.columns, f"{label} {part}: {x.columns} vs {y.columns}"
-        assert x.equals(y), f"{label} {part} differ:\n{x}\n{y}"
+        #   (sums can differ in the last digit from one time to the next)
+        assert_frame_equal(x, y, rel_tol=1e-9, abs_tol=1e-9)
     print(f"{label}: same, estimates {a[0].shape}")
 
 
@@ -92,7 +94,7 @@ for by_label, by in [
     ]
     est, _ = run(df_eager, overlap, by)
     est_one, _ = run(df_eager, one, by)
-    assert est.select("mean").equals(est_one.select("mean")), "overlap: mean differs"
+    assert_frame_equal(est.select("mean"), est_one.select("mean"), rel_tol=1e-9, abs_tol=1e-9)
     assert est.filter(pl.col("Variable") == "x")["median"].is_null().all()
     assert est.filter(pl.col("Variable") == "inc")["median"].equals(
         est_one.filter(pl.col("Variable") == "inc")["median"]

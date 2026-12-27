@@ -131,7 +131,7 @@ class Group(Serializable):
         key = (
             nw.when(paired)
             .then(nw.min_horizontal(nw.col(line), nw.col(pointer)))
-            .otherwise(-nw.col(line) - 1)
+            .otherwise(-1 - nw.col(line))
         )
         return cls(index=unit + [key], **kwargs)
 

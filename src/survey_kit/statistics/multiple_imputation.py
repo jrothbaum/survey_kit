@@ -224,7 +224,7 @@ def _combine_vcov_terms(
     m = len(estimate_frames)
     q_matrix = np.full((m, n_terms), float("nan"))
     for i, dfi in enumerate(estimate_frames):
-        dfi = df_terms.join(dfi, on=id_cols, how="left")
+        dfi = df_terms.join(dfi, on=id_cols, how="left", maintain_order="left")
         q_matrix[i, :] = dfi[value_col].to_numpy()
 
     if n_terms == 1:
@@ -250,13 +250,13 @@ def _combine_vcov_terms(
 
     df_U = (
         df_vcov_stacked.lazy()
-        .group_by(col_1 + col_2)
+        .group_by(col_1 + col_2, maintain_order=True)
         .agg(pl.col(value_col).mean())
         .collect()
     )
 
     return (
-        df_U.join(df_B, on=col_1 + col_2, how="left")
+        df_U.join(df_B, on=col_1 + col_2, how="left", maintain_order="left")
         .with_columns(
             (
                 pl.col(value_col) + (1 + 1 / m) * pl.col(f"{value_col}__B")
@@ -560,6 +560,7 @@ class MultipleImputation(Serializable):
             .with_columns(with_between)
             .group_by(self.join_on)
             .agg(c_stats.sum())
+            .sort(self.join_on)
             .to_native()
         )
 
@@ -568,6 +569,7 @@ class MultipleImputation(Serializable):
             .with_columns(c_stats**2)
             .group_by(self.join_on)
             .agg(nw.all().mean())
+            .sort(self.join_on)
             .to_native()
         )
 
@@ -585,6 +587,7 @@ class MultipleImputation(Serializable):
             )
             .group_by(self.join_on)
             .agg(nw.all().sum())
+            .sort(self.join_on)
             .to_native()
         )
 
@@ -628,16 +631,18 @@ class MultipleImputation(Serializable):
 
         self.df_df = nw.from_native(df_B_U).select(self.join_on + with_df).to_native()
 
-        with_r = []
+        #   (r + 2 / (df + 3)) / (r + 1), where r = (1 + 1 / m) B / U,
+        #       multiplied through by U: it's 1 where the only variance is
+        #       between implicates (U = 0)
         with_gamma = []
         for coli in cols_stats:
             c_U = nw.col(f"{coli}_U")
             c_B = nw.col(f"{coli}_B")
-            c_r = nw.col(f"{coli}_r")
             c_df = nw.col(f"{coli}_df")
-            with_r.append(((1 + 1 / m) * c_B / c_U).alias(f"{coli}_r"))
-
-            with_gamma.append(((c_r + (2 / (c_df + 3))) / (c_r + 1)).alias(coli))
+            c_between = (1 + 1 / m) * c_B
+            with_gamma.append(
+                ((c_between + c_U * (2 / (c_df + 3))) / (c_between + c_U)).alias(coli)
+            )
 
         self.df_rate_of_missing_information = (
             nw.from_native(
@@ -655,7 +660,6 @@ class MultipleImputation(Serializable):
                     nulls_equal=True,
                 )
             )
-            .with_columns(with_r)
             .select(self.join_on + with_gamma)
             .to_native()
         )

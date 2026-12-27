@@ -111,8 +111,30 @@ def assert_same(expected, found, what: str) -> None:
         assert expected.select(keys).equals(found.select(keys)), what
     for c in floats:
         a, b = expected[c].to_numpy(), found[c].to_numpy()
+        #   A t for an SE of 0, which can also be 0 to rounding
+        a, b = [np.where(np.abs(v) > 1e12, np.inf, v) if a.dtype.kind == "f" else v for v in (a, b)]
         ok = np.isclose(a, b, rtol=1e-9, atol=1e-9, equal_nan=True)
         assert ok.all(), (what, c, a[~ok][:3], b[~ok][:3])
+
+
+def without_zero_ses(values, ses):
+    """
+    values (t, df, p or the rate of missing information), blank where the
+    SE is 0, such as for a share that's always 1: they're then 0 / 0, or
+    anything at all if the SE is 0 only to rounding.
+    """
+    values, ses = as_polars(values), as_polars(ses)
+    #   (not by type: SEs that are all 0 are stored as integers)
+    by_columns = {k for _, keys in groupings.values() for k in keys} | {"Variable", "g"}
+    keys = [c for c in ses.columns if c in by_columns]
+    stats = [c for c in ses.columns if c not in keys]
+    zero = ses.select(*keys, *[(pl.col(c).abs() < 1e-12).alias(f"{c}___zero") for c in stats])
+    out = values.join(zero, on=keys, how="left", nulls_equal=True, maintain_order="left")
+    assert out.height == values.height
+    blank = {c + end: f"{c}___zero" for c in stats for end in ("", "_df", "_t") if c + end in values.columns}
+    return out.with_columns(
+        pl.when(pl.col(z).fill_null(False)).then(None).otherwise(pl.col(c)).alias(c) for c, z in blank.items()
+    ).select(values.columns)
 
 
 def assert_same_table(expected, found, what: str) -> None:
@@ -244,6 +266,12 @@ for backend in backends(default="all"):
                 p = p[np.isfinite(p)]
                 assert p.size, f"{what}: no p-values"
                 assert ((p >= 0) & (p <= 1)).all(), f"{what}: p outside [0, 1]"
+            if what.endswith("df_rate_of_missing_information"):
+                #   A share, also where the replicates don't vary (then it's 1)
+                ses = found[what.replace("df_rate_of_missing_information", "df_ses")]
+                rates = without_zero_ses(value, ses).select(pl.selectors.float().exclude("g"))
+                rates = rates.unpivot()["value"].drop_nulls()
+                assert rates.is_between(0, 1).all(), f"{what}: {rates.to_list()}"
         baseline = (backend, found)
     else:
         name, expected = baseline
@@ -252,7 +280,11 @@ for backend in backends(default="all"):
             if what.endswith("table"):
                 assert_same_table(expected[what], found[what], f"{backend} vs {name}, {what}")
             else:
-                assert_same(expected[what], found[what], f"{backend} vs {name}, {what}")
+                e, f = expected[what], found[what]
+                label, _, attr = what.rpartition(": ")
+                if attr in ("df_df", "df_t", "df_p", "df_rate_of_missing_information"):
+                    e, f = [without_zero_ses(v, r[f"{label}: df_ses"]) for v, r in ((e, expected), (f, found))]
+                assert_same(e, f, f"{backend} vs {name}, {what}")
     print(f"  {len(found)} tables in {backend}" + ("" if baseline[0] == backend else f", all match {baseline[0]}"))
 
 print("StatCalculator and MI run on every backend run and give the same estimates.")

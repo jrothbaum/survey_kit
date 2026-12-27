@@ -311,7 +311,7 @@ def _same_pairs(result, base):
     pr = _paired(result)
     m = pr.join(_paired(base), on=["Variable", "g"], suffix="_o")
     return all(
-        (m[c] == m[c + "_o"]).all() for c in pr.columns if c not in ("Variable", "g")
+        ((m[c] - m[c + "_o"]).abs() < 1e-9).all() for c in pr.columns if c not in ("Variable", "g")
     )
 
 

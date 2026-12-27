@@ -967,7 +967,7 @@ class Implicate(Serializable):
         df_pl = nw.from_native(df).lazy().collect().to_polars()
         row_map = nw.from_native(self.parent.df).lazy().select(index).collect().to_polars()
         try:
-            return df_pl.join(row_map, on=on, how="left", validate="1:1")
+            return df_pl.join(row_map, on=on, how="left", validate="1:1", maintain_order="left")
         except pl.exceptions.ComputeError as e:
             message = (
                 f"save_appended_cols_to_implicate: {on} must identify each "

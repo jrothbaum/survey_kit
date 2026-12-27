@@ -3,6 +3,8 @@ Multinomial's donors: a random tree's leaf is the hot deck cell, and the
 donor is drawn from it in proportion to the weight.
 """
 
+from __future__ import annotations
+
 import numpy as np
 import polars as pl
 

@@ -6,6 +6,8 @@ _backends.py; all four by default), every table in the loaded object is in
 the library it was in when saved.
 """
 
+from __future__ import annotations
+
 import os
 import tempfile
 

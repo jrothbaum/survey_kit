@@ -24,6 +24,7 @@ Checks:
 import narwhals as nw
 import numpy as np
 import polars as pl
+from polars.testing import assert_frame_equal
 from scipy.stats import norm, t as t_dist
 
 from survey_kit import config, logger
@@ -235,11 +236,20 @@ try:
 except ValueError:
     check("truth", True, "missing truth raised")
 
+
+def same_to_rounding(a, b):
+    try:
+        assert_frame_equal(a, b, rel_tol=1e-9, abs_tol=1e-9)
+    except AssertionError:
+        return False
+    return True
+
+
 df_extra = df_res.head(5).with_columns(pl.lit("undefined_in_population").alias("Variable"))
 dropped = score(pl.concat([df_res, df_extra]), df_truth, group_by=["method"], missing_truth="drop")
 check(
     "truth",
-    dropped.equals(scores),
+    same_to_rounding(dropped, scores),
     "missing_truth='drop' drops unmatched rows and leaves the rest unchanged",
 )
 

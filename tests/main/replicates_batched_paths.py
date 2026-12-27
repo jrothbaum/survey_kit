@@ -97,8 +97,9 @@ def _replicates(stats, by, data=None):
 
 def _assert_close(a: pl.DataFrame, b: pl.DataFrame, label: str):
     assert a.columns == b.columns, (label, a.columns, b.columns)
-    keys = [c for c in a.columns if not a.schema[c].is_float()]
-    a, b = a.sort(keys, nulls_last=True), b.sort(keys, nulls_last=True)
+    #   (a float in either: a share of exactly 1 is stored as an integer)
+    keys = [c for c in a.columns if not a.schema[c].is_float() and not b.schema[c].is_float()]
+    a, b = [x.with_columns(pl.exclude(keys).cast(pl.Float64)).sort(keys, nulls_last=True) for x in (a, b)]
     assert a.select(keys).equals(b.select(keys)), label
     for c in a.columns:
         if c in keys:

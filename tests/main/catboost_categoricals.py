@@ -40,11 +40,18 @@ df = (
 seen = []
 
 
+def categoricals(model, X) -> set:
+    if isinstance(X, pl.DataFrame):
+        return {k for k, v in X.schema.items() if v == pl.Enum}
+    #   xgboost before 3 gets codes, without names (the column numbers, then)
+    return {i for i, kind in enumerate(model.feature_types) if kind == "c"}
+
+
 def record(cls, method, declared):
     original = getattr(cls, method)
 
     def wrapped(self, X, *args, **kwargs):
-        seen.append((method, {k for k, v in X.schema.items() if v == pl.Enum}, declared(self)))
+        seen.append((method, categoricals(self, X), declared(self)))
         return original(self, X, *args, **kwargs)
 
     setattr(cls, method, wrapped)
@@ -73,7 +80,9 @@ def run(model, data=df, categorical=("region", "state"), parallel=False, **kwarg
 
 def check_declared(catboost_model=True):
     #   worked excludes them; the last variable, hours, has both
-    assert seen[0][1] == set() and seen[-1][1] == {"region", "state"}, seen
+    last = seen[-1][1]
+    assert seen[0][1] == set() and len(last) == 2, seen
+    assert last == {"region", "state"} or all(isinstance(c, int) for c in last), seen
     for _, cols, declared in seen:
         assert declared == (cols if catboost_model else bool(cols)), seen
 

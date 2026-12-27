@@ -360,9 +360,19 @@ def join_wrapper(
         df_to = convert_to_backend(df_to, nw_type_df)
         nw_type_df_to = NarwhalsType(df_to)
 
+    #   Keep df's row order: polars' streaming engine (the default from
+    #       Polars 2) doesn't unless told to, and returns the rows in a
+    #       different order each time.  narwhals' join can't tell it.
+    keep_order = {
+        "left": "left",
+        "inner": "left",
+        "right": "right",
+        "full": "left_right",
+    }
     if nulls_equal:
         #   narwhals' join has no nulls_equal, so join in polars and return
         #       to df's backend
+        how_pl = "full" if how == "outer" else how
         df_pl = (
             nw.from_native(df)
             .lazy()
@@ -371,14 +381,28 @@ def join_wrapper(
             .lazy()
             .join(
                 nw.from_native(df_to).lazy().collect().to_polars().lazy(),
-                how="full" if how == "outer" else how,
+                how=how_pl,
                 on=on,
                 left_on=left_on,
                 right_on=right_on,
                 nulls_equal=True,
+                maintain_order=keep_order.get(how_pl),
             )
         )
         df_out = nw.from_native(nw_type_df.from_polars(df_pl)).lazy()
+    elif how in keep_order and isinstance(
+        df_left := nw.to_native(nw_type_df.safe_to_narwhals().lazy()), pl.LazyFrame
+    ):
+        df_out = nw.from_native(
+            df_left.join(
+                nw.to_native(nw_type_df_to.safe_to_narwhals().lazy()),
+                how=how,
+                on=on,
+                left_on=left_on,
+                right_on=right_on,
+                maintain_order=keep_order[how],
+            )
+        )
     else:
         df_out = (
             nw_type_df.safe_to_narwhals()

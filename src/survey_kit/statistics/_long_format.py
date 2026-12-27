@@ -72,7 +72,7 @@ def estimates_long(
         if out is None:
             out = long_i
         else:
-            out = out.join(long_i, on=keys + [STATISTIC], how="left", nulls_equal=True)
+            out = out.join(long_i, on=keys + [STATISTIC], how="left", nulls_equal=True, maintain_order="left")
 
     for value_name in value_names:
         if value_name not in out.columns:

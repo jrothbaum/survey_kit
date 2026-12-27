@@ -1592,7 +1592,7 @@ class Impute:
 
         if is_boolean:
             df_impute_pl = df_impute_pl.join(
-                df_distribution, on=bin_by + ["___prediction_cat"], how="left"
+                df_distribution, on=bin_by + ["___prediction_cat"], how="left", maintain_order="left"
             )
             draw = rng.uniform(low=0, high=1, size=safe_height(df_impute_pl))
             df_impute_pl = df_impute_pl.with_columns(
@@ -1603,7 +1603,7 @@ class Impute:
         else:
             q_cols = self._two_sample_quantile_stat_names(continuous_qtiles_y_cuts)
             df_impute_pl = df_impute_pl.join(
-                df_distribution, on=bin_by + ["___prediction_cat"], how="left"
+                df_distribution, on=bin_by + ["___prediction_cat"], how="left", maintain_order="left"
             )
             [_, draw_values] = self._draw_interpolated_percentiles(
                 df=df_impute_pl.select(q_cols), percentiles=continuous_qtiles_y_cuts
@@ -4776,7 +4776,7 @@ class Impute:
             [df_recipients, df_donor_matches]
         )
         df_matched = df_recipients.join(
-            df_donor_matches, on=model, how="left", nulls_equal=True
+            df_donor_matches, on=model, how="left", nulls_equal=True, maintain_order="left"
         )
 
         #           Those that don't have a match
@@ -5110,7 +5110,7 @@ class Impute:
         [df_recipients, df_donorsby] = safe_upcast_list([df_recipients, df_donorsby])
 
         df_recipients = df_recipients.join(
-            df_donorsby, on=model, how="left", nulls_equal=True
+            df_donorsby, on=model, how="left", nulls_equal=True, maintain_order="left"
         )
 
         #   Add a random number to recipients and then round (ceiling)
@@ -5170,7 +5170,7 @@ class Impute:
         [df_matched, df_donors] = safe_upcast_list([df_matched, df_donors])
         df_matched = (
             df_matched.drop(donate_vars)
-            .join(df_donors.select(donor_keep), on=JoinOn, how="left", nulls_equal=True)
+            .join(df_donors.select(donor_keep), on=JoinOn, how="left", nulls_equal=True, maintain_order="left")
             .rename(d_index_rename)
             .drop(["___donornumber", "___nInGroup"])
         )
@@ -5216,7 +5216,7 @@ class Impute:
             .select("___recipient_row", "___donornumber")
         )
         return (
-            df_recipients.join(df_numbers, on="___recipient_row", how="left")
+            df_recipients.join(df_numbers, on="___recipient_row", how="left", maintain_order="left")
             .sort("___recipient_row")
             .drop("___recipient_row")
         )

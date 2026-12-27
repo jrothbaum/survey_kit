@@ -714,7 +714,7 @@ def complete_cells_with_zero(
         [pl.col(c).cast(df_pl.schema[c]) for c in join_on]
     )
     if group:
-        df_keysi = df_keysi.join(df_pl.select(group).unique(), how="cross")
+        df_keysi = df_keysi.join(df_pl.select(group).unique(maintain_order=True), how="cross")
     if df_pl.height == df_keysi.height:
         return df
 
@@ -1031,7 +1031,7 @@ def _replicates_ses_batched(
     #   gini-only request would silently drop that by-group's row instead
     #   of producing it with null values, unlike calculate_by.
     by_anchor = (
-        nw.from_native(df).lazy().select(by_cols).unique().collect().to_native()
+        nw.from_native(df).lazy().select(by_cols).unique().collect().sort(by_cols).to_native()
         if len(by_cols)
         else None
     )

@@ -56,11 +56,15 @@ def figure_data(fig) -> list:
             elif isinstance(x, (int, np.integer)):
                 out.append(int(x))
             else:
-                out.append(x)
+                #   (labels that are numbers, also to 6 digits)
+                try:
+                    out.append(round(float(x), 6))
+                except (TypeError, ValueError):
+                    out.append(x)
         return out
 
     traces = [(t.name, values(t.x), values(t.y)) for t in fig.data]
-    annotations = [(a.text, values([a.x])[0], a.y) for a in (fig.layout.annotations or [])]
+    annotations = [(values([a.text])[0], values([a.x])[0], a.y) for a in (fig.layout.annotations or [])]
     return [traces, annotations]
 
 

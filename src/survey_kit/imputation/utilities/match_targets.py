@@ -11,6 +11,8 @@ The donor's own y is what's donated, so an entry never has to be inverted.
 
 from __future__ import annotations
 
+from typing import List, Union
+
 import narwhals as nw
 import numpy as np
 import polars as pl
@@ -19,7 +21,8 @@ from survey_kit_formula import model_matrix
 
 from ...utilities.dataframe import NarwhalsType
 
-MatchOn = list[str | nw.Expr | pl.Expr | None]
+#   (not str | nw.Expr: this one runs, and Python 3.9 doesn't have it)
+MatchOn = List[Union[str, nw.Expr, pl.Expr, None]]
 
 PREDICTION = "___prediction"
 

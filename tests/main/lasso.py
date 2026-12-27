@@ -67,7 +67,7 @@ def regression(df: pl.DataFrame, x: list[str] | str, y: str, weight: str = ""):
     df_coefficients = (
         df.select(
             pds.lin_reg(*x, target=y, add_bias=True)
-            .list.to_struct(upper_bound=len(x) + 1)
+            .list.to_struct(fields=[f"field_{i}" for i in range(len(x) + 1)])
             .alias("reg_out")
         )
         .unnest("reg_out")

@@ -11,6 +11,8 @@ Every case checks, per implicate:
     to the held-out truth (MAR data, so a working model should recover it)
 """
 
+from __future__ import annotations
+
 import numpy as np
 import narwhals as nw
 import polars as pl

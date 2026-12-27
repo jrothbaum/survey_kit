@@ -565,18 +565,21 @@ def _compare_one_implicate_generic(
                 on=join_on,
                 how="inner",
                 nulls_equal=True,
+                maintain_order="left",
             )
             .join(
                 df1_ses.rename({value_col1: "___se1___"}),
                 on=join_on,
                 how="inner",
                 nulls_equal=True,
+                maintain_order="left",
             )
             .join(
                 df2_ses.rename({value_col2: "___se2___"}),
                 on=join_on,
                 how="inner",
                 nulls_equal=True,
+                maintain_order="left",
             )
             .with_columns(pl.lit(0.0).alias("___cov___"))
         )

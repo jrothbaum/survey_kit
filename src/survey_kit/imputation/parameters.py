@@ -1895,12 +1895,38 @@ class _CategoricalEstimator:
         return to_enum(df_model, df_impute)
 
 
+def _xgboost_with_codes():
+    """XGBRegressor for xgboost before 3 (the newest for Python 3.9), which can't read polars' categories."""
+    import polars as pl
+    from xgboost import XGBRegressor as Regressor
+
+    def codes(X):
+        return X.with_columns(pl.col(pl.Enum).to_physical()).to_numpy().astype(float) if isinstance(X, pl.DataFrame) else X
+
+    #   (the same name: xgboost and scikit-learn look at it)
+    class XGBRegressor(Regressor):
+        def fit(self, X, y, **settings):
+            self.feature_types = ["c" if dtype == pl.Enum else "q" for dtype in X.dtypes]
+            return super().fit(codes(X), y, **settings)
+
+        def predict(self, X, **settings):
+            return super().predict(codes(X), **settings)
+
+        def apply(self, X, **settings):
+            return super().apply(codes(X), **settings)
+
+    return XGBRegressor
+
+
 class _XGBoostEstimator(_CategoricalEstimator):
     name = "XGBoost"
 
     def __call__(self):
+        import xgboost
         from xgboost import XGBRegressor
 
+        if self.categorical_feature and int(xgboost.__version__.split(".")[0]) < 3:
+            XGBRegressor = _xgboost_with_codes()
         return XGBRegressor(
             enable_categorical=bool(self.categorical_feature), **self.parameters
         )

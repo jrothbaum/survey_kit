@@ -734,15 +734,12 @@ class Moment(Serializable):
                 .collect_schema()
                 .names()
             )
+            #   (collected first: older narwhals can't select a:b in DuckDB)
+            scale = lazy_backend(nw.from_native(self.scale), self.nw_type).collect()
             for coli in set(cols_main).intersection(cols_scale):
                 if coli not in self.index:
                     #   Get the scale adjustment from self.scale
-                    valuei = (
-                        lazy_backend(nw.from_native(self.scale), self.nw_type)
-                        .select(coli)
-                        .collect()
-                        .item(0, 0)
-                    )
+                    valuei = scale[coli][0]
                     with_columns.append((nw.col(coli) * valuei).alias(coli))
 
             if as_polars:

@@ -116,8 +116,8 @@ def _restrict_vcov_to_terms(
     keep2 = surviving_terms.rename({c: f"{c}_2" for c in index_cols})
 
     restricted = (
-        df_vcov.join(keep1, on=id1_cols, how="inner", nulls_equal=True)
-        .join(keep2, on=id2_cols, how="inner", nulls_equal=True)
+        df_vcov.join(keep1, on=id1_cols, how="inner", nulls_equal=True, maintain_order="left")
+        .join(keep2, on=id2_cols, how="inner", nulls_equal=True, maintain_order="left")
         .select(id1_cols + id2_cols + [value_col])
     )
     return restricted, value_col
@@ -157,7 +157,7 @@ def _difference_vcov(
     v2, v2_value_col = _restrict_vcov_to_terms(vcov2, index_cols, surviving_terms)
     v2 = v2.rename({v2_value_col: "___v2___"})
     return (
-        v1.join(v2, on=id1_cols + id2_cols, how="inner", nulls_equal=True)
+        v1.join(v2, on=id1_cols + id2_cols, how="inner", nulls_equal=True, maintain_order="left")
         .with_columns((pl.col("___v1___") + pl.col("___v2___")).alias(value_col_name))
         .select(id1_cols + id2_cols + [value_col_name])
     )
@@ -1450,6 +1450,7 @@ class StatCalculator(Serializable):
                 how="inner",
                 suffix="_2",
                 nulls_equal=True,
+                maintain_order="left",
             )
 
             df_difference = df_joined.select(
@@ -1523,6 +1524,7 @@ class StatCalculator(Serializable):
                         on=cols_index,
                         how="left",
                         nulls_equal=True,
+                        maintain_order="left",
                     )
                     .select(cols_nonindex)
                 )
@@ -1556,6 +1558,7 @@ class StatCalculator(Serializable):
                         how="inner",
                         suffix="_2",
                         nulls_equal=True,
+                        maintain_order="left",
                     )
                     se1_only = se_joined.select(cols_nonindex)
                     se2_only = se_joined.select(

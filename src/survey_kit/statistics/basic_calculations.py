@@ -1679,7 +1679,7 @@ class _InterpolatedBins:
 
         lf = (
             self.survivor_keys.join(
-                bins, on=self.sorted_bin, how="left", nulls_equal=True
+                bins, on=self.sorted_bin, how="left", nulls_equal=True, maintain_order="left"
             )
             .with_columns([pl.col(c).fill_null(0.0) for c in w_cols])
             .lazy()

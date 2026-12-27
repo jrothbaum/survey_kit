@@ -125,7 +125,7 @@ def score(
         raise ValueError("df_truth has more than one row for some estimand")
 
     df = df_results.with_columns(pl.col(keys).cast(pl.String)).join(
-        df_truth, on=keys + [_STATISTIC], how="left", nulls_equal=True
+        df_truth, on=keys + [_STATISTIC], how="left", nulls_equal=True, maintain_order="left"
     )
     if missing_truth not in ("raise", "drop"):
         raise ValueError(f'missing_truth must be "raise" or "drop", got {missing_truth!r}')

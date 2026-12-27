@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 import narwhals as nw
 import polars as pl

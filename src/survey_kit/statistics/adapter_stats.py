@@ -404,7 +404,7 @@ def _vcov_semi_join(
     keep_1 = keep_ids.rename({v: f"{v}_1" for v in variable_ids})
     keep_2 = keep_ids.rename({v: f"{v}_2" for v in variable_ids})
 
-    out = nw_vcov.join(keep_1, on=[f"{v}_1" for v in variable_ids], how="inner")
-    out = out.join(keep_2, on=[f"{v}_2" for v in variable_ids], how="inner")
+    out = nw_vcov.join(keep_1, on=[f"{v}_1" for v in variable_ids], how="semi")
+    out = out.join(keep_2, on=[f"{v}_2" for v in variable_ids], how="semi")
 
     return out.collect().to_native()

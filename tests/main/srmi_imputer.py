@@ -12,6 +12,8 @@ SRMI.Imputer: a model of your own, with fit(), predict() and what it returns.
     - a warning that names the follow-ups when a y/n is drawn without a donor
 """
 
+from __future__ import annotations
+
 import tempfile
 
 import numpy as np
