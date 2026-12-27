@@ -1561,7 +1561,7 @@ for _srmi_summary in (
     #   Formula model (C(...) terms) - categorical predictors read from it
     assert "cat_pred_simple" in _rows["y_unordered_simple"]["categorical_predictors"]
     assert "cat_pred_simple" in _rows["y_unordered_simple"]["predictors"]
-    assert _rows["y_unordered_simple"]["group_levels"] == []
+    assert _rows["y_unordered_simple"]["group_levels"] == ["state_simple"]
     assert _rows["hours_value_simple"]["two_part"] == "value, when hours_yn_simple"
 
 logger.info("simple_model: variables_to_impute gives an exact list, no auto-scan")

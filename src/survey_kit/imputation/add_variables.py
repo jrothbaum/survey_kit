@@ -18,7 +18,7 @@ from . import imputer as own_model
 from .parameters import Parameters
 from .utilities.auto_detect import _apply_categorical_feature
 from .utilities.category_steps import step_codes
-from .variable import Variable
+from .variable import Variable, default_parameters
 
 _TEMPORARY = ["___value___", "___missing___", "___universe___", "___all_missing___"]
 
@@ -97,7 +97,7 @@ _CATEGORY_MODELS = (
 
 def add_category(
     srmi, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value, first_alone,
-    before, settings,
+    before, group_levels, settings,
 ) -> None:
     MT = Variable.ModelType
     _check(srmi, [name], unit, before)
@@ -153,6 +153,11 @@ def add_category(
             _fail(name, "parameters= is from Parameters.OrderedCategorical(), so it needs ordered=True")
         if steps is not None or split_within:
             parameters.update(Parameters._category_steps(steps, split_within))
+        if group_levels:
+            settings = with_group_levels(
+                srmi, name, group_levels, {"within_unit": False, **settings, "modeltype": modeltype, "parameters": parameters}
+            )
+            parameters = settings["parameters"]
         if parameters.get("steps"):
             if parameters.get("error") is not None:
                 _fail(name, "steps= is for the default hot deck, without error=")
@@ -163,6 +168,8 @@ def add_category(
             settings.setdefault("within_unit", False)
     elif steps is not None or split_within:
         _fail(name, f"steps= is for Multinomial and OrderedCategorical, not {modeltype}")
+    elif group_levels:
+        settings = with_group_levels(srmi, name, group_levels, {**settings, "modeltype": modeltype})
 
     add(
         srmi, name, value, missing, universe, unit, no_value, first_alone, before,
@@ -236,7 +243,7 @@ def define_categories(srmi, categorical: list[str] | None, ordered: dict | list 
 
 def add_two_part(
     srmi, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared, first_alone, before, transforms,
-    settings,
+    group_levels, settings,
 ) -> None:
     if name in srmi.categories:
         _fail(name, "it's a category in SRMI(categorical=, ordered=), and add_two_part() is for amounts")
@@ -297,6 +304,11 @@ def add_two_part(
     )
     #   (no y/n to impute if none of it is missing)
     *yns, amount_variable = pair
+    if group_levels:
+        #   (for the amount only)
+        given = {key: settings[key] for key in ["modeltype", "within_unit"] if key in settings}
+        given["parameters"] = amount_variable.parameters
+        amount_variable.parameters = with_group_levels(srmi, name, group_levels, given)["parameters"]
     amounts = [amount_variable]
     shared = shared or srmi.defaults.shared
     if shared is not None and unit is None and name in srmi.groups[shared].sources:
@@ -345,6 +357,71 @@ def finish(srmi) -> None:
     if srmi.added:
         _finish_models(srmi)
     _use_categories(srmi)
+    _imputed_groups(srmi)
+
+
+#   The models that take group_levels=
+_GROUPED_MODELS = [
+    "LightGBM", "Multinomial", "OrderedCategorical", "Regression", "RandomForest", "XGBoost", "CatBoost", "SklearnModel"
+]  # fmt: skip
+
+
+def with_group_levels(srmi, name: str, group_levels: list[str] | str | None, settings: dict) -> dict:
+    """The settings, with group_levels= in parameters=."""
+    if not group_levels:
+        return settings
+    group_levels = [group_levels] if isinstance(group_levels, str) else list(group_levels)
+    resolved = _settings(srmi, settings)
+    modeltype, parameters = resolved["modeltype"], resolved["parameters"]
+    if getattr(modeltype, "name", "") not in _GROUPED_MODELS:
+        _fail(name, f"group_levels= isn't available for {modeltype}. It is for {', '.join(_GROUPED_MODELS)}")
+    schema = srmi.df.schema
+    if unknown := [level for level in group_levels if level not in schema]:
+        _fail(name, f"group_levels= has {unknown}, which isn't in the data")
+    if name in group_levels:
+        _fail(name, "its own group_levels= can't include it")
+    if not parameters:
+        parameters = default_parameters(modeltype, name)
+    if parameters.get("group_levels"):
+        _fail(name, "group_levels= is in parameters= too. Use only one of them")
+    for other, used in {
+        "quantiles=": parameters.get("quantiles"),
+        "match_on=": (parameters.get("parameters_pmm") or {}).get("match_on"),
+        "error=": modeltype == Variable.ModelType.OrderedCategorical and parameters.get("error") is not None,
+    }.items():
+        if used:
+            _fail(name, f"group_levels= isn't available with {other}")
+    if settings.get("within_unit") is not False and any(name in group.sources for group in srmi.groups.values()):
+        _fail(
+            name,
+            "it's in a group's sources=, so its members are imputed one at a time, which can't be done with "
+            "group_levels=. Add within_unit=False to impute them together",
+        )
+    return {**settings, "parameters": {**parameters, "group_levels": group_levels}}
+
+
+def _imputed_groups(srmi) -> None:
+    """
+    group_levels=["major_group", "occupation"], when occupation is imputed: which
+    major group each one is in, for Variable.with_larger_groups().
+    """
+    imputed = {v.impute_var: v for v in srmi.variables}
+    for variable in srmi.variables:
+        variable.group_lookup = {}
+    for variable in srmi.variables:
+        *larger, smallest = (variable.parameters or {}).get("group_levels") or [None]
+        for group in larger if smallest in imputed else []:
+            if group in imputed or group in imputed[smallest].group_lookup:
+                continue
+            pairs = srmi.df.lazy().select(smallest, group).drop_nulls().unique().collect().sort(smallest)
+            if pairs[smallest].is_duplicated().any():
+                two = pairs.filter(pl.col(smallest).is_duplicated())[smallest][0]
+                _fail(
+                    variable.impute_var,
+                    f"{smallest} is imputed, and {two!r} is in more than one {group}, so which one goes with an "
+                    f"imputed {smallest} isn't known. Make {group} missing where {smallest} is",
+                )
+            imputed[smallest].group_lookup[group] = [pairs[smallest].to_list(), pairs[group].to_list()]
 
 
 def _finish_models(srmi) -> None:
@@ -364,7 +441,9 @@ def _finish_models(srmi) -> None:
             model.extend(group.feature_names(name, source))
     for variable in srmi.variables:
         if getattr(variable, "predict_from_everything", False):
-            variable.model = list(model)
+            #   (its group_levels= are predictors in their own way)
+            grouped = (variable.parameters or {}).get("group_levels") or []
+            variable.model = [name for name in model if name not in grouped]
             variable.exclude_variables_from_models(df=srmi.df)
     _check_household(srmi)
 

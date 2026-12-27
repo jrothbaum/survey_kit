@@ -1364,6 +1364,13 @@ class Parameters:
         return {"steps": list(steps) if isinstance(steps, (list, tuple)) else [steps], "split_within": split_within}
 
     @staticmethod
+    def _category_groups(group_levels: list[str] | str | None) -> dict:
+        """group_levels= of Multinomial() and OrderedCategorical()."""
+        if not group_levels:
+            return {}
+        return {"group_levels": [group_levels] if isinstance(group_levels, str) else list(group_levels)}
+
+    @staticmethod
     def Multinomial(
         parameters: dict | None = None,
         donate_list: list[str] | None = None,
@@ -1371,6 +1378,7 @@ class Parameters:
         random_share: float = 1.0,
         steps: list | None = None,
         split_within: bool = False,
+        group_levels: list[str] | str | None = None,
     ) -> dict:
         """
         Parameters for imputing an unordered categorical variable with 3+
@@ -1430,6 +1438,12 @@ class Parameters:
             With steps=, where more than one category is left at the end, fit
             another forest within each group of them to choose. By default
             False.
+        group_levels : list[str], optional
+            Groups that are nested, from largest to smallest, such as
+            ["major_group", "occupation"]. How each group's donors answered
+            is a predictor, with small groups pulled toward the one they're
+            in. For predictors with many categories, which trees hardly use
+            otherwise. By default None. See SRMI.add().
 
         Returns
         -------
@@ -1453,6 +1467,7 @@ class Parameters:
             "donate_by": donate_by,
             "random_share": random_share,
             **Parameters._category_steps(steps, split_within),
+            **Parameters._category_groups(group_levels),
         }
 
     @staticmethod
@@ -1471,6 +1486,7 @@ class Parameters:
         cv_folds: int | str | None = None,
         steps: list | None = None,
         split_within: bool = False,
+        group_levels: list[str] | str | None = None,
     ) -> dict:
         """
         Parameters for imputing an ordered categorical variable, such as an
@@ -1547,6 +1563,12 @@ class Parameters:
             With steps=, where more than one category is left at the end, fit
             another forest within each group of them to choose. By default
             False.
+        group_levels : list[str], optional
+            Groups that are nested, from largest to smallest, such as
+            ["major_group", "occupation"]. How each group's donors answered
+            is a predictor, with small groups pulled toward the one they're
+            in. For predictors with many categories, which trees hardly use
+            otherwise. By default None. See SRMI.add().
 
         Returns
         -------
@@ -1580,10 +1602,14 @@ class Parameters:
         steps = Parameters._category_steps(steps, split_within)
         if steps and error is not None:
             raise ValueError("OrderedCategorical: steps= is for the default hot deck, without error=")
+        groups = Parameters._category_groups(group_levels)
+        if groups and error is not None:
+            raise ValueError("OrderedCategorical: group_levels= is for the default hot deck, without error=")
 
         return {
             "categories": None if categories is None else list(categories),
             **steps,
+            **groups,
             "parameters": parameters,
             "estimator": estimator,
             "error": error,

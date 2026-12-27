@@ -50,8 +50,7 @@ _NATIVE_CATEGORICAL_MODELTYPES = {
     Variable.ModelType.CatBoost,
 }
 
-#   Modeltypes whose Parameters accept group_levels/group_shrinkage_k -
-#       Multinomial()/OrderedCategorical() have no such params.
+#   Modeltypes whose Parameters accept group_levels
 _GROUP_LEVELS_SUPPORTED_MODELTYPES = {
     Variable.ModelType.LightGBM,
     Variable.ModelType.Regression,
@@ -59,6 +58,8 @@ _GROUP_LEVELS_SUPPORTED_MODELTYPES = {
     Variable.ModelType.XGBoost,
     Variable.ModelType.CatBoost,
     Variable.ModelType.SklearnModel,
+    Variable.ModelType.Multinomial,
+    Variable.ModelType.OrderedCategorical,
 }
 
 DEFAULT_MODEL_BY_CLASS = {
@@ -124,7 +125,7 @@ def _default_parameters(
             group_levels=group_levels or None,
         )
     elif modeltype == Variable.ModelType.Multinomial:
-        parameters = Parameters.Multinomial()
+        parameters = Parameters.Multinomial(group_levels=group_levels or None)
     elif modeltype == Variable.ModelType.OrderedCategorical:
         if not ordered_categories_for_var:
             message = (
@@ -135,7 +136,9 @@ def _default_parameters(
             )
             logger.error(message)
             raise ValueError(message)
-        parameters = Parameters.OrderedCategorical(categories=ordered_categories_for_var)
+        parameters = Parameters.OrderedCategorical(
+            categories=ordered_categories_for_var, group_levels=group_levels or None
+        )
     else:
         message = (
             f"auto_detect: no built-in default Parameters for "
@@ -150,8 +153,7 @@ def _default_parameters(
         logger.info(
             f"auto_detect: group_levels was given but {modeltype!r} "
             f"(chosen for {var!r}) doesn't support it - ignored for this "
-            f"variable. Override its model (LightGBM/Regression/RandomForest/"
-            f"XGBoost/CatBoost/SklearnModel) for {var!r} if you want group "
+            f"variable. Choose another model for {var!r} if you want group "
             f"effects to apply here."
         )
 

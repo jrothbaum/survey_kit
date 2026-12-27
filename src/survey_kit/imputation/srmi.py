@@ -847,10 +847,8 @@ class SRMI(Serializable):
             handling). By default None.
         group_levels : list[str] | str | None, optional
             Passed as group_levels=[...] to every built variable whose
-            modeltype supports it (LightGBM/Regression/RandomForest/
-            XGBoost/CatBoost/SklearnModel - not Multinomial/
-            OrderedCategorical; a variable using one of those logs that
-            group_levels was ignored for it). Also auto-folded into exclude_global, so it's never
+            modeltype supports it (all of the regressions, trees and category
+            models). Also auto-folded into exclude_global, so it's never
             also used as an ordinary predictor. By default None.
         replication, parallel, storage, bootstrap : SRMI.Replication | SRMI.Parallel | SRMI.Storage | SRMI.Bootstrap, optional
             Same as passing these directly to SRMI(...) - unrelated to
@@ -1011,6 +1009,7 @@ class SRMI(Serializable):
         no_value=None,
         first_alone: bool = False,
         before: str | None = None,
+        group_levels: list[str] | str | None = None,
         **settings,
     ) -> SRMI:
         """
@@ -1056,6 +1055,14 @@ class SRMI(Serializable):
         before : str, optional
             Impute it before this variable, which was already added. By
             default after everything added so far.
+        group_levels : list[str], optional
+            Groups that matter for this variable and are nested, from largest
+            to smallest, such as ["major_group", "occupation"]. Each one has
+            its own effect, and small groups' are pulled toward the one
+            they're in. Use it for groups with many values, which models
+            hardly use otherwise. They're no longer in the list of
+            predictors. If occupation is imputed too, the major group follows
+            it. By default None.
         **settings
             model=, modeltype=, parameters= (or anything else Variable()
             takes) for this variable, instead of the SRMI's.
@@ -1082,9 +1089,10 @@ class SRMI(Serializable):
         if name in self.categories and "modeltype" not in settings:
             return self.add_category(
                 name, value=value, missing=missing, universe=universe, unit=unit, no_value=no_value,
-                first_alone=first_alone, before=before, **settings,
+                first_alone=first_alone, before=before, group_levels=group_levels, **settings,
             )
         with add_variables.unchanged_if_it_fails(self):
+            settings = add_variables.with_group_levels(self, name, group_levels, settings)
             add_variables.add(
                 self, name, value, missing, universe, unit, no_value, first_alone, before, settings,
             )
@@ -1104,6 +1112,7 @@ class SRMI(Serializable):
         no_value=None,
         first_alone: bool = False,
         before: str | None = None,
+        group_levels: list[str] | str | None = None,
         **settings,
     ) -> SRMI:
         """
@@ -1140,7 +1149,7 @@ class SRMI(Serializable):
             bachelor's or a doctorate). By default False: it's the category
             of the donor from the last step. True fits another model within
             each group to choose.
-        value, missing, universe, unit, first_alone, before
+        value, missing, universe, unit, first_alone, before, group_levels
             As for add().
         no_value : optional
             What it is for people outside its universe, e.g. "" or -1.
@@ -1167,7 +1176,7 @@ class SRMI(Serializable):
         with add_variables.unchanged_if_it_fails(self):
             add_variables.add_category(
                 self, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value,
-                first_alone, before, settings,
+                first_alone, before, group_levels, settings,
             )
         return self
 
@@ -1185,6 +1194,7 @@ class SRMI(Serializable):
         first_alone: bool = False,
         before: str | None = None,
         transforms: Variable.Transforms | None = None,
+        group_levels: list[str] | str | None = None,
         **settings,
     ) -> SRMI:
         """
@@ -1220,6 +1230,9 @@ class SRMI(Serializable):
             Your own steps, expressions or functions, for the two together:
             pre runs before the y/n is imputed, and post after the amount
             is. By default None.
+        group_levels : list[str], optional
+            As for add(), for the amount. For the y/n as well, add the two
+            separately.
         **settings
             model=, modeltype=, parameters= (or anything else
             Variable.two_part() takes) for this variable, instead of the
@@ -1233,7 +1246,7 @@ class SRMI(Serializable):
         with add_variables.unchanged_if_it_fails(self):
             add_variables.add_two_part(
                 self, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared,
-                first_alone, before, transforms, settings,
+                first_alone, before, transforms, group_levels, settings,
             )
         return self
 

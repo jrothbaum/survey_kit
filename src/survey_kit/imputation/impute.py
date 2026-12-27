@@ -52,6 +52,7 @@ from .utilities.leaf_donor_matching import (
 from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute, match_nearest_k
 from .utilities.match_targets import prediction_columns, with_target
 from .utilities.category_steps import split, step_codes
+from .utilities.group_effects import group_effects
 from .utilities.category_stats import category_stats_long, category_stats_wide
 from .utilities.random_intercepts import (
     encode_nested_groups,
@@ -263,7 +264,7 @@ class Impute:
                 )
                 df = concat_wrapper(df_by, how="diagonal")
 
-        return df
+        return self.variable.with_larger_groups(df)
 
     def _run_selection(self, df: IntoFrameT | None = None):
         if df is None:
@@ -903,8 +904,9 @@ class Impute:
             donate_vars.extend(donate_list)
 
         donate_by = self.variable.parameters.get("donate_by", [])
+        group_levels = self.variable.parameters.get("group_levels") or []
 
-        for vari in donate_vars + donate_by:
+        for vari in donate_vars + donate_by + group_levels:
             if vari not in keep_vars:
                 keep_vars.append(vari)
 
@@ -1647,6 +1649,16 @@ class Impute:
             )
 
         rng = RandomNumberGenerator()
+        if group_levels := self.variable.parameters.get("group_levels"):
+            effects_model, effects_impute = group_effects(
+                df_model_pl, df_impute_pl, group_levels, y_model, rng
+            )
+            self.logging.info(
+                f"     group_levels {group_levels}: {effects_model.shape[1]} effect(s) of each group as predictors"
+            )
+            X_model = np.column_stack([X_model, effects_model])
+            X_impute = np.column_stack([X_impute, effects_impute])
+
         hot_deck = RandomTreeHotDeck(
             weight=np.ones(len(y_model)) if weight is None else weight,
             n_recipients=X_impute.shape[0],

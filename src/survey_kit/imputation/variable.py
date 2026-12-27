@@ -1299,6 +1299,11 @@ class Variable(Serializable):
 
         exclude_list = [self.impute_var] + self.predictors.exclude + additional_exclude
 
+        #   Groups that aren't imputed yet (additional_exclude, in the first
+        #       iteration): without any of them until they are
+        if set(self.parameters.get("group_levels") or []) & set(additional_exclude):
+            self.parameters = {**self.parameters, "group_levels": []}
+
         if "donate_list" in list(self.parameters.keys()):
             if len(self.parameters["donate_list"]):
                 exclude_list.extend(self.parameters["donate_list"])
@@ -1410,6 +1415,28 @@ class Variable(Serializable):
             return []
         other = {*self.categories_as_ranks(), *self.declared_categories()}
         return [c for c in self.model if c in getattr(self, "categories", {}) and c not in other]
+
+    def with_larger_groups(self, df: IntoFrameT) -> IntoFrameT:
+        """
+        df, just after this variable was imputed, with the larger groups that
+        go with it, such as the major group of an occupation (for another
+        variable's group_levels=["major_group", "occupation"]).
+        """
+        lookup = getattr(self, "group_lookup", None)
+        if not lookup:
+            return df
+        nw_type = NarwhalsType(df)
+        df = nw_type.to_polars()
+        schema = df.lazy().collect_schema()
+        return nw_type.from_polars(
+            df.with_columns(
+                pl.coalesce(
+                    pl.col(self.impute_var).replace_strict(known, groups, default=None).cast(schema[larger]),
+                    pl.col(larger),
+                ).alias(larger)
+                for larger, (known, groups) in lookup.items()
+            )
+        )
 
     def with_categories(self, df: IntoFrameT) -> IntoFrameT:
         """
