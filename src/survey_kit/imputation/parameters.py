@@ -845,9 +845,8 @@ class Parameters:
         Parameters for RandomForestRegressor-based imputation (mean
         regression only - scikit-learn's RandomForestRegressor has no
         native quantile-loss support). No native categorical handling
-        either - categorical predictors need to be encoded (e.g. via a
-        "~...+C(var)+..." formula) before reaching this model, same as
-        OLS/Logit.
+        either: as for OLS/Logit, text predictors are one-hot encoded, and
+        a category stored as a number needs a "~...+C(var)+..." formula.
 
         Parameters
         ----------
@@ -1361,10 +1360,9 @@ class Parameters:
             default None (RandomForestClassifier's own defaults). No
             native categorical predictor handling (same restriction as
             RandomForest()) - model= can be a plain column list or an
-            R-style formula string; either way, a categorical predictor
-            needs to end up numeric before reaching this model, via the
-            formula's own C(...) one-hot encoding or, for the list form,
-            by already being numeric-coded.
+            R-style formula string. Text predictors are one-hot encoded
+            in either; a category stored as a number needs the formula's
+            C(...).
         donate_list : list[str], optional
             Additional variables to impute together from the same matched
             donor, by default None.

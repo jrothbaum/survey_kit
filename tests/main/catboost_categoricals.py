@@ -116,9 +116,22 @@ if __name__ == "__main__":
     run((MT.CatBoost, own), categorical=())
     check_declared()
 
-    #   Not declared anywhere
+    #   simple_model declares text itself
+    run((MT.CatBoost, Parameters.CatBoost(parameters=small)), categorical=())
+    check_declared()
+
+    #   A model by hand that doesn't
+    srmi = SRMI(
+        df.select("id", "age", "region", "state", "hours"), index="id", parallel=False,
+        replication=SRMI.Replication(n_implicates=1, n_iterations=1, seed=1),
+        predictors=["age", "region", "state"],
+    )  # fmt: skip
+    srmi.add(
+        "hours", modeltype=MT.CatBoost,
+        parameters=Parameters.CatBoost(parameters=small, categorical_feature=["region"]),
+    )  # fmt: skip
     try:
-        run(MT.CatBoost, categorical=["region"])
+        srmi.run()
     except Exception as e:
         assert "text predictor(s) ['state']" in str(e), e
     else:

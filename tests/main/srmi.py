@@ -1660,7 +1660,13 @@ srmi_simple_tuple_override = SRMI.simple_model(
 )
 v_tuple_override = srmi_simple_tuple_override.variables[0]
 assert v_tuple_override.modeltype == Variable.ModelType.XGBoost
-assert v_tuple_override.parameters["categorical_feature"] == ["cat_pred_simple"]
+#   (and the text columns)
+assert set(v_tuple_override.parameters["categorical_feature"]) == {
+    "cat_pred_simple",
+    "state_simple",
+    "y_ordinal_simple",
+    "y_unordered_simple",
+}
 
 logger.info("simple_model: exclude_global applies to every built variable, not just one")
 srmi_simple_exclude_global = SRMI.simple_model(

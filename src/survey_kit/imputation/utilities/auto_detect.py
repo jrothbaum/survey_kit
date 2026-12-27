@@ -9,11 +9,10 @@ ready to .run(), inspect/tweak by hand from there.
 Nothing here does anything Variable/Parameters/SRMI couldn't already do
 by hand - it's purely a defaulting layer that decides, per variable:
 which columns need imputing (any nulls, unless you say otherwise),
-whether a variable is binary or continuous (dtype/0-1-only check -
-NEVER categorical, ordered or unordered; a categorical variable always
-needs an explicit Class declaration, since there's no way to infer
-intended category order, or that a numeric-looking column is really a
-category code, from the data alone), and which ModelType/Parameters to
+whether a variable is binary (boolean, or only 0/1), an unordered
+category (text) or continuous (any other number - a category's order, or
+that a number is really a category code, can't be inferred from the data,
+so those need an explicit Class declaration), and which ModelType/Parameters to
 use by default for each Class (LightGBM for binary/continuous,
 RandomForest-backed for both categorical classes). Anything this
 doesn't cover - deep per-variable customization - always remains
@@ -38,7 +37,7 @@ from ... import logger
 #       Implicate/Impute pipeline (which normalizes to polars
 #       internally) safely does. Same convention Variable's own
 #       _apply_where_filters uses for backend-agnostic nw.Expr work.
-_NON_NUMERIC_DTYPES = (nw.String, nw.Categorical, nw.Enum, nw.Boolean)
+_TEXT_DTYPES = (nw.String, nw.Categorical, nw.Enum)
 
 
 #   Modeltypes with native categorical-predictor support
@@ -82,7 +81,7 @@ def _is_effectively_binary(df: IntoFrameT, schema, col: str) -> bool:
     dtype = schema[col]
     if dtype == nw.Boolean:
         return True
-    if dtype in _NON_NUMERIC_DTYPES:
+    if dtype in _TEXT_DTYPES:
         return False
     distinct = (
         nw.from_native(df)
@@ -311,6 +310,8 @@ def build_simple_model_variables(
     df_lazy = nw.from_native(df_native).lazy()
     schema = df_lazy.collect_schema()
     columns = schema.names()
+    text = {c for c in columns if schema[c] in _TEXT_DTYPES}
+    categorical_predictors |= text
 
     if variables_to_impute is None:
         null_counts = df_lazy.select(
@@ -346,6 +347,8 @@ def build_simple_model_variables(
     def _resolve_class(var: str) -> tuple[Variable.Class, str]:
         if var in classes:
             return classes[var], "given"
+        if var in text:
+            return Variable.Class.unordered_categorical, "detected"
         if auto_binary and _is_effectively_binary(df_native, schema, var):
             return Variable.Class.binary, "detected"
         return Variable.Class.continuous, "detected" if auto_binary else "default"

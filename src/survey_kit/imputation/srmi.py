@@ -744,9 +744,10 @@ class SRMI(Serializable):
         Build an SRMI with a model picked for every column that has
         missing values - survey_kit's version of mice's `mice(data, m=5)`.
 
-        It finds the columns to impute, decides whether each is binary or
-        continuous (or a category, if you say so in classes=), and picks a
-        model for each (LightGBM by default). The result is an ordinary
+        It finds the columns to impute, decides whether each is binary,
+        continuous or a category (text, or what you list in classes=), and
+        picks a model for each (LightGBM, or a random forest for
+        categories). The result is an ordinary
         SRMI: check its choices with simple_model_summary(), change
         anything on .variables, then call run(). For anything this
         doesn't cover, build the Variables yourself and pass them to
@@ -770,16 +771,16 @@ class SRMI(Serializable):
             {var_name: Variable.Class} - declares a variable's
             statistical type explicitly. Any imputed variable NOT
             listed here gets auto-classified as binary (boolean dtype,
-            or numeric with only 0/1 values present) or continuous
-            (auto_binary) - NEVER categorical; a variable that's really
-            ordered_categorical or unordered_categorical always needs
-            an explicit entry here, since category order (or "this
-            numeric-looking column is actually a category code") can't
-            be inferred from the data alone. By default None.
+            or numeric with only 0/1 values present, see auto_binary),
+            unordered_categorical (text) or continuous. Categories with
+            an order, and categories stored as numbers, need an entry
+            here: neither can be inferred from the data alone. By
+            default None.
         auto_binary : bool, optional
             Whether an unclassified variable gets checked for binary-ness
             at all (see `classes`) - if False, every unclassified
-            variable defaults straight to continuous. By default True.
+            variable that isn't text defaults straight to continuous. By
+            default True.
         ordered_categories : dict[str, list] | None, optional
             {var_name: [ordered levels]} - required for any variable
             classes declares ordered_categorical; raises a clear error
@@ -807,8 +808,9 @@ class SRMI(Serializable):
             Columns never used as a predictor for ANY variable built
             here. By default None.
         categorical_predictors : list[str] | None, optional
-            Predictor columns that must be treated as categorical
-            wherever they're used - passed as categorical_feature=...
+            Categories stored as numbers, such as region codes, to treat
+            as categorical wherever they're predictors. Text always is, so
+            it needn't be listed - passed as categorical_feature=...
             for a native-categorical modeltype (LightGBM/XGBoost/
             CatBoost), or one-hot-encoded via a C(...) formula term
             otherwise (RandomForest/Multinomial/OrderedCategorical's

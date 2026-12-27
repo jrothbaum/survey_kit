@@ -872,12 +872,9 @@ class Impute:
         self.logging.info("     Imputation using Multinomial")
 
         #   Predictors can be either form of model= - a plain column list
-        #       (used raw/untouched, so any categorical predictor needs to
-        #       already be numeric-coded/one-hot encoded, same restriction
-        #       as RandomForest()) or an R-style formula string (its
-        #       C(...)/factor-dtype terms already get one-hot-encoded into
-        #       numeric dummy columns by _build_model_matrix's ModelSpec
-        #       branch, same as every other model that reuses it). Nothing
+        #       or an R-style formula string. _build_model_matrix makes
+        #       numeric columns of either, one-hot-encoding text and C(...)
+        #       terms. A category stored as a number needs C(...). Nothing
         #       about RandomForestClassifier needs the list form
         #       specifically - it just needs a numeric matrix, exactly
         #       like RandomForestRegressor already gets via either form.
@@ -3017,6 +3014,27 @@ class Impute:
 
         return df_impute
 
+    def _text_predictors(self, df_model: pl.DataFrame) -> list[str]:
+        """
+        The text predictors in a model= list that have to be turned into 0/1
+        columns: none if the model handles text itself (LightGBM, XGBoost,
+        CatBoost, your own model), or for any in categorical_feature.
+        """
+        if self.variable.modeltype not in (
+            Variable.ModelType.Regression,
+            Variable.ModelType.RandomForest,
+            Variable.ModelType.Multinomial,
+            Variable.ModelType.OrderedCategorical,
+        ):
+            return []
+        declared = self.variable.parameters.get("categorical_feature") or []
+        return [
+            c
+            for c in self.variable.model
+            if df_model.schema[c] in (pl.String, pl.Categorical, pl.Enum)
+            and c not in declared
+        ]
+
     def _build_model_matrix(
         self,
         df_model: IntoFrameT,
@@ -3027,7 +3045,8 @@ class Impute:
         """
         Build the numeric predictor model matrix (df_model_mm/df_impute_mm)
         from either form of model= - a plain column list (raw columns,
-        untouched) or an R-style formula string (via ModelSpec, which
+        untouched, except that text becomes C(...) terms for models that
+        only take numbers) or an R-style formula string (via ModelSpec, which
         one-hot-encodes any factor/categorical predictor term into
         numeric dummy columns regardless of which model ultimately
         consumes the result). Also applies min_n_x_var (drop sparse
@@ -3046,7 +3065,19 @@ class Impute:
         df_model/df_impute must already be eager polars DataFrames (both
         callers collect via NarwhalsType before this).
         """
-        if type(self.variable.model) is list:
+        from_list = type(self.variable.model) is list
+        if from_list and (text := self._text_predictors(df_model)):
+            #   The same as a formula with C() around the text columns
+            declared = self.variable.parameters.get("categorical_feature") or []
+            terms = [
+                f"C({c})" if c in text else c
+                for c in self.variable.model
+                if c not in declared
+            ]
+            formula = f"~1+{'+'.join(terms)}"
+            from_list = False
+
+        if from_list:
             fb = FormulaBuilder(df=df_model, formula=formula)
             vars_rhs = fb.columns_rhs
             df_model_mm = df_model.select(vars_rhs)
@@ -3117,7 +3148,7 @@ class Impute:
         #       plain passthrough term under its own name - skip it here,
         #       concatenating it again would raise on the duplicate name.
         categorical_feature = self.variable.parameters.get("categorical_feature")
-        if categorical_feature and type(self.variable.model) is not list:
+        if categorical_feature and not from_list:
             missing_categorical = [
                 c for c in categorical_feature if c not in df_model_mm.columns
             ]

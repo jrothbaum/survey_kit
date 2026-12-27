@@ -510,6 +510,22 @@ def concat_wrapper(
         )
 
 
+def _arrow_signed_categories(table):
+    """
+    A pyarrow table whose categories can go to pandas: polars numbers them
+    with unsigned integers, which pyarrow won't convert.
+    """
+    import pyarrow as pa
+
+    for i, field in enumerate(table.schema):
+        if pa.types.is_dictionary(field.type) and pa.types.is_unsigned_integer(
+            field.type.index_type
+        ):
+            signed = pa.dictionary(pa.int64(), field.type.value_type)
+            table = table.set_column(i, field.name, table.column(i).cast(signed))
+    return table
+
+
 class NarwhalsType(Serializable):
     _save_suffix = "nw_type"
     _save_exclude_items = ["df"]
@@ -556,9 +572,11 @@ class NarwhalsType(Serializable):
 
     def from_polars(self, df: pl.LazyFrame | pl.DataFrame) -> IntoFrameT:
         if not self.is_polars():
+            table = df.lazy().collect().to_arrow()
+            if self.backend == "pandas":
+                table = _arrow_signed_categories(table)
             return NarwhalsType.lazy(
-                nw.from_native(df.lazy().collect().to_arrow()),
-                NarwhalsType(backend=self.backend),
+                nw.from_native(table), NarwhalsType(backend=self.backend)
             )
         else:
             return df

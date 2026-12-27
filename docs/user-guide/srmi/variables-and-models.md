@@ -22,7 +22,9 @@ srmi.AddVariable(
 )
 ```
 
-`model=` can also be an R-style formula, such as `"~age + sex + C(region)"`.
+`model=` can also be an R-style formula, such as `"~age + sex + C(region)"`. Text predictors are treated as
+categories either way. `C()` is for categories stored as numbers. XGBoost and CatBoost need text
+predictors named in `categorical_feature=`, and `SklearnModel` gets them as they are.
 
 ## The same thing, both ways
 

@@ -23,8 +23,8 @@ It can't work out everything from the data. These are the things to tell it.
 
 ## Issue 1: Is it a number or a category?
 
-It can tell yes/no variables from other numbers, but not that education is a category, or what order the
-levels go in:
+Text columns are treated as categories, both when they're imputed and when they predict something else. Two things
+it can't tell are that a number is really a category (1 = married, 2 = widowed), and that categories have an order:
 
 ```python
 from survey_kit.imputation.variable import Variable
@@ -39,7 +39,11 @@ srmi = SRMI.simple_model(
 )
 ```
 
-If a text column has no missing values and is only a predictor, list it in `categorical_predictors=["region"]`.
+Here `marital` is a number. If a number like that has no missing values and is only a predictor, list it in
+`categorical_predictors=["region"]` instead.
+
+Leave text that isn't a category, such as names, IDs and free text, out of `df`. For text with hundreds of values,
+such as detailed occupation, group them first.
 
 ## Issue 2: "Any? How much?"
 

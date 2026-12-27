@@ -311,11 +311,10 @@ logger.info(f"group_levels: MAE {mae_no_group:.2f} -> {mae_group:.2f} - PASSED")
 
 
 #   ============================================================
-#   4) No native categorical handling - documented limitation. A raw
-#      string predictor via list-form should fail; the documented
-#      workaround (a formula with C(...)) should work.
+#   4) No native categorical handling: a text predictor in a list is
+#      one-hot encoded, the same as a formula with C(...).
 #   ============================================================
-logger.info("=== RandomForest has no native categorical handling (documented limitation) ===")
+logger.info("=== RandomForest: a text predictor in a list is the same as C(...) ===")
 
 set_seed(20260910)
 rng4 = RandomNumberGenerator()
@@ -336,17 +335,8 @@ v_cat_list_form = Variable(
     modeltype=Variable.ModelType.RandomForest,
     parameters=Parameters.RandomForest(error=Parameters.ErrorDraw.pmm),
 )
-try:
-    _build_and_run(df_cat, v_cat_list_form, "cat_list_form_crash")
-    raise AssertionError(
-        "expected a raw string predictor via list-form to fail for RandomForest "
-        "(no native categorical handling) - if this now works, the documented "
-        "limitation may have changed and this test should be updated"
-    )
-except AssertionError:
-    raise
-except Exception as e:
-    logger.info(f"Correctly rejected (no native categorical handling): {type(e).__name__}: {e}")
+set_seed(1)
+srmi_cat_list = _build_and_run(df_cat, v_cat_list_form, "cat_list_form")
 
 v_cat_formula_form = Variable(
     impute_var="y",
@@ -354,7 +344,9 @@ v_cat_formula_form = Variable(
     modeltype=Variable.ModelType.RandomForest,
     parameters=Parameters.RandomForest(error=Parameters.ErrorDraw.pmm),
 )
+set_seed(1)
 srmi_cat_formula = _build_and_run(df_cat, v_cat_formula_form, "cat_formula_form")
-logger.info("RandomForest categorical limitation: PASSED (crashes raw, works via C(...))")
+assert _collect(srmi_cat_list)["y"].equals(_collect(srmi_cat_formula)["y"])
+logger.info("RandomForest text predictor: PASSED")
 
 logger.info("randomforest_parameter_effects.py: all checks passed")

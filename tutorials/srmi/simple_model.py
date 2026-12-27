@@ -13,7 +13,7 @@ c = pl.col
 pl.Config.set_tbl_cols(-1)
 
 # %%
-# The synthetic survey, one row per adult, with education and region as text
+# The synthetic survey, one row per adult, with education and region as text (so they're categories)
 levels = ["less than high school", "high school", "some college", "college"]
 regions = ["Northeast", "Midwest", "South", "West"]
 df = synthetic_survey(n_households=2_000).to_df(compress=False)
@@ -43,8 +43,6 @@ srmi = SRMI.simple_model(
     ordered_categories={"education": levels},
     #   interest is "any? how much?"
     yn_pairs={"interest": "has_interest"},
-    #   region is text, and only used as a predictor
-    categorical_predictors=["region"],
     #   Keep a column out of one variable's model
     exclude={"insured": ["interest"]},
     replication=SRMI.Replication(n_implicates=2, n_iterations=2, seed=1234),
