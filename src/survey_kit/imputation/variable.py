@@ -21,6 +21,7 @@ from .selection import Selection
 from .parameters import Parameters
 from . import imputer as own_model
 from .utilities.group_sets import as_given, group_columns, group_sets
+from .utilities.leaf_donor_matching import has_leaves
 from .utilities.match_targets import with_target
 
 from ..serializable import Serializable
@@ -1115,8 +1116,10 @@ class Variable(Serializable):
         elif is_own_model:
             #   The same model, fit to a True/False variable
             yn_modeltype = modeltype
+            #   (an amount with error=Random has none of pmm's settings)
             yn_parameters = deepcopy(parameters)
             if not own_model.draws(modeltype):
+                yn_parameters = {**Parameters.pmm(), **yn_parameters}
                 yn_parameters["donate_list"] = [impute_var]
                 yn_parameters["error"] = Parameters.ErrorDraw.pmm
         elif modeltype in direct_swap:
@@ -1377,7 +1380,29 @@ class Variable(Serializable):
         ModelType.RandomForest,
         ModelType.Multinomial,
         ModelType.OrderedCategorical,
+        ModelType.SklearnModel,
     )
+
+    def needs_indicators(self) -> bool:
+        """
+        Whether text and categories have to be 0/1 columns in this model. Your
+        own scikit-learn model gets them as they are if it's a Pipeline, or has
+        prepare_data=, since those can have their own way to use them.
+        """
+        if self.modeltype != Variable.ModelType.SklearnModel:
+            return self.modeltype in self._needs_indicators
+        parameters = self.parameters or {}
+        if parameters.get("estimator_prepare_data") is not None and not parameters.get("categorical_feature"):
+            return False
+        return not hasattr(parameters["estimator"](), "steps")
+
+    def _splits_on_order(self) -> bool:
+        """Trees, which can use an ordered category's place in the order."""
+        if self.modeltype == Variable.ModelType.SklearnModel:
+            return self.needs_indicators() and has_leaves(self.parameters["estimator"]())
+        return self.modeltype in self._native_categories or (
+            self.needs_indicators() and self.modeltype != Variable.ModelType.Regression
+        )
 
     def declared_categories(self) -> list[str]:
         """categorical_feature= in its parameters (LightGBM's is with its own settings)."""
@@ -1394,10 +1419,7 @@ class Variable(Serializable):
         a tree can split them at any point. A regression would fit a straight
         line, so there each one has its own coefficient.
         """
-        if not isinstance(self.model, list) or (
-            self.modeltype not in self._native_categories
-            and (self.modeltype not in self._needs_indicators or self.modeltype == Variable.ModelType.Regression)
-        ):
+        if not isinstance(self.model, list) or not self._splits_on_order():
             return []
         other = {*self._used_as_they_are(), *self.declared_categories()}
         categories = getattr(self, "categories", {})
@@ -1414,7 +1436,7 @@ class Variable(Serializable):
 
     def categories_as_indicators(self) -> list[str]:
         """The SRMI's categories that are 0/1 columns, one for each category, in this model."""
-        if not isinstance(self.model, list) or self.modeltype not in self._needs_indicators:
+        if not isinstance(self.model, list) or not self.needs_indicators():
             return []
         other = {*self.categories_as_ranks(), *self.declared_categories()}
         return [c for c in self.model if c in getattr(self, "categories", {}) and c not in other]
@@ -1579,6 +1601,8 @@ class Variable(Serializable):
             #   If impute_var is a dummy variable, can't run quantile gbm
             self._validate_lightgbm_boolean_quantile(df=df)
 
+        self._validate_values_for_model(df=df, added=added or [])
+
         #   A bad pmm match_on entry: a typo, the log of a negative value, ...
         self._validate_match_on(df=df, added=added or [])
 
@@ -1596,6 +1620,47 @@ class Variable(Serializable):
             #   Donate vars shouldn't be in model
             #       Remove them and note it
             self._validate_hot_deck_remove_donates()
+
+    def _validate_values_for_model(self, df: IntoFrameT, added: list[Variable]) -> None:
+        """
+        A binary model is for 0/1's and Multinomial is for categories. (Not
+        checked if the user's own steps can still change the variable.)
+        """
+        from .utilities.lightgbm_wrapper import is_binary_objective
+
+        parameters = self.parameters or {}
+        logit = parameters.get("model") == Parameters.RegressionModel.Logit
+        lightgbm = self.modeltype == Variable.ModelType.LightGBM and is_binary_objective(parameters.get("parameters"))
+        multinomial = self.modeltype == Variable.ModelType.Multinomial
+        dtype = nw.from_native(df).lazy().collect_schema().get(self.impute_var)
+        if not (logit or lightgbm or multinomial) or dtype is None or not dtype.is_numeric():
+            return
+        if self._user_steps_before(added):
+            return
+        try:
+            values = self.df_predict_where(df, keep_vars=[self.impute_var])
+        except Exception:
+            #   (its Where uses a column that isn't there yet)
+            return
+        y = nw.col(self.impute_var)
+        if multinomial:
+            wrong = y != y.round(0)
+        elif lightgbm and parameters["parameters"]["objective"] != "binary":
+            wrong = (y < 0) | (y > 1)
+        else:
+            wrong = (y != 0) & (y != 1)
+        found = nw.from_native(values).lazy().filter(~y.is_null()).filter(wrong).select(y).head(1).collect()
+        if found.shape[0] == 0:
+            return
+        if multinomial:
+            problem = "Multinomial is for categories. Use LightGBM, or another model for amounts"
+        else:
+            model = "RegressionModel.Logit" if logit else f"LightGBM's objective={parameters['parameters']['objective']!r}"
+            other = "RegressionModel.OLS" if logit else "objective='regression'"
+            problem = f"{model} is for a yes/no. Use {other} for an amount, or add_category() for a category"
+        message = f"{self.impute_var}: it has values such as {found.item(0, 0)}, and {problem}"
+        logger.error(message)
+        raise ValueError(message)
 
     def _validate_require_exclude_overlap(self):
         """
@@ -2111,3 +2176,10 @@ def _two_part_drop_yn(df, yn_var: str):
     import narwhals as nw
 
     return nw.from_native(df).drop(yn_var).to_native()
+
+
+def missing_predictors_message(variable: Variable, missing: list[str]) -> str:
+    return (
+        f"{variable.impute_var}: {missing} {'are' if len(missing) > 1 else 'is'} missing for some people, and this model "
+        "can't use missing values. Impute them too, fill them in, or use a model that can, such as LightGBM"
+    )

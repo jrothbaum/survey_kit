@@ -5,7 +5,9 @@ pmm's match_on: matching on the predicted means of several transformations of y.
       force: with groups, ties, and groups with fewer donors than k
     - in SRMI, y and log(y) together keep a multiplicative relationship that
       y alone weakens (few very large values)
-    - [None] is today's pmm exactly; quantiles, other models and bad
+    - the same with every model that has pmm, with group_levels=, and with
+      couples drawn in turn. The groups' effects on y and log(y) are drawn together
+    - [None] is the usual pmm exactly; quantiles, other errors and bad
       transformations are errors
 """
 
@@ -13,10 +15,13 @@ import narwhals as nw
 import numpy as np
 import polars as pl
 from scipy.spatial.distance import cdist
+from sklearn.ensemble import ExtraTreesRegressor
 
 from survey_kit import config, logger
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
+from survey_kit.imputation.utilities.crossed_intercepts import draw_intercepts, encode_groups, fit_intercepts
+from survey_kit.imputation.utilities.joint_draws import JointDraws
 from survey_kit.imputation.utilities.pmm_matching import match_nearest_k
 from survey_kit.imputation.variable import Variable
 from survey_kit.utilities.random import RandomNumberGenerator, set_seed
@@ -145,6 +150,72 @@ assert abs(slope(by) - truth) < 0.06
 df_yn = df_missing.with_columns((pl.col("earn") > 5_000).alias("high")).drop("earn")
 assert run("yn", df=df_yn, var="high", match_on=[None, log1p])[0]["high"].null_count() == 0
 
+logger.info("=== other models, with and without groups ===")
+state = rng.integers(0, 40, size=N)
+of_state = rng.normal(size=40) * 0.5
+earn_state = np.exp(np.log(earn - 1) + of_state[state]) + 1
+df_state = df.with_columns(state=state, couple=np.arange(N) // 2, earn=pl.when(pl.Series(~hide)).then(pl.Series(earn_state)))
+
+
+def in_logs(earnings):
+    """The slope on log weeks, and how much states differ, in all of the people."""
+    done = pl.DataFrame({"state": state, "log": np.log(earnings)})
+    slope = np.linalg.lstsq(np.c_[np.ones(N), np.log(weeks), skill, of_state[state]], np.log(earnings), rcond=None)[0][1]
+    return slope, done.group_by("state").agg(pl.col("log").mean())["log"].std()
+
+
+slope_true, states_true = in_logs(earn_state)
+for modeltype, parameters in {
+    "Regression": {},
+    "RandomForest": {},
+    "XGBoost": {},
+    "CatBoost": dict(parameters={"iterations": 60}),
+    "SklearnModel": dict(factory=lambda: ExtraTreesRegressor(50, min_samples_leaf=5)),
+    "LightGBM": {},
+}.items():
+    for levels, groups in ((None, None), (["state"], None), (["state"], {"couple": SRMI.Group("couple", sources=["earn"])})):
+        found = {}
+        for match_on in (None, [None, "log(y)"]):
+            set_seed(4)
+            settings = dict(parameters_pmm=Parameters.pmm(match_on=match_on), **parameters)
+            srmi = SRMI(df_state, index=["idx"], predictors=["weeks", "skill"], n_implicates=1, n_iterations=1 if levels is None else 2,
+                        seed=2, groups=groups, parallel=SRMI.Parallel(enabled=False))
+            srmi.add("earn", modeltype=Variable.ModelType[modeltype], group_levels=levels,
+                     parameters=getattr(Parameters, modeltype)(**settings))
+            srmi.run()
+            done = nw.from_native(srmi.df_implicates[0]).lazy().collect().to_polars().sort("idx")["earn"].to_numpy()
+            assert set(done[hide]) <= set(earn_state[~hide])
+            found[match_on is not None] = in_logs(done)
+        logger.info(f"{modeltype}, {levels}, {'in turn' if groups else 'together'}: true {slope_true:.3f}, {states_true:.3f}; "
+                    f"y {found[False]}; both {found[True]}")
+        #   (a straight line in weeks is the wrong model for both)
+        assert abs(found[True][0] / slope_true - 1) < (0.15 if modeltype == "Regression" else 0.08)
+        if levels:
+            assert abs(found[True][0] - slope_true) < abs(found[False][0] - slope_true)
+            assert abs(found[True][1] / states_true - 1) < 0.2
+
+#   The effects on y and log(y) go together, and each one's draws are what they'd be alone
+donors = pl.DataFrame({"state": np.repeat(np.arange(30), 20)})
+nested = encode_groups(donors, donors.head(1), ["state"])
+one = rng.normal(size=30)[donors["state"]] + rng.normal(size=600)
+targets = [one, 3 * one + 0.01 * rng.normal(size=600), rng.normal(size=600) + rng.normal(size=30)[donors["state"]]]
+fits = [fit_intercepts(nested, t, np.ones(600), rng) for t in targets]
+drawn = {name: [] for name in ("joint", "alone")}
+for _ in range(400):
+    joint = JointDraws()
+    for name in drawn:
+        drawn[name].append([
+            draw_intercepts(nested, t, np.ones(600), fit, joint.rng(t) if name == "joint" else rng)[0][0][0]
+            for t, fit in zip(targets, fits)
+        ])
+drawn = {name: np.array(values) for name, values in drawn.items()}
+corr = np.corrcoef(drawn["joint"].T)
+logger.info(f"correlations of the draws: {corr[0, 1]:.3f}, {corr[0, 2]:.3f}")
+assert corr[0, 1] > 0.97 and abs(corr[0, 2]) < 0.35 and abs(np.corrcoef(drawn["alone"].T)[0, 1]) < 0.2
+for t in range(3):
+    alone, together = drawn["alone"][:, t], drawn["joint"][:, t]
+    assert abs(alone.mean() - together.mean()) < 0.35 * alone.std() and 0.8 < together.std() / alone.std() < 1.25
+
 logger.info("=== each kind of entry, and with other settings ===")
 Y = pl.col("y")
 cutoffs = [f"I(y < {cut})" for cut in (1_000, 5_000, 15_000, 50_000)]
@@ -221,8 +292,8 @@ logger.info("=== errors ===")
 two = Parameters.pmm(match_on=[None, log1p])
 raises(ValueError, "quantiles", lambda: Parameters.LightGBM(quantiles=[0.5], parameters_pmm=two))
 raises(ValueError, "error=", lambda: Parameters.LightGBM(error=Parameters.ErrorDraw.Random, parameters_pmm=two))
-raises(NotImplementedError, "LightGBM", lambda: Parameters.Regression(parameters_pmm=two))
-raises(NotImplementedError, "LightGBM", lambda: Parameters.RandomForest(parameters_pmm=two))
+raises(ValueError, "error=", lambda: Parameters.Regression(error=Parameters.ErrorDraw.Random, parameters_pmm=two))
+raises(ValueError, "error=", lambda: Parameters.RandomForest(error=Parameters.ErrorDraw.leaf, parameters_pmm=two))
 raises(ValueError, "formula strings", lambda: Parameters.pmm(match_on=[lambda y: y]))
 raises(Exception, "match_on[1] is missing or infinite", lambda: run("bad", match_on=[None, (nw.col("earn") - 1e4).log()]))
 raises(Exception, "isn't one column", lambda: run("poly", match_on=[None, "poly(earn,degree=2)"]))

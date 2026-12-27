@@ -16,11 +16,11 @@ from ..utilities.dataframe import apply_expr
 from . import groups as unit_groups
 from . import imputer as own_model
 from . import same_as as same_answers
-from .parameters import Parameters
+from .parameters import Parameters, uses_missing_values
 from .utilities.auto_detect import _apply_categorical_feature
 from .utilities.category_steps import step_codes
 from .utilities.group_sets import as_given, group_columns, group_sets
-from .variable import Variable, default_parameters
+from .variable import Variable, default_parameters, missing_predictors_message
 
 _TEMPORARY = ["___value___", "___missing___", "___universe___", "___all_missing___"]
 
@@ -76,6 +76,8 @@ def add(
         .drop(_TEMPORARY)
         .to_native()
     )
+    if _settings(srmi, settings)["modeltype"] in _ALL_AT_ONCE:
+        settings = {"within_unit": False, **settings}
     variable = Variable(
         name,
         parent=parent,
@@ -98,6 +100,13 @@ def add(
     _append(srmi, {name: variables}, before, everything="model" not in settings)
     srmi.universes[name] = asked
 
+
+#   Models that can't draw a group's members one at a time, as add_category() doesn't either
+_ALL_AT_ONCE = (
+    Variable.ModelType.Multinomial,
+    Variable.ModelType.OrderedCategorical,
+    Variable.ModelType.TwoSampleRegression,
+)
 
 #   The models that impute a category
 _CATEGORY_MODELS = (
@@ -375,6 +384,7 @@ def finish(srmi) -> None:
         _finish_models(srmi)
     _use_categories(srmi)
     _imputed_groups(srmi)
+    _check_predictors(srmi)
 
 
 #   The models that take group_levels=
@@ -405,19 +415,70 @@ def with_group_levels(
     if parameters.get("group_levels"):
         _fail(name, "group_levels= is in parameters= too. Use only one of them")
     for other, used in {
-        "quantiles=": parameters.get("quantiles"),
-        "match_on=": (parameters.get("parameters_pmm") or {}).get("match_on"),
         "error=": modeltype == Variable.ModelType.OrderedCategorical and parameters.get("error") is not None,
     }.items():
         if used:
             _fail(name, f"group_levels= isn't available with {other}")
-    if settings.get("within_unit") is not False and any(name in group.sources for group in srmi.groups.values()):
-        _fail(
-            name,
-            "it's in a group's sources=, so its members are imputed one at a time, which can't be done with "
-            "group_levels=. Add within_unit=False to impute them together",
-        )
     return {**settings, "parameters": {**parameters, "group_levels": group_levels}}
+
+
+def _has_user_steps(variable: Variable) -> bool:
+    steps = variable.transforms
+    return not all(
+        (getattr(getattr(step, "delegate", None), "__module__", None) or "").startswith("survey_kit.")
+        for step in [*steps.pre, *steps.pre_initialize, *steps.post, *steps.post_finalize]
+    )
+
+
+def _check_predictors(srmi) -> None:
+    """
+    Nobody's missing a predictor in a regression, and a two-sample regression
+    only has numbers. (A list of predictors only: a formula has its own way to
+    use both.)
+    """
+    imputed = {v.impute_var for v in srmi.variables} | {
+        name for v in srmi.variables for name in (v.parameters or {}).get("donate_list") or []
+    }
+    #   (steps of the user's can fill them in, and an earlier run's implicates
+    #       have what it imputed: then it's checked when it's imputed)
+    can_change = srmi.is_continuing_srmi or any(_has_user_steps(v) for v in srmi.variables)
+    schema = nw.from_native(srmi.df).collect_schema()
+    for variable in srmi.variables:
+        two_sample = variable.modeltype == Variable.ModelType.TwoSampleRegression
+        needs_values = two_sample or variable.modeltype == Variable.ModelType.Regression
+        if variable.modeltype == Variable.ModelType.SklearnModel:
+            parameters = variable.parameters
+            needs_values = parameters.get("estimator_prepare_data") is None and not uses_missing_values(
+                parameters["estimator"]()
+            )
+        if not isinstance(variable.model, list) or not needs_values:
+            continue
+        predictors = [c for c in variable.model if c in schema and c not in imputed]
+        categories = [c for c in predictors if schema[c] in _TEXT or c in srmi.categories]
+        if two_sample and categories:
+            _fail(variable.impute_var, f"TwoSampleRegression needs numbers as predictors, and {categories} are categories")
+        #   (nor who's in its universe, if that's imputed)
+        if can_change or variable.sample.Where is not None:
+            continue
+        nulls = nw.from_native(srmi.df).lazy().select(nw.col(*predictors).null_count()).collect() if predictors else None
+        if missing := [c for c in predictors if nulls[c].item() > 0 and c not in categories]:
+            message = missing_predictors_message(variable, missing)
+            logger.error(message)
+            raise ValueError(message)
+
+
+def check_category_model(srmi, variable: Variable) -> None:
+    """A category can't be a prediction plus an error, or a value in between two answers."""
+    if variable.impute_var not in getattr(srmi, "categories", {}):
+        return
+    parameters = variable.parameters or {}
+    problem = None
+    if variable.modeltype == Variable.ModelType.TwoSampleRegression:
+        problem = "TwoSampleRegression imputes values in between the answers"
+    elif parameters.get("error") == Parameters.ErrorDraw.Random:
+        problem = "error=ErrorDraw.Random adds an error to a prediction, which isn't one of the answers"
+    if problem:
+        _fail(variable.impute_var, f"it's a category, and {problem}. Leave out modeltype=, or use error=ErrorDraw.pmm")
 
 
 def _imputed_groups(srmi) -> None:

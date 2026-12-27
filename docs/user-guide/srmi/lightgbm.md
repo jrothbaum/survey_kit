@@ -82,7 +82,8 @@ match_on=["I(y < 1)", "I(y < 1.03)", "I(y < 1.05)", "I(y < 3)"]
   answered, so the log of a loss is an error. That's checked when you add the variable.
 - Each entry is another model to estimate, so it takes longer.
 - All of the entries count equally, so two similar ones count twice.
-- It isn't available with `quantiles=` or `group_levels=`, and yes/no variables ignore it.
+- It works for every model that matches on predictions, such as `Parameters.Regression()` and
+  `Parameters.RandomForest()`, but not with `quantiles=`. Yes/no variables ignore it.
 
 ## Issue 3: The model fits people it has already seen too well
 

@@ -170,7 +170,6 @@ def fails(message: str, data=df, settings: dict | None = None, **arguments):
 fails("which isn't in the data", group_levels=["majr", "occupation"])
 fails("can't include it", group_levels=["education"])
 fails("isn't available for", name="earnings", modeltype=MT.HotDeck, parameters=Parameters.HotDeck(model_list=["age"]))
-fails("isn't available with quantiles=", name="earnings", parameters=Parameters.LightGBM(quantiles=[0.5]))
 fails("Use only one of them", parameters=Parameters.OrderedCategorical(group_levels=OCCUPATION))
 fails("isn't available with error=", parameters=Parameters.OrderedCategorical(error=Parameters.ErrorDraw.pmm))
 fails("is in more than one major", data=both.with_columns(major=c("id") % 7))

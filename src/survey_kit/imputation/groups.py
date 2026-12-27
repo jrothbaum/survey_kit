@@ -266,6 +266,12 @@ def validate(df, groups: dict[str, Group]) -> None:
         missing = [v for v in g.sources if v not in columns]
         if missing:
             raise ValueError(f"Group {name!r}: sources not in the data: {missing}")
+        schema = nw.from_native(df).collect_schema()
+        if text := [v for v in g.sources if schema[v] in (nw.String, nw.Categorical, nw.Enum)]:
+            raise ValueError(
+                f"Group {name!r}: {text} in sources= is text, so the others' values can't be added up. Take it out, or "
+                "use a True/False variable for the category that matters"
+            )
         if g.representative is not None:
             n_rep = (
                 nw.from_native(df)

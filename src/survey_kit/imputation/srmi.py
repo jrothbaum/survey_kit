@@ -1000,6 +1000,7 @@ class SRMI(Serializable):
 
         #   Do some pre-checks to catch any errors that will stop things later
         variable.validate_inputs(df=self.df, added=self.variables)
+        add_variables.check_category_model(self, variable)
 
         self.variables.append(variable)
 
@@ -1972,11 +1973,10 @@ class SRMI(Serializable):
         #       one saved result
         logger.info("Hyperparameter tuning before SRMI run, if necessary")
         for vari in self.variables:
-            #   A LightGBM tuner without a save folder saves in the run's:
+            #   A tuner without a save folder saves in the run's:
             #       the imputation fits read tuned parameters from the file
             if (
-                vari.modeltype == Variable.ModelType.LightGBM
-                and vari.parameters.get("tuner") is not None
+                vari.parameters.get("tuner") is not None
                 and vari.parameters.get("tune_hyperparameter_path", "") == ""
             ):
                 vari.parameters["tune_hyperparameter_path"] = os.path.join(

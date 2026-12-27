@@ -837,27 +837,10 @@ logger.info("error=ErrorDraw.leaf: group_levels composition passed")
 #       plain linear model via SklearnModel()) - error=leaf should raise
 #       an actionable error rather than silently doing nothing.
 logger.info("error=ErrorDraw.leaf: unsupported estimator raises a clear error")
-v_sk_leaf = Variable(
-    impute_var="var_sk",
-    model=["x1", "x2"],
-    modeltype=Variable.ModelType.SklearnModel,
-    parameters=Parameters.SklearnModel(
-        factory=lambda: Ridge(alpha=0.5), error=Parameters.ErrorDraw.leaf
-    ),
-)
-srmi_sk_leaf = SRMI(
-    df=df,
-    variables=[v_sk_leaf],
-    replication=SRMI.Replication(n_implicates=1, n_iterations=1),
-    parallel=SRMI.Parallel(enabled=False),
-    bootstrap=SRMI.Bootstrap(enabled=True),
-    storage=SRMI.Storage(
-        path_model=f"{path_scratch}/py_tabular_ml_leaf_sk_unsupported",
-        force_start=True,
-    ),
-)
 try:
-    srmi_sk_leaf.run()
+    Parameters.SklearnModel(
+        factory=lambda: Ridge(alpha=0.5), error=Parameters.ErrorDraw.leaf
+    )
     raise AssertionError(
         "expected error=ErrorDraw.leaf on an estimator without leaf "
         "indices (Ridge) to raise"

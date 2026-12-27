@@ -940,6 +940,10 @@ class LogitMixedDraws:
     row_draws: np.ndarray | None = None
 
 
+#   A logit's x beta this far from 0 (a chance of 1 in 10 trillion) is going to infinity
+_SEPARATED = 30.0
+
+
 def logit_with_offset(
     X: np.ndarray,
     y: np.ndarray,
@@ -948,15 +952,22 @@ def logit_with_offset(
     beta_start: np.ndarray | None = None,
     max_iter: int = 50,
     tol: float = 1e-10,
+    penalty: float = 0.0,
 ) -> np.ndarray:
     """
     Weighted maximum likelihood logit with a fixed offset (Newton/IRLS,
-    unpenalized): logit P(y_i = 1) = offset_i + x_i beta.
+    unpenalized, with one exception below): logit P(y_i = 1) = offset_i + x_i beta.
     offset may be rows x K (e.g. K posterior draws): the likelihood is then
     averaged over its columns - the same as stacking K copies of the data,
     each with weight / K, without building them.
+
+    If the predictors separate the yeses from the noes, the estimates have no
+    maximum and would grow forever. Then it's fit again with the small ridge
+    penalty that Logit has without group_levels (scikit-learn's default, C=1).
     """
     X = np.asarray(X, dtype=float)
+    #   (not on the constant)
+    ridge = penalty * (np.ptp(X, axis=0) > 0)
     offset = np.asarray(offset, dtype=float)
     beta = (
         np.zeros(X.shape[1])
@@ -965,6 +976,8 @@ def logit_with_offset(
     )
     for _ in range(max_iter):
         xb = X @ beta
+        if not penalty and np.max(np.abs(xb)) > _SEPARATED:
+            return logit_with_offset(X, y, weight, offset, max_iter=max_iter, tol=tol, penalty=1.0)
         if offset.ndim == 2:
             p = 1.0 / (1.0 + np.exp(-(offset + xb[:, None])))
             resid = y - p.mean(axis=1)
@@ -973,8 +986,8 @@ def logit_with_offset(
             p = 1.0 / (1.0 + np.exp(-(offset + xb)))
             resid = y - p
             curv = p * (1 - p)
-        grad = X.T @ (weight * resid)
-        H = X.T @ (X * (weight * curv)[:, None])
+        grad = X.T @ (weight * resid) - ridge * beta
+        H = X.T @ (X * (weight * curv)[:, None]) + np.diag(ridge)
         step = np.linalg.lstsq(H, grad, rcond=None)[0]
         beta = beta + step
         if np.max(np.abs(step)) < tol:

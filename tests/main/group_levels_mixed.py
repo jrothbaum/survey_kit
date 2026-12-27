@@ -22,8 +22,7 @@ imputation/utilities/random_intercepts.py):
      error: Logit with group_levels and no polyagamma installed
   7. LightGBM with group_levels, against LightGBM without: continuous and
      binary-objective targets pick up the group effects (without them the
-     imputations miss them); quantiles + group_levels is an error, a binary
-     objective needs polyagamma, and simple_model() passes group_levels on
+     imputations miss them); a binary objective needs polyagamma, and simple_model() passes group_levels on
   8. small groups (households of 1-3) with a survey weight and the
      bootstrap on: the group effects are fit unweighted, so the household
      sd isn't overstated (with the row weights inside them, a Logit
@@ -603,12 +602,6 @@ for bootstrap in (False, True):
     assert corrs[False] < corr_true - 0.3, (corrs, corr_true)
 
 #   7c) Errors and simple_model()
-try:
-    Parameters.LightGBM(quantiles=[0.25, 0.5, 0.75], group_levels=["state"])
-    raise AssertionError("quantiles + group_levels should raise")
-except ValueError as e:
-    assert "quantiles" in str(e), e
-
 sys.modules["polyagamma"] = None
 try:
     _run(

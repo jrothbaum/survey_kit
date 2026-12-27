@@ -41,13 +41,20 @@ if __name__ == "__main__":
 
     #   A regression can't use a missing predictor
     gaps = df.with_columns(age=pl.when(c("id") % 7 == 0).then(None).otherwise("age"))
+    srmi = SRMI(gaps, index="id", predictors=["age", "sex"], n_implicates=2, n_iterations=2)
+    srmi.add("hours", modeltype=Variable.ModelType.Regression, parameters=Parameters.Regression())
+    error = error_of(srmi.run)
+    assert "hours: ['age'] is missing" in error, error
+
+    #   With steps that could fill it in, that's only known during the run
+    steps = Variable.Transforms(pre=(c("sex") * 1).alias("sex"))
     for parallel in [True, False]:
         srmi = SRMI(gaps, index="id", predictors=["age", "sex"], n_implicates=2, n_iterations=2, parallel=parallel)
         srmi.add("insured")
-        srmi.add("hours", modeltype=Variable.ModelType.Regression, parameters=Parameters.Regression())
+        srmi.add("hours", modeltype=Variable.ModelType.Regression, parameters=Parameters.Regression(), transforms=steps)
         error = error_of(srmi.run)
         print(error)
-        assert "contains NaN" in error, error
+        assert "['age'] is missing" in error, error
         if parallel:
             for text in ["2 of 2 implicates", "Implicate 1 (iteration 1, hours)", "Implicate 2 (iteration 1, hours)"]:
                 assert text in error, error

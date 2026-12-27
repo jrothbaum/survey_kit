@@ -51,7 +51,7 @@ def record(cls, method, declared):
 
 
 for method in ["fit", "predict"]:
-    record(catboost.CatBoostRegressor, method, lambda m: set(m.get_params()["cat_features"]))
+    record(catboost.CatBoostRegressor, method, lambda m: set(m.get_params().get("cat_features", ())))
     record(xgboost.XGBRegressor, method, lambda m: m.enable_categorical)
 
 

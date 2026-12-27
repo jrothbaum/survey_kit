@@ -264,6 +264,11 @@ class RandomTreeHotDeck:
         self.donors[switch] = drawn[switch]
 
 
+def has_leaves(model) -> bool:
+    """Whether extract_leaf_indices() works for a model, fitted or not."""
+    return hasattr(model, "apply") or hasattr(model, "calc_leaf_indexes")
+
+
 def extract_leaf_indices(model: object, X: object) -> np.ndarray:
     """
     Per-tree leaf/node id for each row of X, shape (n_rows, n_trees) -

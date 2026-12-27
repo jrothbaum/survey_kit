@@ -63,6 +63,28 @@ def multinomial_forest_parameters(parameters: dict, n_donors: int) -> dict:
     return {**defaults, **parameters}
 
 
+def _is_sklearn(model) -> bool:
+    #   (a Pipeline's own steps can do anything)
+    return type(model).__module__.startswith("sklearn.") and not hasattr(model, "steps")
+
+
+def uses_categories(model) -> bool:
+    """Whether an estimator can use a categorical column. True if we can't tell."""
+    return not _is_sklearn(model) or type(model).__name__.startswith("HistGradientBoosting")
+
+
+def uses_missing_values(model) -> bool:
+    """Whether an estimator can be fit with missing predictors. True if we can't tell."""
+    if not _is_sklearn(model):
+        return True
+    try:
+        from sklearn.utils import get_tags
+    except ImportError:
+        #   (before scikit-learn 1.6)
+        return model._get_tags()["allow_nan"]
+    return get_tags(model).input_tags.allow_nan
+
+
 def random_forest_classifier(parameters: dict):
     """
     scikit-learn's RandomForestClassifier with n_jobs defaulted. Not Intel's
@@ -165,19 +187,40 @@ class Parameters:
             if keyi in parameters_pmm and keyi in pmm_defaults:
                 if parameters_pmm[keyi] != pmm_defaults[keyi]:
                     message = (
-                        f"Parameters.{method_name}(): parameters_pmm sets "
+                        f"Parameters.{method_name if '(' in method_name else method_name + '()'}: parameters_pmm sets "
                         f"{keyi}={parameters_pmm[keyi]!r}, but {method_name} "
                         f"doesn't use it - it will be ignored."
                     )
                     logger.warning(message)
 
     @staticmethod
-    def _no_match_on(method_name: str, parameters_pmm: dict) -> None:
-        """Raise if parameters_pmm sets match_on, for a method that can't use it yet."""
-        if parameters_pmm.get("match_on"):
-            message = f"Parameters.{method_name}(): pmm's match_on is only available for LightGBM() so far"
+    def _needs_leaves(method_name: str, error, estimator=None) -> None:
+        """Raise if error=leaf is for a model without trees to match on. estimator: a factory for yours."""
+        from .utilities.leaf_donor_matching import has_leaves
+
+        if error == Parameters.ErrorDraw.leaf and (estimator is None or not has_leaves(estimator())):
+            message = (
+                f"Parameters.{method_name}(): error=ErrorDraw.leaf matches people who are in the same leaves of a forest, "
+                "and is for RandomForest(), XGBoost(), CatBoost(), OrderedCategorical(), or a SklearnModel() with trees "
+                "(one that has .apply()). Use error=ErrorDraw.pmm"
+            )
             logger.error(message)
-            raise NotImplementedError(message)
+            raise ValueError(message)
+
+    @staticmethod
+    def _check_match_on(method_name: str, parameters_pmm: dict | None, error, quantiles: list | None = None) -> None:
+        """Raise if parameters_pmm sets match_on, but it isn't what donors are matched on."""
+        if not (parameters_pmm or {}).get("match_on"):
+            return
+        problem = None
+        if error != Parameters.ErrorDraw.pmm:
+            problem = f"error={error}. It's what error=ErrorDraw.pmm matches on"
+        elif quantiles:
+            problem = "quantiles, which have their own way to match donors"
+        if problem:
+            message = f"Parameters.{method_name}(): pmm's match_on isn't available with {problem}"
+            logger.error(message)
+            raise ValueError(message)
 
     @staticmethod
     def pmm(
@@ -227,8 +270,8 @@ class Parameters:
             what's imputed is the donor's actual value. Each entry has to be
             defined for every donor (not the log of a loss), which is
             checked when the variable is added. Not used for
-            True/False variables. LightGBM() only for now, without
-            quantiles or group_levels.
+            True/False variables, and not available with LightGBM()'s
+            quantiles.
 
         Returns
         -------
@@ -300,12 +343,6 @@ class Parameters:
             CatBoost()/SklearnModel() use, by default "auto".
         parameters_pmm : dict | None, optional
             PMM parameters if using PMM error drawing, by default None.
-            "winsor" is dropped even if present - unlike Regression(),
-            LightGBM's own fit path never winsorizes impute_var before
-            training (that's only done by _pmm_winsorize_for_fit, called
-            from Impute.regression(), which also covers RandomForest/
-            XGBoost/CatBoost/SklearnModel, but LightGBM has its own
-            separate fit path that doesn't).
         group_levels : list[str] | list[list[str]], optional
             Groups that each get a random intercept: a list of names for
             nested ones, from largest to smallest, or a list of lists for
@@ -315,7 +352,9 @@ class Parameters:
             SRMI iterations (as for RandomForest()). With a binary objective
             ("binary"/"cross_entropy") the intercepts are on the logit scale
             and need the optional polyagamma package (survey-kit[polyagamma]).
-            Not available with quantiles. By default None (off).
+            With quantiles, the group intercepts come from a model for the
+            mean, and are a predictor in each quantile's model, so a group
+            can have a different effect on each one. By default None (off).
         group_shrinkage_k : float | None, optional
             See Regression()'s group_shrinkage_k, by default None.
 
@@ -338,30 +377,14 @@ class Parameters:
             logger.error(message)
             raise Exception(message)
 
+        Parameters._needs_leaves("LightGBM", error)
         group_levels = as_given(group_sets(group_levels))
-        if group_levels and quantiles:
-            message = "LightGBM: group_levels isn't available with quantiles"
-            logger.error(message)
-            raise ValueError(message)
         if tune and tuner is None:
             from .utilities.tuning import Tuner
 
             tuner = Tuner.default(fixed=list(parameters or {}))
 
-        if (parameters_pmm or {}).get("match_on"):
-            unavailable = [
-                name
-                for name, used in [
-                    ("quantiles", quantiles),
-                    ("group_levels", group_levels),
-                    (f"error={error}", error != Parameters.ErrorDraw.pmm),
-                ]
-                if used
-            ]
-            if unavailable:
-                message = f"LightGBM: pmm's match_on isn't available with {', '.join(unavailable)}"
-                logger.error(message)
-                raise ValueError(message)
+        Parameters._check_match_on("LightGBM", parameters_pmm, error, quantiles)
 
         return Parameters._tabular_ml_params(
             method_name="LightGBM",
@@ -382,12 +405,7 @@ class Parameters:
                 "group_levels": group_levels,
                 "group_shrinkage_k": group_shrinkage_k,
             },
-            #   LightGBM's own fit path never winsorizes impute_var (see
-            #       the parameters_pmm docstring above) - drop it even if
-            #       a passed-in parameters_pmm carries one, so it doesn't
-            #       sit in the returned dict implying an effect it
-            #       doesn't have.
-            reserved=("winsor", "group_levels", "group_shrinkage_k"),
+            reserved=("group_levels", "group_shrinkage_k"),
         )
 
     @staticmethod
@@ -573,6 +591,8 @@ class Parameters:
         """
         group_levels = as_given(group_sets(group_levels))
 
+        Parameters._needs_leaves("Regression", error)
+
         params = deepcopy(locals())
         if parameters_pmm is None:
             #   leaf needs donate_list/donate_by too (same shape as pmm's
@@ -582,7 +602,7 @@ class Parameters:
                 parameters_pmm = Parameters.pmm()
             else:
                 parameters_pmm = {}
-        Parameters._no_match_on("Regression", parameters_pmm)
+        Parameters._check_match_on("Regression", parameters_pmm, error)
 
         for keyi, valuei in parameters_pmm.items():
             if keyi != "model":
@@ -765,8 +785,9 @@ class Parameters:
                 else {}
             )
 
-        if method_name != "LightGBM":
-            Parameters._no_match_on(method_name, parameters_pmm)
+        Parameters._check_match_on(method_name, parameters_pmm, error)
+        if error == Parameters.ErrorDraw.leaf:
+            Parameters._warn_dropped_parameters_pmm_keys(f"{method_name}(error=ErrorDraw.leaf)", parameters_pmm, ("knearest",))
 
         if tuner is None:
             #   Can't tune without a tuner!
@@ -1296,6 +1317,14 @@ class Parameters:
         dict
             Custom sklearn-model parameter dictionary
         """
+        if categorical_feature and prepare_data is None and not uses_categories(factory()):
+            message = (
+                f"Parameters.SklearnModel(): {type(factory()).__name__} doesn't use categories itself, so it can't use "
+                "categorical_feature=. Leave it out. Text, and categories in SRMI(categorical=, ordered=), become numbers "
+                "in its model"
+            )
+            logger.error(message)
+            raise ValueError(message)
         if categorical_feature:
             cat_list = (
                 [categorical_feature]
@@ -1313,6 +1342,8 @@ class Parameters:
                 prepare_data = _combined_prepare_data
             else:
                 prepare_data = categorical_prep
+
+        Parameters._needs_leaves("SklearnModel", error, factory)
 
         return Parameters._sklearn_model_params(
             method_name="SklearnModel",
@@ -1601,6 +1632,19 @@ class Parameters:
 
         if error is None and (estimator is not None or knearest is not None):
             error = Parameters.ErrorDraw.pmm
+        if error == Parameters.ErrorDraw.Random:
+            message = (
+                "Parameters.OrderedCategorical(): error=ErrorDraw.Random isn't available, because a category plus a "
+                "random error isn't a category. Leave out error=, or use ErrorDraw.pmm or ErrorDraw.leaf"
+            )
+            logger.error(message)
+            raise ValueError(message)
+        if estimator is not None:
+            Parameters._needs_leaves("OrderedCategorical", error, estimator)
+        if cv_folds is not None and error != Parameters.ErrorDraw.pmm:
+            logger.warning(
+                "Parameters.OrderedCategorical(): cv_folds= is for error=ErrorDraw.pmm, so it will be ignored."
+            )
         if error is not None and estimator is None:
             regressor = Parameters._random_forest_defaults(parameters)
 
@@ -1841,9 +1885,10 @@ class _CatBoostEstimator(_CategoricalEstimator):
     def __call__(self):
         from catboost import CatBoostRegressor
 
-        return CatBoostRegressor(
-            cat_features=self.categorical_feature, verbose=0, **self.parameters
-        )
+        #   (a tuple, and only if there are any: scikit-learn's clone(), which
+        #       tuning uses, fails for the list CatBoost copies)
+        categorical = {"cat_features": tuple(self.categorical_feature)} if self.categorical_feature else {}
+        return CatBoostRegressor(**{**categorical, "verbose": 0, **self.parameters})
 
     def prepare_data(self, df_model, df_impute):
         """
