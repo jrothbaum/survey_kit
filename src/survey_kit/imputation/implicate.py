@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 import logging
 import os
@@ -35,6 +35,7 @@ from ..statistics.calculator import StatCalculator
 from .variable import Variable
 from .impute import Impute
 from . import groups as unit_groups
+from .utilities.progress import progress_file
 from .utilities.category_stats import (
     pool_category_stats,
     category_stats_wide,
@@ -194,7 +195,12 @@ class Implicate(Serializable):
     #####################################################
 
     def run(
-        self, iteration_number: int = 0, variable_start: int = 0, variable_end: int = 0
+        self,
+        iteration_number: int = 0,
+        variable_start: int = 0,
+        variable_end: int = 0,
+        iteration_end: int = 0,
+        progress: Callable[[], object] | None = None,
     ) -> None:
         """
         Run the implicate from the last completed step.
@@ -202,7 +208,7 @@ class Implicate(Serializable):
         Parameters
         ----------
         iteration_number : int, optional
-            Run only a specific iteration (0 = run all), by default 0.
+            Run from this iteration on (0 = run all), by default 0.
                 This is mostly for handling run continuations and parallel runs in chunks
         variable_start : int, optional
             Starting variable index for subset runs, by default 0.
@@ -210,6 +216,11 @@ class Implicate(Serializable):
         variable_end : int, optional
             Ending variable index for subset runs, by default 0.
                 When running a chunked run (i.e. impute in this thread from variable 5 to 10)
+        iteration_end : int, optional
+            With iteration_number, the last iteration to run, by default 0
+                (only iteration_number).
+        progress : callable, optional
+            Called after each iteration, by default None.
 
         Notes
         -----
@@ -224,7 +235,8 @@ class Implicate(Serializable):
         #       held open by) an earlier one
         self.logging = set_logging(
             path_log=os.path.normpath(f"{self.path_logs}/000.parent.log"),
-            to_console=True,
+            #   (a parallel job's console is captured by the process that runs it)
+            to_console=getattr(self.parent, "verbose", True) or self.parent.parallel.enabled,
             name="SRMI_Implicate",
             #   Explicit level, as Impute's per-variable logger already sets -
             #       a named logger left at NOTSET inherits the root logger's
@@ -242,14 +254,26 @@ class Implicate(Serializable):
                 iteration_number=iteration_number,
                 variable_start=variable_start,
                 variable_end=variable_end,
+                iteration_end=iteration_end,
+                progress=progress,
             )
         finally:
             close_logger(self.logging)
             self.logging = logger
 
+    def _save_iterations_done(self) -> None:
+        done = self.status_iteration - (0 if self.status_iteration_complete else 1)
+        progress_file(self.path_logs).write_text(str(max(done, 0)))
+
     def _run(
-        self, iteration_number: int = 0, variable_start: int = 0, variable_end: int = 0
+        self,
+        iteration_number: int = 0,
+        variable_start: int = 0,
+        variable_end: int = 0,
+        iteration_end: int = 0,
+        progress: Callable[[], object] | None = None,
     ) -> None:
+        self._save_iterations_done()
         set_seed(self.seed)
         #   self.logging.info(f"Current Random Number: {generate_seed()}")
 
@@ -276,7 +300,7 @@ class Implicate(Serializable):
 
             if iteration_number > 0:
                 start_at = iteration_number
-                end_at = iteration_number
+                end_at = max(iteration_end, iteration_number)
 
                 #   Check that the prior iteration is complete
                 if iteration_number > 1:
@@ -303,6 +327,9 @@ class Implicate(Serializable):
                     )
 
                     did_anything = did_anything or did_something
+                    self._save_iterations_done()
+                    if progress is not None:
+                        progress()
 
             #   (complete is False while n_iterations="auto"/SRMI.Convergence
             #       is still deciding how many iterations to run)
@@ -730,18 +757,18 @@ class Implicate(Serializable):
             for fi in function_list:
                 if type(fi) is Variable.PrePost.Function:
                     name = fi.delegate.__name__
-                    logger.info(f"\n\nCalling {name}")
+                    self.logging.info(f"\n\nCalling {name}")
                     if initialize:
                         fi.call(self)
                     else:
                         self.df = fi.call(self.df)
                 elif type(fi) is Variable.PrePost.NarwhalsExpression:
-                    logger.info(
+                    self.logging.info(
                         f"Updating data according to narwhals expression: {fi.expression}"
                     )
                     self.df = fi.call(self.df)
                 elif type(fi) is Variable.PrePost.PolarsExpression:
-                    logger.info(
+                    self.logging.info(
                         f"Updating data according to polars expression: {fi.expression}"
                     )
                     self.df = fi.call(self.df)
@@ -1246,7 +1273,7 @@ class Implicate(Serializable):
             return
 
         if print_table:
-            logger.info("\n\nImputed category shares by iteration")
+            self.logging.info("\n\nImputed category shares by iteration")
             for vari in df_all["Variable"].unique(maintain_order=True).to_list():
                 df_trace = category_shares_by_iteration(df_all, vari)
                 if df_trace is not None:
@@ -1342,7 +1369,7 @@ class Implicate(Serializable):
                 )
 
                 for vari in variable_list:
-                    logger.info(f"\n\n{vari}")
+                    self.logging.info(f"\n\n{vari}")
                     stats_calc.df_estimates = (
                         nw.from_native(df_out)
                         .filter(nw.col("ignore_Variable") == vari)
@@ -1358,7 +1385,7 @@ class Implicate(Serializable):
                 )
                 stats_calc.print(round_output=True, sub_log=self.logging)
 
-            logger.info("\n\nFinal Estimates by Iteration")
+            self.logging.info("\n\nFinal Estimates by Iteration")
             drop_list = ["#", "Imputed", "n"]
             #   Order-preserving filter (not list(set(...).intersection(...)),
             #   which would reorder based on Python's per-process string

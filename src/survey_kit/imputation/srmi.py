@@ -2,6 +2,7 @@ from __future__ import annotations
 import copy
 import os
 import re
+import time
 import numpy as np
 import polars as pl
 import narwhals as nw
@@ -32,6 +33,7 @@ from ..orchestration.config import Config
 from ..orchestration.from_python import FunctionFromPython
 from ..orchestration.callers import run_function_list
 
+from .utilities.progress import Console, Progress, elapsed
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm, size_defaults
 from .utilities.tuning import load_tuned_params
 from .utilities.cross_fit import fold_count, informative_donors
@@ -129,8 +131,9 @@ class SRMI(Serializable):
     storage : SRMI.Storage, optional
         Where the run is saved (path_model; ".srmi" is added), so it can
         be resumed with SRMI.load() and run() or extended with extend().
-        Without a path_model, a temporary folder under
-        config.path_temp_files is used, which is hard to resume.
+        Without a path_model, it's a temporary folder in
+        config.path_temp_files, which is hard to resume and may be deleted
+        after a week.
     bootstrap : SRMI.Bootstrap, optional
         The Bayesian bootstrap each implicate draws to carry parameter
         uncertainty. On by default.
@@ -147,6 +150,10 @@ class SRMI(Serializable):
         Who lives together. Makes columns about the partner and the other
         household members, for the models you put household.columns() in, and
         the groups "hh" and "couple".
+    verbose : bool, optional
+        Print everything the run logs, with summary tables for each variable.
+        By default False: print the progress and any warnings, and save the
+        rest in the run's logs folder, with summary tables for each iteration.
 
     Raises
     ------
@@ -343,6 +350,7 @@ class SRMI(Serializable):
             variables_per_job: int = 0,
             call_inputs: CallInputs | None = None,
             testing: bool = False,
+            iterations_per_job: int = 0,
         ):
             """
             Parameters
@@ -351,16 +359,28 @@ class SRMI(Serializable):
                 Run implicates in parallel, by default True.
             variables_per_job : int, optional
                 Number of variables per parallel job (for memory management and to
-                deal with memory leaks, if there are any), by default 0.
+                deal with memory leaks, if there are any), by default 0. Each
+                job is then for one iteration.
             call_inputs : CallInputs | None, optional
                 How to run the jobs, e.g. CallInputs.budget(max_mem_in_mb=...,
                 mem_per_job_mb=...) to cap the run. By default None:
                 CallInputs.budget(), the whole machine shared among the
-                implicates.
+                implicates (with 1 CPU each for files under 100,000 rows,
+                unless a model is slow to fit, such as a forest). To choose
+                the CPUs for each: CallInputs(n_cpu=...).
             testing : bool, optional
                 Test parallel jobs without running them, by default False.
+            iterations_per_job : int, optional
+                Iterations each job (a new Python process) runs before
+                another takes over. By default 0: one job for all of an
+                implicate's iterations, which is fastest. If memory use grows
+                during a long run, set it to 1 or more. The results are the
+                same.
             """
+            if iterations_per_job < 0:
+                raise ValueError("Parallel(iterations_per_job=...): use 0 (all of them) or more")
             self.enabled = enabled
+            self.iterations_per_job = iterations_per_job
             self.variables_per_job = variables_per_job
             self.call_inputs = call_inputs
             self.testing = testing
@@ -537,7 +557,9 @@ class SRMI(Serializable):
         seed: int | None = None,
         path_model: str | None = None,
         household: Household | None = None,
+        verbose: bool = False,
     ):
+        self.verbose = verbose
         defaults = _options(
             SRMI.Defaults, "defaults", defaults, weight=weight, predictors=predictors,
             modeltype=modeltype, parameters=parameters, missing=missing, shared=shared,
@@ -650,12 +672,10 @@ class SRMI(Serializable):
 
         #   No model path, use a temporary one (with temp, can't really continue)
         if self.storage.path_model == "":
-            if Config().path_temp_files == "":
-                message = "You must pass in a path to save the imputation files to (storage.path_model)"
-                logger.error(message)
-                raise Exception(message)
-            else:
-                self.storage.path_model = Config().path_temp_with_random()
+            config = Config()
+            if config.uses_default_temp_files and not config.require_path_temp_files:
+                config.clean_temp_directory()
+            self.storage.path_model = config.path_temp_with_random()
 
         #   For safety against accidental deletes, file path has .srmi suffix
         if not self.storage.path_model.endswith(".srmi"):
@@ -718,6 +738,7 @@ class SRMI(Serializable):
         parallel: SRMI.Parallel | bool | CallInputs | None = None,
         storage: SRMI.Storage = None,
         bootstrap: SRMI.Bootstrap = None,
+        verbose: bool = False,
     ) -> SRMI:
         """
         Build an SRMI with a model picked for every column that has
@@ -839,6 +860,7 @@ class SRMI(Serializable):
             parallel=parallel,
             storage=storage,
             bootstrap=bootstrap,
+            verbose=verbose,
         )
         srmi.simple_model_records = decisions
         if nw_type_input is not None and srmi.nw_type is not None:
@@ -1304,8 +1326,41 @@ class SRMI(Serializable):
         """
 
         #   Create folder if needed
-        create_folders_if_needed(self.storage.path_model, quietly=True)
+        create_folders_if_needed([self.storage.path_model, self.path_logs], quietly=True)
+        start = time.time()
+        logger.info(
+            f"Imputing {len(self.variables)} variable(s): {self.replication.n_implicates} implicates, "
+            f"{self.replication.n_iterations} iterations. The logs are in {self.path_logs}"
+        )
 
+        with self._console() as console:
+            self._set_up(console)
+
+        convergence = self.replication.convergence
+        if (
+            convergence is not None
+            and not self.replication.iterations_final
+            and self.replication.n_implicates < 2
+        ):
+            self._warn(
+                "n_iterations='auto'/SRMI.Convergence needs at least 2 implicates "
+                "(each is one chain) - running min_iterations="
+                f"{convergence.min_iterations} without a convergence check."
+            )
+            self.replication.iterations_final = True
+            self.save()
+
+        self._run_iterations(first_iteration=1)
+
+        if convergence is not None and not self.replication.iterations_final:
+            self._run_until_converged()
+
+        #   (self.df keeps the missing flags, so the run can be extended;
+        #       df_implicates drops them)
+        self._finished(start)
+
+    def _set_up(self, console: Console) -> None:
+        """Create or load the implicates, and for a new run, finish and save the models."""
         #   Create/Load the implicates
         n_before = len(self.implicates)
         self._initialize_implicates()
@@ -1339,7 +1394,7 @@ class SRMI(Serializable):
             if len(missing_cols) > 0:
                 self.df = nw.from_native(self.df).with_columns(missing_cols).to_native()
             self._exclude_universe_relatives()
-            self._preprocess()
+            self._preprocess(console)
 
             #   Done, save the srmi information
             self.setup_complete = True
@@ -1347,29 +1402,6 @@ class SRMI(Serializable):
         elif len(self.implicates) > n_before:
             #   Implicates were added: parallel jobs read how many from disk
             self.save()
-
-        convergence = self.replication.convergence
-        if (
-            convergence is not None
-            and not self.replication.iterations_final
-            and self.replication.n_implicates < 2
-        ):
-            self._warn(
-                "n_iterations='auto'/SRMI.Convergence needs at least 2 implicates "
-                "(each is one chain) - running min_iterations="
-                f"{convergence.min_iterations} without a convergence check."
-            )
-            self.replication.iterations_final = True
-            self.save()
-
-        self._run_iterations(first_iteration=1)
-
-        if convergence is not None and not self.replication.iterations_final:
-            self._run_until_converged()
-
-        #   (self.df keeps the missing flags, so the run can be extended;
-        #       df_implicates drops them)
-        self._replay_warnings()
 
     def extend(self, n_iterations: int) -> None:
         """
@@ -1395,8 +1427,51 @@ class SRMI(Serializable):
 
         #   Each implicate restores its pre-finalize state when it runs
         logger.info(f"Extending the SRMI run from {done} to {n_iterations} iterations")
+        create_folders_if_needed(self.path_logs, quietly=True)
+        start = time.time()
         self._run_to(n_iterations, final=True, first_iteration=done + 1)
+        self._finished(start)
+
+    @property
+    def path_logs(self) -> str:
+        """The folder with the run's logs: run.log, and one folder for each implicate."""
+        return f"{self.storage.path_model}/logs"
+
+    def _console(self) -> Console:
+        #   (getattr: runs saved before verbose)
+        return Console(getattr(self, "verbose", False), path_log=f"{self.path_logs}/run.log")
+
+    def _finished(self, start: float) -> None:
+        """The end of a run: what was imputed (unless verbose), and any warnings."""
+        if not getattr(self, "verbose", False) and not self.parallel.testing:
+            logger.info(f"Finished in {elapsed(time.time() - start)}")
+            table = self._imputed_means()
+            if table is not None:
+                logger.info("Average of the imputed values, and its range across the completed files:")
+                logger.info(table)
         self._replay_warnings()
+
+    def _imputed_means(self, max_variables: int = 25) -> str | None:
+        """The mean of each numeric variable's imputed values, over implicates (None if there are too many)."""
+        def show(value: float) -> str:
+            return f"{value:,.0f}" if abs(value) >= 1000 else f"{value:.4g}"
+
+        rows = []
+        for variable in dict.fromkeys(v.impute_var for v in self.variables):
+            if variable.startswith("___"):
+                continue
+            means = []
+            for impi in self.implicates:
+                by_iteration = {int(k): v for k, v in impi.chain_mean.get(variable, {}).items()}
+                last = by_iteration.get(self.replication.n_iterations)
+                if last is not None:
+                    means.append(last)
+            if means:
+                rows.append((variable, show(np.mean(means)), f"{show(min(means))} to {show(max(means))}"))
+        if not rows or len(rows) > max_variables:
+            return None
+        width = max(len(name) for name, _, _ in rows)
+        return "\n".join(f"  {name:<{width}}  {mean:>12}   ({spread})" for name, mean, spread in rows)
 
     def _run_to(self, n_iterations: int, final: bool, first_iteration: int) -> None:
         """
@@ -1408,56 +1483,68 @@ class SRMI(Serializable):
         self.save()
         self._run_iterations(first_iteration=first_iteration)
 
+    def _job_call_inputs(self) -> CallInputs:
+        """
+        call_inputs, with 1 CPU for each job for files under 100,000 rows, if
+        the CPUs are to be shared (n_cpu isn't set).
+
+        The implicates already run at once, and in a small model, threads
+        cost about as much time as they save. Not for models that take longer
+        to fit, such as forests.
+        """
+        call_inputs = self.parallel.call_inputs
+        quick = (
+            Variable.ModelType.LightGBM,
+            Variable.ModelType.Regression,
+            Variable.ModelType.HotDeck,
+            Variable.ModelType.StatMatch,
+        )
+        if (
+            call_inputs is not None
+            and call_inputs.shares_cpus
+            and safe_height(self.df) < 100_000
+            and all(v.modelfunction is None and v.modeltype in quick for v in self.variables)
+        ):
+            return call_inputs.set_cpus(1)
+        return call_inputs
+
     def _run_iterations(self, first_iteration: int = 1) -> None:
         """
         Run every implicate through iteration replication.n_iterations
         (iterations already done are skipped). Parallel jobs are only set
         up from first_iteration on.
         """
-        if self.parallel.enabled:
+        n_iterations = self.replication.n_iterations
+        with self._console() as console:
+            progress = Progress(console, [impi.path_logs for impi in self.implicates], n_iterations)
+            if not self.parallel.enabled:
+                #   Just run it
+                for impi in self.implicates:
+                    impi.run(progress=progress.update)
+                return
+
             #   Set up jobs to run the implicates in parallel
+            variables_per_job = self.parallel.variables_per_job
+            iterations_per_job = getattr(self.parallel, "iterations_per_job", 0) or n_iterations
+            if variables_per_job > 0:
+                iterations_per_job = 1
+            n_jobs_per_loop = (
+                math.ceil(len(self.variables) / variables_per_job) if variables_per_job > 0 else 1
+            )
+
             f_implicates = []
             for impi in self.implicates:
-                for iterationi in range(
-                    first_iteration, self.replication.n_iterations + 1
-                ):
-                    if self.parallel.variables_per_job > 0:
-                        n_jobs_per_loop = math.ceil(
-                            len(self.variables) / self.parallel.variables_per_job
-                        )
-                    else:
-                        n_jobs_per_loop = 1
+                previous = None
+                for iterationi in range(first_iteration, n_iterations + 1, iterations_per_job):
+                    for sub_job in range(n_jobs_per_loop):
+                        variable_start = 0
+                        variable_end = 0
+                        if variables_per_job > 0:
+                            variable_start = sub_job * variables_per_job + 1
+                            variable_end = variable_start + variables_per_job - 1
 
-                    for sub_job in range(0, n_jobs_per_loop):
-                        if sub_job == 0:
-                            prior_sub = n_jobs_per_loop - 1
-                            prior_iteration = iterationi - 1
-                        else:
-                            prior_sub = sub_job - 1
-                            prior_iteration = iterationi
-
-                        if self.parallel.variables_per_job == 0:
-                            variable_start = 0
-                            variable_end = 0
-                        else:
-                            variable_start = (
-                                sub_job * self.parallel.variables_per_job + 1
-                            )
-                            variable_end = (
-                                variable_start + self.parallel.variables_per_job - 1
-                            )
-
-                        #   Dummy inputs and outputs to order the iteration runs properly
-                        if sub_job > 0 or iterationi > 1:
-                            inputs = [
-                                f"{self.storage.path_model}/logs/iteration_{impi}_{prior_iteration}_{prior_sub}.log"
-                            ]
-                        else:
-                            inputs = []
-                        outputs = [
-                            f"{self.storage.path_model}/logs/iteration_{impi}_{iterationi}_{sub_job}.log"
-                        ]
-
+                        #   Dummy inputs and outputs to order an implicate's jobs properly
+                        output = f"{self.path_logs}/iteration_{impi}_{iterationi}_{sub_job}.log"
                         f_implicates.append(
                             FunctionFromPython(
                                 function=run_implicate_async,
@@ -1467,17 +1554,23 @@ class SRMI(Serializable):
                                     "iteration": iterationi,
                                     "variable_start": variable_start,
                                     "variable_end": variable_end,
+                                    "iteration_end": min(
+                                        iterationi + iterations_per_job - 1, n_iterations
+                                    ),
                                 },
-                                inputs=inputs,
-                                outputs=outputs,
+                                inputs=[previous] if previous is not None else [],
+                                outputs=[output],
                             )
                         )
+                        previous = output
 
             run_function_list(
                 function_list=f_implicates,
-                call_input=self.parallel.call_inputs,
+                call_input=self._job_call_inputs(),
                 run_all=True,
                 testing=self.parallel.testing,
+                function_check_every=progress.update,
+                params_check_every={},
             )
 
             #   The jobs ran (and saved) in other processes - reload
@@ -1488,11 +1581,6 @@ class SRMI(Serializable):
                 self.implicates.append(impi)
             if not self.parallel.testing:
                 self._raise_if_failed(f_implicates)
-
-        else:
-            #   Just run it
-            for impi in self.implicates:
-                impi.run()
 
     def _raise_if_failed(self, jobs: list) -> None:
         """
@@ -1518,13 +1606,16 @@ class SRMI(Serializable):
                 error = re.findall(r"^(?:KILLED: .+|[\w.]*(?:Error|Exception)\b.*)$", text, re.MULTILINE)
                 if job.parameters["implicate"] == number and error:
                     variable = re.findall(r"^\s*Name:\s+(\S+)", text, re.MULTILINE)
-                    where = f"iteration {job.parameters['iteration']}" + (f", {variable[-1]}" if variable else "")
+                    iteration = re.findall(r"^\s*Variable:\s+(\d+)\.\d+", text, re.MULTILINE)
+                    where = f"iteration {iteration[-1] if iteration else job.parameters['iteration']}" + (
+                        f", {variable[-1]}" if variable else ""
+                    )
                     lines[-1] = f"  Implicate {number} ({where}): {error[-1]}"
                     break
         message = (
             f"The imputation failed for {len(unfinished)} of {self.replication.n_implicates} implicates:\n"
             + "\n".join(lines)
-            + f"\nThe logs are in {self.storage.path_model}/logs"
+            + f"\nThe logs are in {self.path_logs}"
         )
         logger.error(message)
         raise RuntimeError(message)
@@ -1719,7 +1810,7 @@ class SRMI(Serializable):
 
                 self.implicates.append(this_implicate)
 
-    def _preprocess(self) -> None:
+    def _preprocess(self, console: Console) -> None:
         #   Check for two-sample variables
         # for vari in self.variables:
         # if vari.modeltype == Variable.ModelType.TwoSampleRegression:
@@ -1754,6 +1845,8 @@ class SRMI(Serializable):
                 vari.parameters["tune_hyperparameter_path"] = os.path.join(
                     self.storage.path_model, "tuning"
                 )
+        if tuning := dict.fromkeys(v.impute_var for v in self.variables if v.parameters.get("tune")):
+            console.say(f"Choosing model settings (tune=True) for: {', '.join(tuning)}")
         tuned = set()
         for vari in self.variables:
             if vari.impute_var not in tuned:
@@ -3361,6 +3454,7 @@ def run_implicate_async(
     iteration: int,
     variable_start: int = 0,
     variable_end: int = 0,
+    iteration_end: int = 0,
 ):
     srmi = SRMI.load(path_model=path_model, implicate_number=implicate)
 
@@ -3368,6 +3462,7 @@ def run_implicate_async(
         iteration_number=iteration,
         variable_start=variable_start,
         variable_end=variable_end,
+        iteration_end=iteration_end,
     )
 
 

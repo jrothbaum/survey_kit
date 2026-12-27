@@ -627,7 +627,8 @@ class Survey_kit_Lightgbm:
             keep_training_booster=True,
             **self.extra_eval,
         )
-        print("", flush=True)
+        if show_eval:
+            print("", flush=True)
 
     def _log_training(self, parameters: dict):
         logger.info(f"Running lightgbm model with parameters: {parameters}")

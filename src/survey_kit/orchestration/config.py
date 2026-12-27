@@ -1,7 +1,12 @@
+from __future__ import annotations
+
 import os
 import psutil
 import json
+import shutil
+import stat
 import tempfile
+import time
 from pathlib import Path
 from datetime import datetime
 
@@ -30,6 +35,37 @@ class TypedEnvVar:
             os.environ[self.env_name] = str(value)
 
 
+def _default_temp_files() -> Path:
+    """
+    A folder for this user in the system's temporary folder, made if needed.
+
+    The system's folder is TMPDIR, or TEMP on Windows, if set. On Linux it's
+    usually shared (/tmp), so nobody else is allowed into this one.
+    """
+    root = Path(tempfile.gettempdir())
+    if not hasattr(os, "getuid"):
+        #   Windows: each user already has their own
+        path = root / "survey_kit"
+        path.mkdir(exist_ok=True)
+        return path
+
+    path = root / f"survey_kit_{os.getuid()}"
+    try:
+        path.mkdir(mode=0o700)
+    except FileExistsError:
+        pass
+    #   (lstat: a link someone else left under this name isn't followed)
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+        raise PermissionError(
+            f"{path} isn't a folder that belongs to you, so it's not safe for temporary files. Choose "
+            "another place: config.path_temp_files = '/a/private/folder'"
+        )
+    if stat.S_IMODE(info.st_mode) & 0o077:
+        path.chmod(0o700)
+    return path
+
+
 class Config:
     """
     survey-kit's settings: folders, CPUs and memory.
@@ -41,11 +77,19 @@ class Config:
     Attributes
     ----------
     data_root : str
-        Folder for survey-kit's files (`_survey_kit_data_root_`). By default
-        a `.scratch` folder where the package is installed.
+        Folder for survey-kit's files (`_survey_kit_data_root_`). Default is
+        "" (none).
     path_temp_files : str
-        Folder for temporary files (`_survey_kit_path_temp_files_`). Default
-        is `temp_files` in data_root.
+        Folder for temporary files, including runs without a path_model
+        (`_survey_kit_path_temp_files_`). Default is `temp_files` in
+        data_root, if that's set, and otherwise a folder that only you can
+        open, in the system's temporary folder. Whatever is in that default
+        folder is deleted once it's a week old. On a cluster, set it to a
+        folder that every computer can see.
+    require_path_temp_files : bool
+        Raise an error instead of using the default temporary folder, such as
+        for confidential data (`_survey_kit_require_path_temp_files_`, 1 or
+        0). Default is False.
     code_root : str
         The package's own folder, set on import.
     cpus : int
@@ -104,6 +148,7 @@ class Config:
     _version_key = "_survey_kit_versions_"
     _cpus_key = "_survey_kit_n_cpus_"
     _path_temp_files_key = "_survey_kit_path_temp_files_"
+    _require_path_temp_files_key = "_survey_kit_require_path_temp_files_"
     _ram_key = "_survey_kit_ram_"
     _parameter_files_key = "_survey_kit_parameter_files_"
     _pbs_log_path_key = "_survey_kit_pbs_log_path_"
@@ -115,6 +160,9 @@ class Config:
     versions = TypedEnvVar(_version_key, default=[], convert=list)
 
     _path_temp_files = TypedEnvVar(_path_temp_files_key, "", str)
+    require_path_temp_files = TypedEnvVar(
+        _require_path_temp_files_key, False, lambda value: value.strip().lower() in ("1", "true", "yes")
+    )
     _cpus = TypedEnvVar(_cpus_key, None, int)
     ram = TypedEnvVar(_ram_key, psutil.virtual_memory().total, convert=int)
     parameter_files = TypedEnvVar(_parameter_files_key, {}, convert=dict)
@@ -189,18 +237,22 @@ class Config:
         self._set_thread_limits()
 
     @property
-    def path_temp_files(self) -> int:
+    def path_temp_files(self) -> str | Path:
         if self._path_temp_files != "":
             return self._path_temp_files
-        else:
-            if self.data_root == "":
-                from .. import logger
-
-                message = "You must set Configs().data_root to get a default temp file directory"
-                logger.error(message)
-                raise Exception(message)
-
+        if self.data_root != "":
             return Path(self.data_root) / "temp_files"
+        if self.require_path_temp_files:
+            raise ValueError(
+                "No folder for temporary files, and require_path_temp_files is on. Set "
+                "config.path_temp_files, or give this run its own folder (path_model=)."
+            )
+        return _default_temp_files()
+
+    @property
+    def uses_default_temp_files(self) -> bool:
+        """Whether path_temp_files is the default folder, not one that was set."""
+        return self._path_temp_files == "" and self.data_root == ""
 
     @path_temp_files.setter
     def path_temp_files(self, value: str):
@@ -299,12 +351,15 @@ class Config:
 
     def clean_temp_directory(self, clean_older_than_days: int = 7):
         """
-        Delete old files from path_temp_files, at most once a day.
+        Delete old files and folders from path_temp_files, at most once a day.
+
+        A folder, such as a run, is only deleted once everything in it is
+        old. For the default temporary folder, SRMI does this by itself.
 
         Parameters
         ----------
         clean_older_than_days : int, optional
-            Delete files older than this. Default is 7.
+            Delete what hasn't changed for more than this. Default is 7.
         """
         from .. import logger
 
@@ -346,11 +401,11 @@ class CleanTempDirectory:
 
         # Check if already cleaned today
         if CleanTempDirectory._already_cleaned_today(temp_dir_path):
-            logger.info("Temp directory already cleaned today, skipping")
+            logger.debug("Temp directory already cleaned today, skipping")
             return
 
         # Clean old files
-        logger.info(
+        logger.debug(
             f"Cleaning files older than {clean_older_than_days} days from {temp_dir_path}"
         )
         CleanTempDirectory._delete_old_files(temp_dir_path, clean_older_than_days)
@@ -388,14 +443,27 @@ class CleanTempDirectory:
 
         try:
             last_cleaned_file.write_text(current_date)
-            logger.info(f"Updated last cleaned timestamp to {current_date}")
+            logger.debug(f"Updated last cleaned timestamp to {current_date}")
         except Exception as e:
             logger.error(f"Error updating last cleaned file: {e}")
 
     @staticmethod
+    def _last_changed(path: Path) -> float:
+        """When path, or the newest thing in it, last changed."""
+        newest = path.lstat().st_mtime
+        if path.is_dir() and not path.is_symlink():
+            for folder, _, files in os.walk(path):
+                for name in [folder] + [os.path.join(folder, f) for f in files]:
+                    newest = max(newest, os.lstat(name).st_mtime)
+        return newest
+
+    @staticmethod
     def _delete_old_files(temp_dir_path: Path, clean_older_than_days: int = 7):
         """
-        Recursively delete files older than specified days from temp directory.
+        Delete what's in a folder and hasn't changed for days.
+
+        A folder in it is kept whole if anything in it is newer: part of a
+        long run can be old while the run is still going.
 
         Parameters
         ----------
@@ -406,46 +474,23 @@ class CleanTempDirectory:
         """
         from .. import logger
 
-        current_date = datetime.now().date()
-
-        try:
-            for entry in temp_dir_path.iterdir():
-                try:
-                    # Skip the last cleaned file itself
-                    if (
-                        entry.is_file()
-                        and entry.name == CleanTempDirectory.LAST_CLEANED_FILE
-                    ):
-                        continue
-
-                    if entry.is_file():
-                        days_since_modified = (
-                            current_date
-                            - datetime.fromtimestamp(entry.stat().st_mtime).date()
-                        ).days
-
-                        if days_since_modified > clean_older_than_days:
-                            logger.info(f"Removing old file: {entry}")
-                            try:
-                                entry.unlink()
-                            except Exception as e:
-                                logger.warning(f"Failed to remove {entry}: {e}")
-
-                    elif entry.is_dir():
-                        # Recursively clean subdirectories
-                        CleanTempDirectory._delete_old_files(
-                            entry, clean_older_than_days
-                        )
-
-                        # Delete empty directories
-                        try:
-                            if not any(entry.iterdir()):  # Check if directory is empty
-                                logger.info(f"Deleting empty directory: {entry}")
-                                entry.rmdir()
-                        except Exception as e:
-                            logger.warning(f"Failed to delete directory {entry}: {e}")
-
-                except Exception as e:
-                    logger.warning(f"Error processing {entry}: {e}")
-        except Exception as e:
-            logger.error(f"Error scanning directory {temp_dir_path}: {e}")
+        n_deleted = 0
+        oldest_to_keep = time.time() - clean_older_than_days * 24 * 60 * 60
+        for entry in temp_dir_path.iterdir():
+            if entry.name == CleanTempDirectory.LAST_CLEANED_FILE:
+                continue
+            try:
+                if CleanTempDirectory._last_changed(entry) >= oldest_to_keep:
+                    continue
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry)
+                else:
+                    entry.unlink()
+                n_deleted += 1
+            except OSError as e:
+                logger.warning(f"Failed to remove {entry}: {e}")
+        if n_deleted:
+            logger.info(
+                f"Deleted {n_deleted} temporary run(s) and file(s) more than "
+                f"{clean_older_than_days} days old from {temp_dir_path}"
+            )

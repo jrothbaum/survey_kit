@@ -132,13 +132,17 @@ class Impute:
 
         self.original_variable = variable
 
+        #   Summary tables for each variable, or only for each iteration
+        #       (Implicate._iteration_summary_stats)
+        self.verbose = getattr(parent, "verbose", True)
+
         if path_diagnostics != "":
             #   set_logging closes any handlers SRMI_Impute_Variable still has
             #       from a prior variable, so this log isn't also written to
             #       (or held open by) an earlier one
             self.logging = set_logging(
                 path_log=os.path.normpath(path_diagnostics),
-                to_console=not self.parent.parallel.enabled,
+                to_console=self.verbose and not self.parent.parallel.enabled,
                 force=True,
                 name="SRMI_Impute_Variable",
                 level=logging.INFO,
@@ -1816,7 +1820,13 @@ class Impute:
         df_impute: IntoFrameT,
         cols_feature: list[str],
     ) -> None:
-        """Log each feature's importance beside its share missing and mean, for donors and recipients."""
+        """
+        Log each feature's importance (with verbose, beside its share missing
+        and mean, for donors and recipients).
+        """
+        if not self.verbose:
+            print_longer_table(df=df_importance, logging=self.logging)
+            return
         statistics = Statistics(stats=["share|missing", "mean"], columns=cols_feature)
         stats_model = StatCalculator(
             df=df_model, statistics=statistics, display=False, round_output=True
@@ -5680,7 +5690,8 @@ class Impute:
             round_output=False,
         )
         stats_post.rounding.cols_exclude = stats_post.rounding.cols_n
-        stats_post.print(round_output=True, sub_log=self.logging)
+        if self.verbose:
+            stats_post.print(round_output=True, sub_log=self.logging)
 
         if append and stats_post.df_estimates is not None:
             cols_stats = (
@@ -5721,7 +5732,7 @@ class Impute:
         """
         Donors-vs-imputed tabulation for non-numeric imputed/donated
         columns (see utilities/category_stats.py) - logged per variable
-        here, and accumulated on self.df_category_stats for
+        here (with verbose), and accumulated on self.df_category_stats for
         Implicate's per-iteration and end-of-run summaries.
         """
         df_long = category_stats_long(
@@ -5737,7 +5748,7 @@ class Impute:
         self._category_stats_pass += 1
         df_long = df_long.with_columns(pl.lit(self._category_stats_pass).alias("pass"))
 
-        for vari in category_vars:
+        for vari in category_vars if self.verbose else []:
             self.logging.info(f"Post-imputation tabulation for {vari}")
             print_longer_table(
                 category_stats_wide(df_long.filter(pl.col("Variable") == vari)),

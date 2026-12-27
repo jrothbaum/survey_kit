@@ -22,6 +22,20 @@ behind it, and what to do. If the table is empty, it didn't find any. There are 
 
 It doesn't change anything, so if a predictor belongs there, you can ignore it. `run()` doesn't do this check for you.
 
+## While it runs
+
+`run()` prints how far along it is, and any warnings at the end:
+
+```
+Imputing 3 variable(s): 5 implicates, 10 iterations. The logs are in output/income.srmi/logs
+  5 of 50 iterations done (0:02)
+  10 of 50 iterations done (0:02)
+  ...
+```
+
+The details, such as the model for each variable, are in the logs folder: `run.log`, and a folder for each completed
+file. To print them too, with summary tables for every variable, use `SRMI(..., verbose=True)`.
+
 ## Issue 1: You don't want to lose a long run
 
 Give the run a folder. SRMI saves its progress there after every iteration:
@@ -41,6 +55,17 @@ If you change the variables or settings, use a new folder. SRMI stops with an er
 folder that already has one. To delete what's there and start over, replace `path_model=` with
 `storage=SRMI.Storage(path_model="output/income", force_start=True)`.
 
+Without a folder, the run is saved in a temporary one that only you can open. survey_kit deletes those once they're a
+week old, and your system may do it sooner. To choose where they go, such as for confidential data:
+
+```python
+from survey_kit import config
+
+config.path_temp_files = "/projects/survey/temp"
+```
+
+With `config.require_path_temp_files = True`, a run stops with an error if you haven't chosen a folder.
+
 ## Issue 2: It uses too much of the computer
 
 The completed files are made at the same time, using all of the CPUs. To set limits:
@@ -56,6 +81,10 @@ srmi = SRMI(
 
 This runs as many at once as fit in 8 CPUs and 12 GB, and stops any that uses more than 3 GB. To run them
 one at a time, use `parallel=False`.
+
+Each completed file is made by one process, from the first iteration to the last. If its memory use keeps growing during
+a long run, start a new process for each iteration with `parallel=SRMI.Parallel(iterations_per_job=1)`. It's slower,
+but the results are the same.
 
 ## Issue 3: Did it work?
 

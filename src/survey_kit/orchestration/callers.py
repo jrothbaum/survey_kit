@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 
 from ..utilities.logging import set_logging
 from ..utilities.inputs import list_input
-from .utilities import CallInputs, UpdateParams
+from .config import Config
+from .utilities import CallInputs, CallTypes, UpdateParams
 
 from .need_to_run import RunBecause
 from .tracker import FunctionTracker
@@ -150,6 +151,12 @@ def run_function_list(
     function_ordering = FunctionDependencyOrder(
         function_list=function_list, update=update
     )
+
+    if call_input.call_type.value == CallTypes.PBS.value and Config().uses_default_temp_files:
+        logger.warning(
+            "PBS jobs may run on other computers, which can't see this one's temporary folder. If they "
+            "fail, set config.path_temp_files (and an SRMI's path_model) to a folder they all can see."
+        )
 
     #   CallInputs.budget: share the CPUs among the jobs that can start together
     call_input = call_input.split_budget(len(function_ordering.run_initial))
