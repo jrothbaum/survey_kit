@@ -208,7 +208,7 @@ Add each variable the way its question was asked:
 | The question | Code |
 |---|---|
 | Everyone was asked | `srmi.add("insured")` |
-| The answer is a category | `srmi.add_category("marital")`, see [Choosing Models](choosing-models.md#issue-1-the-answer-is-a-category) |
+| The answer is a category | `srmi.add_category("marital")`, see [Categories](categories.md) |
 | Any? How much? | `srmi.add_two_part("earnings", yn_var="worked")` |
 | Only asked after a yes to another question | `srmi.add("hours", universe="worked")` |
 | Only asked at some ages | `srmi.add_two_part("retirement", yn_var="has_retirement", universe=c("age") >= 62)` |

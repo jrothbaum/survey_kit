@@ -85,7 +85,7 @@ df_imputed = srmi.df_implicates
 
 Each variable is predicted from `predictors`, all of the other variables, and the spouse's and
 other household members' earnings, by LightGBM with predictive mean matching. Start with
-**[Setting Up an Imputation Model](first-imputation.md)**, the first of six short tutorials that build
+**[Setting Up an Imputation Model](first-imputation.md)**, the first of seven short tutorials that build
 up to a whole survey.
 
 If your data has no such structure, `SRMI.simple_model()` is shorter still: it finds the
@@ -111,11 +111,12 @@ The examples all use the same made-up income survey, which comes with the packag
    for each
 2. [Who Was Asked](who-was-asked.md): questions only some people were asked, and files that have already been
    imputed
-3. [Households and Couples](households-and-couples.md): spouses, joint accounts, and one answer for the whole
+3. [Categories](categories.md): education and occupation, with and without an order
+4. [Households and Couples](households-and-couples.md): spouses, joint accounts, and one answer for the whole
    household
-4. [Choosing Models](choosing-models.md): categories, amounts that vary a lot, regressions and hot decks
-5. [Running and Checking](running-and-reviewing.md): saving a long run, and whether to trust the results
-6. [A Whole Survey](impute-a-survey.md): from start to finish, with standard errors
+5. [Choosing Models](choosing-models.md): amounts that vary a lot, regressions and hot decks
+6. [Running and Checking](running-and-reviewing.md): saving a long run, and whether to trust the results
+7. [A Whole Survey](impute-a-survey.md): from start to finish, with standard errors
 
 **In a hurry?** [`simple_model()`](getting-started.md) imputes every column with missing values, if your file has
 no skip patterns or households.

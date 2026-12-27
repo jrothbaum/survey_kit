@@ -78,7 +78,7 @@ imputes one spouse and then uses that value for the other.
 | `RandomForest`, `XGBoost`, `CatBoost` | `RandomForest()`, ... | Other tree ensembles |
 | `SklearnModel` | `SklearnModel(factory=...)` | Any scikit-learn-style estimator (`factory` returns a new one) |
 | `SRMI.Imputer`, your own class | `Imputer()` | Anything else. See [Your own model](#your-own-model) |
-| `Multinomial`, `OrderedCategorical` | `Multinomial()`, `OrderedCategorical(categories=[...])` | Unordered and ordered categories: the answer of someone in the same leaf of a random tree. `add()` picks these for you. See [Choosing Models](choosing-models.md#issue-1-the-answer-is-a-category) |
+| `Multinomial`, `OrderedCategorical` | `Multinomial()`, `OrderedCategorical(categories=[...])` | Unordered and ordered categories: the answer of someone in the same leaf of a random tree. `add()` picks these for you. See [Categories](categories.md) |
 | `TwoSampleRegression` | `TwoSampleRegression(path_save=...)` | Estimate a regression in one place and draw in another, such as with secure data. See [Choosing Models](choosing-models.md#issue-5-the-model-and-the-missing-values-are-in-different-places) |
 
 For most of them, `error=` sets how the imputed value is chosen:

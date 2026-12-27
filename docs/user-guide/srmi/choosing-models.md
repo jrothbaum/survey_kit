@@ -1,4 +1,4 @@
-# 4. Choosing Models
+# 5. Choosing Models
 
 You don't have to choose a model. By default, SRMI uses LightGBM, which finds nonlinearities and
 interactions without being told about them. For example, it can find that earnings rise with age and then
@@ -8,66 +8,9 @@ This page covers the times you'd want something else. You can use a different mo
 
 ## Issue 1: The answer is a category
 
-The default model treats a variable as a number. Marital status isn't one: if married is 1 and widowed is 4.  The values 1 and 4 have no cardinal meaning (widowed isn't 4 times married) and they aren't 'ordered' in any meaningful sense.
-
-Say which columns are categories when you set up the SRMI, and then add them like anything else:
-
-```python
-srmi = SRMI(
-    df,
-    index=["household_id", "person_number"],
-    predictors=["age", "sex", "education", "region"],
-    categorical=["marital", "region", "occupation"],
-    ordered={"education": ["no diploma", "high school", "some college", "college"], "health": None},
-)
-srmi.add("marital")
-srmi.add("health")
-srmi.add("occupation", universe="worked", no_value=-1)
-```
-
-- **`categorical=`** is for categories without an order. Text columns already count as categories when they're
-  predictors, but you need this to impute them.
-- **`ordered=`** is for categories with an order. List them from lowest to highest, or use `None` if they're numbers
-  that are already in order.
-- **`no_value=`** is what to use for people who weren't asked. It's only needed with `universe=`.
-
-The imputed value is always the answer of someone similar who answered. Both kinds are also treated as categories when
-they predict other variables, so an occupation code of 4720 isn't an amount. This doesn't apply if you write `model=`
-as a formula. There, use `C(occupation)`.
-
-### One variable at a time
-
-`add_category()` does the same for one variable, without `categorical=` or `ordered=`. If you use both,
-`add_category()` wins.
-
-```python
-srmi.add_category("marital")
-srmi.add_category("health", ordered=True)
-```
-
-### In steps
-
-One model for the whole variable is usually enough. If you'd rather decide what's imputed first, list the steps:
-
-```python
-c = pl.col
-srmi.add_category(
-    "education",
-    ordered=True,
-    steps=[c("education") >= 39, c("education") >= 43],   # finished high school? then: finished college?
-)
-```
-
-Each step has its own model, and only uses people it still matters for: someone who didn't finish high school isn't
-in the model for college. Everyone gets the education of the person they were matched to in their last step. If that
-leaves more than one possibility, such as a bachelor's or a doctorate, `split_within=True` fits another model within the group to
-choose between them.
-
-A step can also be a category, such as the major group of an occupation. Many small steps can weaken
-relationships: with 15 of them, the relationship between education and earnings was 7% too weak in our tests, compared with 3%
-for one model.
-
-Yes/no variables don't need this.
+The default model treats a variable as a number, which doesn't work for marital status or occupation. List them in
+`categorical=` or `ordered=` in `SRMI()`, and `add()` will pick a model for categories. [Categories](categories.md) has
+the details.
 
 ## Issue 2: People with the same average can be very different
 
@@ -211,12 +154,12 @@ It takes much longer, and the improvement is often small. [LightGBM Settings](li
 
 === "Code"
     ```python
-    --8<-- "tutorials/srmi/add_4_choosing_models.py"
+    --8<-- "tutorials/srmi/add_5_choosing_models.py"
     ```
 
 === "Log"
-    [View in separate window](../../tutorials/srmi/add_4_choosing_models.html){:target="_blank"}
-    <iframe src="../../../tutorials/srmi/add_4_choosing_models.html"
+    [View in separate window](../../tutorials/srmi/add_5_choosing_models.html){:target="_blank"}
+    <iframe src="../../../tutorials/srmi/add_5_choosing_models.html"
         style="width: 100%; height: 800px; border: none;">
     </iframe>
 

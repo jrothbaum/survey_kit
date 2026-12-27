@@ -1,4 +1,4 @@
-# 5. Running and Checking
+# 6. Running and Checking
 
 A test run takes a minute. A real one, with many variables, 5 or more completed files and 10 or more
 iterations, can take hours. This page covers how to run it safely, and how to tell whether to trust it.
@@ -170,12 +170,12 @@ srmi.plot_propensity("hours")
 
 === "Code"
     ```python
-    --8<-- "tutorials/srmi/add_5_running_and_checking.py"
+    --8<-- "tutorials/srmi/add_6_running_and_checking.py"
     ```
 
 === "Log"
-    [View in separate window](../../tutorials/srmi/add_5_running_and_checking.html){:target="_blank"}
-    <iframe src="../../../tutorials/srmi/add_5_running_and_checking.html"
+    [View in separate window](../../tutorials/srmi/add_6_running_and_checking.html){:target="_blank"}
+    <iframe src="../../../tutorials/srmi/add_6_running_and_checking.html"
         style="width: 100%; height: 800px; border: none;">
     </iframe>
 

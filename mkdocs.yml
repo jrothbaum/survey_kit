@@ -11,10 +11,11 @@ nav:
       - Step-by-step walkthrough:
         - 1. Setting Up an Imputation Model: user-guide/srmi/first-imputation.md
         - 2. Who Was Asked: user-guide/srmi/who-was-asked.md
-        - 3. Households and Couples: user-guide/srmi/households-and-couples.md
-        - 4. Choosing Models: user-guide/srmi/choosing-models.md
-        - 5. Running and Checking: user-guide/srmi/running-and-reviewing.md
-        - 6. A Whole Survey: user-guide/srmi/impute-a-survey.md
+        - 3. Categories: user-guide/srmi/categories.md
+        - 4. Households and Couples: user-guide/srmi/households-and-couples.md
+        - 5. Choosing Models: user-guide/srmi/choosing-models.md
+        - 6. Running and Checking: user-guide/srmi/running-and-reviewing.md
+        - 7. A Whole Survey: user-guide/srmi/impute-a-survey.md
       - "A Shortcut: simple_model()": user-guide/srmi/getting-started.md
       - When You Need More Control:
         - Your Own Steps: user-guide/srmi/transforms.md

@@ -1,4 +1,4 @@
-# 3. Households and Couples
+# 4. Households and Couples
 
 People who live together are alike. Someone's earnings are related to their spouse's, couples share bank
 accounts, and some answers are about the whole household. If you impute each person as if they lived alone,
@@ -133,12 +133,12 @@ joint accounts about as often as couples who reported.
 
 === "Code"
     ```python
-    --8<-- "tutorials/srmi/add_3_households.py"
+    --8<-- "tutorials/srmi/add_4_households.py"
     ```
 
 === "Log"
-    [View in separate window](../../tutorials/srmi/add_3_households.html){:target="_blank"}
-    <iframe src="../../../tutorials/srmi/add_3_households.html"
+    [View in separate window](../../tutorials/srmi/add_4_households.html){:target="_blank"}
+    <iframe src="../../../tutorials/srmi/add_4_households.html"
         style="width: 100%; height: 800px; border: none;">
     </iframe>
 

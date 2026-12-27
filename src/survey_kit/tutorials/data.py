@@ -15,11 +15,35 @@ from ..utilities.random import RandomData
 c = pl.col
 
 
+EDUCATION = ["no diploma", "high school", "some college", "college"]
+
+OCCUPATIONS = {
+    440: "Managers",
+    800: "Accountants",
+    1021: "Software developers",
+    2310: "Teachers",
+    3255: "Nurses",
+    4020: "Cooks",
+    4110: "Waiters",
+    4220: "Janitors",
+    4720: "Cashiers",
+    4760: "Retail salespeople",
+    5240: "Customer service",
+    5740: "Secretaries",
+    6230: "Carpenters",
+    6260: "Construction laborers",
+    7200: "Mechanics",
+    9130: "Drivers",
+    9620: "Freight laborers",
+}
+
+
 def synthetic_survey(
     n_households: int = 4_000,
     seed: int = 20261221,
     missing: bool = True,
     n_replicates: int = 40,
+    categories: bool = False,
 ) -> RandomData:
     """
     A synthetic CPS ASEC-like survey: one row per adult, in households.
@@ -56,6 +80,14 @@ def synthetic_survey(
         - hfoodsp by a fifth of households
     n_replicates : int, optional
         Replicate weights. Default is 40.
+    categories : bool, optional
+        Add two categories. Default is False.
+
+        - education: a_hga as text (EDUCATION, from lowest to highest),
+          skipped by 15% of people
+        - occupation: a code (OCCUPATIONS has their names), 0 for
+          non-workers. Skipped with the earnings block, and by another
+          tenth of workers. It depends on education, earnings and sex
 
     Returns
     -------
@@ -158,4 +190,39 @@ def synthetic_survey(
         rd.missing(["ret_yn", "ret_val"], 0.2, where=c("a_age") >= 62, together=True)
         rd.missing("hi_yn", 0.1)
         rd.missing("hfoodsp", 0.2, by="h_seq")
+    #   (last, so the other columns are the same with or without them)
+    if categories:
+        _add_categories(rd)
+        if missing:
+            rd.missing("education", 0.15)
+            rd.missing("occupation", 0.1, where=c("ern_yn"), follow="ern_yn")
     return rd
+
+
+def _add_categories(rd: RandomData) -> None:
+    """Education as text, and an occupation for each worker."""
+    #   Major groups, from the most to the least education and earnings: the share of workers
+    #   down to the bottom of each, and its occupations from the most women to the most men
+    groups = [
+        (0.35, [2310, 3255, 800, 440, 1021]),
+        (0.60, [5740, 4720, 5240, 4760]),
+        (0.80, [6260, 9620, 9130, 6230, 7200]),
+        (1.00, [4110, 4220, 4020]),
+    ]
+    rd.normal(
+        "major", mean=-2.2 * c("a_hga") - 2.0 * (c("ern_val") / 30_000).clip(0.2, 4).log(), sd=1.5
+    ).normal("detailed", mean=0.8 * (c("a_sex") == 1).cast(pl.Float64), sd=1.0)
+
+    def place(column: str) -> pl.Expr:
+        """0 to 1, among workers (or non-workers)"""
+        return c(column).rank("ordinal").over("ern_yn") / pl.len().over("ern_yn")
+
+    occupation = pl.lit(None, dtype=pl.Int64)
+    for share, codes in reversed(groups):
+        i = (place("detailed") * len(codes)).ceil().cast(pl.Int64)
+        code = i.replace_strict(dict(enumerate(codes, 1)), return_dtype=pl.Int64)
+        occupation = pl.when(place("major") <= share).then(code).otherwise(occupation)
+    rd.with_columns(
+        education=c("a_hga").replace_strict(dict(enumerate(EDUCATION, 1))),
+        occupation=pl.when("ern_yn").then(occupation).otherwise(0),
+    ).drop("major", "detailed")

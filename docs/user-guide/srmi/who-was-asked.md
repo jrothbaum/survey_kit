@@ -128,4 +128,4 @@ the values that were.
         style="width: 100%; height: 800px; border: none;">
     </iframe>
 
-**Next:** [Households and Couples](households-and-couples.md)
+**Next:** [Categories](categories.md)

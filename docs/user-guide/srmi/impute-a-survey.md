@@ -1,4 +1,4 @@
-# 6. A Whole Survey
+# 7. A Whole Survey
 
 This page puts everything together: it imputes the whole survey, and then estimates averages with standard
 errors. The data are made up, so we know the true answers and can compare the estimates to them.
