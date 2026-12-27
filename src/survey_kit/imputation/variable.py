@@ -155,11 +155,9 @@ class Variable(Serializable):
         SklearnModel = 13
 
         #   Predict an unordered categorical y (3+ levels) with a
-        #       RandomForestClassifier, then impute by donor matching on
-        #       leaf co-occurrence: pool the donors sharing a leaf with
-        #       the recipient across every tree, draw one uniformly at
-        #       random - the same donor-selection mechanism mice's rf
-        #       method uses (see
+        #       RandomForestClassifier, and impute with a hot deck where
+        #       the cells are the leaves of a tree, a random one for each
+        #       recipient (see
         #       imputation/utilities/leaf_donor_matching.py). Unlike
         #       RandomForest/XGBoost/CatBoost/SklearnModel above, this is
         #       classification, not mean regression - it doesn't reuse

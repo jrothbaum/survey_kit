@@ -44,7 +44,11 @@ from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
 from .utilities.lightgbm_wrapper import is_binary_objective, mean_importance, size_defaults
 from .utilities.cross_fit import CrossFit, fold_count, informative_donors
 from .utilities.tuning import load_tuned_params
-from .utilities.leaf_donor_matching import leaf_cooccurrence_match, extract_leaf_indices
+from .utilities.leaf_donor_matching import (
+    RandomTreeHotDeck,
+    extract_leaf_indices,
+    leaf_cooccurrence_match,
+)
 from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute, match_nearest_k
 from .utilities.match_targets import prediction_columns, with_target
 from .utilities.category_stats import category_stats_long, category_stats_wide
@@ -845,13 +849,14 @@ class Impute:
         """
         Perform multinomial (unordered categorical, 3+ levels) imputation.
 
-        Fits a RandomForestClassifier, then imputes by donor matching on
-        leaf co-occurrence: for each recipient, pool the donors sharing a
-        leaf with it across every tree, draw one uniformly at random -
-        the same donor-selection mechanism mice's rf method uses (pool
-        with mice.impute.rf's `unlist(...)` then `sample(..., 1)`; here
-        via a streaming weighted-reservoir sample instead of materializing
-        the pool - see utilities/leaf_donor_matching.py). Genuinely
+        A hot deck where the cells are the leaves of a
+        RandomForestClassifier's trees: each recipient gets one tree, at
+        random, and a donor from its leaf in that tree, drawn in
+        proportion to the weight (see RandomTreeHotDeck in
+        utilities/leaf_donor_matching.py). The trees are fit a few at a
+        time and not kept: each one has a number for every category at
+        every node, which is gigabytes for a forest with hundreds of
+        categories. Genuinely
         different machinery from regression()/RandomForest() etc. - this
         is classification with donor selection driven by tree structure,
         not a scalar yhat with PMM/knearest matching.
@@ -947,30 +952,15 @@ class Impute:
         y_model = df_model_pl[self.variable.impute_var].to_numpy()
         X_impute = df_impute_mm.to_numpy()
 
-        parameters = self.variable.parameters.get("parameters") or {}
-
-        model = random_forest_classifier(parameters)
-
-        fit_kwargs = {}
-        if self.weight != "":
-            fit_kwargs["sample_weight"] = df_model_pl[self.weight].to_numpy()
-
-        model.fit(X_model, y_model, **fit_kwargs)
-
-        self.logging.info(
-            f"     Extracting leaf indices ({model.get_params()['n_estimators']} trees)"
-        )
-        donor_leaves = model.apply(X_model).astype(np.int32)
-        recipient_leaves = model.apply(X_impute).astype(np.int32)
-
-        matched_donor_idx = self._leaf_match_donor_positions(
-            donor_leaves=donor_leaves,
-            recipient_leaves=recipient_leaves,
+        weight = df_model_pl[self.weight].to_numpy() if self.weight != "" else None
+        matched_donor_idx = self._random_tree_hot_deck(
+            X_model=X_model,
+            y_model=y_model,
+            X_impute=X_impute,
+            weight=weight,
             df_model_pl=df_model_pl,
             df_impute_pl=df_impute_pl,
             donate_by=donate_by,
-            match_values_model=model.predict_proba(X_model),
-            match_values_impute=model.predict_proba(X_impute),
         )
 
         df_donated = self._leaf_gather_donations(
@@ -1580,6 +1570,147 @@ class Impute:
         self.logging.warning(message)
         self.warning_records.append(message.strip())
 
+    def _random_tree_hot_deck(
+        self,
+        X_model: np.ndarray,
+        y_model: np.ndarray,
+        X_impute: np.ndarray,
+        weight: np.ndarray | None,
+        df_model_pl: pl.DataFrame,
+        df_impute_pl: pl.DataFrame,
+        donate_by: list[str],
+    ) -> np.ndarray:
+        """
+        multinomial()'s donors: the row position in X_model of the donor for
+        each row of X_impute (see RandomTreeHotDeck). The forest is fit as
+        many trees at a time as there are CPUs, which gives the same trees
+        as fitting it all at once.
+        """
+        from joblib import effective_n_jobs
+        from sklearn.utils import check_random_state
+
+        donor_groups = recipient_groups = None
+        if donate_by:
+            self.logging.info(f"     Matching donors within groups: {donate_by}")
+            self._check_groups_have_donors(df_model_pl, df_impute_pl, donate_by)
+            donor_groups, recipient_groups, _ = group_codes(
+                df_model_pl.select(donate_by), df_impute_pl.select(donate_by)
+            )
+
+        rng = RandomNumberGenerator()
+        hot_deck = RandomTreeHotDeck(
+            weight=np.ones(len(y_model)) if weight is None else weight,
+            n_recipients=X_impute.shape[0],
+            rng=rng,
+            donor_groups=donor_groups,
+            recipient_groups=recipient_groups,
+        )
+
+        settings = random_forest_classifier(
+            self.variable.parameters.get("parameters") or {}
+        ).get_params()
+        n_trees = settings["n_estimators"]
+        #   (One source of random numbers for all of the batches: a seed
+        #       would give each batch the same trees. Out-of-bag scores
+        #       aren't used)
+        settings.update(
+            random_state=check_random_state(settings["random_state"]),
+            oob_score=False,
+            warm_start=False,
+        )
+        batch = effective_n_jobs(settings["n_jobs"])
+
+        #   Class probabilities, only for a group whose donors are never in
+        #       a recipient's leaf
+        probabilities_model = probabilities_impute = 0
+        self.logging.info(f"     Fitting {n_trees} trees, {batch} at a time")
+        for start in range(0, n_trees, batch):
+            settings["n_estimators"] = min(batch, n_trees - start)
+            forest = random_forest_classifier(settings).fit(
+                X_model, y_model, sample_weight=weight
+            )
+            donor_leaves = forest.apply(X_model)
+            recipient_leaves = forest.apply(X_impute)
+            for t in range(donor_leaves.shape[1]):
+                hot_deck.add_tree(donor_leaves[:, t], recipient_leaves[:, t])
+            if donate_by:
+                share = settings["n_estimators"] / n_trees
+                probabilities_model = probabilities_model + share * forest.predict_proba(X_model)
+                probabilities_impute = probabilities_impute + share * forest.predict_proba(X_impute)
+            #   Before the next batch is fit, not after
+            del forest
+
+        matched_donor_idx = hot_deck.donors
+        self._match_nearest_where_no_leaf(
+            matched_donor_idx,
+            rng,
+            probabilities_model,
+            probabilities_impute,
+            donor_groups,
+            recipient_groups,
+        )
+        return matched_donor_idx
+
+    def _check_groups_have_donors(
+        self, df_model_pl: pl.DataFrame, df_impute_pl: pl.DataFrame, donate_by: list[str]
+    ):
+        """
+        No donors at all in a recipient's donate_by group is an error, as
+        for pmm (see _find_nearest_neighbor): the restriction can't be met,
+        and leaving the recipients unimputed would hide it.
+        """
+        missing_groups = (
+            df_impute_pl.select(donate_by)
+            .unique(maintain_order=True)
+            .join(df_model_pl.select(donate_by).unique(), on=donate_by, how="anti", nulls_equal=True)
+            .rows()
+        )
+        if missing_groups:
+            message = (
+                f"leaf matching for {self.variable.impute_var}: "
+                f"{len(missing_groups)} donate_by={donate_by} group(s) "
+                f"have recipients but no donors, so they can't be "
+                f"matched within their group: {missing_groups[:20]}. "
+                "Coarsen donate_by, or check why those groups have no "
+                "observed values (Where/Where_predict)."
+            )
+            self.logging.error(message)
+            raise ValueError(message)
+
+    def _match_nearest_where_no_leaf(
+        self,
+        matched_donor_idx: np.ndarray,
+        rng: np.random.Generator,
+        match_values_model: np.ndarray,
+        match_values_impute: np.ndarray,
+        donor_groups: np.ndarray | None,
+        recipient_groups: np.ndarray | None,
+    ):
+        """
+        Fill in matched_donor_idx, in place, where it's -1 because no donor
+        (in the recipient's donate_by group, if set) shares a leaf with it:
+        one of the knearest donors in its group closest on match_values,
+        the model's prediction (for a classifier, its class probabilities).
+        """
+        unmatched = np.flatnonzero(matched_donor_idx == -1)
+        if len(unmatched) == 0:
+            return
+        knearest = self.variable.parameters.get("knearest") or 10
+        self._warn(
+            f"     {len(unmatched)} recipient(s) shared no leaf with any "
+            f"donor (in their donate_by group, if set) - matched instead "
+            f"to one of the {knearest} donors (in their group) nearest on "
+            f"the model's prediction"
+        )
+        matched_donor_idx[unmatched] = match_nearest_brute(
+            np.asarray(match_values_model),
+            np.asarray(match_values_impute)[unmatched],
+            knearest,
+            rng,
+            donor_groups,
+            None if recipient_groups is None else recipient_groups[unmatched],
+        )
+
     def _leaf_match_donor_positions(
         self,
         donor_leaves: np.ndarray,
@@ -1591,21 +1722,17 @@ class Impute:
         match_values_impute: np.ndarray,
     ) -> np.ndarray:
         """
-        Shared leaf-co-occurrence donor-position matching, used by both
-        multinomial() (RandomForestClassifier) and
-        _regression_draw_errors's leaf branch (RandomForest()/XGBoost()/
-        CatBoost()/SklearnModel() mean-regression) - the model choice
-        differs, but "pool donors sharing a leaf with each recipient
-        across every tree, optionally restricted within donate_by groups"
-        is identical either way. donor_leaves/recipient_leaves must
+        Leaf-co-occurrence donor-position matching, for
+        ErrorDraw.leaf (RandomForest()/XGBoost()/CatBoost()/SklearnModel()
+        mean-regression, and OrderedCategorical()): pool donors sharing a
+        leaf with each recipient across every tree, optionally restricted
+        within donate_by groups. donor_leaves/recipient_leaves must
         already be row-aligned with df_model_pl/df_impute_pl (same order,
         same row count).
 
         A recipient that shares no leaf with any donor (in its donate_by
         group, if set) - possible when a small group's donors never land in
-        its leaves - falls back to pmm: one of the knearest donors in its
-        group closest on match_values (the model's prediction - for a
-        classifier, its class probabilities), logged with a count.
+        its leaves - falls back to pmm (_match_nearest_where_no_leaf).
 
         Returns an int64 array of matched donor row-positions into
         donor_leaves/df_model_pl, one per recipient row.
@@ -1613,9 +1740,14 @@ class Impute:
         n_impute = recipient_leaves.shape[0]
         matched_donor_idx = np.full(n_impute, -1, dtype=np.int64)
         rng = RandomNumberGenerator()
+        donor_groups = recipient_groups = None
 
         if donate_by:
             self.logging.info(f"     Matching donors within groups: {donate_by}")
+            self._check_groups_have_donors(df_model_pl, df_impute_pl, donate_by)
+            donor_groups, recipient_groups, _ = group_codes(
+                df_model_pl.select(donate_by), df_impute_pl.select(donate_by)
+            )
             model_pos_df = df_model_pl.select(donate_by).with_row_index(
                 name="___row_pos___"
             )
@@ -1626,24 +1758,6 @@ class Impute:
             impute_groups = impute_pos_df.partition_by(donate_by, as_dict=True)
             for keyi, impute_part in impute_groups.items():
                 impute_pos = impute_part["___row_pos___"].to_numpy()
-                if keyi not in model_groups:
-                    #   No donors at all in this recipient's group - an
-                    #       error, as for pmm (see _find_nearest_neighbor):
-                    #       the donate_by restriction can't be met, and
-                    #       leaving the recipients unimputed would hide it.
-                    missing_groups = [
-                        k for k in impute_groups.keys() if k not in model_groups
-                    ]
-                    message = (
-                        f"leaf matching for {self.variable.impute_var}: "
-                        f"{len(missing_groups)} donate_by={donate_by} group(s) "
-                        f"have recipients but no donors, so they can't be "
-                        f"matched within their group: {missing_groups[:20]}. "
-                        "Coarsen donate_by, or check why those groups have no "
-                        "observed values (Where/Where_predict)."
-                    )
-                    self.logging.error(message)
-                    raise ValueError(message)
                 model_part = model_groups[keyi]
                 model_pos = model_part["___row_pos___"].to_numpy()
                 group_result = leaf_cooccurrence_match(
@@ -1656,30 +1770,14 @@ class Impute:
                 donor_leaves, recipient_leaves, rng
             )
 
-        unmatched = np.flatnonzero(matched_donor_idx == -1)
-        if len(unmatched) > 0:
-            knearest = self.variable.parameters.get("knearest") or 10
-            self._warn(
-                f"     {len(unmatched)} recipient(s) shared no leaf with any "
-                f"donor (in their donate_by group, if set) - matched instead "
-                f"to one of the {knearest} donors (in their group) nearest on "
-                f"the model's prediction"
-            )
-            if donate_by:
-                donor_groups, recipient_groups, _ = group_codes(
-                    df_model_pl.select(donate_by),
-                    df_impute_pl.select(donate_by)[unmatched],
-                )
-            else:
-                donor_groups = recipient_groups = None
-            matched_donor_idx[unmatched] = match_nearest_brute(
-                np.asarray(match_values_model),
-                np.asarray(match_values_impute)[unmatched],
-                knearest,
-                rng,
-                donor_groups,
-                recipient_groups,
-            )
+        self._match_nearest_where_no_leaf(
+            matched_donor_idx,
+            rng,
+            match_values_model,
+            match_values_impute,
+            donor_groups,
+            recipient_groups,
+        )
 
         return matched_donor_idx
 
@@ -1691,7 +1789,8 @@ class Impute:
     ) -> pl.DataFrame:
         """
         Gather donate_vars from each recipient's matched donor row (see
-        _leaf_match_donor_positions) - shared by multinomial() and
+        _leaf_match_donor_positions, or for multinomial()
+        _random_tree_hot_deck) - shared by multinomial() and
         _regression_draw_errors's leaf branch. Unmatched recipients
         (matched_donor_idx == -1) come back null in every donate_vars
         column rather than an arbitrary donor's value.

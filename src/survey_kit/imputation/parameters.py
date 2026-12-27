@@ -23,32 +23,38 @@ def _sklearn_forest_kwargs(parameters: dict) -> dict:
     return {**parameters, "n_jobs": Config().cpus}
 
 
-def _forest_classes() -> tuple[type, type]:
+def _forest_regressor_class() -> type:
     """
-    (RandomForestRegressor, RandomForestClassifier): Intel's accelerated
-    versions when scikit-learn-intelex is installed (the survey-kit[sklearnex]
-    extra), scikit-learn's otherwise. They are scikit-learn subclasses with
-    everything imputation uses - oob_prediction_/oob_decision_function_,
-    sample_weight, apply(), predict_proba, max_features/max_samples/
-    min_samples_leaf - several times faster. Their trees split on binned
-    values, so imputations differ from scikit-learn's: the same seed gives
-    the same results only with the same packages installed.
+    RandomForestRegressor: Intel's accelerated version when
+    scikit-learn-intelex is installed (the survey-kit[sklearnex] extra),
+    scikit-learn's otherwise. It's a scikit-learn subclass with everything
+    imputation uses - oob_prediction_, sample_weight, apply(), max_features/
+    max_samples/min_samples_leaf - several times faster. Its trees split on
+    binned values, so imputations differ from scikit-learn's: the same seed
+    gives the same results only with the same packages installed.
     """
     try:
-        from sklearnex.ensemble import RandomForestClassifier, RandomForestRegressor
+        from sklearnex.ensemble import RandomForestRegressor
     except ImportError:
-        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-    return RandomForestRegressor, RandomForestClassifier
+        from sklearn.ensemble import RandomForestRegressor
+    return RandomForestRegressor
 
 
 def random_forest_regressor(parameters: dict):
-    """A RandomForestRegressor (see _forest_classes) with n_jobs defaulted."""
-    return _forest_classes()[0](**_sklearn_forest_kwargs(parameters))
+    """A RandomForestRegressor (see _forest_regressor_class) with n_jobs defaulted."""
+    return _forest_regressor_class()(**_sklearn_forest_kwargs(parameters))
 
 
 def random_forest_classifier(parameters: dict):
-    """A RandomForestClassifier (see _forest_classes) with n_jobs defaulted."""
-    return _forest_classes()[1](**_sklearn_forest_kwargs(parameters))
+    """
+    scikit-learn's RandomForestClassifier with n_jobs defaulted. Not Intel's
+    (see _forest_regressor_class): Multinomial fits the forest a few trees at a
+    time, and scikit-learn's trees are the same however they're split up.
+    Intel's aren't, and weren't faster for this.
+    """
+    from sklearn.ensemble import RandomForestClassifier
+
+    return RandomForestClassifier(**_sklearn_forest_kwargs(parameters))
 
 
 class Parameters:
@@ -855,7 +861,7 @@ class Parameters:
             sklearn.ensemble.RandomForestRegressor(**parameters) - or
             scikit-learn-intelex's accelerated version when the
             survey-kit[sklearnex] extra is installed (see
-            _forest_classes) - by default None (RandomForestRegressor's
+            _forest_regressor_class) - by default None (RandomForestRegressor's
             own defaults, plus oob_score=True, with n_jobs defaulting to
             Config().cpus). oob_score=True (the default whenever
             bootstrap isn't False) makes the donors' PMM matching values
@@ -1335,12 +1341,14 @@ class Parameters:
     ) -> dict:
         """
         Parameters for imputing an unordered categorical variable with 3+
-        levels via a RandomForestClassifier and donor matching on leaf
-        co-occurrence - see
-        imputation/utilities/leaf_donor_matching.leaf_cooccurrence_match
-        for the donor-selection mechanism (the same one mice's rf method
-        uses: pool donors sharing a leaf with the recipient across every
-        tree, draw one uniformly at random).
+        levels: a hot deck where the cells are the leaves of a
+        RandomForestClassifier's trees. Each recipient gets one tree, chosen
+        at random, and a donor from its leaf in that tree, drawn in
+        proportion to the weight (the bootstrap's or the survey's, if there
+        is one). That's a draw from the forest's predicted probabilities.
+        The trees are fit a few at a time and not kept, so hundreds of
+        categories don't need the memory of the whole forest. See
+        imputation/utilities/leaf_donor_matching.RandomTreeHotDeck.
 
         This is a distinct imputation shape from
         RandomForest()/XGBoost()/CatBoost()/SklearnModel() above - those

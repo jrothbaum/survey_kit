@@ -141,6 +141,81 @@ def leaf_cooccurrence_match(
     return current_donor
 
 
+def draw_from_cells(
+    donor_cells: np.ndarray,
+    recipient_cells: np.ndarray,
+    weight: np.ndarray,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """
+    A weighted hot deck on integer cells: for each recipient, the position
+    of a donor from its cell, drawn on its own with probability
+    proportional to weight. -1 where the cell has no donor with a
+    positive weight.
+    """
+    usable = np.flatnonzero(weight > 0)
+    order = usable[np.argsort(donor_cells[usable], kind="stable")]
+    sorted_cells = donor_cells[order]
+    first = np.searchsorted(sorted_cells, recipient_cells, side="left")
+    last = np.searchsorted(sorted_cells, recipient_cells, side="right") - 1
+
+    drawn = np.full(len(recipient_cells), -1, dtype=np.int64)
+    found = last >= first
+    first, last = first[found], last[found]
+    #   The cell's donors split [start[first], start[last + 1]) in
+    #       proportion to their weights
+    start = np.concatenate([[0.0], np.cumsum(weight[order], dtype=np.float64)])
+    at = start[first] + rng.random(len(first)) * (start[last + 1] - start[first])
+    #   (clip: rounding can put at on the edge of the next cell)
+    drawn[found] = order[np.clip(np.searchsorted(start, at, side="right") - 1, first, last)]
+    return drawn
+
+
+class RandomTreeHotDeck:
+    """
+    A hot deck where the cells are the leaves of a random forest: each
+    recipient gets one tree, chosen at random, and a donor from its leaf in
+    that tree, drawn in proportion to weight. That is a draw from the
+    forest's prediction, the average over the trees of the weighted
+    distribution in the recipient's leaf.
+
+    The trees are passed one at a time, in add_tree(), and aren't needed
+    after that. With groups, a donor has to be in the recipient's group
+    too, and the choice is among the trees where the leaf has one.
+
+    donors is the position of each recipient's donor so far, -1 for none.
+    """
+
+    def __init__(
+        self,
+        weight: np.ndarray,
+        n_recipients: int,
+        rng: np.random.Generator,
+        donor_groups: np.ndarray | None = None,
+        recipient_groups: np.ndarray | None = None,
+    ):
+        self.weight = weight
+        self.rng = rng
+        self.donor_groups = donor_groups
+        self.recipient_groups = recipient_groups
+        self.donors = np.full(n_recipients, -1, dtype=np.int64)
+        self._n_trees = np.zeros(n_recipients, dtype=np.int64)
+
+    def add_tree(self, donor_leaves: np.ndarray, recipient_leaves: np.ndarray):
+        if self.donor_groups is not None:
+            n_groups = int(max(self.donor_groups.max(), self.recipient_groups.max())) + 1
+            donor_leaves = donor_leaves.astype(np.int64) * n_groups + self.donor_groups
+            recipient_leaves = recipient_leaves.astype(np.int64) * n_groups + self.recipient_groups
+
+        drawn = draw_from_cells(donor_leaves, recipient_leaves, self.weight, self.rng)
+        #   The k-th tree with a donor replaces the ones before it with
+        #       probability 1/k, so in the end each is equally likely
+        found = drawn != -1
+        self._n_trees += found
+        switch = found & (self.rng.random(len(drawn)) * self._n_trees < 1)
+        self.donors[switch] = drawn[switch]
+
+
 def extract_leaf_indices(model: object, X: object) -> np.ndarray:
     """
     Per-tree leaf/node id for each row of X, shape (n_rows, n_trees) -

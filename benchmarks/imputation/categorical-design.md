@@ -1,78 +1,102 @@
 # Imputing a Category with Many Values
 
-**Status:** a design to discuss, written December 2026. Nothing here is implemented or tested, except where it says
-"measured".
+**Status:** `Multinomial` works this way as of December 2026. This is why, and what we tested.
 
 This is about unordered categories with dozens to hundreds of values, such as detailed occupation (about 500 codes),
-industry or country of birth. A category like marital status, with a handful of values, already works.
+industry or country of birth. The same method is used for a category with a handful of values, such as marital status.
 
 ## The goal
 
 1. Find the characteristics that best tell the categories apart, as a classifier would.
-2. Match each person with a missing category to the most similar people, judged by those characteristics.
+2. Match each person with a missing category to similar people, judged by those characteristics.
 3. Give them the category one of those people reported.
 
 A category with 8 people in it doesn't need an estimate of its own. It should turn up among similar people about as often
 as it does in the data.
 
-## What we do now
+## How it works
 
-`Multinomial` fits a `RandomForestClassifier`. For each person with a missing value, it pools everyone who shares a leaf
-with them in any tree, and draws one of them.
+It's a hot deck, and a random forest picks the cells. Each tree in the forest is like a flowchart: it asks a series of
+questions, such as "Degree?" and "Under 40?", and ends at a small group of similar people, called a leaf.
 
-This has the right shape: it's one model for all of the categories, and it draws from real people. There are two
-problems when there are many categories:
+1. **Fit** a few trees.
+2. **Pick one tree at random** for each person with a missing category. Their cell is that tree and their leaf in it.
+3. **Draw a donor** from the cell, in proportion to the weight.
+4. **Throw the trees away** and fit the next few.
 
-- **Similarity is loose.** Someone who shares a leaf in one tree can be different in all of the others.
-- **Memory.** Each tree stores a number for every category at every node. Measured with synthetic data, 20,000 donors and
-  492 categories:
+**Why one tree is enough.** Each tree has its own estimate of the odds that someone is a nurse, a cook and so on. Picking
+a tree at random and then a person from its leaf gives the average of those odds over the whole forest. Each tree is also
+fit to a different resample of the data, so the choice of tree carries some of the uncertainty about the model, which
+multiple imputation needs.
 
-  | `min_samples_leaf` | Per tree | 100 trees |
-  |---|---|---|
-  | 1 (the default now) | 86 MB | 8.6 GB |
-  | 5 | 16 MB | 1.6 GB |
-  | 20 | 4 MB | 0.4 GB |
+**Weights** are used to fit the trees and to draw the donor. With the bootstrap on, as it is by default, that's the
+bootstrap's weight.
 
-  That's for one completed file, and several are made at the same time. The 100-tree column is scaled up from 20 trees.
+**`donate_by=`** is part of the cell. If none of someone's leaves has a donor in their group, they get one of the 10 donors
+in the group whose predicted probabilities are closest to theirs.
 
-## The proposal
+### Memory
 
-Match on the classifier's predicted probabilities, all of them together, instead of on shared leaves.
+A tree has a number for every category at every node, so a forest for 500 categories is gigabytes. We never need all of the
+trees at once, so only as many as there are CPUs are kept. The trees are the same as they would be if they were fit together,
+so the same seed gives the same results with any number of CPUs.
 
-1. **Fit** a classifier for the category, using all of the other variables.
-2. **Predict** the probability of every category for each person. For donors, use predictions from a model that didn't see
-   them. Otherwise the model already knows their category, and they look more certain than the people they're matched to.
-3. **Match** each person to the `k` donors with the closest set of probabilities (5 to 10), and draw one.
+This needs scikit-learn's own forest. Intel's version (`sklearnex`) gives different trees when they're split up, and it wasn't any faster
+for this.
 
-This is predictive mean matching, where the prediction is a list of probabilities instead of one number.
+Measured with the CPS occupations below, 4 CPUs, and one completed file at a time:
 
-**Why it should work.** Write p(x) for the list of probabilities given characteristics x. Among people with the same
-p(x), x has nothing more to say about the category. So matching on p(x) loses nothing that matters for drawing the
-category, for the same reason that matching on a propensity score works. And because the values come from donors, the
-probabilities don't have to be exactly right. They only have to put similar people together.
+| | Before | Now |
+|---|---|---|
+| 10,000 people: memory | 6.0 GB | 0.6 GB |
+| 10,000 people: time for each completed file | 2.5s | 2.7s |
+| 50,000 people: memory | not run | 1.2 GB |
+| 50,000 people: time for each completed file | not run | 8.9s |
 
-### Choices to make
+## What we tested
 
-| Choice | Start with | Why | Alternatives |
-|---|---|---|---|
-| Classifier | Random forest, with a larger minimum leaf | One tree covers every category, so the time doesn't multiply | A small neural network that reduces x to about 20 numbers, which could be matched on directly. Discriminant analysis, as a simple baseline |
-| Donors' probabilities | Out-of-bag | Almost free with a forest | Cross-fitting, as for LightGBM. See the first risk below |
-| Distance | Between the square roots of the probabilities (Hellinger) | With plain distance, the few common categories decide everything | Distance after reducing to 20 to 50 dimensions, if speed is a problem |
-| How to pick the classifier | Log loss on held-out people | We need good probabilities. With 500 categories, the top guess is usually wrong, so accuracy says little | |
+We used workers in the 2021, 2023 and 2025 CPS ASEC who reported their occupation, 524 of them in all, hid the occupation for about 30%
+and imputed it. People with more education and higher earnings were more likely to have it hidden.
 
-LightGBM isn't the starting point because it builds a separate tree for every category in every round: 500 categories and
-100 rounds is 50,000 trees for each fit.
+These are averages over 4 samples of 50,000 people, with 100 trees. The first three columns are how far a statistic was from the same
+sample with nothing hidden, so 0% is best:
 
-### Risks
+- **Earnings** and **education:** how much of the variation is between occupations.
+- **Gender gap:** the difference in log earnings between men and women in the same occupation, with the same age and education.
 
-- **Out-of-bag predictions are noisier than the ones for the people being imputed**, since each uses only the trees that
-  left that person out. Noise in the match weakens relationships. In our tests of amounts, this seemed to be why random
-  forests made regression coefficients 7% to 14% too small. If it happens here, use cross-fitting.
-- **Only what's in the model is preserved.** If two occupations look alike in the model but differ in union membership,
-  the imputed data will blur the difference. Anything that will be studied by occupation has to be a predictor, earnings
-  above all.
-- **Weak predictors are ignored.** Something that barely helps tell categories apart has little effect on the match. That's
-  right for drawing the category given x, but it's worth checking for variables people care about.
+| Donor drawn from | Smallest leaf | Earnings | Education | Gender gap | Time to match |
+|---|---|---|---|---|---|
+| Anyone | | -55% | -54% | +33% | 0.0s |
+| **One random leaf** | **1** | **-2.2%** | **-3.8%** | **+1.1%** | **0.2s** |
+| One random leaf | 20 | -8.0% | -9.9% | +4.8% | 0.2s |
+| All of the person's leaves pooled (what we did before) | 1 | -1.7% | -3.4% | +0.9% | 0.4s |
+| All of the person's leaves pooled | 20 | -11.3% | -13.1% | +6.4% | 0.4s |
+| The 10 people who share the most leaves | 1 | -0.3% | -1.3% | +0.2% | 0.5s |
+| The 10 people who share the most leaves | 20 | +0.2% | -1.0% | -0.1% | 2.3s |
+| The 10 people with the closest probabilities | 20 | +0.8% | +0.2% | 0.0% | 10.4s |
+
+- **Leaves should be small.** A larger minimum saves memory, but it weakens relationships.
+- **One random leaf and pooling came out about the same.** Pooling counts a leaf with 40 people 10 times as much as a leaf with 4. We chose one
+  random leaf because each tree has an equal say and it's simpler.
+- **Drawing donors by weight** made no measurable difference to these statistics, compared with 4 samples of 10,000 people where every donor in the leaf was
+  equally likely.
+- **Intel's forest gave slightly stronger relationships than scikit-learn's**, by about 2 percentage points for earnings. That
+  isn't always closer to the truth: with 8,000 people and occupations hidden at random, Intel's was 1.6% too strong and scikit-learn's 0.5% too weak.
+- **The 10 people who share the most leaves** were a little closer with 50,000 people, but not with 5,000, where they overstated the
+  earnings differences by 3% and one random leaf didn't. We didn't use it because nobody outside the 10 has any chance of being drawn, which could make confidence
+  intervals too narrow.
+- **Closest probabilities** were no better than that, and slower. The time grows with the square of the number of people.
+- **Using only donors that the tree wasn't fit to** made no real difference.
+- **With 5,000 people, every method made occupations look too different in age**, by about 35% to 40% with small leaves. Many occupations have only a few people
+  in a sample that small.
+- **A relationship that isn't in the model gets weaker.** Having a pension plan wasn't a predictor, and its differences between occupations were about 8% too
+  small. Anything that will be studied by occupation has to be a predictor, earnings above all.
+
+### What we haven't tested
+
+- Whether confidence intervals cover the truth as often as they should.
+- Occupation imputed together with other missing variables, over several iterations.
+- Occupation and industry from the same donor. `donate_list=` does that, but the trees only learn to tell occupations apart.
 
 ## What we considered and set aside
 
@@ -99,36 +123,9 @@ search, not a full review.
 - [Wang et al.](https://arxiv.org/abs/2103.09316) found that random forests were no better than CART, and recommended CART
   over two deep learning methods.
 - `mice`'s [predictive mean matching](https://cran.r-project.org/web/packages/mice/refman/mice.html) now turns a category
-  into one number, chosen to be as related to the predictors as possible, and matches on that. This proposal is similar,
-  with many numbers instead of one.
+  into one number, chosen to be as related to the predictors as possible, and matches on that. Ours uses
+  groups of similar people instead of one number.
+- `mice`'s random forest method pools the donors from all of a person's leaves, as we did before.
 - [Clogg et al. (1991)](https://jpsm.umd.edu/publication/clogg%2C-cc%2C-rubin%2C-db%2C-schenker%2C-n%2C-schultz%2C-b%2C-and-weidman%2C-l-%281991%29%2C-multiple)
   is the closest real case. They imputed 1980 occupation and industry codes in 1970 census files with hundreds of small
   logistic regressions.
-
-## How to test it
-
-Use people in the CPS ASEC who reported their occupation, hide it for some of them, and impute it.
-
-**The benchmark data needs a more detailed code first.** `population.py` has 23 detailed occupation groups (`dtocc`), which
-is too few for this. Add the 4-digit census code.
-
-1. **Compare classifiers** by log loss on held-out people. This is quick, and doesn't need any imputation.
-2. **Compare methods:** the current `Multinomial`, the current one with a larger minimum leaf, and matching on
-   probabilities, with out-of-bag and with cross-fit predictions.
-3. **Judge them on what people would estimate**, not on how often the exact code is right:
-   - the share of people in each occupation
-   - average earnings by detailed occupation
-   - the same for rare occupations, and for similar occupations in different major groups
-   - regressions with occupation as a predictor
-   - coverage, time and memory
-
-Include 5,000 people as well as 50,000, since rare codes are the hard part.
-
-## Open questions
-
-- Should this replace the current matching in `Multinomial`, or be an option? If it does as well with few categories, one
-  method is simpler.
-- Should the default minimum leaf size go up now? The memory problem is there whatever we decide about matching.
-- How should survey weights enter: in the classifier, in the choice among the `k` donors, or both?
-- Should occupation and industry be imputed together, from the same donor? `donate_list=` can already do that, but the
-  classifier would only be trained on one of them.
