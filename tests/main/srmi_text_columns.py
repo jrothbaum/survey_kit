@@ -5,6 +5,8 @@ Text columns are categories, imputed or as predictors.
       text predictors are categories in every model, without declaring either
     - add(): a predictor list with text gives the same values as a formula with
       C(), for each model that only takes numbers
+    - a text variable with a model that only imputes numbers: an error when
+      it's added, unless the user's own step makes it a number first
     - what's imputed is one of the categories, and related to the predictors
 """
 
@@ -89,6 +91,39 @@ if __name__ == "__main__":
     srmi = SRMI.simple_model(df, index="id", auto_binary=False, parallel=False)
     assert srmi.simple_model_summary()["class"].to_list() == ["unordered_categorical", "continuous"]
     print("ok - classes= and auto_binary=False")
+
+    #   Text with a model for numbers, with and without a universe
+    adult = pl.when(c("age") >= 30).then("marital").otherwise(pl.lit(""))
+    for options in [{}, {"value": adult, "universe": c("age") >= 30}]:
+        for modeltype in [MT.LightGBM, MT.Regression]:
+            parameters = getattr(Parameters, modeltype.name)()
+            srmi = SRMI(df, index="id", predictors=["age", "sex"], parallel=False)
+            try:
+                srmi.add("marital", no_value="", modeltype=modeltype, parameters=parameters, **options)
+            except ValueError as e:
+                assert "marital is text" in str(e) and "Multinomial" in str(e), e
+            else:
+                raise AssertionError(f"no error: {modeltype}, {options}")
+            #   It can be added again, the way the error says
+            srmi.add("marital", no_value="", modeltype=MT.Multinomial, parameters=Parameters.Multinomial(), **options)
+            assert srmi.added == ["marital"] and len(srmi.variables) == 1
+
+    #   A hot deck is fine, and so is a step that makes it a number
+    is_married = Variable.PrePost.NarwhalsExpression(
+        (nw.col("marital") == "mar").cast(nw.Int64).alias("marital")
+    )
+    hot_deck = Parameters.HotDeck(model_list=[["sex"]])
+    SRMI(
+        df, index="id", parallel=False,
+        variables=[
+            Variable("marital", model=["sex"], modeltype=MT.HotDeck, parameters=hot_deck),
+            Variable(
+                "marital", model=["age"], modeltype=MT.LightGBM, parameters=Parameters.LightGBM(),
+                transforms=Variable.Transforms(pre=[is_married]),
+            ),
+        ],
+    )  # fmt: skip
+    print("ok - text needs a model for categories")
 
     small = {"n_estimators": 20, "n_jobs": 2}
     models = {

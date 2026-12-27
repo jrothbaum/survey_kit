@@ -6,6 +6,8 @@ applies to, worked out on srmi.df, and its Variable added to srmi.variables.
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
+
 import narwhals as nw
 import polars as pl
 
@@ -15,6 +17,17 @@ from . import groups as unit_groups
 from .variable import Variable
 
 _TEMPORARY = ["___value___", "___missing___", "___universe___", "___all_missing___"]
+
+
+@contextmanager
+def unchanged_if_it_fails(srmi):
+    """After a mistake, the SRMI is as it was, so the variable can be added again."""
+    before = (srmi.df, list(srmi.variables), list(srmi.added), dict(srmi.universes))
+    try:
+        yield
+    except Exception:
+        srmi.df, srmi.variables, srmi.added, srmi.universes = before
+        raise
 
 
 def add(srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings) -> None:

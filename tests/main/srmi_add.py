@@ -114,6 +114,7 @@ fails("before='pay' hasn't been added", name="food", value=c("FOOD"), before="pa
 fails("unit='hh' isn't in", name="food", value=c("FOOD"), unit="hh")
 fails("yn=pl.col('WORK') == 1", name="pay", value=c("PAY"), yn_var="WORK")
 fails("pass no_value=", name="letter", value=c("x").cast(pl.String))
+fails("letter is text (String), and LightGBM only", name="letter", value=c("x").cast(pl.String), no_value="")
 
 srmi = SRMI(tiny, index="age", predictors=["x"], parallel=False)
 srmi.add("food", value=c("FOOD") == 1).add("worked", value=c("WORK") == 1)

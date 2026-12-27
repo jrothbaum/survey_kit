@@ -1456,6 +1456,9 @@ class Variable(Serializable):
             dtype = nw.from_native(df).lazy().collect_schema().get(self.impute_var)
             own_model.check_settings(self.modeltype, self.impute_var, self.parameters, dtype)
 
+        #   Text can't be imputed by a model that predicts a number
+        self._validate_text_needs_category_model(df=df, added=added or [])
+
         if self.modeltype == Variable.ModelType.LightGBM:
             #   If impute_var is a dummy variable, can't run quantile gbm
             self._validate_lightgbm_boolean_quantile(df=df)
@@ -1566,6 +1569,50 @@ class Variable(Serializable):
                 logger.error(message)
                 raise Exception(message)
 
+    def _user_steps_before(self, added: list[Variable]) -> bool:
+        """
+        Do the user's own steps, for this variable or its y/n, run before
+        it's imputed? They can change it.
+        """
+        names = (self.impute_var, getattr(self, "parent", None))
+        steps = [
+            step
+            for v in [self, *(v for v in added if v.impute_var in names)]
+            for step in v.transforms.pre + v.transforms.pre_initialize
+        ]
+        #   (two_part() and the like have steps of their own, which don't)
+        return not all(
+            (getattr(getattr(step, "delegate", None), "__module__", None) or "").startswith("survey_kit.")
+            for step in steps
+        )
+
+    def _validate_text_needs_category_model(self, df: IntoFrameT, added: list[Variable]):
+        """
+        A text variable needs a model for categories (or a hot deck). The
+        others predict a number, and would fail partway through the run.
+        """
+        if self.modeltype not in (
+            Variable.ModelType.LightGBM,
+            Variable.ModelType.Regression,
+            Variable.ModelType.RandomForest,
+            Variable.ModelType.XGBoost,
+            Variable.ModelType.CatBoost,
+            Variable.ModelType.SklearnModel,
+            Variable.ModelType.TwoSampleRegression,
+        ):
+            return
+        dtype = nw.from_native(df).lazy().collect_schema().get(self.impute_var)
+        if dtype not in (nw.String, nw.Categorical, nw.Enum) or self._user_steps_before(added):
+            return
+        message = (
+            f"{self.impute_var} is text ({dtype}), and {self.modeltype.name} only imputes "
+            "numbers and True/False variables. Use modeltype=Variable.ModelType.Multinomial, "
+            "parameters=Parameters.Multinomial(), or if the categories have an order, "
+            "OrderedCategorical with Parameters.OrderedCategorical(categories=[...])."
+        )
+        logger.error(message)
+        raise ValueError(message)
+
     def _validate_match_on(self, df: IntoFrameT, added: list[Variable]):
         """
         Calculate pmm's match_on entries for the donors there are now. If
@@ -1577,17 +1624,7 @@ class Variable(Serializable):
         schema = nw.from_native(df).lazy().collect_schema()
         if not match_on or schema.get(self.impute_var) in (None, nw.Boolean):
             return
-        names = (self.impute_var, getattr(self, "parent", None))
-        steps = [
-            step
-            for v in [self, *(v for v in added if v.impute_var in names)]
-            for step in v.transforms.pre + v.transforms.pre_initialize
-        ]
-        #   (two_part() and the like have steps of their own, which don't)
-        check_values = all(
-            (getattr(getattr(step, "delegate", None), "__module__", None) or "").startswith("survey_kit.")
-            for step in steps
-        )
+        check_values = not self._user_steps_before(added)
         try:
             donors = self.df_predict_where(df, keep_vars=[self.impute_var])
         except Exception:

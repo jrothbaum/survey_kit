@@ -42,8 +42,9 @@ srmi = SRMI.simple_model(
 Here `marital` is a number. If a number like that has no missing values and is only a predictor, list it in
 `categorical_predictors=["region"]` instead.
 
-Leave text that isn't a category, such as names, IDs and free text, out of `df`. For text with hundreds of values,
-such as detailed occupation, group them first.
+Put IDs in `index=`, which keeps them in the results without imputing them or using them to predict. You can list
+more than one. Leave out names and other free text. For text with hundreds of values, such as detailed occupation,
+group them first.
 
 ## Issue 2: "Any? How much?"
 

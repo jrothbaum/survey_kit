@@ -1048,9 +1048,10 @@ class SRMI(Serializable):
         >>> srmi.add_two_part("pension", yn_var="has_pension", universe=c("age") >= 60)
         >>> srmi.run()
         """
-        add_variables.add(
-            self, name, value, missing, universe, unit, no_value, first_alone, before, settings,
-        )
+        with add_variables.unchanged_if_it_fails(self):
+            add_variables.add(
+                self, name, value, missing, universe, unit, no_value, first_alone, before, settings,
+            )
         return self
 
     def add_two_part(
@@ -1112,10 +1113,11 @@ class SRMI(Serializable):
         SRMI
             This SRMI.
         """
-        add_variables.add_two_part(
-            self, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared,
-            first_alone, before, transforms, settings,
-        )
+        with add_variables.unchanged_if_it_fails(self):
+            add_variables.add_two_part(
+                self, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared,
+                first_alone, before, transforms, settings,
+            )
         return self
 
     def _set_lightgbm_objective(self, variable: Variable) -> None:
