@@ -853,6 +853,19 @@ class Parameters:
         )
 
     @staticmethod
+    def _random_forest_defaults(parameters: dict) -> dict:
+        """RandomForest()'s defaults (see its docstring) - anything passed wins."""
+        defaults = {"max_features": 1 / 3, "min_samples_leaf": 5}
+        if parameters.get("bootstrap", True):
+            defaults["max_samples"] = 0.5
+        parameters = {**defaults, **parameters}
+        if parameters.get("bootstrap", True) and "oob_score" not in parameters:
+            #   Out-of-bag predictions are the donors' honest matching
+            #       values (see oob_score in RandomForest()'s docstring)
+            parameters = {**parameters, "oob_score": True}
+        return parameters
+
+    @staticmethod
     def RandomForest(
         parameters: dict | None = None,
         error: ErrorDraw = ErrorDraw.pmm,
@@ -944,15 +957,7 @@ class Parameters:
         """
         if parameters is None:
             parameters = {}
-        #   Forest defaults (see the docstring above) - anything passed wins
-        defaults = {"max_features": 1 / 3, "min_samples_leaf": 5}
-        if parameters.get("bootstrap", True):
-            defaults["max_samples"] = 0.5
-        parameters = {**defaults, **parameters}
-        if parameters.get("bootstrap", True) and "oob_score" not in parameters:
-            #   Out-of-bag predictions are the donors' honest matching
-            #       values (see oob_score in the docstring above)
-            parameters = {**parameters, "oob_score": True}
+        parameters = Parameters._random_forest_defaults(parameters)
 
         def _factory():
             return random_forest_regressor(parameters)
@@ -1431,30 +1436,30 @@ class Parameters:
         categories: list,
         parameters: dict | None = None,
         estimator: Callable[[], object] | None = None,
-        error: ErrorDraw = ErrorDraw.pmm,
+        error: ErrorDraw | None = None,
         random_share: float = 1.0,
         categorical_feature: list[str] | str | None = None,
         estimator_prepare_data: Callable[[object, object], tuple[object, object]]
         | None = None,
         donate_list: list[str] | None = None,
         donate_by: list[str] | str | None = None,
-        knearest: int = 10,
+        knearest: int | None = None,
+        cv_folds: int | str | None = None,
     ) -> dict:
         """
-        Parameters for imputing an ORDERED categorical variable (e.g. an
-        education level or a Likert scale) - unlike Multinomial()
-        (unordered, classification), this fits a mean-regression
-        estimator against an integer rank encoding of `categories`
-        (lowest/coarsest to highest/finest), then donates the REAL
-        observed category from a matched donor - never the numeric rank,
-        and never a category that wasn't actually observed, the same
-        guarantee Multinomial() and PMM/leaf donor matching already give
-        elsewhere.
+        Parameters for imputing an ordered categorical variable, such as an
+        education level or how healthy someone is. What's imputed is always
+        the category of someone who answered.
 
-        This reuses the same donor-matching machinery RandomForest()/
-        XGBoost()/CatBoost() etc. use for their own error=pmm/leaf, just
-        matched on the predicted rank instead of impute_var's own
-        (non-numeric) value - see impute.py's ordered_categorical().
+        By default it's Multinomial()'s hot deck (each recipient gets one
+        tree of a RandomForestClassifier, at random, and a donor from its leaf
+        in that tree), with trees that use the order: they predict whether
+        it's at least the second category, at least the third, and so on.
+
+        With error=, it's a regression of the categories' ranks (0, 1, 2,
+        ...), and a donor with a similar average rank. That treats the
+        categories as equally far apart, and someone who could be at either
+        end like someone in the middle.
 
         Parameters
         ----------
@@ -1464,23 +1469,22 @@ class Parameters:
             ["less_than_hs", "hs_grad", "some_college", "college_grad"]).
             Imputation raises if any observed value isn't in this list.
         parameters : dict, optional
-            Keyword arguments for the default estimator
-            (sklearn.ensemble.RandomForestRegressor(**parameters)) -
-            ignored if `estimator` is set. By default None.
+            Keyword arguments for the forest: scikit-learn's
+            RandomForestClassifier, with Multinomial()'s defaults, or with
+            error=, RandomForestRegressor, with RandomForest()'s. Ignored if
+            estimator is set. By default None.
         estimator : Callable[[], object], optional
             Zero-arg factory for a fresh, unfitted mean-regression
             estimator (e.g. `lambda: XGBRegressor(...)` or
-            `lambda: CatBoostRegressor(...)`), same shape as
-            SklearnModel()'s `factory`. By default None (uses
-            RandomForestRegressor(**parameters)).
+            `lambda: CatBoostRegressor(...)`) of the ranks, same shape as
+            SklearnModel()'s `factory`. By default None. Setting it, or
+            knearest, sets error to pmm unless you pass one.
         error : ErrorDraw, optional
-            pmm (knearest on the predicted rank) or leaf (tree leaf
-            co-occurrence - needs `estimator` to expose leaf indices,
-            e.g. the default RandomForestRegressor, or your own
-            XGBRegressor/CatBoostRegressor factory - see ErrorDraw.leaf's
-            docstring). ErrorDraw.Random isn't meaningful here (there's
-            no natural way to add continuous noise to a category and get
-            a valid category back). By default ErrorDraw.pmm.
+            By default None: the hot deck. pmm uses one of the knearest
+            donors on the average rank, and leaf one that shares leaves
+            with the recipient (`estimator` has to expose them, as a
+            RandomForestRegressor, XGBRegressor or CatBoostRegressor does).
+            Random isn't available: a category plus an error isn't one.
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
         categorical_feature : list[str] | str | None, optional
@@ -1497,8 +1501,13 @@ class Parameters:
             Grouping variable(s) - donors are only matched within the
             recipient's own group, by default None.
         knearest : int, optional
-            Only used when error=pmm - number of nearest neighbors (on
-            predicted rank) to draw from, by default 10.
+            For error=pmm, the number of donors to draw from, by default 10.
+        cv_folds : int | str, optional
+            For error=pmm, the number of groups to predict donors with
+            models that weren't fit on them (see
+            Parameters._tabular_ml_params). By default None: a random
+            forest's out-of-bag predictions, or "auto" for estimators
+            without them. 0 turns it off.
 
         Returns
         -------
@@ -1508,10 +1517,13 @@ class Parameters:
         if parameters is None:
             parameters = {}
 
-        if estimator is None:
+        if error is None and (estimator is not None or knearest is not None):
+            error = Parameters.ErrorDraw.pmm
+        if error is not None and estimator is None:
+            regressor = Parameters._random_forest_defaults(parameters)
 
             def estimator():
-                return random_forest_regressor(parameters)
+                return random_forest_regressor(regressor)
 
         if categorical_feature is None:
             categorical_feature = []
@@ -1528,6 +1540,7 @@ class Parameters:
 
         return {
             "categories": list(categories),
+            "parameters": parameters,
             "estimator": estimator,
             "error": error,
             "random_share": random_share,
@@ -1535,7 +1548,8 @@ class Parameters:
             "estimator_prepare_data": estimator_prepare_data,
             "donate_list": donate_list,
             "donate_by": donate_by,
-            "knearest": knearest,
+            "knearest": 10 if knearest is None else knearest,
+            "cv_folds": cv_folds,
         }
 
     @staticmethod

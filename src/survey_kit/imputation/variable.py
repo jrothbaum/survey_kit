@@ -165,16 +165,9 @@ class Variable(Serializable):
         Multinomial = 14
 
         #   Predict an ORDERED categorical y (e.g. education level, a
-        #       Likert scale) by fitting a mean-regression estimator
-        #       (default RandomForestRegressor, or your own factory)
-        #       against an integer rank encoding of the declared
-        #       category order, then donating the REAL observed category
-        #       from a matched donor - never the numeric rank, and never
-        #       a category that wasn't actually observed (same guarantee
-        #       Multinomial() gives). Donor matching is PMM (knearest on
-        #       the predicted rank) or leaf (tree leaf co-occurrence -
-        #       see ErrorDraw.leaf and utilities/leaf_donor_matching.py).
-        #       See Parameters.OrderedCategorical().
+        #       Likert scale): Multinomial's hot deck, with trees that use
+        #       the order, or a regression of the categories' ranks and
+        #       matching on it. See Parameters.OrderedCategorical().
         OrderedCategorical = 15
 
     class Class(Enum):
@@ -1183,6 +1176,7 @@ class Variable(Serializable):
                     if value_error == Parameters.ErrorDraw.leaf
                     else Parameters.ErrorDraw.pmm
                 ),
+                cv_folds=parameters.get("cv_folds"),
             )
         else:
             #   trivial_reuse (HotDeck/StatMatch), and at least one

@@ -875,11 +875,17 @@ class Impute:
         IntoFrameT
             Dataframe with multinomial-imputed values
         """
-        if df is None:
-            df = self.df
-
         self.logging.info("     Imputation using Multinomial")
+        return self._forest_hot_deck(self.df if df is None else df)
 
+    def _forest_hot_deck(self, df: IntoFrameT, categories: list | None = None) -> IntoFrameT:
+        """
+        multinomial(), and ordered_categorical() with its categories from
+        lowest to highest: the trees then predict whether it's at least each
+        one of them, so they separate the lowest from the highest before
+        neighbors. (The Gini impurity, averaged over those y/n's, is the
+        ranked probability score.)
+        """
         #   Predictors can be either form of model= - a plain column list
         #       or an R-style formula string. _build_model_matrix makes
         #       numeric columns of either, one-hot-encoding text and C(...)
@@ -953,7 +959,11 @@ class Impute:
         df_impute_pl = df_impute_pl.with_row_index(name="___row_pos___")
 
         X_model = df_model_mm.to_numpy()
-        y_model = df_model_pl[self.variable.impute_var].to_numpy()
+        if categories is None:
+            y_model = df_model_pl[self.variable.impute_var].to_numpy()
+        else:
+            self._check_categories(df_model_pl, categories)
+            y_model = _at_least(self._category_ranks(df_model_pl, categories))
         X_impute = df_impute_mm.to_numpy()
 
         weight = df_model_pl[self.weight].to_numpy() if self.weight != "" else None
@@ -994,9 +1004,16 @@ class Impute:
         ):
             stats_model_cols.append(self.original_variable.weight)
 
+        #   (the ranks of an ordered one can be averaged)
+        df_model_stats, df_impute_stats = df_model_pl.select(stats_model_cols), df_impute_matched
+        if categories is not None:
+            df_model_stats, df_impute_stats = [
+                frame.with_columns(self._category_ranks(frame, categories))
+                for frame in (df_model_stats, df_impute_stats)
+            ]
         self._post_impute_statistics(
-            df_model=nw_model_type.from_polars(df_model_pl.select(stats_model_cols)),
-            df_impute=nw_impute_type.from_polars(df_impute_matched),
+            df_model=nw_model_type.from_polars(df_model_stats),
+            df_impute=nw_impute_type.from_polars(df_impute_stats),
             donate_vars=donate_vars,
         )
 
@@ -1012,19 +1029,9 @@ class Impute:
         """
         Perform ordered-categorical imputation.
 
-        Unlike multinomial() (unordered, classification), this fits a
-        mean-regression estimator (default RandomForestRegressor, or any
-        factory supplied via Parameters.OrderedCategorical()) against an
-        integer rank encoding of the declared category order, then
-        donates the REAL observed category from a matched donor - never
-        the numeric rank, and never a category that wasn't actually
-        observed (same guarantee multinomial() gives). Donor matching is
-        either pmm (knearest on the predicted rank, via
-        _find_nearest_neighbor_by - the same mechanism plain
-        Regression()/RandomForest() use) or leaf (tree leaf
-        co-occurrence, via the same _leaf_match_donor_positions/
-        _leaf_gather_donations helpers multinomial() and
-        _regression_draw_errors's leaf branch use).
+        By default, multinomial()'s hot deck on the leaves of a forest, with
+        trees that use the order (see _forest_hot_deck). With error=pmm or
+        leaf, _match_on_average_rank().
 
         Parameters
         ----------
@@ -1040,9 +1047,43 @@ class Impute:
             df = self.df
 
         self.logging.info("     Imputation using OrderedCategorical")
+        if self.variable.parameters.get("error") is None:
+            return self._forest_hot_deck(df, categories=self.variable.parameters["categories"])
+        return self._match_on_average_rank(df)
 
+    def _category_ranks(self, df: pl.DataFrame, categories: list) -> pl.Series:
+        """impute_var as numbers: 0 for the lowest category, 1 for the next, ..."""
+        ranks = {category: float(i) for i, category in enumerate(categories)}
+        return df[self.variable.impute_var].replace_strict(ranks, return_dtype=pl.Float64)
+
+    def _check_categories(self, df_model: pl.DataFrame, categories: list) -> None:
+        """Every observed category has to be in the list."""
+        observed = set(df_model[self.variable.impute_var].drop_nulls().unique().to_list())
+        unknown = observed - set(categories)
+        if unknown:
+            message = (
+                f"{self.variable.impute_var}: OrderedCategorical's "
+                f"categories={categories} doesn't cover observed "
+                f"value(s) {sorted(unknown, key=str)} - every observed "
+                f"category must appear in categories (lowest/coarsest to "
+                f"highest/finest)."
+            )
+            self.logging.error(message)
+            raise ValueError(message)
+
+    def _match_on_average_rank(self, df: IntoFrameT) -> IntoFrameT:
+        """
+        ordered_categorical() with error=pmm or leaf: predict the average of
+        the categories' ranks (0, 1, 2, ...) with a mean-regression
+        estimator, and take the category of a donor with a similar
+        prediction (pmm) or in the same leaves (leaf).
+
+        For pmm, each donor is predicted by a model that wasn't fit on it,
+        as for RandomForest()/XGBoost(): predictions of the rows a model was
+        fit on are closer to their own category than a recipient's can be,
+        so recipients would be matched to the wrong donors.
+        """
         categories = self.variable.parameters["categories"]
-        category_rank = {cati: float(i) for i, cati in enumerate(categories)}
 
         [fb, _, model_vars] = self.variable.process_model(df)
         keep_vars = list(model_vars) + self.index
@@ -1091,20 +1132,7 @@ class Impute:
         df_model_pl = nw_model_type.to_polars().lazy().collect()
         df_impute_pl = nw_impute_type.to_polars().lazy().collect()
 
-        observed = set(
-            df_model_pl[self.variable.impute_var].drop_nulls().unique().to_list()
-        )
-        unknown = observed - set(categories)
-        if unknown:
-            message = (
-                f"{self.variable.impute_var}: OrderedCategorical's "
-                f"categories={categories} doesn't cover observed "
-                f"value(s) {sorted(unknown, key=str)} - every observed "
-                f"category must appear in categories (lowest/coarsest to "
-                f"highest/finest)."
-            )
-            self.logging.error(message)
-            raise ValueError(message)
+        self._check_categories(df_model_pl, categories)
 
         random_share = self.variable.parameters.get("random_share", 1.0)
         if random_share < 1:
@@ -1120,9 +1148,7 @@ class Impute:
         #       observed category, never an interpolated rank.
         rank_col = "___ordinal_rank___"
         df_model_pl = df_model_pl.with_columns(
-            pl.col(self.variable.impute_var)
-            .replace_strict(category_rank, return_dtype=pl.Float64)
-            .alias(rank_col)
+            self._category_ranks(df_model_pl, categories).alias(rank_col)
         )
 
         df_model_mm, df_impute_mm, vars_rhs = self._build_model_matrix(
@@ -1144,10 +1170,40 @@ class Impute:
 
         model.fit(X=df_model_mm, y=df_model_pl[rank_col], **fit_kwargs)
 
-        predict_rank_model = model.predict(df_model_mm)
-        predict_rank_impute = model.predict(df_impute_mm)
-
         errordraw = self.variable.parameters.get("error", Parameters.ErrorDraw.pmm)
+
+        def _predict(fitted, X):
+            return np.asarray(fitted.predict(X), dtype=float).ravel()
+
+        cv_folds = self.variable.parameters.get("cv_folds")
+        oob = getattr(model, "oob_prediction_", None)
+        if cv_folds is None and oob is None:
+            cv_folds = "auto"
+        if errordraw == Parameters.ErrorDraw.leaf:
+            #   (only for a group without a donor in the recipient's leaves)
+            cv_folds = 0
+        cv_folds = fold_count(cv_folds or 0, df_model, self.variable.impute_var)
+        if cv_folds > 1:
+            self.logging.info(f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models")
+
+            def _fit_fold(train_mask):
+                rows = df_model_pl.filter(train_mask)
+                weights = {"sample_weight": rows[self.weight]} if self.weight != "" else {}
+                fold_model = model_factory()
+                fold_model.fit(X=df_model_mm.filter(train_mask), y=rows[rank_col], **weights)
+                return fold_model
+
+            cross_fit = CrossFit(cv_folds, df_model_pl.height, df_impute, self.index)
+            predict_rank_model, predict_rank_impute = cross_fit.fit(
+                _fit_fold,
+                lambda m, mask: _predict(m, df_model_mm.filter(mask)),
+                lambda m, mask: _predict(m, df_impute_mm.filter(mask)),
+            )
+        else:
+            predict_rank_model = _predict(model, df_model_mm) if oob is None else np.asarray(oob, dtype=float).ravel()
+            predict_rank_impute = _predict(model, df_impute_mm)
+        if cv_folds > 1 or oob is not None:
+            predict_rank_model = self._average_over_tied_rows(predict_rank_model, df_model_mm)
 
         if errordraw == Parameters.ErrorDraw.leaf:
             self.logging.info(
@@ -1209,25 +1265,10 @@ class Impute:
         ):
             stats_model_cols.append(self.original_variable.weight)
 
-        #   _post_impute_statistics's default stats (mean/std/quantiles)
-        #       assume a numeric column - impute_var here is a category
-        #       label (often a string), which breaks that machinery (a
-        #       pre-existing gap in the generic stats path, not specific
-        #       to OrderedCategorical - it's just the first modeltype
-        #       that reliably hits it, since Multinomial()'s own tests
-        #       happen to use an Int64-coded category). Substitute the
-        #       already-known integer rank for STATS DISPLAY ONLY, under
-        #       the same column name - the actual donated/merged value
-        #       below is untouched, still the real observed category.
-        rank_expr = pl.col(self.variable.impute_var).replace_strict(
-            category_rank, return_dtype=pl.Float64
-        )
-        df_model_stats = df_model_pl.select(stats_model_cols).with_columns(
-            rank_expr.alias(self.variable.impute_var)
-        )
-        df_impute_stats = df_impute_matched.with_columns(
-            rank_expr.alias(self.variable.impute_var)
-        )
+        #   The statistics are of the ranks: categories can't be averaged
+        df_model_stats = df_model_pl.select(stats_model_cols)
+        df_model_stats = df_model_stats.with_columns(self._category_ranks(df_model_stats, categories))
+        df_impute_stats = df_impute_matched.with_columns(self._category_ranks(df_impute_matched, categories))
 
         self._post_impute_statistics(
             df_model=nw_model_type.from_polars(df_model_stats),
@@ -1641,8 +1682,8 @@ class Impute:
                 hot_deck.add_tree(donor_leaves[:, t], recipient_leaves[:, t])
             if donate_by:
                 share = settings["n_estimators"] / n_trees
-                probabilities_model = probabilities_model + share * forest.predict_proba(X_model)
-                probabilities_impute = probabilities_impute + share * forest.predict_proba(X_impute)
+                probabilities_model = probabilities_model + share * _probabilities(forest, X_model)
+                probabilities_impute = probabilities_impute + share * _probabilities(forest, X_impute)
             #   Before the next batch is fit, not after
             del forest
 
@@ -5946,3 +5987,18 @@ class Impute:
     #   HELPERS - General - END
     ##########################################################
     ##########################################################
+
+
+def _at_least(ranks: pl.Series) -> np.ndarray:
+    """One 0/1 column for each category that's observed but the lowest: is it that one or higher?"""
+    ranks = ranks.to_numpy()
+    observed = np.unique(ranks)
+    y = (ranks[:, None] >= observed[1:]).astype(np.int8)
+    #   (scikit-learn wants one y as a vector, and there's always at least one)
+    return y if y.shape[1] > 1 else y.sum(axis=1)
+
+
+def _probabilities(forest, X: np.ndarray) -> np.ndarray:
+    """predict_proba() with a column for each category, or for each of _at_least()'s y/n's."""
+    found = forest.predict_proba(X)
+    return np.stack([p[:, -1] for p in found], axis=1) if isinstance(found, list) else found

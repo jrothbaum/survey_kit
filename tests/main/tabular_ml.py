@@ -877,10 +877,9 @@ logger.info("tabular_ml.py: error=ErrorDraw.leaf checks passed")
 #   ============================================================
 #   Variable.ModelType.OrderedCategorical - like Multinomial(), donation-
 #       based (never invents a category that wasn't observed), but for an
-#       ORDERED categorical target: fits a mean-regression estimator
-#       against an integer rank encoding of the declared category order,
-#       then donates the real category from a matched donor (pmm on the
-#       predicted rank, or leaf co-occurrence).
+#       ORDERED categorical target. Its default hot deck is in
+#       srmi_ordered_category.py. Here: a mean regression of the categories'
+#       ranks, and a donor by pmm on the predicted rank or leaf co-occurrence.
 #   ============================================================
 
 oc_categories = ["low", "medium", "high", "very_high"]
@@ -898,7 +897,7 @@ df = df.with_columns(
     )
 )
 
-logger.info("OrderedCategorical: pmm (default), RandomForestRegressor default")
+logger.info("OrderedCategorical: pmm, RandomForestRegressor default")
 v_oc_pmm = Variable(
     impute_var="var_ordered",
     model=["x1", "x2"],
@@ -906,6 +905,7 @@ v_oc_pmm = Variable(
     parameters=Parameters.OrderedCategorical(
         categories=oc_categories,
         parameters={"n_estimators": 100, "max_depth": 6},
+        error=Parameters.ErrorDraw.pmm,
     ),
 )
 srmi_oc_pmm = SRMI(
