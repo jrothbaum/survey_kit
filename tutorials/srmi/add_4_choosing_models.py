@@ -30,19 +30,16 @@ srmi = SRMI(
     df,
     index=["household_id", "person_number"],
     predictors=["age", "sex", "education", "region"],
+    categorical=["marital", "region"],
+    ordered=["education"],
     n_implicates=2,
     n_iterations=3,
     seed=1234,
 )
 
 # %%
-logger.info("Marital status: a category, so predict the chance of each answer")
-srmi.add(
-    "marital",
-    no_value="",
-    modeltype=Variable.ModelType.Multinomial,
-    parameters=Parameters.Multinomial(),
-)
+logger.info("Marital status: a category, so use the answer of someone similar")
+srmi.add("marital")
 
 logger.info("Earnings: estimate a distribution for each person to draw from, not only the average")
 srmi.add_two_part(

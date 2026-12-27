@@ -51,6 +51,7 @@ from .utilities.leaf_donor_matching import (
 )
 from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute, match_nearest_k
 from .utilities.match_targets import prediction_columns, with_target
+from .utilities.category_steps import split, step_codes
 from .utilities.category_stats import category_stats_long, category_stats_wide
 from .utilities.random_intercepts import (
     encode_nested_groups,
@@ -967,7 +968,10 @@ class Impute:
         X_impute = df_impute_mm.to_numpy()
 
         weight = df_model_pl[self.weight].to_numpy() if self.weight != "" else None
-        matched_donor_idx = self._random_tree_hot_deck(
+        hot_deck = self._random_tree_hot_deck
+        if self.variable.parameters.get("steps"):
+            hot_deck = self._hot_deck_in_steps
+        matched_donor_idx = hot_deck(
             X_model=X_model,
             y_model=y_model,
             X_impute=X_impute,
@@ -1697,6 +1701,73 @@ class Impute:
             recipient_groups,
         )
         return matched_donor_idx
+
+    def _hot_deck_in_steps(
+        self,
+        X_model: np.ndarray,
+        y_model: np.ndarray,
+        X_impute: np.ndarray,
+        weight: np.ndarray | None,
+        df_model_pl: pl.DataFrame,
+        df_impute_pl: pl.DataFrame,
+        donate_by: list[str],
+    ) -> np.ndarray:
+        """
+        _random_tree_hot_deck() for steps= (see Parameters.Multinomial).
+
+        The steps split the categories into cells. In each step, and for
+        each cell that it splits, a forest fit to the cell's donors gives its
+        recipients a donor, whose category says which cell they're in next.
+        With split_within, one more forest in each cell with more than one
+        category left. y_model is what that one predicts.
+        """
+        observed = df_model_pl[self.variable.impute_var]
+        values = observed if observed.dtype.is_numeric() else observed.cast(pl.String)
+        first = values.arg_unique()
+        categories = observed.gather(first)
+        #   Each donor's category, as its position in categories
+        category = values.replace_strict(
+            values.gather(first), pl.arange(0, len(first), eager=True), return_dtype=pl.Int64
+        ).to_numpy()
+
+        donors = np.full(X_impute.shape[0], -1, dtype=np.int64)
+        cells = np.zeros(len(categories), dtype=np.int64)
+
+        def _draw(y: np.ndarray, which: np.ndarray, label: str) -> None:
+            """New donors for the recipients in these cells, from donors in the same one."""
+            #   (before anyone has a donor, there's only one cell)
+            now = np.where(donors >= 0, cells[category[donors]], cells[0])
+            for cell in which:
+                recipients = np.flatnonzero(now == cell)
+                if len(recipients) == 0:
+                    continue
+                inside = np.flatnonzero(cells[category] == cell)
+                self.logging.info(f"     {label}: {len(inside)} donors, {len(recipients)} recipients")
+                donors[recipients] = inside[
+                    self._random_tree_hot_deck(
+                        X_model=X_model[inside],
+                        y_model=y[inside],
+                        X_impute=X_impute[recipients],
+                        weight=None if weight is None else weight[inside],
+                        df_model_pl=df_model_pl[inside],
+                        df_impute_pl=df_impute_pl[recipients],
+                        donate_by=donate_by,
+                    )
+                ]
+
+        steps = step_codes(categories, self.variable.parameters["steps"])
+        for i, codes in enumerate(steps, 1):
+            after = split(cells, codes)
+            splits = [cell for cell in np.unique(cells) if len(np.unique(after[cells == cell])) > 1]
+            _draw(codes[category], splits, f"Step {i} of {len(steps)}")
+            cells = after
+        left = [cell for cell, n in zip(*np.unique(cells, return_counts=True)) if n > 1]
+        if self.variable.parameters.get("split_within"):
+            _draw(y_model, left, "Within a group")
+        if (donors < 0).any():
+            #   (every category that's observed is on the same side of every step)
+            _draw(y_model, [cells[0]], "No step to choose with")
+        return donors
 
     def _check_groups_have_donors(
         self, df_model_pl: pl.DataFrame, df_impute_pl: pl.DataFrame, donate_by: list[str]
@@ -3162,8 +3233,8 @@ class Impute:
 
     def _text_predictors(self, df_model: pl.DataFrame) -> list[str]:
         """
-        The text predictors in a model= list that have to be turned into 0/1
-        columns: none if the model handles text itself (LightGBM, XGBoost,
+        The text predictors (and the SRMI's categories that are numbers) in a model=
+        list that have to be turned into 0/1 columns: none if the model handles text itself (LightGBM, XGBoost,
         CatBoost, your own model), or for any in categorical_feature.
         """
         if self.variable.modeltype not in (
@@ -3174,10 +3245,11 @@ class Impute:
         ):
             return []
         declared = self.variable.parameters.get("categorical_feature") or []
+        categories = self.variable.categories_as_indicators()
         return [
             c
             for c in self.variable.model
-            if df_model.schema[c] in (pl.String, pl.Categorical, pl.Enum)
+            if (df_model.schema[c] in (pl.String, pl.Categorical, pl.Enum) or c in categories)
             and c not in declared
         ]
 
@@ -5733,6 +5805,8 @@ class Impute:
         #       mean/std there, and no convergence tracking for it.
         self.chain_mean = None
         self.chain_std = None
+        #   (a category's codes are numbers without a meaningful mean)
+        codes = [c for c, order in getattr(self.variable, "categories", {}).items() if order is None]
         numeric_impute_cols = (
             nw.from_native(df_impute)
             .lazy()
@@ -5740,7 +5814,7 @@ class Impute:
             .collect_schema()
             .names()
         )
-        if self.variable.impute_var in numeric_impute_cols:
+        if self.variable.impute_var in numeric_impute_cols and self.variable.impute_var not in codes:
             imputed_values = (
                 nw.from_native(df_impute)
                 .lazy()
@@ -5802,7 +5876,7 @@ class Impute:
             .collect_schema()
             .names()
         )
-        category_vars = [c for c in donate_vars if c not in summarizable_cols]
+        category_vars = [c for c in donate_vars if c not in summarizable_cols or c in codes]
         if category_vars:
             self._post_impute_category_stats(
                 df_summary=df_summary,
@@ -5811,6 +5885,10 @@ class Impute:
                 append=append,
                 show_by=show_by,
             )
+            if len(category_vars) == len(donate_vars):
+                self.logging.info(f"    (descriptive stats skipped - {donate_vars} are categories)")
+                return
+            donate_vars = [c for c in donate_vars if c not in codes]
 
         #   Statistics' default stat list (mean/std/quantiles) is numeric/
         #       boolean only - it silently drops any other-dtype column
@@ -5944,7 +6022,7 @@ class Impute:
         if keep_vars is None:
             keep_vars = safe_columns(df)
 
-        return (
+        return self.variable.with_categories(
             nw.from_native(self.variable.df_impute_where(df=df, keep_vars=keep_vars))
             .select(keep_vars)
             .lazy()
@@ -5980,7 +6058,7 @@ class Impute:
             .to_native()
         )
 
-        return df
+        return self.variable.with_categories(df)
 
     ##########################################################
     ##########################################################

@@ -14,6 +14,10 @@ import polars as pl
 from .. import logger
 from ..utilities.dataframe import apply_expr
 from . import groups as unit_groups
+from . import imputer as own_model
+from .parameters import Parameters
+from .utilities.auto_detect import _apply_categorical_feature
+from .utilities.category_steps import step_codes
 from .variable import Variable
 
 _TEMPORARY = ["___value___", "___missing___", "___universe___", "___all_missing___"]
@@ -22,11 +26,11 @@ _TEMPORARY = ["___value___", "___missing___", "___universe___", "___all_missing_
 @contextmanager
 def unchanged_if_it_fails(srmi):
     """After a mistake, the SRMI is as it was, so the variable can be added again."""
-    before = (srmi.df, list(srmi.variables), list(srmi.added), dict(srmi.universes))
+    before = (srmi.df, list(srmi.variables), list(srmi.added), dict(srmi.universes), dict(srmi.categories))
     try:
         yield
     except Exception:
-        srmi.df, srmi.variables, srmi.added, srmi.universes = before
+        srmi.df, srmi.variables, srmi.added, srmi.universes, srmi.categories = before
         raise
 
 
@@ -42,19 +46,27 @@ def add(srmi, name, value, missing, universe, unit, no_value, first_alone, befor
             "___universe___": universe,
         },
     )
-    if no_value is None:
-        dtype = df.collect_schema()["___value___"]
-        if dtype != nw.Boolean and not dtype.is_numeric():
-            raise ValueError(f"{name} is {dtype}: pass no_value=, what it is where it doesn't apply")
+    dtype = df.collect_schema()["___value___"]
+    is_text = dtype != nw.Boolean and not dtype.is_numeric()
+    if no_value is None and not is_text:
         no_value = False if dtype == nw.Boolean else 0
+    elif no_value is None and asked is not None:
+        _fail(name, f"it's {dtype}, so pass no_value=, what it is for people outside its universe")
+    elif isinstance(no_value, str) and not is_text:
+        _fail(name, f"it's {dtype}, so no_value= can't be text ({no_value!r})")
+    known = (
+        nw.when(~(_cleared(srmi, parent, unit) | nw.col("___missing___")))
+        .then(nw.col("___value___"))
+    )
     srmi.df = (
-        df.with_columns(
-            nw.when(_outside(parent))
-            .then(nw.lit(no_value))
-            .when(_cleared(srmi, parent, unit) | nw.col("___missing___"))
-            .then(None)
-            .otherwise(nw.col("___value___"))
-            .alias(name),
+        df.with_columns(known.alias("___value___"))
+        .with_columns(
+            #   (everyone's in it if there's no universe=)
+            (
+                nw.col("___value___")
+                if asked is None
+                else nw.when(_outside(parent)).then(nw.lit(no_value)).otherwise(nw.col("___value___"))
+            ).alias(name),
             *_asked(name, universe),
         )
         .drop(_TEMPORARY)
@@ -74,10 +86,160 @@ def add(srmi, name, value, missing, universe, unit, no_value, first_alone, befor
     srmi.universes[name] = asked
 
 
+#   The models that impute a category
+_CATEGORY_MODELS = (
+    Variable.ModelType.Multinomial,
+    Variable.ModelType.OrderedCategorical,
+    Variable.ModelType.HotDeck,
+    Variable.ModelType.StatMatch,
+)
+
+
+def add_category(
+    srmi, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value, first_alone,
+    before, settings,
+) -> None:
+    MT = Variable.ModelType
+    _check(srmi, [name], unit, before)
+    given = settings.get("parameters")
+    defined = srmi.categories.get(name)
+    if ordered is None:
+        if categories is not None and defined is None:
+            _fail(name, "categories= is for a variable whose categories have an order: add ordered=True")
+        ordered = defined is not None or settings.get("modeltype") == MT.OrderedCategorical
+    if not ordered and categories is not None:
+        _fail(name, "categories= is the order of the categories, so it can't go with ordered=False")
+    if universe is not None and no_value is None:
+        _fail(name, "pass no_value=, what it is for people outside its universe")
+
+    answers = _answers(srmi, name, value, missing, universe, unit, before)
+    if answers.dtype == pl.Boolean:
+        _fail(name, "it's True/False. Use add(), which doesn't need to know more about it")
+    if not answers.dtype.is_numeric() and (
+        sources := [g for g, group in srmi.groups.items() if name in group.sources]
+    ):
+        _fail(name, f"it's text, so the others' values can't be added up: take it out of {sources[0]!r}'s sources")
+
+    order = None
+    if ordered:
+        order = categories or (given or {}).get("categories") or defined
+        order = category_order(srmi, name, answers.dtype, order)
+        found = answers.cast(pl.String).to_list() if answers.dtype in _TEXT else answers.to_list()
+        if order and (unlisted := set(found) - set(order)):
+            _fail(name, f"its values include {sorted(unlisted, key=str)}, which aren't in categories={order}")
+
+    default = MT.OrderedCategorical if ordered else MT.Multinomial
+    if srmi.defaults.modeltype in (MT.HotDeck, MT.StatMatch) and given is None:
+        default = srmi.defaults.modeltype
+    modeltype = settings.get("modeltype") or default
+    if modeltype not in _CATEGORY_MODELS and not isinstance(modeltype, own_model.Imputer):
+        _fail(
+            name,
+            f"{modeltype.name} imputes numbers, not categories. Leave out modeltype=, or use Multinomial, "
+            "OrderedCategorical, a hot deck or your own model",
+        )
+    if modeltype in (MT.Multinomial, MT.OrderedCategorical):
+        defaults = srmi.defaults
+        if given is None and defaults.modeltype == modeltype:
+            given = defaults.parameters or None
+        parameters = dict(given if given is not None else getattr(Parameters, modeltype.name)())
+        if modeltype == MT.OrderedCategorical:
+            if "categories" not in parameters:
+                _fail(name, "parameters= has to be from Parameters.OrderedCategorical(), or set modeltype= too")
+            if (parameters["categories"] or order or []) != (order or []) and order:
+                _fail(name, f"parameters= has different categories, {parameters['categories']}, than {order}")
+            parameters["categories"] = order or sorted(answers.to_list())
+        elif "categories" in parameters:
+            _fail(name, "parameters= is from Parameters.OrderedCategorical(), so it needs ordered=True")
+        if steps is not None or split_within:
+            parameters.update(Parameters._category_steps(steps, split_within))
+        if parameters.get("steps"):
+            if parameters.get("error") is not None:
+                _fail(name, "steps= is for the default hot deck, without error=")
+            _check_steps(name, answers, parameters["steps"])
+        settings = {**settings, "parameters": parameters}
+        #   (these draw everyone at once, not one member of a group at a time)
+        if any(name in group.sources for group in srmi.groups.values()):
+            settings.setdefault("within_unit", False)
+    elif steps is not None or split_within:
+        _fail(name, f"steps= is for Multinomial and OrderedCategorical, not {modeltype}")
+
+    add(
+        srmi, name, value, missing, universe, unit, no_value, first_alone, before,
+        {**settings, "modeltype": modeltype},
+    )  # fmt: skip
+    srmi.categories[name] = order
+
+
+_TEXT = (pl.String, pl.Categorical, pl.Enum)
+
+
+def _answers(srmi, name, value, missing, universe, unit, before) -> pl.Series:
+    """The different answers of the people it was asked of."""
+    parent, rest = _split_universe(srmi, name, universe, before)
+    df = _with_columns(
+        srmi,
+        {
+            "___value___": nw.col(name) if value is None else value,
+            "___missing___": missing,
+            "___universe___": rest,
+        },
+    )
+    unknown = _outside(parent) | _cleared(srmi, parent, unit) | nw.col("___missing___")
+    answers = df.filter(~unknown).select(nw.col("___value___").alias(name)).unique().drop_nulls()
+    return answers.to_polars()[name].sort()
+
+
+def _check_steps(name: str, answers: pl.Series, steps: list) -> None:
+    try:
+        codes = step_codes(answers, steps)
+    except ValueError as error:
+        logger.error(str(error))
+        raise
+    if same := [i for i, code in enumerate(codes, 1) if len(set(code)) < 2 and len(answers) > 1]:
+        _fail(name, f"step {same[0]} is the same for all of its categories: {answers.to_list()[:10]}")
+
+
+def category_order(srmi, name: str, dtype, categories: list | None) -> list:
+    """The categories from lowest to highest. []: numbers, in their own order."""
+    if categories:
+        categories = list(categories)
+        if len(set(categories)) < len(categories) or len(categories) < 2:
+            _fail(name, f"its categories have to be at least two different values, and are {categories}")
+        return categories
+    if dtype.is_numeric():
+        return []
+    if name in srmi.category_orders:
+        return srmi.category_orders[name]
+    _fail(name, "it's text, so the order isn't known: list its categories from lowest to highest")
+
+
+def define_categories(srmi, categorical: list[str] | None, ordered: dict | list | None) -> None:
+    """SRMI(categorical=, ordered=). A column can also be made later, by add(value=)."""
+    categorical = [categorical] if isinstance(categorical, str) else list(categorical or [])
+    if not isinstance(ordered, dict):
+        ordered = dict.fromkeys([ordered] if isinstance(ordered, str) else ordered or [])
+    if both := [name for name in ordered if name in categorical]:
+        _fail(both[0], "it's in both categorical= and ordered=")
+    schema = srmi.df.schema if srmi.df is not None else {}
+    for name in categorical:
+        srmi.categories[name] = None
+    for name, order in ordered.items():
+        if name in schema and schema[name] != pl.Boolean:
+            order = category_order(srmi, name, schema[name], order)
+        srmi.categories[name] = list(order or [])
+    #   (a y/n is the same either way)
+    for name in [*categorical, *ordered]:
+        if schema.get(name) == pl.Boolean:
+            del srmi.categories[name]
+
+
 def add_two_part(
     srmi, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared, first_alone, before, transforms,
     settings,
 ) -> None:
+    if name in srmi.categories:
+        _fail(name, "it's a category in SRMI(categorical=, ordered=), and add_two_part() is for amounts")
     _check(srmi, [yn_var, name], unit, before)
     asked = universe
     parent, universe = _split_universe(srmi, name, universe, before)
@@ -180,8 +342,12 @@ def _split_first(srmi, variable: Variable) -> list[Variable]:
 
 def finish(srmi) -> None:
     """In run(): what needs every variable to have been added."""
-    if not srmi.added:
-        return
+    if srmi.added:
+        _finish_models(srmi)
+    _use_categories(srmi)
+
+
+def _finish_models(srmi) -> None:
     srmi.universes = {}
     _partner_categories(srmi)
     if srmi.groups:
@@ -250,6 +416,72 @@ def _partner_categories(srmi) -> None:
                 if settings is not parameters:
                     parameters["parameters"] = settings
         variable.parameters = parameters
+
+
+def _use_categories(srmi) -> None:
+    """
+    SRMI(categorical=, ordered=) and add_category(): they're categories in the
+    models of the variables they predict, if those have a list of predictors.
+    LightGBM, XGBoost and CatBoost are told which are. For the others, see
+    Variable.categories_as_indicators() and categories_as_ranks().
+    """
+    if not getattr(srmi, "categories", None):
+        return
+    _check_categories(srmi)
+    categories = {**srmi.categories, **_others_categories(srmi)}
+    for variable in srmi.variables:
+        variable.categories = categories
+        if not isinstance(variable.model, list) or variable.modeltype not in Variable._native_categories:
+            continue
+        unordered = [c for c in variable.model if c in categories and categories[c] is None]
+        if unordered:
+            declared = [c for c in variable.declared_categories() if c not in variable.model]
+            variable.parameters = _apply_categorical_feature(
+                variable.modeltype, variable.parameters or {}, unordered, variable.model + declared
+            )
+
+
+def _check_categories(srmi) -> None:
+    """They're in the data, and an ordered one doesn't have values without a place in the order."""
+    schema = srmi.df.schema
+    if unknown := [name for name in srmi.categories if name not in schema]:
+        _fail(unknown[0], "it's in categorical= or ordered=, but it isn't in the data")
+    no_values = {v.impute_var: getattr(v, "no_value", None) for v in srmi.variables}
+    for name, order in srmi.categories.items():
+        if not order:
+            continue
+        column = srmi.df[name]
+        found = (column.cast(pl.String) if column.dtype in _TEXT else column).unique().drop_nulls().to_list()
+        if unlisted := set(found) - {*order, no_values.get(name)}:
+            srmi._warn(
+                f"{name} has values that aren't in ordered=: {sorted(unlisted, key=str)[:10]}. As a predictor, "
+                "they're below the lowest one"
+            )
+
+
+def _others_categories(srmi) -> dict:
+    """The columns that are someone else's value of a category: a partner's, or the other one's in a pair."""
+    found = {}
+    for column, source in getattr(srmi, "partner_columns", {}).items():
+        if source in srmi.categories:
+            found[column] = srmi.categories[source]
+    for name, group in srmi.groups.items():
+        sources = [source for source in group.sources if source in srmi.categories]
+        if not sources:
+            continue
+        #   With one other member, the "sum" over the others is that member's value
+        n_others = nw.from_native(srmi.df).lazy().select(nw.col(group.n_name(name)).max()).collect().item()
+        for source in sources:
+            categories = srmi.categories[source]
+            if n_others is None or n_others <= 1:
+                found[group.others_name(name, source)] = categories
+            if categories is None and (group.total or (n_others or 0) > 1):
+                _fail(
+                    source,
+                    f"it's a category, and the group {name!r} adds up its members' values. Take it out of sources=, "
+                    "or use a True/False variable for the category that matters",
+                )
+    return found
 
 
 def with_group_index(df, groups: dict):

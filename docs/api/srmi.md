@@ -10,6 +10,7 @@
             - simple_model
             - simple_model_summary
             - add
+            - add_category
             - add_two_part
             - pre_check
             - run

@@ -1,9 +1,10 @@
-# Imputing a Category with Many Values
+# Imputing a Category
 
-**Status:** `Multinomial` works this way as of December 2026. This is why, and what we tested.
+**Status:** `Multinomial` and `OrderedCategorical` work this way as of December 2026. This is why, and what we tested.
 
-This is about unordered categories with dozens to hundreds of values, such as detailed occupation (about 500 codes),
+Most of this is about unordered categories with dozens to hundreds of values, such as detailed occupation (about 500 codes),
 industry or country of birth. The same method is used for a category with a handful of values, such as marital status.
+[Ordered categories](#categories-with-an-order), such as education, and [imputing in steps](#in-steps) are at the end.
 
 ## The goal
 
@@ -140,8 +141,8 @@ bias to matter.
 
 ## What we considered and set aside
 
-- **Imputing the major group first, then the detailed code within it.** A wrong major group can't be undone, and major
-  groups can hide real differences. A nursing supervisor (management) may have more in common with a registered nurse
+- **Imputing the major group first, then the detailed code within it,** as the default. It's an option (see
+  [In steps](#in-steps)). A wrong major group can't be undone, and major groups can hide real differences. A nursing supervisor (management) may have more in common with a registered nurse
   (healthcare) than with a food service manager.
 - **One forest for the major, minor and detailed codes together.** It doesn't force the groups on the result, but it still
   rewards splits that separate them, so it has the same problem.
@@ -149,6 +150,57 @@ bias to matter.
   in them look alike, whatever their major group. That's a better way to group, but matching people directly doesn't need
   groups at all.
 - **A multinomial logit.** It has a coefficient for every category and predictor, and often can't be fit (see below).
+
+## Categories with an order
+
+`OrderedCategorical` is the same hot deck, but its trees use the order. They don't predict the category. They predict the answers to
+"at least the second one?", "at least the third one?" and so on, all in the same tree. Taking the lowest for the highest gets all of those
+wrong, and taking it for its neighbor gets one wrong. The categories don't have to be equally far apart, and people who could be at
+either end look different from people in the middle.
+
+We compared it with the alternatives on education (5 levels, and all 16 in the CPS) and self-rated health (5 levels). These are 48
+samples of 5,000 workers with about 30% hidden, more often for people with high earnings. The statistics are each level's share, its
+average earnings, age and share female, regressions of earnings on it and the other way around, and how spread out it is for
+people with low and high earnings.
+
+- **Coverage** is how often the 95% confidence interval included the value for everyone.
+- **Slope** is how far the relationship with earnings was from the same samples with nothing hidden.
+
+| | Education, 5 levels | | Education, 16 levels | | Health | | Time (health) |
+|---|---|---|---|---|---|---|---|
+| | Coverage | Slope | Coverage | Slope | Coverage | Slope | |
+| Nothing hidden | 95.1% | | 93.6% | | 95.5% | | |
+| **Trees on "at least" each level** | **94.5%** | **-3.4%** | **93.8%** | **-3.4%** | **95.2%** | **-7.6%** | **0.3s** |
+| `Multinomial`, without the order | 95.0% | -3.6% | 93.7% | -3.4% | 95.8% | -7.8% | 0.3s |
+| Average rank, random forest (`error=pmm`) | 95.1% | -0.9% | not run | | 96.0% | -9.3% | 0.3s |
+| Average rank, LightGBM | 95.1% | -2.2% | not run | | 94.9% | -12.6% | 0.3s |
+| One y/n for each level in turn, logit | 93.5% | -4.3% | not run | | 94.5% | -11.3% | 0.4s |
+| One y/n for each level in turn, LightGBM | 94.5% | -3.2% | not run | | 93.8% | -13.0% | 0.6s |
+| One y/n for each level in turn, forest | 92.7% | -5.2% | 92.5% | -7.0% | 94.5% | -10.7% | 0.8s |
+| `OrderedCategorical` before December 2026 | 70.1% | +12.7% | 80.9% | +13.1% | 58.2% | +32.3% | 0.9s |
+
+- **There was a bug before.** It matched on the average rank, but predicted each donor with a forest that was fit on them. That puts
+  donors too close to their own answers, so people were matched to the wrong ones. Now donors are predicted by trees that didn't use them.
+- **Using the order made little difference** compared with `Multinomial`, with 1,000 people as well as 5,000. We use it because it doesn't
+  cost anything.
+- **Matching on the average rank does as well, done right.** It's still available. It isn't the default because it treats the levels as equally
+  far apart and can't tell the ends from the middle.
+
+## In steps
+
+`steps=` splits the categories in an order you choose. Each step has a forest of its own for each group it splits, and the value comes
+from the donor in the last step. With `split_within=True`, another forest chooses within each group that has more than one category
+left. For occupation, with the 22 major groups as the only step:
+
+| | 5,000 people (48 samples) | 15,000 people (24 samples) | Time with 15,000 |
+|---|---|---|---|
+| Nothing hidden | 94.6% | 94.2% | |
+| One model | 94.4% | 93.4% | 2.5s |
+| Major group, and the donor's occupation | 94.5% | 93.4% | 0.9s |
+| Major group, then a forest in each one | 94.5% | 93.9% | 1.9s |
+
+It was no less accurate, and faster without a forest in each group. More steps can be worse: see "one y/n for each level" above. The
+table is from a test with separate variables for the group and the occupation. `steps=` itself covered 94.5% with 5,000 people, both ways.
 
 ## What others have found
 

@@ -75,13 +75,15 @@ def find(srmi, predictors_of, threshold: float = THRESHOLD) -> tuple[list[dict],
     if srmi.parallel.enabled and srmi.parallel.call_inputs is not None and srmi.parallel.call_inputs.max_cpus > 0:
         threads = min(threads, srmi.parallel.call_inputs.max_cpus)
 
+    #   Codes (see SRMI.add_category) aren't amounts
+    codes = [c for c, order in getattr(srmi, "categories", {}).items() if order is None]
     found, failed = [], []
     for name, (predictors, where) in checks.items():
         #   It's only a check: a problem in it shouldn't stop the others
         try:
             asked = df if where is None else apply_expr(df, "filter", where)
             rows = _sample(asked.filter(pl.col(name).is_not_null()).select(name, *predictors), name)
-            found += check(rows, name, threshold, threads)
+            found += check(rows, name, threshold, threads, codes)
         except Exception as error:
             logger.info(f"     {name}: {type(error).__name__}: {error}")
             failed.append(name)
@@ -100,16 +102,17 @@ def _sample(rows: pl.DataFrame, name: str) -> pl.DataFrame:
     return kept.sample(fraction=1, shuffle=True, seed=1)
 
 
-def check(rows: pl.DataFrame, name: str, threshold: float, threads: int) -> list[dict]:
+def check(rows: pl.DataFrame, name: str, threshold: float, threads: int, codes: list[str] = ()) -> list[dict]:
     """One variable (the predictors are every other column): a dict if there's something to say."""
-    y, binary = _target(rows[name])
+    as_text = rows.with_columns(pl.col(c).cast(pl.String) for c in codes if c in rows.columns)
+    y, binary = _target(as_text[name])
     if y is None:
         return []
     predictors = [c for c in rows.columns if c != name and rows[c].n_unique() > 1]
     if not predictors:
         return []
     follow_ups = [c for c in predictors if _follow_up(rows[name], rows[c])]
-    score, low, importance = _model(rows.select(predictors), y, binary, threads)
+    score, low, importance = _model(as_text.select(predictors), y, binary, threads)
     important = []
     if low >= threshold:
         important = [c for c, share in sorted(importance.items(), key=lambda i: -i[1]) if share >= IMPORTANT]

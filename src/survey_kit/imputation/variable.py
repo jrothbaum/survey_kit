@@ -646,6 +646,11 @@ class Variable(Serializable):
         #   Set later
         self.imputation_flag = ""
 
+        #   The columns that are categories (SRMI(categorical=, ordered=) and
+        #       add_category()): {name: the categories from lowest to highest,
+        #       [] for numbers in their own order, or None if there's no order}
+        self.categories = {}
+
         #   No selection/pre-selection on hot deck, stat match, or a
         #       two-sample regression that's just reloading a previously
         #       persisted model (load_from_save) - there's no model
@@ -1356,6 +1361,88 @@ class Variable(Serializable):
                     self.parameters, keep
                 )
 
+    #   How each model gets a predictor that's a category (as the user's list
+    #       of predictors, not a formula)
+    _native_categories = (ModelType.LightGBM, ModelType.XGBoost, ModelType.CatBoost)
+    _needs_indicators = (
+        ModelType.Regression,
+        ModelType.RandomForest,
+        ModelType.Multinomial,
+        ModelType.OrderedCategorical,
+    )
+
+    def declared_categories(self) -> list[str]:
+        """categorical_feature= in its parameters (LightGBM's is with its own settings)."""
+        parameters = self.parameters or {}
+        nested = parameters.get("parameters")
+        declared = parameters.get("categorical_feature") or (
+            nested.get("categorical_feature") if isinstance(nested, dict) else None
+        )
+        return [declared] if isinstance(declared, str) else list(declared or [])
+
+    def categories_as_ranks(self) -> list[str]:
+        """
+        The ordered categories that are numbers in this model, 0 for the lowest:
+        a tree can split them at any point. A regression would fit a straight
+        line, so there each one has its own coefficient.
+        """
+        if not isinstance(self.model, list) or (
+            self.modeltype not in self._native_categories
+            and (self.modeltype not in self._needs_indicators or self.modeltype == Variable.ModelType.Regression)
+        ):
+            return []
+        other = {*self._used_as_they_are(), *self.declared_categories()}
+        categories = getattr(self, "categories", {})
+        return [c for c in self.model if categories.get(c) is not None and c not in other]
+
+    def _used_as_they_are(self) -> set[str]:
+        """Columns that aren't only predictors, so their values can't be changed."""
+        parameters = self.parameters or {}
+        used = {self.impute_var, *self.By}
+        for use in ["donate_list", "donate_by", "group_levels"]:
+            given = parameters.get(use) or []
+            used.update([given] if isinstance(given, str) else given)
+        return used
+
+    def categories_as_indicators(self) -> list[str]:
+        """The SRMI's categories that are 0/1 columns, one for each category, in this model."""
+        if not isinstance(self.model, list) or self.modeltype not in self._needs_indicators:
+            return []
+        other = {*self.categories_as_ranks(), *self.declared_categories()}
+        return [c for c in self.model if c in getattr(self, "categories", {}) and c not in other]
+
+    def with_categories(self, df: IntoFrameT) -> IntoFrameT:
+        """
+        df with its categories the way the model needs them: categories_as_ranks()
+        as numbers (-1 for a value that isn't in the list, such as no_value), and
+        for LightGBM, XGBoost and CatBoost, number codes as text. (LightGBM
+        numbers text itself, and wants codes from 0 without gaps.)
+        """
+        schema = nw.from_native(df).lazy().collect_schema()
+        names = schema.names()
+        changed = []
+        if isinstance(self.model, list) and self.modeltype in self._native_categories:
+            as_they_are = self._used_as_they_are()
+            changed = [
+                pl.col(c).cast(pl.String)
+                for c, order in getattr(self, "categories", {}).items()
+                if order is None and c in self.model and c in names and schema[c].is_numeric() and c not in as_they_are
+            ]
+        for c in self.categories_as_ranks():
+            categories = self.categories[c]
+            in_order = all(not isinstance(v, str) for v in categories) and categories == sorted(categories)
+            #   (numbers in order can stay as they are)
+            if c in names and not in_order:
+                value = pl.col(c).cast(pl.String if isinstance(categories[0], str) else pl.Float64)
+                rank = value.replace_strict(
+                    categories, list(range(len(categories))), default=-1, return_dtype=pl.Float64
+                )
+                changed.append(pl.when(pl.col(c).is_not_null()).then(rank).alias(c))
+        if not changed:
+            return df
+        nw_type = NarwhalsType(df)
+        return nw_type.from_polars(nw_type.to_polars().with_columns(changed))
+
     def process_model(
         self, df: IntoFrameT, NoConstant: bool = False
     ) -> tuple[FormulaBuilder, FormulaBuilder, list[str]]:
@@ -1367,9 +1454,12 @@ class Variable(Serializable):
             else:
                 constant = "1"
             fb = FormulaBuilder(df=df)
-            fb.formula = f"{self.impute_var}~{constant}+{'+'.join(self.model)}"
+            #   (NoConstant is for selecting variables)
+            indicators = self.categories_as_indicators() if NoConstant else []
+            terms = "+".join(f"C({c})" if c in indicators else c for c in self.model)
+            fb.formula = f"{self.impute_var}~{constant}+{terms}"
             fb_rhs = FormulaBuilder(df=df)
-            fb_rhs.formula = f"~{constant}+{'+'.join(self.model)}"
+            fb_rhs.formula = f"~{constant}+{terms}"
         else:
             if self.model == "":
                 formula = "~0"
@@ -1450,6 +1540,10 @@ class Variable(Serializable):
 
         #   Text can't be imputed by a model that predicts a number
         self._validate_text_needs_category_model(df=df, added=added or [])
+        if self.modeltype == Variable.ModelType.OrderedCategorical and not (self.parameters or {}).get("categories"):
+            message = f"{self.impute_var}: Parameters.OrderedCategorical() needs categories=[...], from lowest to highest"
+            logger.error(message)
+            raise ValueError(message)
 
         if self.modeltype == Variable.ModelType.LightGBM:
             #   If impute_var is a dummy variable, can't run quantile gbm
@@ -1598,9 +1692,9 @@ class Variable(Serializable):
             return
         message = (
             f"{self.impute_var} is text ({dtype}), and {self.modeltype.name} only imputes "
-            "numbers and True/False variables. Use modeltype=Variable.ModelType.Multinomial, "
-            "parameters=Parameters.Multinomial(), or if the categories have an order, "
-            "OrderedCategorical with Parameters.OrderedCategorical(categories=[...])."
+            f"numbers and True/False variables. Use srmi.add_category({self.impute_var!r}), or if the "
+            f"categories have an order, srmi.add_category({self.impute_var!r}, ordered=True, categories=[...]). "
+            "In a Variable, use modeltype=Variable.ModelType.Multinomial or OrderedCategorical."
         )
         logger.error(message)
         raise ValueError(message)

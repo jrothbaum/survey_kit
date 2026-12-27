@@ -111,6 +111,19 @@ class SRMI(Serializable):
     shared : str, optional
         For add_two_part(): a pair group, such as couples, to check for
         amounts its members often report identically (joint accounts).
+    categorical : list[str], optional
+        Columns that are categories without an order, such as region or
+        occupation codes. Text already is. They're categories both when
+        add() imputes them and when they predict other variables (in a list
+        of predictors; a formula is used as you wrote it).
+    ordered : dict[str, list] | list[str], optional
+        Columns that are categories with an order, and the categories from
+        lowest to highest: {"education": ["no degree", "high school",
+        "college"], "health": None}. None is for the order of the numbers (or
+        of an Enum), and a list of names is None for all of them. As
+        predictors, trees use the order as a number, and a regression has a
+        coefficient for each category. A category that isn't in either is an
+        amount if it's a number.
     n_implicates, n_iterations, seed : optional
         How many imputations, how many passes through the variables for each
         (or an SRMI.Convergence, to run until they've converged), and the
@@ -475,6 +488,8 @@ class SRMI(Serializable):
             predictors: list[str] | None = None,
             missing=None,
             shared: str | None = None,
+            categorical: list[str] | None = None,
+            ordered: dict[str, list | None] | list[str] | None = None,
         ):
             """
             Parameters
@@ -495,9 +510,7 @@ class SRMI(Serializable):
             parameters : dict, optional
                 Model parameters dictionary, by default None.
             ordered_categorical : list, optional
-                List of categorical variables in model that are ordered, by default None
-                    An example would be education (vs. a variable with no ordering like
-                    state or county code).
+                The old name of ordered.
             predictors : list[str], optional
                 For SRMI.add() and add_two_part(): columns that help predict
                 every variable, with the other added variables and the
@@ -509,7 +522,11 @@ class SRMI(Serializable):
             shared : str, optional
                 For SRMI.add_two_part(): the pair group to check for amounts
                 its members often share. By default None.
+            categorical, ordered : optional
+                Which columns are categories. See SRMI.
             """
+            self.categorical = categorical
+            self.ordered = ordered if ordered is not None else ordered_categorical
             self.predictors = list(predictors) if predictors is not None else []
             self.missing = missing
             self.shared = shared
@@ -530,7 +547,6 @@ class SRMI(Serializable):
                 parameters = {}
             self.parameters = parameters
 
-            self.ordered_categorical = ordered_categorical
 
     def __init__(
         self,
@@ -551,6 +567,8 @@ class SRMI(Serializable):
         parameters: dict | None = None,
         missing=None,
         shared: str | None = None,
+        categorical: list[str] | None = None,
+        ordered: dict[str, list | None] | list[str] | None = None,
         n_implicates: int | None = None,
         n_iterations: int | str | SRMI.Convergence | None = None,
         seed: int | None = None,
@@ -562,6 +580,7 @@ class SRMI(Serializable):
         defaults = _options(
             SRMI.Defaults, "defaults", defaults, weight=weight, predictors=predictors,
             modeltype=modeltype, parameters=parameters, missing=missing, shared=shared,
+            categorical=categorical, ordered=ordered,
         )
         replication = _options(
             SRMI.Replication, "replication", replication, n_implicates=n_implicates,
@@ -698,6 +717,17 @@ class SRMI(Serializable):
         self.added = []
         #   ...and the universes they were given (until run())
         self.universes = {}
+        #   Which columns are categories: {name: the categories from lowest to
+        #       highest, [] for numbers in their own order, or None if they
+        #       don't have one}
+        self.categories = {}
+        #   ...and the orders that the data already has
+        self.category_orders = {
+            name: list(dtype.categories)
+            for name, dtype in (nw.from_native(df).lazy().collect_schema().items() if df is not None else [])
+            if dtype == nw.Enum
+        }
+        add_variables.define_categories(self, self.defaults.categorical, self.defaults.ordered)
         if self.groups and self.df is not None:
             columns = set(self.df.columns)
             if all(v in columns for g in self.groups.values() for v in g.sources):
@@ -984,7 +1014,9 @@ class SRMI(Serializable):
         **settings,
     ) -> SRMI:
         """
-        Add one variable to impute: a y/n, a category, a count or an amount.
+        Add one variable to impute: a y/n, a count or an amount, or a
+        category if it's in SRMI(categorical=, ordered=). See add_category()
+        for others.
 
         It's predicted from SRMI(predictors=...), every other added variable
         and the groups' columns. Variables are imputed in the order they're
@@ -1013,7 +1045,7 @@ class SRMI(Serializable):
             None (one value per row).
         no_value : optional
             What it is outside its universe. By default False for a y/n and
-            0 for a number.
+            0 for a number. A category or text with a universe needs one.
         first_alone : bool, optional
             Couples (or other groups) where more than one value is missing:
             draw the first person with a second model that doesn't use the
@@ -1047,9 +1079,95 @@ class SRMI(Serializable):
         >>> srmi.add_two_part("pension", yn_var="has_pension", universe=c("age") >= 60)
         >>> srmi.run()
         """
+        if name in self.categories and "modeltype" not in settings:
+            return self.add_category(
+                name, value=value, missing=missing, universe=universe, unit=unit, no_value=no_value,
+                first_alone=first_alone, before=before, **settings,
+            )
         with add_variables.unchanged_if_it_fails(self):
             add_variables.add(
                 self, name, value, missing, universe, unit, no_value, first_alone, before, settings,
+            )
+        return self
+
+    def add_category(
+        self,
+        name: str,
+        ordered: bool | None = None,
+        categories: list | None = None,
+        steps: list | None = None,
+        split_within: bool = False,
+        value=None,
+        missing=None,
+        universe=None,
+        unit: str | None = None,
+        no_value=None,
+        first_alone: bool = False,
+        before: str | None = None,
+        **settings,
+    ) -> SRMI:
+        """
+        Add a category to impute, such as marital status or occupation, as
+        text or as number codes. What's imputed is always the answer of
+        someone in the data.
+
+        add() does the same for a variable in SRMI(categorical=, ordered=).
+        This is for one that isn't there, to change what it says, or for
+        steps=. In the models of the other variables it's a category too, as
+        it would be from SRMI().
+
+        Parameters
+        ----------
+        name : str
+            The variable's name.
+        ordered : bool, optional
+            Whether the categories have an order, such as education's. If
+            so, it's imputed with OrderedCategorical, otherwise with
+            Multinomial. By default what SRMI() says, or False.
+        categories : list, optional
+            With ordered=True, all of the categories from lowest to
+            highest. Needed for text. By default the order of the numbers
+            (or of an Enum or an ordered pandas category).
+        steps : list, optional
+            Impute it in steps, with expressions of the variable itself,
+            each a y/n or a category: [pl.col("education") >= 39,
+            pl.col("education") >= 43] is "finished high school?" and then,
+            for those who did, "finished college?". Each step is a model of
+            its own, for the people it can still make a difference for. By
+            default None, one model for all of the categories.
+        split_within : bool, optional
+            With steps=, more than one category can be left at the end (a
+            bachelor's or a doctorate). By default False: it's the category
+            of the donor from the last step. True fits another model within
+            each group to choose.
+        value, missing, universe, unit, first_alone, before
+            As for add().
+        no_value : optional
+            What it is for people outside its universe, e.g. "" or -1.
+            Needed with universe=.
+        **settings
+            model=, modeltype=, parameters= (or anything else Variable()
+            takes) for this variable. modeltype= has to be one that imputes
+            categories: Multinomial, OrderedCategorical, HotDeck, StatMatch
+            or your own model.
+
+        Returns
+        -------
+        SRMI
+            This SRMI.
+
+        Examples
+        --------
+        >>> srmi.add_category("marital")
+        >>> srmi.add_category("health", ordered=True, categories=["poor", "fair", "good", "excellent"])
+        >>> srmi.add_category(
+        ...     "occupation", universe="worked", no_value=-1, steps=[pl.col("occupation") // 1000]
+        ... )
+        """
+        with add_variables.unchanged_if_it_fails(self):
+            add_variables.add_category(
+                self, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value,
+                first_alone, before, settings,
             )
         return self
 
@@ -1891,7 +2009,7 @@ class SRMI(Serializable):
                 .filter(~nw.col(variable.impute_var).is_null())
                 .to_native()
             )
-            df_tune = variable.df_where(df_tune)
+            df_tune = variable.with_categories(variable.df_where(df_tune))
 
             #   Hold out one fold's share, so tuning fits see as many donors
             #       as the imputation's cross-fit models
@@ -2943,16 +3061,10 @@ class SRMI(Serializable):
         propensity model (also a LightGBM fit) treats the same columns
         as categorical rather than mis-coding them as numeric.
         """
-        cat = vari.parameters.get("categorical_feature")
-        if not cat:
-            nested = vari.parameters.get("parameters")
-            if isinstance(nested, dict):
-                cat = nested.get("categorical_feature")
-        if not cat:
-            return []
-        if isinstance(cat, str):
-            return [cat]
-        return list(cat)
+        declared = vari.declared_categories()
+        codes = [c for c, order in getattr(vari, "categories", {}).items() if order is None]
+        model = vari.model if isinstance(vari.model, list) else []
+        return declared + [c for c in model if c in codes and c not in declared]
 
     def _variable_predictors(self, vari: Variable, df0: IntoFrameT) -> list[str]:
         """
@@ -3375,14 +3487,8 @@ def _model_predictors(variable: Variable) -> tuple[list[str], list[str]]:
     model = variable.model
     if isinstance(model, list):
         predictors = [str(p) for p in model]
-        parameters = variable.parameters or {}
-        declared = parameters.get("categorical_feature") or (
-            (parameters.get("parameters") or {}).get("categorical_feature")
-            if isinstance(parameters.get("parameters"), dict)
-            else None
-        )
-        declared = set(declared or [])
-        return predictors, [p for p in predictors if p in declared]
+        categories = {*variable.declared_categories(), *variable.categories_as_indicators()}
+        return predictors, [p for p in predictors if p in categories]
 
     terms = [t.strip() for t in str(model or "").split("~")[-1].split("+")]
     predictors, categorical = [], []

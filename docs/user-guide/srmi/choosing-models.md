@@ -8,24 +8,64 @@ This page covers the times you'd want something else. You can use a different mo
 
 ## Issue 1: The answer is a category
 
-The default model treats a variable as a number. Marital status isn't one: if married is 1 and widowed is 4.  The values 1 and 4 have no cardinal meaning (widowed isn't 4 times married) and they aren't 'ordered' in any meaningful sense. Use a model for categories:
+The default model treats a variable as a number. Marital status isn't one: if married is 1 and widowed is 4.  The values 1 and 4 have no cardinal meaning (widowed isn't 4 times married) and they aren't 'ordered' in any meaningful sense.
+
+Say which columns are categories when you set up the SRMI, and then add them like anything else:
 
 ```python
-from survey_kit.imputation.parameters import Parameters
-from survey_kit.imputation.variable import Variable
+srmi = SRMI(
+    df,
+    index=["household_id", "person_number"],
+    predictors=["age", "sex", "education", "region"],
+    categorical=["marital", "region", "occupation"],
+    ordered={"education": ["no diploma", "high school", "some college", "college"], "health": None},
+)
+srmi.add("marital")
+srmi.add("health")
+srmi.add("occupation", universe="worked", no_value=-1)
+```
 
-srmi.add(
-    "marital",
-    no_value="",
-    modeltype=Variable.ModelType.Multinomial,
-    parameters=Parameters.Multinomial(),
+- **`categorical=`** is for categories without an order. Text columns already count as categories when they're
+  predictors, but you need this to impute them.
+- **`ordered=`** is for categories with an order. List them from lowest to highest, or use `None` if they're numbers
+  that are already in order.
+- **`no_value=`** is what to use for people who weren't asked. It's only needed with `universe=`.
+
+The imputed value is always the answer of someone similar who answered. Both kinds are also treated as categories when
+they predict other variables, so an occupation code of 4720 isn't an amount. This doesn't apply if you write `model=`
+as a formula. There, use `C(occupation)`.
+
+### One variable at a time
+
+`add_category()` does the same for one variable, without `categorical=` or `ordered=`. If you use both,
+`add_category()` wins.
+
+```python
+srmi.add_category("marital")
+srmi.add_category("health", ordered=True)
+```
+
+### In steps
+
+One model for the whole variable is usually enough. If you'd rather decide what's imputed first, list the steps:
+
+```python
+c = pl.col
+srmi.add_category(
+    "education",
+    ordered=True,
+    steps=[c("education") >= 39, c("education") >= 43],   # finished high school? then: finished college?
 )
 ```
 
-If the variable is text, `no_value=` is required. It's what to use for people who weren't asked.
+Each step has its own model, and only uses people it still matters for: someone who didn't finish high school isn't
+in the model for college. Everyone gets the education of the person they were matched to in their last step. If that
+leaves more than one possibility, such as a bachelor's or a doctorate, `split_within=True` fits another model within the group to
+choose between them.
 
-If the categories have an order, such as education, use `Variable.ModelType.OrderedCategorical` with
-`Parameters.OrderedCategorical(categories=[...])`, listing them from lowest to highest.
+A step can also be a category, such as the major group of an occupation. Many small steps can weaken
+relationships: with 15 of them, the relationship between education and earnings was 7% too weak in our tests, compared with 3%
+for one model.
 
 Yes/no variables don't need this.
 
@@ -34,6 +74,9 @@ Yes/no variables don't need this.
 A salaried worker and a self-employed person may both be expected to earn $60,000, but the self-employed person could be more likely to earn almost nothing or several hundred thousand than a salaried worker. By default, SRMI draws a value from people with a similar expected value, which assumes that the expected value is enough to characterize the distribution. When it isn't, use `quantiles=` to estimate a distribution of values to draw from:
 
 ```python
+from survey_kit.imputation.parameters import Parameters
+from survey_kit.imputation.variable import Variable
+
 srmi.add_two_part(
     "earnings",
     yn_var="worked",

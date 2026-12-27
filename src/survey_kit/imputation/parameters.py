@@ -1355,11 +1355,22 @@ class Parameters:
         )
 
     @staticmethod
+    def _category_steps(steps: list | None, split_within: bool) -> dict:
+        """steps= and split_within= of Multinomial() and OrderedCategorical()."""
+        if steps is None and not split_within:
+            return {}
+        if not steps:
+            raise ValueError("split_within=True needs steps=[...]" if steps is None else "steps= is empty")
+        return {"steps": list(steps) if isinstance(steps, (list, tuple)) else [steps], "split_within": split_within}
+
+    @staticmethod
     def Multinomial(
         parameters: dict | None = None,
         donate_list: list[str] | None = None,
         donate_by: list[str] | str | None = None,
         random_share: float = 1.0,
+        steps: list | None = None,
+        split_within: bool = False,
     ) -> dict:
         """
         Parameters for imputing an unordered categorical variable with 3+
@@ -1407,6 +1418,18 @@ class Parameters:
             recipient's own group, by default None.
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
+        steps : list, optional
+            Impute it in steps: expressions of the variable itself, such as
+            [pl.col("education") >= 39, pl.col("education") >= 43], each a
+            y/n or a category (e.g. the major group of an occupation). Each
+            step has its own forest, fit to the people it can still make a
+            difference for given their answers to the ones before. The
+            value is the one of the donor in the last step. By default
+            None: one forest for all of the categories.
+        split_within : bool, optional
+            With steps=, where more than one category is left at the end, fit
+            another forest within each group of them to choose. By default
+            False.
 
         Returns
         -------
@@ -1429,11 +1452,12 @@ class Parameters:
             "donate_list": donate_list,
             "donate_by": donate_by,
             "random_share": random_share,
+            **Parameters._category_steps(steps, split_within),
         }
 
     @staticmethod
     def OrderedCategorical(
-        categories: list,
+        categories: list | None = None,
         parameters: dict | None = None,
         estimator: Callable[[], object] | None = None,
         error: ErrorDraw | None = None,
@@ -1445,6 +1469,8 @@ class Parameters:
         donate_by: list[str] | str | None = None,
         knearest: int | None = None,
         cv_folds: int | str | None = None,
+        steps: list | None = None,
+        split_within: bool = False,
     ) -> dict:
         """
         Parameters for imputing an ordered categorical variable, such as an
@@ -1463,11 +1489,12 @@ class Parameters:
 
         Parameters
         ----------
-        categories : list
+        categories : list, optional
             Every observed value of impute_var, ordered from
             lowest/coarsest to highest/finest (e.g.
             ["less_than_hs", "hs_grad", "some_college", "college_grad"]).
             Imputation raises if any observed value isn't in this list.
+            Needed in a Variable. SRMI.add_category() fills it in.
         parameters : dict, optional
             Keyword arguments for the forest: scikit-learn's
             RandomForestClassifier, with Multinomial()'s defaults, or with
@@ -1508,6 +1535,18 @@ class Parameters:
             Parameters._tabular_ml_params). By default None: a random
             forest's out-of-bag predictions, or "auto" for estimators
             without them. 0 turns it off.
+        steps : list, optional
+            Impute it in steps: expressions of the variable itself, such as
+            [pl.col("education") >= 39, pl.col("education") >= 43], each a
+            y/n or a category (e.g. the major group of an occupation). Each
+            step has its own forest, fit to the people it can still make a
+            difference for given their answers to the ones before. The
+            value is the one of the donor in the last step. By default
+            None: one forest for all of the categories.
+        split_within : bool, optional
+            With steps=, where more than one category is left at the end, fit
+            another forest within each group of them to choose. By default
+            False.
 
         Returns
         -------
@@ -1538,8 +1577,13 @@ class Parameters:
         elif type(donate_by) is str:
             donate_by = [donate_by]
 
+        steps = Parameters._category_steps(steps, split_within)
+        if steps and error is not None:
+            raise ValueError("OrderedCategorical: steps= is for the default hot deck, without error=")
+
         return {
-            "categories": list(categories),
+            "categories": None if categories is None else list(categories),
+            **steps,
             "parameters": parameters,
             "estimator": estimator,
             "error": error,

@@ -90,8 +90,8 @@ doesn't learn from it.
 | `pmm` | `Variable.ModelType.Regression` | `Parameters.Regression()` |
 | `norm` | `Variable.ModelType.Regression` | `Parameters.Regression(error=Parameters.ErrorDraw.Random)` |
 | `logreg` | `Variable.ModelType.Regression` | `Parameters.Regression(model=Parameters.RegressionModel.Logit)` |
-| `polyreg` | `Variable.ModelType.Multinomial` | `Parameters.Multinomial()` |
-| `polr` | `Variable.ModelType.OrderedCategorical` | `Parameters.OrderedCategorical(categories=[...])` |
+| `polyreg` | `Variable.ModelType.Multinomial`, or `categorical=[...]` in `SRMI()` | `Parameters.Multinomial()` |
+| `polr` | `Variable.ModelType.OrderedCategorical`, or `ordered={...}` in `SRMI()` | `Parameters.OrderedCategorical(categories=[...])` |
 | `rf` | `Variable.ModelType.RandomForest` | `Parameters.RandomForest()` |
 | `2l.*`, for people within groups | Any of the regressions or trees | `group_levels=["state"]` |
 

@@ -24,7 +24,8 @@ srmi.AddVariable(
 
 `model=` can also be an R-style formula, such as `"~age + sex + C(region)"`. Text predictors are treated as
 categories either way. `C()` is for categories stored as numbers. XGBoost and CatBoost need text
-predictors named in `categorical_feature=`, and `SklearnModel` gets them as they are.
+predictors named in `categorical_feature=`, and `SklearnModel` gets them as they are. Or name the categories once, in
+`SRMI(categorical=[...], ordered={...})`, and every list of predictors uses them the way its model needs.
 
 ## The same thing, both ways
 
@@ -77,7 +78,7 @@ imputes one spouse and then uses that value for the other.
 | `RandomForest`, `XGBoost`, `CatBoost` | `RandomForest()`, ... | Other tree ensembles |
 | `SklearnModel` | `SklearnModel(factory=...)` | Any scikit-learn-style estimator (`factory` returns a new one) |
 | `SRMI.Imputer`, your own class | `Imputer()` | Anything else. See [Your own model](#your-own-model) |
-| `Multinomial`, `OrderedCategorical` | `Multinomial()`, `OrderedCategorical(categories=[...])` | Unordered and ordered categories |
+| `Multinomial`, `OrderedCategorical` | `Multinomial()`, `OrderedCategorical(categories=[...])` | Unordered and ordered categories: the answer of someone in the same leaf of a random tree. `add()` picks these for you. See [Choosing Models](choosing-models.md#issue-1-the-answer-is-a-category) |
 | `TwoSampleRegression` | `TwoSampleRegression(path_save=...)` | Estimate a regression in one place and draw in another, such as with secure data. See [Choosing Models](choosing-models.md#issue-5-the-model-and-the-missing-values-are-in-different-places) |
 
 For most of them, `error=` sets how the imputed value is chosen:
