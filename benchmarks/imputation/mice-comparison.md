@@ -9,8 +9,12 @@ In short:
 - **Relationships between variables:** both made them too weak. survey_kit was closer in the regressions for
   earnings, and `mice` in the one for hours. With a more detailed formula, `mice` was also closer in the one for
   full-year, full-time work.
-- **Speed:** survey_kit was about 8 times as fast with 50,000 people, and 20 times with 500,000. With a small file and
-  few predictors, `mice` is faster.
+- **When the model is wrong:** survey_kit is more robust to misspecification. In practice nobody knows the right formula.
+  A careful one here still missed the interaction that mattered most. survey_kit weakened that relationship too, but by
+  less.
+- **Speed:** `mice` is faster for small, simple models, because survey_kit does more: it looks for curves and interactions
+  instead of fitting a formula. survey_kit scales better with more people, more predictors, and categories with many
+  levels.
 - **Memory:** `mice` used less with 50,000 people or fewer, and survey_kit used less with 500,000.
 
 ## The test
@@ -115,22 +119,62 @@ doing anything else. `mice` used the detailed formula:
 
 | People | Time: survey_kit | Time: `mice` | Memory: survey_kit | Memory: `mice` |
 |---|---|---|---|---|
-| 5,000 | **13 seconds** | 24 seconds | 1.4 GB | **0.3 GB** |
-| 50,000 | **21 seconds** | 2 minutes 40 seconds | 1.7 GB | **1.0 GB** |
-| 250,000 | **44 seconds** | 12 minutes 23 seconds | **3.0 GB** | 3.2 GB |
-| 500,000 | **1 minute 17 seconds** | 25 minutes 44 seconds | **4.3 GB** | 6.6 GB |
+| 5,000 | **4 seconds** | 24 seconds | 1.4 GB | **0.3 GB** |
+| 50,000 | **9 seconds** | 2 minutes 40 seconds | 1.7 GB | **1.0 GB** |
+| 250,000 | **30 seconds** | 12 minutes 23 seconds | **3.1 GB** | 3.2 GB |
+| 500,000 | **1 minute 1 second** | 25 minutes 44 seconds | **4.7 GB** | 6.6 GB |
 
 The first two rows are the average of two runs, and the last two are one run each. The samples are from the 2021 to 2025
 surveys. Those have about 266,000 people, so the sample of 500,000 repeats some of them. Memory is the total for all of
 the processes that each package starts. In the last two rows, `mice` ran without the two terms for age. With 50,000
 people, they added about 6 seconds.
 
-survey_kit uses all of the CPUs by default, and `mice()` uses one. When we split `mice` across 5 processes, one for each
-completed file, 5,000 people took 5 seconds. We didn't try that with more people.
+survey_kit uses all of the CPUs by default, and `mice()` uses one, so part of the difference is that. When we split `mice`
+across 5 processes, one for each completed file, 5,000 people took 5 seconds. We didn't try that with more people.
 
-The number of predictors matters too. These models had state and detailed occupation in them, which is slow for a
-regression. In the [example with 4 predictors](../../docs/user-guide/srmi/coming-from-mice.md), `mice` took about 4 seconds and survey_kit about
-25, though that had 10 iterations.
+These models had state and detailed occupation in them, which is slow for a regression. The next section shows how much
+that matters.
+
+### More predictors, and categories with more levels
+
+This starts with 4 predictors and 20,000 people from our synthetic survey, and adds to them. It has 5 completed files and
+3 iterations. Here `mice` is split across 5 processes, with its default models:
+
+| Added to the model | survey_kit | `mice` |
+|---|---|---|
+| 10 numbers | 4 seconds | **2 seconds** |
+| 100 numbers | **15 seconds** | 17 seconds |
+| 200 numbers | **30 seconds** | 47 seconds |
+| 400 numbers | **1 minute 12 seconds** | 2 minutes 36 seconds |
+| A category with 10 levels | 4 seconds | **2 seconds** |
+| A category with 50 levels | **4 seconds** | 5 seconds |
+| A category with 200 levels | **4 seconds** | 34 seconds |
+| A category with 400 levels | **4 seconds** | 2 minutes 4 seconds |
+
+A regression has a column for every level of a category, and LightGBM doesn't need them. With only numbers, it took about
+100 for survey_kit to catch up.
+
+For a small file with few predictors, `mice` is the faster one. With 8,000 people, 4 predictors and 10 iterations, it took 3
+seconds in one process, and survey_kit took 7.
+
+### Compared with other flexible models
+
+The regressions above do less than survey_kit's default model does. These also look for curves and interactions:
+
+| Added to the model | survey_kit | `mice`, random forest | `mice`, CART |
+|---|---|---|---|
+| 100 numbers | **15 seconds** | 26 seconds | 1 minute 33 seconds |
+| A category with 10 levels | **4 seconds** | 7 seconds | 8 seconds |
+| A category with 200 levels | **4 seconds** | 29 seconds | 2 minutes 16 seconds |
+
+In `mice`, these two methods ignore the `exclude` setting that keeps people without earnings from being matched to workers.
+We added a few lines so that they fit hours and earnings for workers only, as the other models here do.
+
+We left out [`mixgb`](https://cran.r-project.org/package=mixgb), an R package that uses XGBoost. We didn't find a way to
+have it impute whether someone worked and then the amounts for workers, so it wouldn't be doing the same thing.
+
+The times in these two tables are one run each, and include starting up. The added predictors are random, so they say
+nothing about accuracy. The code is in `scaling.py`.
 
 ## What the test covers
 
