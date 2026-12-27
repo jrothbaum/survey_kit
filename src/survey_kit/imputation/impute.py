@@ -65,7 +65,11 @@ from .utilities.random_intercepts import (
 from .variable import Variable
 from . import groups as unit_groups
 from . import imputer as own_model
-from .parameters import Parameters, random_forest_classifier
+from .parameters import (
+    Parameters,
+    multinomial_forest_parameters,
+    random_forest_classifier,
+)
 from .selection import Selection
 
 if TYPE_CHECKING:
@@ -1607,7 +1611,9 @@ class Impute:
         )
 
         settings = random_forest_classifier(
-            self.variable.parameters.get("parameters") or {}
+            multinomial_forest_parameters(
+                self.variable.parameters.get("parameters") or {}, n_donors=len(y_model)
+            )
         ).get_params()
         n_trees = settings["n_estimators"]
         #   (One source of random numbers for all of the batches: a seed

@@ -45,6 +45,23 @@ def random_forest_regressor(parameters: dict):
     return _forest_regressor_class()(**_sklearn_forest_kwargs(parameters))
 
 
+#   Multinomial's defaults. Each recipient draws from one tree, so more trees
+#       don't make its match any better, only slower. Bigger ones do, but the
+#       memory is in proportion to the people a tree is fit to
+MULTINOMIAL_TREES = 25
+MULTINOMIAL_MAX_SAMPLES = 50_000
+
+
+def multinomial_forest_parameters(parameters: dict, n_donors: int) -> dict:
+    """parameters for Multinomial's forest, with its defaults for what isn't there."""
+    defaults = {"n_estimators": MULTINOMIAL_TREES}
+    #   (scikit-learn doesn't take more than there are, or a limit without
+    #       its bootstrap)
+    if n_donors > MULTINOMIAL_MAX_SAMPLES and parameters.get("bootstrap", True):
+        defaults["max_samples"] = MULTINOMIAL_MAX_SAMPLES
+    return {**defaults, **parameters}
+
+
 def random_forest_classifier(parameters: dict):
     """
     scikit-learn's RandomForestClassifier with n_jobs defaulted. Not Intel's
@@ -1365,7 +1382,13 @@ class Parameters:
         parameters : dict, optional
             Keyword arguments passed straight through to
             sklearn.ensemble.RandomForestClassifier(**parameters), by
-            default None (RandomForestClassifier's own defaults). No
+            default None: 25 trees ("n_estimators"), each fit to at most
+            50,000 donors ("max_samples", None for no limit), and
+            RandomForestClassifier's own defaults for the rest. Each
+            recipient draws from one tree, so more trees are slower but
+            not better. More donors for each tree does give closer
+            matches, but takes more memory. Every donor can be drawn,
+            whatever max_samples is. No
             native categorical predictor handling (same restriction as
             RandomForest()) - model= can be a plain column list or an
             R-style formula string. Text predictors are one-hot encoded

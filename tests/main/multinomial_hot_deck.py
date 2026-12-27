@@ -7,7 +7,11 @@ import numpy as np
 import polars as pl
 
 from survey_kit import logger
-from survey_kit.imputation.parameters import Parameters, random_forest_classifier
+from survey_kit.imputation.parameters import (
+    Parameters,
+    multinomial_forest_parameters,
+    random_forest_classifier,
+)
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.utilities.leaf_donor_matching import (
     RandomTreeHotDeck,
@@ -60,8 +64,10 @@ df = df.with_columns(
 )
 
 
-def run(name: str, n_trees: int = 30, cpus: int | None = None, weight: str = "w", **options) -> pl.DataFrame:
-    parameters = {"n_estimators": n_trees, "min_samples_leaf": 50, **options}
+def run(name: str, n_trees: int | None = 30, cpus: int | None = None, weight: str = "w", **options) -> pl.DataFrame:
+    parameters = {"min_samples_leaf": 50, **options}
+    if n_trees is not None:
+        parameters["n_estimators"] = n_trees
     if cpus is not None:
         parameters["n_jobs"] = cpus
     srmi = SRMI(
@@ -112,5 +118,17 @@ assert run("seed_1", cpus=1, random_state=3).equals(run("seed_4", cpus=4, random
 
 #   (Multinomial fits the forest in batches, which needs scikit-learn's own)
 assert type(random_forest_classifier({})).__module__.startswith("sklearn.")
+
+logger.info("=== Defaults, which parameters= overrides ===")
+assert multinomial_forest_parameters({}, 50_000) == {"n_estimators": 25}
+assert multinomial_forest_parameters({}, 50_001) == {"n_estimators": 25, "max_samples": 50_000}
+theirs = {"n_estimators": 100, "max_samples": None}
+assert multinomial_forest_parameters(theirs, 60_000) == theirs
+assert "max_samples" not in multinomial_forest_parameters({"bootstrap": False}, 60_000)
+#   What's used in a run
+default = run("default", n_trees=None)
+assert default.equals(run("trees_25", n_trees=25))
+assert not default.equals(run("trees_100", n_trees=100))
+assert not default.equals(run("fewer_people", n_trees=25, max_samples=500))
 
 logger.info("ALL PASSED")

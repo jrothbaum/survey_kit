@@ -44,14 +44,35 @@ so the same seed gives the same results with any number of CPUs.
 This needs scikit-learn's own forest. Intel's version (`sklearnex`) gives different trees when they're split up, and it wasn't any faster
 for this.
 
-Measured with the CPS occupations below, 4 CPUs, and one completed file at a time:
+### How many trees, and how big
 
-| | Before | Now |
-|---|---|---|
-| 10,000 people: memory | 6.0 GB | 0.6 GB |
-| 10,000 people: time for each completed file | 2.5s | 2.7s |
-| 50,000 people: memory | not run | 1.2 GB |
-| 50,000 people: time for each completed file | not run | 8.9s |
+The defaults are **25 trees**, each fit to at most **50,000 people**. The limit only matters for files with more donors than that,
+and everyone who reported the category can still be a donor. To change them:
+
+```python
+Parameters.Multinomial(parameters={"n_estimators": 100, "max_samples": None})   # None: no limit
+```
+
+**More trees don't help.** In most uses of a forest, more trees are better because each person's prediction is an average over all of
+them. Here each person only draws from one. **Bigger trees do help**, but memory is in proportion to the size of a tree times
+the number fit at once. With 50,000 people (3 samples; columns as in the next section):
+
+| Trees | People per tree | Memory | Time | Earnings | Education |
+|---|---|---|---|---|---|
+| 25 | 5,000 | 0.4 GB | 1.3s | -4.6% | -7.5% |
+| 100 | 5,000 | 0.4 GB | 4.5s | -4.7% | -7.1% |
+| 400 | 5,000 | 0.4 GB | 17.1s | -4.9% | -7.2% |
+| 20 | 25,000 | 1.2 GB | 2.1s | -3.0% | -4.7% |
+
+Memory and time for one completed file, with 4 CPUs and the CPS occupations below:
+
+| People | At first: whole forest, 100 trees | 100 trees, a few at a time | Now: 25 trees, up to 50,000 people each |
+|---|---|---|---|
+| 10,000 | 6.0 GB, 2.5s | 0.6 GB, 2.7s | not run |
+| 100,000 | not run | 2.4 GB, 18.3s | 2.4 GB, 4.4s |
+| 300,000 | not run | not run | 2.8 GB, 8.4s |
+
+The 300,000 people are the same records used three times, with small changes, so that row only says something about memory and time.
 
 ## What we tested
 
@@ -92,9 +113,28 @@ sample with nothing hidden, so 0% is best:
 - **A relationship that isn't in the model gets weaker.** Having a pension plan wasn't a predictor, and its differences between occupations were about 8% too
   small. Anything that will be studied by occupation has to be a predictor, earnings above all.
 
+### Confidence intervals
+
+We drew repeated samples, imputed 5 completed files for each, and counted how often the 95% confidence interval included the value for
+everyone. The statistics are the share of people in each of the 20 largest occupations, and their average log earnings, share female and average education
+code. Class of worker has 6 values, and we used all of them.
+
+| Imputed | People | Trees | People per tree | Samples | Coverage | Nothing hidden |
+|---|---|---|---|---|---|---|
+| Occupation | 5,000 | 100 | no limit | 60 | 94.5% | 94.7% |
+| Occupation | 5,000 | 25 | no limit | 60 | 94.5% | 94.7% |
+| Occupation | 15,000 | 25 | no limit | 40 | 93.7% | 94.4% |
+| Occupation | 15,000 | 25 | 5,000 | 40 | 94.0% | 94.4% |
+| Class of worker | 5,000 | 100 | no limit | 60 | 94.9% | 95.3% |
+| Class of worker | 5,000 | 25 | no limit | 60 | 94.6% | 95.3% |
+
+Coverage is close to 95% throughout, and 25 trees did as well as 100. It could be lower in much larger files, where intervals are narrow enough for a small
+bias to matter.
+
 ### What we haven't tested
 
-- Whether confidence intervals cover the truth as often as they should.
+- Coverage with more than 15,000 people, for rare occupations, or for regressions with occupation as a predictor.
+- Many more predictors. These tests used about 20. Each split looks at a random few, so a lot of irrelevant ones could make matches worse.
 - Occupation imputed together with other missing variables, over several iterations.
 - Occupation and industry from the same donor. `donate_list=` does that, but the trees only learn to tell occupations apart.
 
