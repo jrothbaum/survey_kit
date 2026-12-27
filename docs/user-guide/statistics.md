@@ -4,7 +4,7 @@
 
 The Statistics module provides tools for calculating summary statistics with proper standard errors for complex survey data and multiple imputation. It handles three key sources of uncertainty:
 
-- **Sampling variance** - From complex survey designs (stratification, clustering, unequal weights) with replicate weights (for examples, see [CPS ASEC documentation](https://www2.census.gov/programs-surveys/cps/datasets/2025/march/2025_ASEC_Replicate_Weight_Usage_Instructions.docx), [ACS documentation](https://www.census.gov/programs-surveys/acs/data/variance-tables.html), [Consumer Expenditure Survey documentation](https://www.bls.gov/cex/pumd-getting-started-guide.htm), [SCF documentation](https://www.federalreserve.gov/econres/scfindex.htm), [MEPS documentation](https://www.federalreserve.gov/econres/scfindex.htm), ...)
+- **Sampling variance** - From complex survey designs (stratification, clustering, unequal weights) with replicate weights (for examples, see [CPS ASEC documentation](https://www2.census.gov/programs-surveys/cps/datasets/2025/march/2025_ASEC_Replicate_Weight_Usage_Instructions.docx), [ACS documentation](https://www.census.gov/programs-surveys/acs/data/variance-tables.html), [Consumer Expenditure Survey documentation](https://www.bls.gov/cex/pumd-getting-started-guide.htm), [SCF documentation](https://www.federalreserve.gov/econres/scfindex.htm), [MEPS documentation](https://meps.ahrq.gov/mepsweb/survey_comp/standard_errors.jsp), ...)
 - **Imputation uncertainty** - When working with multiply imputed data
 - **Both combined** - Full uncertainty accounting when you have imputed data with replicate weights
 

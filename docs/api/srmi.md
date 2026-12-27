@@ -11,6 +11,7 @@
             - simple_model_summary
             - add
             - add_two_part
+            - pre_check
             - run
             - extend
             - load

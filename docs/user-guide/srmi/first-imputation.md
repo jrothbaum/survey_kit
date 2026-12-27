@@ -20,6 +20,35 @@ an answer is null if the person skipped the question, and yes/no answers are Tru
 
 ## Start simple
 
+Create the survey, keeping the columns this page uses and giving them simpler names:
+
+```python
+from survey_kit.tutorials.data import synthetic_survey
+
+df = synthetic_survey(n_households=2_000).to_df(compress=False)
+df = df.select(
+    household_id="h_seq",
+    person_number="a_lineno",
+    spouse_number="a_spouse",
+    weight="repwt_0",
+    age="a_age",
+    sex="a_sex",
+    education="a_hga",
+    region="gereg",
+    insured="hi_yn",
+    worked="ern_yn",
+    earnings="ern_val",
+    hours="hrswk",
+    has_retirement="ret_yn",
+    retirement="ret_val",
+    has_interest="int_yn",
+    interest="int_val",
+    snap="hfoodsp",
+)
+```
+
+To use your own data, make `df` your data frame, with one row per person and nulls where an answer is missing.
+
 This imputes health insurance:
 
 ```python
