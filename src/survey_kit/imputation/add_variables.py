@@ -19,6 +19,7 @@ from . import same_as as same_answers
 from .parameters import Parameters
 from .utilities.auto_detect import _apply_categorical_feature
 from .utilities.category_steps import step_codes
+from .utilities.group_sets import as_given, group_columns, group_sets
 from .variable import Variable, default_parameters
 
 _TEMPORARY = ["___value___", "___missing___", "___universe___", "___all_missing___"]
@@ -382,19 +383,22 @@ _GROUPED_MODELS = [
 ]  # fmt: skip
 
 
-def with_group_levels(srmi, name: str, group_levels: list[str] | str | None, settings: dict) -> dict:
+def with_group_levels(
+    srmi, name: str, group_levels: list[str] | list[list[str]] | str | None, settings: dict
+) -> dict:
     """The settings, with group_levels= in parameters=."""
     if not group_levels:
         return settings
-    group_levels = [group_levels] if isinstance(group_levels, str) else list(group_levels)
+    group_levels = as_given(group_sets(group_levels))
+    columns = group_columns(group_levels)
     resolved = _settings(srmi, settings)
     modeltype, parameters = resolved["modeltype"], resolved["parameters"]
     if getattr(modeltype, "name", "") not in _GROUPED_MODELS:
         _fail(name, f"group_levels= isn't available for {modeltype}. It is for {', '.join(_GROUPED_MODELS)}")
     schema = srmi.df.schema
-    if unknown := [level for level in group_levels if level not in schema]:
+    if unknown := [level for level in columns if level not in schema]:
         _fail(name, f"group_levels= has {unknown}, which isn't in the data")
-    if name in group_levels:
+    if name in columns:
         _fail(name, "its own group_levels= can't include it")
     if not parameters:
         parameters = default_parameters(modeltype, name)
@@ -425,8 +429,13 @@ def _imputed_groups(srmi) -> None:
     for variable in srmi.variables:
         variable.group_lookup = {}
     for variable in srmi.variables:
-        *larger, smallest = (variable.parameters or {}).get("group_levels") or [None]
-        for group in larger if smallest in imputed else []:
+        pairs_of_groups = [
+            (group, levels[-1])
+            for levels in group_sets((variable.parameters or {}).get("group_levels"))
+            for group in levels[:-1]
+            if levels[-1] in imputed
+        ]
+        for group, smallest in pairs_of_groups:
             if group in imputed or group in imputed[smallest].group_lookup:
                 continue
             pairs = srmi.df.lazy().select(smallest, group).drop_nulls().unique().collect().sort(smallest)
@@ -458,7 +467,7 @@ def _finish_models(srmi) -> None:
     for variable in srmi.variables:
         if getattr(variable, "predict_from_everything", False):
             #   (its group_levels= are predictors in their own way)
-            grouped = (variable.parameters or {}).get("group_levels") or []
+            grouped = group_columns((variable.parameters or {}).get("group_levels"))
             also = getattr(variable, "also_predict_from", [])
             variable.model = [name for name in dict.fromkeys([*model, *also]) if name not in grouped]
             variable.exclude_variables_from_models(df=srmi.df)

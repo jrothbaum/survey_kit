@@ -97,6 +97,30 @@ class NestedGroups:
     def n_levels(self) -> int:
         return len(self.group_levels)
 
+    #   The same methods as CrossedGroups (crossed_intercepts.py), for more than
+    #       one set of groups
+
+    @property
+    def all_sets(self) -> list[NestedGroups]:
+        return [self]
+
+    def total_impute(self, v: list[np.ndarray]) -> np.ndarray:
+        """Each recipient's total intercept."""
+        return v[-1][self.codes_impute[-1]]
+
+    def finest(self, v: list[np.ndarray]) -> np.ndarray:
+        return v[-1]
+
+    def finest_from_rows(self, total: np.ndarray) -> np.ndarray:
+        """The finest nodes' intercepts, from the donor rows'."""
+        out = np.zeros(self.n_nodes[-1])
+        out[self.codes_model[-1]] = total
+        return out
+
+    def by_group(self, fit: RandomInterceptFit, name: str) -> pl.DataFrame:
+        """intercepts_by_group() for a fit's posterior means."""
+        return intercepts_by_group(self, fit.mean_v[-1], name)
+
     def parent_matrix(self, level_i: int):
         """Sparse (level-(l-1) nodes x level-l nodes) indicator, cached."""
         cache = self.__dict__.setdefault("_parent_matrices", {})
@@ -967,6 +991,7 @@ def logit_offset_group_effects(
     u_start: np.ndarray | None = None,
     variance_ratio_k: float | None = None,
     n_draws_mcem: int | None = None,
+    gibbs=None,
 ) -> tuple[np.ndarray, LogitMixedDraws]:
     """
     Logit with nested random intercepts, the fixed part WEIGHTED and the
@@ -982,22 +1007,21 @@ def logit_offset_group_effects(
          would attenuate beta (a logit isn't linear in the intercept)
       4. the intercepts again, with the updated x beta as the offset
     At unit weights the fixed point is the GLMM's maximum likelihood beta.
-    A chain started from u_start needs a shorter burn-in.
+    A chain started from u_start needs a shorter burn-in. gibbs: the
+    sampler, by default logit_mixed_gibbs.
 
     Returns (beta, the last chain's draws) - its constant (draws.beta[0])
     belongs with the intercepts.
     """
+    gibbs = logit_mixed_gibbs if gibbs is None else gibbs
     n_rows = len(y)
     ones_w = np.ones(n_rows)
     ones_x = np.ones((n_rows, 1))
     offset0 = np.zeros(n_rows) if u_start is None else np.asarray(u_start, float)
     beta = logit_with_offset(X, y, weight, offset=offset0)
     warm = u_start is not None
-    v_start = None
-    if warm:
-        v_start = np.zeros(groups.n_nodes[-1])
-        v_start[groups.codes_model[-1]] = offset0
-    draws = logit_mixed_gibbs(
+    v_start = groups.finest_from_rows(offset0) if warm else None
+    draws = gibbs(
         groups,
         ones_x,
         y,
@@ -1011,14 +1035,14 @@ def logit_offset_group_effects(
         n_row_draws=GIBBS_MCEM_DRAWS if n_draws_mcem is None else n_draws_mcem,
     )
     beta = logit_with_offset(X, y, weight, offset=draws.row_draws, beta_start=beta)
-    draws = logit_mixed_gibbs(
+    draws = gibbs(
         groups,
         ones_x,
         y,
         ones_w,
         rng,
         variance_ratio_k=variance_ratio_k,
-        init_v_finest=draws.v_draw[-1],
+        init_v_finest=groups.finest(draws.v_draw),
         init_sigma2=draws.sigma2_draw,
         offset=X @ beta,
         #   Continues the chain above, after the small change in beta

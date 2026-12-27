@@ -27,6 +27,7 @@ from narwhals.typing import IntoFrameT
 
 from ..variable import Variable
 from ..parameters import Parameters
+from .group_sets import as_given, group_columns, group_sets
 from ... import logger
 
 #   Everything here works through plain narwhals (nw.Expr/nw.col/
@@ -99,7 +100,7 @@ def _is_effectively_binary(df: IntoFrameT, schema, col: str) -> bool:
 def _default_parameters(
     modeltype: Variable.ModelType,
     ordered_categories_for_var: list | None,
-    group_levels: list[str],
+    group_levels: list,
     var: str,
 ) -> dict:
     if modeltype == Variable.ModelType.LightGBM:
@@ -219,7 +220,7 @@ def _resolve_modeltype_and_parameters(
     var_class: Variable.Class,
     model_overrides: dict,
     ordered_categories: dict,
-    group_levels: list[str],
+    group_levels: list,
 ) -> tuple[Variable.ModelType, dict]:
     override = model_overrides.get(var_class)
     if override is None:
@@ -267,7 +268,7 @@ def build_simple_model_variables(
     exclude: dict[str, list[str]] | None = None,
     exclude_global: list[str] | None = None,
     categorical_predictors: list[str] | None = None,
-    group_levels: list[str] | str | None = None,
+    group_levels: list[str] | list[list[str]] | str | None = None,
 ) -> tuple[IntoFrameT, list[Variable], list[dict]]:
     """
     See this module's own docstring for the overall design. Parameters
@@ -304,9 +305,9 @@ def build_simple_model_variables(
         if var_class
         in (Variable.Class.ordered_categorical, Variable.Class.unordered_categorical)
     }
-    group_levels = _as_list(group_levels)
+    group_levels = as_given(group_sets(group_levels))
 
-    always_exclude = exclude_global | set(index) | set(group_levels)
+    always_exclude = exclude_global | set(index) | set(group_columns(group_levels))
 
     df_native = nw.from_native(df).lazy().collect().to_native()
     df_lazy = nw.from_native(df_native).lazy()

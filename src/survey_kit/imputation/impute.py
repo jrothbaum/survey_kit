@@ -55,13 +55,16 @@ from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_br
 from .utilities.match_targets import prediction_columns, with_target
 from .utilities.category_steps import split, step_codes
 from .utilities.group_effects import group_effects
+from .utilities.group_sets import describe, group_columns, group_sets
+from .utilities.crossed_intercepts import (
+    draw_intercepts,
+    encode_groups,
+    fit_intercepts,
+    fit_linear,
+    logit_gibbs,
+)
 from .utilities.category_stats import category_stats_long, category_stats_wide
 from .utilities.random_intercepts import (
-    encode_nested_groups,
-    fit_random_intercepts,
-    draw_random_intercepts,
-    intercepts_by_group,
-    logit_mixed_gibbs,
     GIBBS_KEEP,
     gibbs_burn_in,
     logit_offset_group_effects,
@@ -564,7 +567,7 @@ class Impute:
         group_levels = self.variable.parameters.get("group_levels", [])
         group_intercept_col = f"___group_intercept_{self.variable.impute_var}___"
         if group_levels:
-            for vari in group_levels:
+            for vari in group_columns(group_levels):
                 if vari not in keep_vars:
                     keep_vars.append(vari)
             if (
@@ -906,7 +909,7 @@ class Impute:
             donate_vars.extend(donate_list)
 
         donate_by = self.variable.parameters.get("donate_by", [])
-        group_levels = self.variable.parameters.get("group_levels") or []
+        group_levels = group_columns(self.variable.parameters.get("group_levels"))
 
         avoid = [self.variable.parameters[AVOID]] if self.variable.parameters.get(AVOID) else []
 
@@ -1654,14 +1657,14 @@ class Impute:
 
         rng = RandomNumberGenerator()
         if group_levels := self.variable.parameters.get("group_levels"):
-            effects_model, effects_impute = group_effects(
-                df_model_pl, df_impute_pl, group_levels, y_model, rng
-            )
-            self.logging.info(
-                f"     group_levels {group_levels}: {effects_model.shape[1]} effect(s) of each group as predictors"
-            )
-            X_model = np.column_stack([X_model, effects_model])
-            X_impute = np.column_stack([X_impute, effects_impute])
+            for levels in group_sets(group_levels):
+                effects_model, effects_impute = group_effects(df_model_pl, df_impute_pl, levels, y_model, rng)
+                self.logging.info(
+                    f"     group_levels, {describe(levels)}: {effects_model.shape[1]} effect(s) of each group "
+                    "as predictors"
+                )
+                X_model = np.column_stack([X_model, effects_model])
+                X_impute = np.column_stack([X_impute, effects_impute])
 
         weight_donors = np.ones(len(y_model)) if weight is None else weight
         donor_values = avoid = None
@@ -2407,7 +2410,7 @@ class Impute:
           - continuous: the random-intercept model (EM) on y - f, then a
             draw (as _fit_group_intercepts does for RandomForest() etc.)
           - binary: the logistic GLMM with f as an offset plus a free
-            intercept, by Polya-Gamma Gibbs (logit_mixed_gibbs)
+            intercept, by Polya-Gamma Gibbs (logit_gibbs)
         Returns the matching predictions (donors: posterior mean
         intercepts; recipients: a draw), and df_group_intercepts to persist.
         """
@@ -2418,31 +2421,26 @@ class Impute:
 
         df_model_pl = NarwhalsType(df_model).to_polars().lazy().collect()
         df_impute_pl = NarwhalsType(df_impute).to_polars().lazy().collect()
-        groups = encode_nested_groups(
-            df_model_pl.select(group_levels),
-            df_impute_pl.select(group_levels),
-            group_levels,
-        )
+        groups = encode_groups(df_model_pl, df_impute_pl, group_levels)
         y = df_model_pl[impute_var].cast(pl.Float64).to_numpy()
         n_rows = len(y)
         #   Unweighted, with posterior draws - see _fit_group_intercepts
         w = np.ones(n_rows)
-        self._warn_sparse_group_levels(groups, group_levels)
-        codes_impute = groups.codes_impute[-1]
+        rng = RandomNumberGenerator()
+        self._warn_sparse_group_levels(groups)
 
         if binary:
             v_start = None
             if prior_col in df_model_pl.columns:
-                v_start = np.zeros(groups.n_nodes[-1])
-                v_start[groups.codes_model[-1]] = (
+                v_start = groups.finest_from_rows(
                     df_model_pl[prior_col].fill_null(0.0).cast(pl.Float64).to_numpy()
                 )
-            draws = logit_mixed_gibbs(
+            draws = logit_gibbs(
                 groups,
                 np.ones((n_rows, 1)),
                 y,
                 w,
-                rng=RandomNumberGenerator(),
+                rng=rng,
                 draw_variances=True,
                 variance_ratio_k=k,
                 init_v_finest=v_start,
@@ -2455,7 +2453,7 @@ class Impute:
             sigma2_draw = draws.sigma2_draw
             eta_model = f_model + float(draws.beta[0]) + fit.total_model(groups)
             eta_impute = (
-                f_impute + float(draws.beta_draw[0]) + draws.v_draw[-1][codes_impute]
+                f_impute + float(draws.beta_draw[0]) + groups.total_impute(draws.v_draw)
             )
             pred_model = 1.0 / (1.0 + np.exp(-eta_model))
             pred_impute = 1.0 / (1.0 + np.exp(-eta_impute))
@@ -2466,21 +2464,10 @@ class Impute:
             #       don't have to absorb a level shift
             shift = float(np.average(y - f_model, weights=w))
             resid = y - f_model - shift
-            fit = fit_random_intercepts(
-                groups, resid, w, sigma2_e=None, variance_ratio_k=k
-            )
-            v_draw, sigma2_draw, _ = draw_random_intercepts(
-                groups,
-                resid,
-                w,
-                fit,
-                rng=RandomNumberGenerator(),
-                draw_variances=True,
-                fixed_sigma2_e=False,
-                variance_ratio_k=k,
-            )
+            fit = fit_intercepts(groups, resid, w, rng, variance_ratio_k=k)
+            v_draw, sigma2_draw = draw_intercepts(groups, resid, w, fit, rng, variance_ratio_k=k)
             pred_model = f_model + shift + fit.total_model(groups)
-            pred_impute = f_impute + shift + v_draw[-1][codes_impute]
+            pred_impute = f_impute + shift + groups.total_impute(v_draw)
             n_steps, step_label = 1, "backfitting step"
             if not fit.converged:
                 self._warn(
@@ -2489,12 +2476,12 @@ class Impute:
                 )
 
         self._log_group_intercepts(
-            groups, group_levels, fit, sigma2_draw, binary, n_steps, step_label, k
+            groups, fit, sigma2_draw, binary, n_steps, step_label, k
         )
         return dict(
             pred_model=pred_model,
             pred_impute=pred_impute,
-            df_group_intercepts=intercepts_by_group(groups, fit.mean_v[-1], prior_col),
+            df_group_intercepts=groups.by_group(fit, prior_col),
             sigma2=fit.sigma2.copy(),
         )
 
@@ -5140,19 +5127,19 @@ class Impute:
             .to_numpy()
         )
 
-    def _warn_sparse_group_levels(self, groups, group_levels: list[str]) -> None:
-        for level_i, level in enumerate(group_levels):
-            n_with_data = int(groups.has_data[level_i].sum())
-            if n_with_data < 5:
-                self._warn(
-                    f"     group_levels '{level}' has only {n_with_data} group(s) "
-                    "with donors - its variance component is poorly determined"
-                )
+    def _warn_sparse_group_levels(self, groups) -> None:
+        for one_set in groups.all_sets:
+            for level, has_data in zip(one_set.group_levels, one_set.has_data):
+                n_with_data = int(has_data.sum())
+                if n_with_data < 5:
+                    self._warn(
+                        f"     group_levels '{level}' has only {n_with_data} group(s) "
+                        "with donors - its variance component is poorly determined"
+                    )
 
     def _log_group_intercepts(
         self,
         groups,
-        group_levels: list[str],
         fit,
         sigma2_draw: np.ndarray,
         is_logit: bool,
@@ -5161,28 +5148,33 @@ class Impute:
         k: float | None,
     ) -> None:
         scale = "logit scale, " if is_logit else ""
+        fit_steps = "EM iterations" if len(groups.all_sets) == 1 else "Gibbs sweeps"
         self.logging.info(
             f"     group_levels random intercepts ({scale}{n_steps} {step_label}"
             + (
                 ""
                 if step_label != "backfitting step"
-                else f", {fit.n_iter} EM iterations"
+                else f", {fit.n_iter} {fit_steps}"
             )
             + (f", variances fixed by group_shrinkage_k={k}" if k is not None else "")
             + "):"
         )
-        for level_i, level in enumerate(group_levels):
-            self.logging.info(
-                f"         {level}: {int(groups.has_data[level_i].sum())} groups "
-                f"with donors, {groups.n_nodes[level_i]} in all, "
-                f"sd = {np.sqrt(fit.sigma2[level_i]):.4g} "
-                f"(drawn for this implicate: {np.sqrt(sigma2_draw[level_i]):.4g})"
-            )
+        i = 0
+        for one_set in groups.all_sets:
+            for level_i in range(one_set.n_levels):
+                level = describe(one_set.group_levels[: level_i + 1])
+                self.logging.info(
+                    f"         {level}: {int(one_set.has_data[level_i].sum())} groups "
+                    f"with donors, {one_set.n_nodes[level_i]} in all, "
+                    f"sd = {np.sqrt(fit.sigma2[i]):.4g} "
+                    f"(drawn for this implicate: {np.sqrt(sigma2_draw[i]):.4g})"
+                )
+                i += 1
         if not is_logit:
             self.logging.info(f"         residual sd = {np.sqrt(fit.sigma2_e):.4g}")
 
     def _persist_group_intercepts(
-        self, df: IntoFrameT, df_group_intercepts, group_levels: list[str]
+        self, df: IntoFrameT, df_group_intercepts, group_levels: list
     ) -> IntoFrameT:
         group_intercept_col = f"___group_intercept_{self.variable.impute_var}___"
         #   Persist this iteration's freshly re-estimated group
@@ -5211,7 +5203,13 @@ class Impute:
             df = nw_df.drop(group_intercept_col).to_native()
         df = (
             nw.from_native(
-                join_list([df, df_group_intercepts], on=group_levels, how="left")
+                join_list(
+                    [df, df_group_intercepts],
+                    on=group_columns(group_levels),
+                    how="left",
+                    #   (a missing group is a group too)
+                    nulls_equal=True,
+                )
             )
             .with_columns(nw.col(group_intercept_col).fill_null(0.0))
             .to_native()
@@ -5225,13 +5223,15 @@ class Impute:
         df_model_mm,
         model_factory,
         regmodel: Parameters.RegressionModel | None,
-        group_levels: list[str],
+        group_levels: list,
         prior_intercept_col: str,
     ) -> dict:
         """
         Fit the model jointly with nested random intercepts for
         group_levels (coarsest to finest, e.g. state -> county -> household),
-        and draw the recipients' intercepts for imputation.
+        and draw the recipients' intercepts for imputation. With a list of
+        lists, each one is its own set of nested intercepts, and they're
+        added together (crossed_intercepts.py).
 
         Backfitting, as in mixed-effects random forests (Hajjem, Bellavance
         & Larocque 2014), alternating
@@ -5242,7 +5242,7 @@ class Impute:
           2. the group intercepts, fit UNWEIGHTED to what the fixed part
              leaves: the random-intercept model by maximum likelihood (EM),
              or for Logit the logistic GLMM by Polya-Gamma Gibbs with the
-             fixed part as an offset (random_intercepts.logit_mixed_gibbs;
+             fixed part as an offset (crossed_intercepts.logit_gibbs;
              needs the optional polyagamma package).
         OLS backfits to convergence within the call (the fits are cheap);
         Logit alternates twice in the first SRMI iteration and once after;
@@ -5274,9 +5274,8 @@ class Impute:
         is_logit = regmodel == Parameters.RegressionModel.Logit
         k = self.variable.parameters.get("group_shrinkage_k", None)
 
-        groups = encode_nested_groups(
-            df_model.select(group_levels), df_impute.select(group_levels), group_levels
-        )
+        groups = encode_groups(df_model, df_impute, group_levels)
+        rng = RandomNumberGenerator()
         y = df_model[impute_var].cast(pl.Float64).to_numpy()
         n_rows = len(y)
         if self.weight != "":
@@ -5298,7 +5297,7 @@ class Impute:
         else:
             u = np.zeros(n_rows)
 
-        self._warn_sparse_group_levels(groups, group_levels)
+        self._warn_sparse_group_levels(groups)
 
         fit = None
         fit_sample_weight = w_original if self.weight != "" else None
@@ -5324,9 +5323,10 @@ class Impute:
                 X,
                 y,
                 w_original,
-                rng=RandomNumberGenerator(),
+                rng=rng,
                 u_start=u if has_prior else None,
                 variance_ratio_k=k,
+                gibbs=logit_gibbs,
             )
             fit = draws.fit
             u = float(draws.beta[0]) + fit.total_model(groups)
@@ -5335,7 +5335,7 @@ class Impute:
             #   The chain's free constant goes with the intercepts: the
             #       recipients' draw keeps its own
             u_model = u
-            v_draw = [vi + float(draws.beta_draw[0]) for vi in draws.v_draw]
+            u_impute = float(draws.beta_draw[0]) + groups.total_impute(draws.v_draw)
             sigma2_draw = draws.sigma2_draw
         elif linear:
             #   Backfitting: weighted least squares for the fixed part, net
@@ -5344,46 +5344,31 @@ class Impute:
             #       is cheap). The intercepts are centered each step, so the
             #       constant doesn't drift slowly between beta and them.
             fit_factory = model_factory
-            n_steps = 0
-            beta = None
-            for n_steps in range(1, 201):
-                beta_new = np.linalg.lstsq(
-                    X * np.sqrt(w_original)[:, None],
-                    (y - u) * np.sqrt(w_original),
-                    rcond=None,
-                )[0]
-                fit = fit_random_intercepts(
-                    groups,
-                    y - X @ beta_new,
-                    w,
-                    sigma2_e=None,
-                    variance_ratio_k=k,
-                    init=fit,
-                )
-                u = fit.total_model(groups)
-                u = u - u.mean()
-                done = beta is not None and np.max(np.abs(beta_new - beta)) < 1e-7 * (
-                    1 + np.max(np.abs(beta))
-                )
-                beta = beta_new
-                if done:
-                    break
+            if len(groups.all_sets) > 1:
+                beta, fit, n_steps = fit_linear(groups, X, y, w_original, rng, variance_ratio_k=k)
+            else:
+                beta = None
+                for n_steps in range(1, 201):
+                    beta_new = np.linalg.lstsq(
+                        X * np.sqrt(w_original)[:, None],
+                        (y - u) * np.sqrt(w_original),
+                        rcond=None,
+                    )[0]
+                    fit = fit_intercepts(groups, y - X @ beta_new, w, rng, variance_ratio_k=k, init=fit)
+                    u = fit.total_model(groups)
+                    u = u - u.mean()
+                    done = beta is not None and np.max(np.abs(beta_new - beta)) < 1e-7 * (
+                        1 + np.max(np.abs(beta))
+                    )
+                    beta = beta_new
+                    if done:
+                        break
+                fit = fit_intercepts(groups, y - X @ beta, w, rng, variance_ratio_k=k, init=fit)
             step_label = "backfitting steps"
             target = X @ beta
-            fit = fit_random_intercepts(
-                groups, y - target, w, sigma2_e=None, variance_ratio_k=k, init=fit
-            )
             u_model = fit.total_model(groups)
-            v_draw, sigma2_draw, _ = draw_random_intercepts(
-                groups,
-                y - target,
-                w,
-                fit,
-                rng=RandomNumberGenerator(),
-                draw_variances=True,
-                fixed_sigma2_e=False,
-                variance_ratio_k=k,
-            )
+            v_draw, sigma2_draw = draw_intercepts(groups, y - target, w, fit, rng, variance_ratio_k=k)
+            u_impute = groups.total_impute(v_draw)
         else:
             #   Any other estimator: one backfitting step per call - fit it
             #       (weighted) to y net of the intercepts persisted by the
@@ -5402,21 +5387,11 @@ class Impute:
                 ),
             )
             f = np.asarray(model.predict(df_model_mm)).ravel()
-            fit = fit_random_intercepts(
-                groups, y - f, w, sigma2_e=None, variance_ratio_k=k
-            )
+            fit = fit_intercepts(groups, y - f, w, rng, variance_ratio_k=k)
             n_steps, step_label = 1, "backfitting step"
             u_model = fit.total_model(groups)
-            v_draw, sigma2_draw, _ = draw_random_intercepts(
-                groups,
-                y - f,
-                w,
-                fit,
-                rng=RandomNumberGenerator(),
-                draw_variances=True,
-                fixed_sigma2_e=False,
-                variance_ratio_k=k,
-            )
+            v_draw, sigma2_draw = draw_intercepts(groups, y - f, w, fit, rng, variance_ratio_k=k)
+            u_impute = groups.total_impute(v_draw)
             y_fit = y - u_model
 
         if is_logit or linear:
@@ -5436,7 +5411,7 @@ class Impute:
             )
 
         self._log_group_intercepts(
-            groups, group_levels, fit, sigma2_draw, is_logit, n_steps, step_label, k
+            groups, fit, sigma2_draw, is_logit, n_steps, step_label, k
         )
 
         return dict(
@@ -5445,11 +5420,9 @@ class Impute:
             y_for_fit=pl.Series(impute_var, y_fit),
             fit_sample_weight=fit_sample_weight,
             u_model=u_model,
-            u_impute=v_draw[-1][groups.codes_impute[-1]],
+            u_impute=u_impute,
             sigma2=fit.sigma2.copy(),
-            df_group_intercepts=intercepts_by_group(
-                groups, fit.mean_v[-1], prior_intercept_col
-            ),
+            df_group_intercepts=groups.by_group(fit, prior_intercept_col),
         )
 
     ##########################################################

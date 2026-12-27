@@ -83,8 +83,9 @@ unusual answers doesn't count for too much:
 srmi = SRMI.simple_model(..., group_levels="state")
 ```
 
-For groups within groups, list them from largest to smallest, such as `["state", "county"]`. The columns can't
-have missing values. You need at least a few dozen groups for this to work well.
+For groups within groups, list them from largest to smallest, such as `["state", "county"]`. For separate groups, use a
+list for each one, such as `[["state"], ["occupation"]]` (see [Categories](categories.md)). People with a
+missing value are a group of their own. You need at least a few dozen groups for this to work well.
 
 For yes/no variables imputed with a logit, or with a LightGBM model that has a binary objective, install
 `survey-kit[polyagamma]`.

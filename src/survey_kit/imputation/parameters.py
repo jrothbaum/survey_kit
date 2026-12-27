@@ -5,6 +5,7 @@ from enum import Enum
 from typing import Callable
 
 from .. import logger
+from .utilities.group_sets import as_given, group_sets
 from .utilities.match_targets import check_match_on
 
 
@@ -254,7 +255,7 @@ class Parameters:
         error: Parameters.ErrorDraw = ErrorDraw.pmm,
         cv_folds: int | str = "auto",
         parameters_pmm: dict | None = None,
-        group_levels: list[str] | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         group_shrinkage_k: float | None = None,
     ) -> dict:
         """
@@ -305,9 +306,10 @@ class Parameters:
             from Impute.regression(), which also covers RandomForest/
             XGBoost/CatBoost/SklearnModel, but LightGBM has its own
             separate fit path that doesn't).
-        group_levels : list[str] | None, optional
-            Nested grouping columns, coarsest to finest, each getting a
-            random intercept - see Regression()'s group_levels. LightGBM is
+        group_levels : list[str] | list[list[str]], optional
+            Groups that each get a random intercept: a list of names for
+            nested ones, from largest to smallest, or a list of lists for
+            separate sets of them - see Regression()'s group_levels. LightGBM is
             fit with the current group intercepts as a fixed offset and the
             intercepts to what it leaves unexplained, alternating across the
             SRMI iterations (as for RandomForest()). With a binary objective
@@ -336,10 +338,7 @@ class Parameters:
             logger.error(message)
             raise Exception(message)
 
-        if group_levels is None:
-            group_levels = []
-        elif isinstance(group_levels, str):
-            group_levels = [group_levels]
+        group_levels = as_given(group_sets(group_levels))
         if group_levels and quantiles:
             message = "LightGBM: group_levels isn't available with quantiles"
             logger.error(message)
@@ -506,7 +505,7 @@ class Parameters:
         model: RegressionModel = RegressionModel.OLS,
         error: ErrorDraw = ErrorDraw.pmm,
         random_share: float = 1.0,
-        group_levels: list[str] | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         group_shrinkage_k: float | None = None,
         parameters_pmm: dict = None,
     ) -> dict:
@@ -527,25 +526,37 @@ class Parameters:
         random_share : float, optional
             Fraction of data to use for regression, by default 1.0
             Use less memory by running the regression on a random subset?
-        group_levels : list[str] | None, optional
-            Nested grouping columns, COARSEST to FINEST (e.g.
-            ["state", "county", "hhid"]), each getting a random intercept:
+        group_levels : list[str] | list[list[str]], optional
+            Groups that each get a random intercept.
+
+            A list of names is NESTED groups, from LARGEST to SMALLEST:
+            ["state", "county", "hhid"] is households within counties within
+            states.
+
+            A list of lists is SEPARATE sets of groups, each one nested in
+            the same way, whose intercepts are estimated together and added:
+            [["major_occupation", "occupation"], ["major_industry",
+            "industry"]], or [["state"], ["occupation"]] if neither has
+            larger groups. (["state", "occupation"] would be each state's
+            own occupations.)
+
+            The model is
             a linear mixed model for a continuous target, a logistic GLMM
             for Logit (Gibbs sampling with Polya-Gamma augmentation - needs
             the optional polyagamma package, survey-kit[polyagamma]), a
             mixed-effects-forest-style fit for
             the tree/ensemble estimators. A finer level's groups are
             nested in the coarser ones (a county id only needs to be unique
-            within its state). The variance of each level's intercepts is
+            within its state). A missing group is a group of its own. The variance of each level's intercepts is
             estimated by maximum likelihood, so how far a group's intercept
             is shrunk toward 0 depends on its size and on how large the
             group effects are relative to the residual noise. Recipients'
             intercepts are drawn from their posterior (with the variance
-            components drawn too when the bootstrap is off), so the
+            components drawn too), so the
             imputations carry the uncertainty in the group effects; a
             recipient in a group with no donors gets a draw from the group
-            effect distribution. See Impute._fit_group_intercepts. The
-            group columns can't have missing values. By default None (off).
+            effect distribution. See Impute._fit_group_intercepts. By
+            default None (off).
         group_shrinkage_k : float | None, optional
             None (default): estimate each level's intercept variance.
             A number k: hold each level's variance at residual variance / k
@@ -560,8 +571,7 @@ class Parameters:
         dict
             Regression parameter dictionary
         """
-        if group_levels is None:
-            group_levels = []
+        group_levels = as_given(group_sets(group_levels))
 
         params = deepcopy(locals())
         if parameters_pmm is None:
@@ -797,7 +807,7 @@ class Parameters:
         categorical_feature: list[str] | str | None,
         parameters_pmm: dict | None,
         prepare_data: Callable[[object, object], tuple[object, object]] | None = None,
-        group_levels: list[str] | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         group_shrinkage_k: float | None = None,
         tune: bool = False,
         tuner=None,
@@ -825,8 +835,7 @@ class Parameters:
         elif type(categorical_feature) is str:
             categorical_feature = [categorical_feature]
 
-        if group_levels is None:
-            group_levels = []
+        group_levels = as_given(group_sets(group_levels))
 
         return Parameters._tabular_ml_params(
             method_name=method_name,
@@ -871,7 +880,7 @@ class Parameters:
         error: ErrorDraw = ErrorDraw.pmm,
         random_share: float = 1.0,
         cv_folds: int = 0,
-        group_levels: list[str] | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         group_shrinkage_k: float | None = None,
         parameters_pmm: dict = None,
         tune: bool = False,
@@ -932,8 +941,10 @@ class Parameters:
             out-of-bag predictions (oob_score, on by default) already give
             donors honest predictions without refitting; cv_folds > 1
             takes precedence over them.
-        group_levels : list[str] | None, optional
-            See Regression()'s group_levels docstring, by default None (off).
+        group_levels : list[str] | list[list[str]], optional
+            Groups with an effect of their own. A list of names is nested, and
+            a list of lists is separate sets of groups - see Regression()'s
+            group_levels docstring, by default None (off).
         group_shrinkage_k : float, optional
             See Regression()'s group_shrinkage_k docstring, by default None.
         parameters_pmm : dict, optional
@@ -983,7 +994,7 @@ class Parameters:
         random_share: float = 1.0,
         cv_folds: int = 5,
         categorical_feature: list[str] | str | None = None,
-        group_levels: list[str] | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         group_shrinkage_k: float | None = None,
         parameters_pmm: dict = None,
         tune: bool = False,
@@ -1036,8 +1047,10 @@ class Parameters:
             gets auto one-hot-encoded there regardless of this setting,
             which is what that validation catches. By default None (no
             native categoricals).
-        group_levels : list[str] | None, optional
-            See Regression()'s group_levels docstring, by default None (off).
+        group_levels : list[str] | list[list[str]], optional
+            Groups with an effect of their own. A list of names is nested, and
+            a list of lists is separate sets of groups - see Regression()'s
+            group_levels docstring, by default None (off).
         group_shrinkage_k : float, optional
             See Regression()'s group_shrinkage_k docstring, by default None.
         parameters_pmm : dict, optional
@@ -1100,7 +1113,7 @@ class Parameters:
         random_share: float = 1.0,
         cv_folds: int = 5,
         categorical_feature: list[str] | str | None = None,
-        group_levels: list[str] | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         group_shrinkage_k: float | None = None,
         parameters_pmm: dict = None,
         tune: bool = False,
@@ -1140,8 +1153,10 @@ class Parameters:
             categorical_feature docstring for why this is separate from a
             formula's C(...) syntax. By default None (no native
             categoricals).
-        group_levels : list[str] | None, optional
-            See Regression()'s group_levels docstring, by default None (off).
+        group_levels : list[str] | list[list[str]], optional
+            Groups with an effect of their own. A list of names is nested, and
+            a list of lists is separate sets of groups - see Regression()'s
+            group_levels docstring, by default None (off).
         group_shrinkage_k : float, optional
             See Regression()'s group_shrinkage_k docstring, by default None.
         parameters_pmm : dict, optional
@@ -1204,7 +1219,7 @@ class Parameters:
         cv_folds: int = 5,
         categorical_feature: list[str] | str | None = None,
         prepare_data: Callable[[object, object], tuple[object, object]] | None = None,
-        group_levels: list[str] | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         group_shrinkage_k: float | None = None,
         parameters_pmm: dict = None,
         tune: bool = False,
@@ -1253,8 +1268,10 @@ class Parameters:
             the regular formula/model-matrix construction and before your
             factory's model is fit. By default None (no extra prep beyond
             categorical_feature, if any).
-        group_levels : list[str] | None, optional
-            See Regression()'s group_levels docstring, by default None (off).
+        group_levels : list[str] | list[list[str]], optional
+            Groups with an effect of their own. A list of names is nested, and
+            a list of lists is separate sets of groups - see Regression()'s
+            group_levels docstring, by default None (off).
         group_shrinkage_k : float, optional
             See Regression()'s group_shrinkage_k docstring, by default None.
         parameters_pmm : dict, optional
@@ -1364,11 +1381,11 @@ class Parameters:
         return {"steps": list(steps) if isinstance(steps, (list, tuple)) else [steps], "split_within": split_within}
 
     @staticmethod
-    def _category_groups(group_levels: list[str] | str | None) -> dict:
+    def _category_groups(group_levels: list[str] | list[list[str]] | str | None) -> dict:
         """group_levels= of Multinomial() and OrderedCategorical()."""
         if not group_levels:
             return {}
-        return {"group_levels": [group_levels] if isinstance(group_levels, str) else list(group_levels)}
+        return {"group_levels": as_given(group_sets(group_levels))}
 
     @staticmethod
     def Multinomial(
@@ -1378,7 +1395,7 @@ class Parameters:
         random_share: float = 1.0,
         steps: list | None = None,
         split_within: bool = False,
-        group_levels: list[str] | str | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
     ) -> dict:
         """
         Parameters for imputing an unordered categorical variable with 3+
@@ -1438,12 +1455,14 @@ class Parameters:
             With steps=, where more than one category is left at the end, fit
             another forest within each group of them to choose. By default
             False.
-        group_levels : list[str], optional
-            Groups that are nested, from largest to smallest, such as
-            ["major_group", "occupation"]. How each group's donors answered
-            is a predictor, with small groups pulled toward the one they're
-            in. For predictors with many categories, which trees hardly use
-            otherwise. By default None. See SRMI.add().
+        group_levels : list[str] | list[list[str]], optional
+            Groups for predictors with many categories, which trees hardly
+            use otherwise. How each group's donors answered is a predictor.
+            A list of names is nested groups, from largest to smallest, such
+            as ["major_group", "occupation"]: small groups are pulled toward
+            the one they're in. A list of lists is separate sets of groups,
+            such as [["major_group", "occupation"], ["state"]]. By default
+            None. See SRMI.add().
 
         Returns
         -------
@@ -1486,7 +1505,7 @@ class Parameters:
         cv_folds: int | str | None = None,
         steps: list | None = None,
         split_within: bool = False,
-        group_levels: list[str] | str | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
     ) -> dict:
         """
         Parameters for imputing an ordered categorical variable, such as an
@@ -1563,12 +1582,14 @@ class Parameters:
             With steps=, where more than one category is left at the end, fit
             another forest within each group of them to choose. By default
             False.
-        group_levels : list[str], optional
-            Groups that are nested, from largest to smallest, such as
-            ["major_group", "occupation"]. How each group's donors answered
-            is a predictor, with small groups pulled toward the one they're
-            in. For predictors with many categories, which trees hardly use
-            otherwise. By default None. See SRMI.add().
+        group_levels : list[str] | list[list[str]], optional
+            Groups for predictors with many categories, which trees hardly
+            use otherwise. How each group's donors answered is a predictor.
+            A list of names is nested groups, from largest to smallest, such
+            as ["major_group", "occupation"]: small groups are pulled toward
+            the one they're in. A list of lists is separate sets of groups,
+            such as [["major_group", "occupation"], ["state"]]. By default
+            None. See SRMI.add().
 
         Returns
         -------

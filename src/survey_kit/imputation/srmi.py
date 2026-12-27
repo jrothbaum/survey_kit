@@ -35,6 +35,7 @@ from ..orchestration.callers import run_function_list
 
 from .utilities.progress import Console, Progress, elapsed
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm, size_defaults
+from .utilities.group_sets import group_columns
 from .utilities.tuning import load_tuned_params
 from .utilities.cross_fit import fold_count, informative_donors
 from .utilities.convergence_diagnostics import (
@@ -763,7 +764,7 @@ class SRMI(Serializable):
         exclude: dict[str, list[str]] | None = None,
         exclude_global: list[str] | None = None,
         categorical_predictors: list[str] | None = None,
-        group_levels: list[str] | str | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         replication: SRMI.Replication = None,
         parallel: SRMI.Parallel | bool | CallInputs | None = None,
         storage: SRMI.Storage = None,
@@ -846,7 +847,9 @@ class SRMI(Serializable):
             otherwise (RandomForest/Multinomial/OrderedCategorical's
             default estimator/SklearnModel have no native categorical
             handling). By default None.
-        group_levels : list[str] | str | None, optional
+        group_levels : list[str] | list[list[str]] | str, optional
+            Nested groups, from largest to smallest, or a list of separate
+            sets of them (see add()).
             Passed as group_levels=[...] to every built variable whose
             modeltype supports it (all of the regressions, trees and category
             models). Also auto-folded into exclude_global, so it's never
@@ -1010,7 +1013,7 @@ class SRMI(Serializable):
         no_value=None,
         first_alone: bool = False,
         before: str | None = None,
-        group_levels: list[str] | str | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         same_as: str | None = None,
         **settings,
     ) -> SRMI:
@@ -1057,14 +1060,26 @@ class SRMI(Serializable):
         before : str, optional
             Impute it before this variable, which was already added. By
             default after everything added so far.
-        group_levels : list[str], optional
-            Groups that matter for this variable and are nested, from largest
-            to smallest, such as ["major_group", "occupation"]. Each one has
-            its own effect, and small groups' are pulled toward the one
-            they're in. Use it for groups with many values, which models
-            hardly use otherwise. They're no longer in the list of
-            predictors. If occupation is imputed too, the major group follows
-            it. By default None.
+        group_levels : list[str] | list[list[str]], optional
+            Groups that matter for this variable, each with its own effect.
+            Use it for groups with many values, which models hardly use
+            otherwise. They're no longer in the list of predictors.
+
+            Nested groups are one list, from largest to smallest:
+            ["major_occupation", "occupation"]. Each occupation is in a major
+            occupation, and small ones are pulled toward the one they're in.
+
+            Separate groups are a list of lists, one for each kind of group:
+            [["major_occupation", "occupation"], ["major_industry",
+            "industry"]], or [["state"], ["occupation"]] without larger
+            groups. Their effects are added together.
+
+            One list is always nested, so ["industry", "occupation"] is an
+            effect for each occupation in each industry, not one for
+            occupation and another for industry.
+
+            If the smallest group is imputed too, the larger ones follow it.
+            By default None.
         same_as : str, optional
             A column with an answer that's often the same, such as the one
             from last year's survey. First, a model decides whether it's the
@@ -1121,7 +1136,7 @@ class SRMI(Serializable):
         no_value=None,
         first_alone: bool = False,
         before: str | None = None,
-        group_levels: list[str] | str | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         same_as: str | None = None,
         **settings,
     ) -> SRMI:
@@ -1204,7 +1219,7 @@ class SRMI(Serializable):
         first_alone: bool = False,
         before: str | None = None,
         transforms: Variable.Transforms | None = None,
-        group_levels: list[str] | str | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
         **settings,
     ) -> SRMI:
         """
@@ -1240,7 +1255,7 @@ class SRMI(Serializable):
             Your own steps, expressions or functions, for the two together:
             pre runs before the y/n is imputed, and post after the amount
             is. By default None.
-        group_levels : list[str], optional
+        group_levels : list[str] | list[list[str]], optional
             As for add(), for the amount. For the y/n as well, add the two
             separately.
         **settings
@@ -2571,9 +2586,7 @@ class SRMI(Serializable):
                     else None,
                     "predictors": predictors,
                     "categorical_predictors": categorical,
-                    "group_levels": list(
-                        (variable.parameters or {}).get("group_levels") or []
-                    ),
+                    "group_levels": group_columns((variable.parameters or {}).get("group_levels")),
                     "class": choice.get("class"),
                     "class_from": choice.get("class_from"),
                     "model_from": choice.get("model_from"),

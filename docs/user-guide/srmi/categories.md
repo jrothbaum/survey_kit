@@ -28,7 +28,7 @@ srmi.add("occupation", universe="worked", no_value=0)
 
 - **`categorical=`** is for categories without an order, as text or as codes. Without it, the codes would be treated as
   amounts.
-- **`ordered=`** is for categories with an order. List them from lowest to highest. If they're numbers that are
+- **`ordered=`** is for categories with an order. If the column is a string, you can list them from lowest to highest (as above). If they're numbers that are
   already in order, only name the column: `ordered=["education"]`.
 - **`no_value=`** is what to use for people who weren't asked, and you need it with `universe=`. Here, people who
   don't work have an occupation of 0.
@@ -60,7 +60,82 @@ The exception is a formula you write yourself, which is used as it is. Use `C()`
 srmi.add("hours", universe="worked", model="~age + C(education) + C(occupation)")
 ```
 
-## Issue 4: You want to decide what's imputed first
+## Issue 4: A predictor has hundreds of categories
+
+Education depends on occupation, but with hundreds of occupations, many have only a few people in them. Three nurse
+midwives can't tell you much about the education of nurse midwives, but other healthcare workers can help. That's what
+`group_levels=` is for.
+
+### Groups within groups: one list
+
+Each occupation is part of a major occupation, so list both columns, from the largest groups to the smallest:
+
+```python
+occupation_groups = ["major_occupation", "occupation"]
+
+srmi.add("education", group_levels=occupation_groups)
+srmi.add_two_part("earnings", yn_var="worked", group_levels=occupation_groups)
+srmi.add_two_part("social_security", yn_var="has_social_security")
+srmi.add("occupation", universe="worked", no_value=0)
+```
+
+Each occupation gets its own effect on education and earnings. An occupation with many people mostly speaks for itself, and
+one with only a few is pulled toward its major occupation. You choose the groups for each variable. Here, Social Security
+doesn't use them.
+
+`major_occupation` is a column in your data. You don't have to impute it: when an occupation is imputed, its major
+occupation is filled in.
+
+Geography is another good candidate, such as `["state", "county"]`. People in the same place have a lot in common, and many
+counties have only a few people in a survey.
+
+### Separate groups: a list of lists
+
+Earnings depend on industry, too. Industries aren't part of occupations, so they get their own list:
+
+```python
+srmi.add_two_part(
+    "earnings",
+    yn_var="worked",
+    group_levels=[
+        ["major_occupation", "occupation"],
+        ["major_industry", "industry"],
+    ],
+)
+```
+
+Now each person's earnings depend on the effect of their occupation plus the effect of their industry. Within each list, the
+groups still go from most general to most specific (i.e. the second set are nested in the first) to smallest. The order of the two lists doesn't matter (i.e. occupation vs. industry).
+
+You indicate whether there's nesting using brackets:
+
+| `group_levels=` | What it means |
+|---|---|
+| `["major_occupation", "occupation"]` | Occupations, each within its major occupation |
+| `[["occupation"], ["industry"]]` | An effect for each occupation, plus one for each industry |
+| `["industry", "occupation"]` | An effect for each industry, and one for each occupation within it: nurses in hospitals and nurses in schools are different groups |
+
+## Issue 5: The variable is often the same as another one (i.e. occupation last year and last week)
+
+Most people have the same occupation as last year. If you have both answers, use `same_as=`:
+
+```python
+srmi.add("occupation", universe="worked", no_value=0, same_as="occupation_last_year")
+```
+
+SRMI first imputes whether the occupation is the same. If it is, it's copied. The rest are imputed with the usual model, fit to everyone. If the
+occupation wasn't the same, it's never the old one.
+
+If both have missing values, use it for each one:
+
+```python
+srmi.add("occupation_last_year", universe="worked_last_year", no_value=0, same_as="occupation")
+srmi.add("occupation", universe="worked", no_value=0, same_as="occupation_last_year")
+```
+
+It works for amounts as well, such as rent or an hourly wage.
+
+## Issue 6: You want to decide what's imputed first
 
 One model for the whole variable is usually enough. But you may want to impute a category in steps: did they finish high
 school? If so, did they go to college? If so, did they finish? Use `add_category()` and list the steps:
@@ -81,8 +156,7 @@ srmi.add_category(
 ```
 
 Each step has its own model, and only uses people it still matters for. Someone who didn't finish high school isn't in
-the models for college. If education were numbers, you could write the steps as `c("education") >= 2`. Don't use `>=`
-with text, because it compares alphabetically.
+the models for college. If education were numbers, you could write the steps as `c("education") >= 2`.
 
 A step can also be a category. For occupation, you could impute the major group first, such as professional or service:
 
@@ -95,7 +169,7 @@ srmi.add_category("occupation", universe="worked", no_value=0, steps=[major_grou
 That leaves several occupations in each group. By default, people get the occupation of the person they were matched to
 for the major group. To choose the occupation with another model within each group instead, add `split_within=True`.
 
-## Issue 5: You only want to change one variable
+## Issue 7: You only want to change one variable
 
 `add_category()` also works without `categorical=` or `ordered=`. If you use both, `add_category()` wins.
 

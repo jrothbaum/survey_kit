@@ -27,6 +27,7 @@ import narwhals as nw
 
 from .. import logger
 from .groups import _drop_columns
+from .utilities.group_sets import as_given, group_columns, group_sets
 from .utilities.leaf_donor_matching import AVOID
 from .variable import Variable
 
@@ -60,8 +61,10 @@ def split(srmi, variable: Variable, other: str, y_n: dict) -> list[Variable]:
     def where(who: nw.Expr) -> nw.Expr:
         return who if base is None else base & who
 
-    grouped = list((variable.parameters or {}).get("group_levels") or [])
-    from_other = [other, *grouped] if other in grouped else [other]
+    sets = group_sets((variable.parameters or {}).get("group_levels"))
+    grouped = group_columns(sets)
+    with_other = [levels for levels in sets if other in levels]
+    from_other = list(dict.fromkeys([other, *group_columns(with_other)]))
     variable.within_unit = False
 
     #   (a regression can't have a missing predictor, so it leaves the other answer out for people without one)
@@ -70,8 +73,10 @@ def split(srmi, variable: Variable, other: str, y_n: dict) -> list[Variable]:
     alone = deepcopy(variable)
     alone.sample = alone.sample.with_Where_impute(is_missing & ~in_full)
     alone.predictors = alone.predictors.with_exclude([*alone.predictors.exclude, *from_other])
-    if other in grouped:
-        alone.parameters = {**alone.parameters, "group_levels": []}
+    if with_other:
+        alone.parameters = {
+            **alone.parameters, "group_levels": as_given([levels for levels in sets if other not in levels])
+        }  # fmt: skip
     alone.transforms.pre.insert(0, Variable.PrePost.Function(_with_has_other, parameters={}))
     alone.transforms.post = []
     alone.transforms.post_finalize = []

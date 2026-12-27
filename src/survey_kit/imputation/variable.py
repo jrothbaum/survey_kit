@@ -20,6 +20,7 @@ from ..utilities.compress import compress_df
 from .selection import Selection
 from .parameters import Parameters
 from . import imputer as own_model
+from .utilities.group_sets import as_given, group_columns, group_sets
 from .utilities.match_targets import with_target
 
 from ..serializable import Serializable
@@ -1300,9 +1301,11 @@ class Variable(Serializable):
         exclude_list = [self.impute_var] + self.predictors.exclude + additional_exclude
 
         #   Groups that aren't imputed yet (additional_exclude, in the first
-        #       iteration): without any of them until they are
-        if set(self.parameters.get("group_levels") or []) & set(additional_exclude):
-            self.parameters = {**self.parameters, "group_levels": []}
+        #       iteration): without any that are nested with them until they are
+        sets = group_sets(self.parameters.get("group_levels"))
+        ready = [levels for levels in sets if not set(levels) & set(additional_exclude)]
+        if len(ready) < len(sets):
+            self.parameters = {**self.parameters, "group_levels": as_given(ready)}
 
         if "donate_list" in list(self.parameters.keys()):
             if len(self.parameters["donate_list"]):
@@ -1404,10 +1407,10 @@ class Variable(Serializable):
         """Columns that aren't only predictors, so their values can't be changed."""
         parameters = self.parameters or {}
         used = {self.impute_var, *self.By}
-        for use in ["donate_list", "donate_by", "group_levels"]:
+        for use in ["donate_list", "donate_by"]:
             given = parameters.get(use) or []
             used.update([given] if isinstance(given, str) else given)
-        return used
+        return used | set(group_columns(parameters.get("group_levels")))
 
     def categories_as_indicators(self) -> list[str]:
         """The SRMI's categories that are 0/1 columns, one for each category, in this model."""

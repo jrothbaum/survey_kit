@@ -132,11 +132,75 @@ code. Class of worker has 6 values, and we used all of them.
 Coverage is close to 95% throughout, and 25 trees did as well as 100. It could be lower in much larger files, where intervals are narrow enough for a small
 bias to matter.
 
+### Predictors with hundreds of categories
+
+The trees get each category of a predictor as a 0/1 column. With 500 occupations, a split can only separate one occupation from everyone else, often
+a handful of people, so the trees hardly use them. The relationship between occupation and what's being imputed gets too weak.
+
+`group_levels=["major_group", "occupation"]` gives the trees a different kind of column: how the donors in someone's occupation answered. For
+education, there's a column for the share of the occupation with at least some college, one for the share with at least a bachelor's degree, and so on.
+
+- **Small occupations are pulled toward their major group**, by a mixed model with nested random intercepts. How far depends on how
+  many donors they have and how much occupations in the same group differ.
+- **Donors' own answers aren't in their own columns.** They're estimated in 5 folds. Otherwise, donors would look too much like their
+  own answer.
+- **At most 10 columns.** When the variable being imputed has more categories than that, they're the 10 combinations of them that differ the
+  most between the larger groups.
+- **Neither the codes nor their order matter.**
+
+It's chosen for each variable, because occupation matters for earnings but not for Social Security. With `LightGBM` and the
+regressions, `group_levels=` is a mixed model.
+
+We tested it on the CPS with education, occupation, weeks, hours and earnings all imputed (`--design categories`): 20 samples of 5,000
+people, 5 iterations and 5 completed files each. Education and earnings used `group_levels=`. The first three columns are how far an estimate was
+from the value for everyone, and its coverage. The last is the average coverage for statistics by occupation, education and so on.
+
+| | Bachelor's degree and professional job | Graduate degree and log earnings | Average earnings of workers | Coverage by category | Time |
+|---|---|---|---|---|---|
+| Nothing hidden | -1%, 90% | 0%, 90% | 0%, 100% | 94% | |
+| **With `group_levels=`** | **-4%, 85%** | **-7%, 90%** | **-1%, 95%** | **95%** | **53s** |
+| Defaults | -11%, 50% | -11%, 75% | -2%, 85% | 93% | 52s |
+| Codes as numbers | -4%, 85% | -8%, 90% | -2%, 90% | 93% | 50s |
+| Education and occupation in steps | -11%, 40% | -10%, 80% | -2%, 85% | 94% | 67s |
+| `mice`, random forest | -14%, 30% | -16%, 45% | -4%, 50% | 92% | 138s |
+
+- **Codes as numbers** do well because CPS occupation codes happen to be in order of major group. That depends on how the codes were
+  assigned.
+- **20 samples** only give a rough idea of coverage: a 95% interval would often show 85% to 100%.
+- **Imputing occupation from industry** (8 samples) is mixed. With `group_levels=["major_industry", "industry"]`, the relationship between major
+  occupation and major industry was 3% too weak instead of 14%. But the relationship between a bachelor's degree and a professional job
+  was 5.5% too weak instead of 2%.
+
+### Occupation and industry together
+
+One list is always nested, so `["industry", "occupation"]` is an effect for each occupation in each industry. That's often too many
+small groups. For separate effects, `group_levels=` takes a list of lists: `[["major_occupation", "occupation"], ["major_industry", "industry"]]`.
+
+- **The category models** get a set of columns for each list.
+- **The mixed models** estimate all of the effects together, because most occupations are concentrated in a few industries. Fitting one and then the
+  other would count what they share twice. It's a Gibbs sampler that draws each list's effects given the others' (`crossed_intercepts.py`).
+
+We tested it on the CPS: 10 samples of 5,000 workers, with 35% of education or earnings hidden. These are how far off the share of the
+variation between groups was, in the completed data.
+
+| | Major occupations | Major industries | Major occupations, given industry | Major industries, given occupation | Time |
+|---|---|---|---|---|---|
+| **Education** | | | | | |
+| No `group_levels=` | -19% | -13% | -21% | +4% | 3.5s |
+| Occupation | -1% | -9% | +2% | -22% | 3.2s |
+| **Both** | **-3%** | **-4%** | **-2%** | **-5%** | **2.9s** |
+| **Earnings** | | | | | |
+| No `group_levels=` | -10% | -8% | -11% | -9% | 2.9s |
+| Occupation | -9% | -11% | -8% | -12% | 2.9s |
+| Both | -9% | -10% | -8% | -8% | 2.1s |
+
+- **Education** needs both. With only occupation, the relationship with industry gets too weak.
+- **Earnings** don't change much. The standard errors are 2 to 3 points, and LightGBM already uses occupation and industry as categories.
+
 ### What we haven't tested
 
-- Coverage with more than 15,000 people, for rare occupations, or for regressions with occupation as a predictor.
+- Coverage with more than 15,000 people, or for rare occupations.
 - Many more predictors. These tests used about 20. Each split looks at a random few, so a lot of irrelevant ones could make matches worse.
-- Occupation imputed together with other missing variables, over several iterations.
 - Occupation and industry from the same donor. `donate_list=` does that, but the trees only learn to tell occupations apart.
 
 ## What we considered and set aside
@@ -201,6 +265,39 @@ left. For occupation, with the 22 major groups as the only step:
 
 It was no less accurate, and faster without a forest in each group. More steps can be worse: see "one y/n for each level" above. The
 table is from a test with separate variables for the group and the occupation. `steps=` itself covered 94.5% with 5,000 people, both ways.
+
+## The same as another answer
+
+`same_as=` is for an answer that's often the same as another one, such as an occupation in two surveys. It adds a first step:
+
+1. **Is it the same?** This is a y/n, fit to the people who reported both. If it's a yes, the other answer is copied.
+2. **Everyone still missing** gets the usual model, fit to everyone who answered. Whether it was the same is one of the predictors, and people
+   without another answer are a category or group of their own. If it wasn't the same, a donor with the other answer can't be drawn.
+
+If both answers are imputed, the first one added doesn't use the second for people missing both. Otherwise, each would copy the other's last
+draw in every iteration, and they'd hardly move from where they started.
+
+We tested it on the occupation of the longest job last year and of the current job in the 2025 CPS ASEC, with 12 samples of 5,000 workers ages 18 to 64.
+We hid 30% of last year's at random, and in the second test also 20% of the current job's. The first three columns are the shares with the same
+detailed occupation. The fourth is for people who changed from a professional occupation: the share who moved to another one.
+
+| | Everyone | Under 30 | Worked under 40 weeks | Professional to professional | Time |
+|---|---|---|---|---|---|
+| Truth | 96.0% | 91.5% | 85.7% | 39% | |
+| **`same_as=`** | **96.0%** | **92.4%** | **88.0%** | **46%** | **2.3s** |
+| The other one as a predictor | 89.6% | 85.6% | 79.9% | 76% | 2.0s |
+| **`same_as=` for each, both imputed** | **96.0%** | **92.5%** | **88.2%** | **39%** | **8.6s** |
+| Each as a predictor of the other, both imputed | 86.4% | 82.5% | 77.8% | 43% | 4.8s |
+
+**Who the last model is fit to matters for people who changed**, because most donors didn't. With only last year's hidden, and a made-up wage
+that's the same for 80% of people:
+
+| | Professional to professional | Average change in wage | Spread of the change (SD) |
+|---|---|---|---|
+| Truth | 39% | 1.1 | 2.1 |
+| Everyone | 53% | 0.2 | 1.1 |
+| **Everyone, and "same" as a predictor** | **46%** | **1.0** | **1.2** |
+| Only people who changed | 38% | 1.0 | 2.4 |
 
 ## What others have found
 

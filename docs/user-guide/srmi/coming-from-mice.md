@@ -93,7 +93,7 @@ doesn't learn from it.
 | `polyreg` | `Variable.ModelType.Multinomial`, or `categorical=[...]` in `SRMI()` | `Parameters.Multinomial()` |
 | `polr` | `Variable.ModelType.OrderedCategorical`, or `ordered={...}` in `SRMI()` | `Parameters.OrderedCategorical(categories=[...])` |
 | `rf` | `Variable.ModelType.RandomForest` | `Parameters.RandomForest()` |
-| `2l.*`, for people within groups | Any of the regressions or trees | `group_levels=["state"]` |
+| `2l.*`, for people within groups | Any of the regressions, trees or category models | `add(..., group_levels=["state"])` |
 
 These are the closest match, not exact copies, so you won't get identical numbers. To use regressions for
 everything, as `mice` does, set `modeltype=` and `parameters=` in `SRMI()`.
