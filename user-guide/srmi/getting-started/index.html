@@ -375,6 +375,8 @@
       
         
       
+        
+      
     
     
     
@@ -423,6 +425,8 @@
   
     
     
+      
+        
       
         
       
@@ -520,12 +524,35 @@
   
   
     <li class="md-nav__item">
+      <a href="../categories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    3. Categories
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../households-and-couples/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    3. Households and Couples
+    4. Households and Couples
     
   </span>
   
@@ -548,7 +575,7 @@
   
   
   <span class="md-ellipsis">
-    4. Choosing Models
+    5. Choosing Models
     
   </span>
   
@@ -571,7 +598,7 @@
   
   
   <span class="md-ellipsis">
-    5. Running and Checking
+    6. Running and Checking
     
   </span>
   
@@ -594,7 +621,7 @@
   
   
   <span class="md-ellipsis">
-    6. A Whole Survey
+    7. A Whole Survey
     
   </span>
   
@@ -861,43 +888,22 @@
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="../design/" class="md-nav__link">
         
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_2_5" id="__nav_2_2_5_label" tabindex="0">
-            
   
   
   <span class="md-ellipsis">
-    Compared with mice
+    Design Decisions
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_2_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_2_5">
-            <span class="md-nav__icon md-icon"></span>
-            Compared with mice
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -917,37 +923,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../mice-comparison/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    A Small Test
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -1376,8 +1351,8 @@ variables one at a time. <code>simple_model()</code> finds every column with mis
 <a href="../first-imputation/">Setting Up an Imputation Model</a> instead.</p>
 <p>It can't work out everything from the data. These are the things to tell it.</p>
 <h2 id="issue-1-is-it-a-number-or-a-category">Issue 1: Is it a number or a category?<a class="headerlink" href="#issue-1-is-it-a-number-or-a-category" title="Permanent link">&para;</a></h2>
-<p>It can tell yes/no variables from other numbers, but not that education is a category, or what order the
-levels go in:</p>
+<p>Text columns are treated as categories, both when they're imputed and when they predict something else. Two things
+it can't tell are that a number is really a category (1 = married, 2 = widowed), and that categories have an order:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.variable</span><span class="w"> </span><span class="kn">import</span> <span class="n">Variable</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span>
@@ -1389,7 +1364,11 @@ levels go in:</p>
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">ordered_categories</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;education&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;less than high school&quot;</span><span class="p">,</span> <span class="s2">&quot;high school&quot;</span><span class="p">,</span> <span class="s2">&quot;some college&quot;</span><span class="p">,</span> <span class="s2">&quot;college&quot;</span><span class="p">]},</span>
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="p">)</span>
 </code></pre></div>
-<p>If a text column has no missing values and is only a predictor, list it in <code>categorical_predictors=["region"]</code>.</p>
+<p>Here <code>marital</code> is a number. If a number like that has no missing values and is only a predictor, list it in
+<code>categorical_predictors=["region"]</code> instead.</p>
+<p>Put IDs in <code>index=</code>, which keeps them in the results without imputing them or using them to predict. You can list
+more than one. Leave out names and other free text. For text with hundreds of values, such as detailed occupation,
+group them first.</p>
 <h2 id="issue-2-any-how-much">Issue 2: "Any? How much?"<a class="headerlink" href="#issue-2-any-how-much" title="Permanent link">&para;</a></h2>
 <p>Many people have no interest income. <code>yn_pairs=</code> imputes whether they have any, and then the amount for
 people who do. Give it the amount and its yes/no variable:</p>
@@ -1413,8 +1392,9 @@ difference for each state. States with few people are pulled toward the overall 
 unusual answers doesn't count for too much:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">simple_model</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">group_levels</span><span class="o">=</span><span class="s2">&quot;state&quot;</span><span class="p">)</span>
 </code></pre></div>
-<p>For groups within groups, list them from largest to smallest, such as <code>["state", "county"]</code>. The columns can't
-have missing values. You need at least a few dozen groups for this to work well.</p>
+<p>For groups within groups, list them from largest to smallest, such as <code>["state", "county"]</code>. For separate groups, use a
+list for each one, such as <code>[["state"], ["occupation"]]</code> (see <a href="../categories/">Categories</a>). People with a
+missing value are a group of their own. You need at least a few dozen groups for this to work well.</p>
 <p>For yes/no variables imputed with a logit, or with a LightGBM model that has a binary objective, install
 <code>survey-kit[polyagamma]</code>.</p>
 <h2 id="check-what-it-chose">Check what it chose<a class="headerlink" href="#check-what-it-chose" title="Permanent link">&para;</a></h2>
@@ -1445,7 +1425,7 @@ have missing values. You need at least a few dozen groups for this to work well.
 <a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="n">pl</span><span class="o">.</span><span class="n">Config</span><span class="o">.</span><span class="n">set_tbl_cols</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
 <a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>
 <a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="c1"># %%</span>
-<a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="c1"># The synthetic survey, one row per adult, with education and region as text</span>
+<a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="c1"># The synthetic survey, one row per adult, with education and region as text (so they&#39;re categories)</span>
 <a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="n">levels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;less than high school&quot;</span><span class="p">,</span> <span class="s2">&quot;high school&quot;</span><span class="p">,</span> <span class="s2">&quot;some college&quot;</span><span class="p">,</span> <span class="s2">&quot;college&quot;</span><span class="p">]</span>
 <a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a><span class="n">regions</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Northeast&quot;</span><span class="p">,</span> <span class="s2">&quot;Midwest&quot;</span><span class="p">,</span> <span class="s2">&quot;South&quot;</span><span class="p">,</span> <span class="s2">&quot;West&quot;</span><span class="p">]</span>
 <a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
@@ -1475,27 +1455,25 @@ have missing values. You need at least a few dozen groups for this to work well.
 <a id="__codelineno-7-43" name="__codelineno-7-43" href="#__codelineno-7-43"></a>    <span class="n">ordered_categories</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;education&quot;</span><span class="p">:</span> <span class="n">levels</span><span class="p">},</span>
 <a id="__codelineno-7-44" name="__codelineno-7-44" href="#__codelineno-7-44"></a>    <span class="c1">#   interest is &quot;any? how much?&quot;</span>
 <a id="__codelineno-7-45" name="__codelineno-7-45" href="#__codelineno-7-45"></a>    <span class="n">yn_pairs</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;interest&quot;</span><span class="p">:</span> <span class="s2">&quot;has_interest&quot;</span><span class="p">},</span>
-<a id="__codelineno-7-46" name="__codelineno-7-46" href="#__codelineno-7-46"></a>    <span class="c1">#   region is text, and only used as a predictor</span>
-<a id="__codelineno-7-47" name="__codelineno-7-47" href="#__codelineno-7-47"></a>    <span class="n">categorical_predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;region&quot;</span><span class="p">],</span>
-<a id="__codelineno-7-48" name="__codelineno-7-48" href="#__codelineno-7-48"></a>    <span class="c1">#   Keep a column out of one variable&#39;s model</span>
-<a id="__codelineno-7-49" name="__codelineno-7-49" href="#__codelineno-7-49"></a>    <span class="n">exclude</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;insured&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;interest&quot;</span><span class="p">]},</span>
-<a id="__codelineno-7-50" name="__codelineno-7-50" href="#__codelineno-7-50"></a>    <span class="n">replication</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Replication</span><span class="p">(</span><span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_iterations</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">),</span>
-<a id="__codelineno-7-51" name="__codelineno-7-51" href="#__codelineno-7-51"></a><span class="p">)</span>
-<a id="__codelineno-7-52" name="__codelineno-7-52" href="#__codelineno-7-52"></a>
-<a id="__codelineno-7-53" name="__codelineno-7-53" href="#__codelineno-7-53"></a><span class="c1"># %%</span>
-<a id="__codelineno-7-54" name="__codelineno-7-54" href="#__codelineno-7-54"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Check what it chose before running it&quot;</span><span class="p">)</span>
-<a id="__codelineno-7-55" name="__codelineno-7-55" href="#__codelineno-7-55"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">simple_model_summary</span><span class="p">()</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;variable&quot;</span><span class="p">,</span> <span class="s2">&quot;class&quot;</span><span class="p">,</span> <span class="s2">&quot;class_from&quot;</span><span class="p">,</span> <span class="s2">&quot;modeltype&quot;</span><span class="p">,</span> <span class="s2">&quot;predictors&quot;</span><span class="p">))</span>
-<a id="__codelineno-7-56" name="__codelineno-7-56" href="#__codelineno-7-56"></a>
-<a id="__codelineno-7-57" name="__codelineno-7-57" href="#__codelineno-7-57"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Does any predictor give a variable away? (none, if this is empty)&quot;</span><span class="p">)</span>
-<a id="__codelineno-7-58" name="__codelineno-7-58" href="#__codelineno-7-58"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">pre_check</span><span class="p">())</span>
-<a id="__codelineno-7-59" name="__codelineno-7-59" href="#__codelineno-7-59"></a>
-<a id="__codelineno-7-60" name="__codelineno-7-60" href="#__codelineno-7-60"></a><span class="c1"># %%</span>
-<a id="__codelineno-7-61" name="__codelineno-7-61" href="#__codelineno-7-61"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<a id="__codelineno-7-62" name="__codelineno-7-62" href="#__codelineno-7-62"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<a id="__codelineno-7-63" name="__codelineno-7-63" href="#__codelineno-7-63"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Nothing is missing:&quot;</span><span class="p">)</span>
-<a id="__codelineno-7-64" name="__codelineno-7-64" href="#__codelineno-7-64"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
-<a id="__codelineno-7-65" name="__codelineno-7-65" href="#__codelineno-7-65"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Interest is 0 for everyone without any:&quot;</span><span class="p">)</span>
-<a id="__codelineno-7-66" name="__codelineno-7-66" href="#__codelineno-7-66"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">&quot;has_interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">smallest</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="n">largest</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
+<a id="__codelineno-7-46" name="__codelineno-7-46" href="#__codelineno-7-46"></a>    <span class="c1">#   Keep a column out of one variable&#39;s model</span>
+<a id="__codelineno-7-47" name="__codelineno-7-47" href="#__codelineno-7-47"></a>    <span class="n">exclude</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;insured&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;interest&quot;</span><span class="p">]},</span>
+<a id="__codelineno-7-48" name="__codelineno-7-48" href="#__codelineno-7-48"></a>    <span class="n">replication</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Replication</span><span class="p">(</span><span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_iterations</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">),</span>
+<a id="__codelineno-7-49" name="__codelineno-7-49" href="#__codelineno-7-49"></a><span class="p">)</span>
+<a id="__codelineno-7-50" name="__codelineno-7-50" href="#__codelineno-7-50"></a>
+<a id="__codelineno-7-51" name="__codelineno-7-51" href="#__codelineno-7-51"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-52" name="__codelineno-7-52" href="#__codelineno-7-52"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Check what it chose before running it&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-53" name="__codelineno-7-53" href="#__codelineno-7-53"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">simple_model_summary</span><span class="p">()</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;variable&quot;</span><span class="p">,</span> <span class="s2">&quot;class&quot;</span><span class="p">,</span> <span class="s2">&quot;class_from&quot;</span><span class="p">,</span> <span class="s2">&quot;modeltype&quot;</span><span class="p">,</span> <span class="s2">&quot;predictors&quot;</span><span class="p">))</span>
+<a id="__codelineno-7-54" name="__codelineno-7-54" href="#__codelineno-7-54"></a>
+<a id="__codelineno-7-55" name="__codelineno-7-55" href="#__codelineno-7-55"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Does any predictor give a variable away? (none, if this is empty)&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-56" name="__codelineno-7-56" href="#__codelineno-7-56"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">pre_check</span><span class="p">())</span>
+<a id="__codelineno-7-57" name="__codelineno-7-57" href="#__codelineno-7-57"></a>
+<a id="__codelineno-7-58" name="__codelineno-7-58" href="#__codelineno-7-58"></a><span class="c1"># %%</span>
+<a id="__codelineno-7-59" name="__codelineno-7-59" href="#__codelineno-7-59"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<a id="__codelineno-7-60" name="__codelineno-7-60" href="#__codelineno-7-60"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<a id="__codelineno-7-61" name="__codelineno-7-61" href="#__codelineno-7-61"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Nothing is missing:&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-62" name="__codelineno-7-62" href="#__codelineno-7-62"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
+<a id="__codelineno-7-63" name="__codelineno-7-63" href="#__codelineno-7-63"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Interest is 0 for everyone without any:&quot;</span><span class="p">)</span>
+<a id="__codelineno-7-64" name="__codelineno-7-64" href="#__codelineno-7-64"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">&quot;has_interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">smallest</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="n">largest</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -1541,7 +1519,7 @@ have missing values. You need at least a few dozen groups for this to work well.
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../impute-a-survey/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 6. A Whole Survey">
+          <a href="../impute-a-survey/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 7. A Whole Survey">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1551,7 +1529,7 @@ have missing values. You need at least a few dozen groups for this to work well.
                 Previous
               </span>
               <div class="md-ellipsis">
-                6. A Whole Survey
+                7. A Whole Survey
               </div>
             </div>
           </a>

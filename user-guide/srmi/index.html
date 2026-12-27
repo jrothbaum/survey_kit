@@ -375,6 +375,8 @@
       
         
       
+        
+      
     
     
     
@@ -423,6 +425,8 @@
   
     
     
+      
+        
       
         
       
@@ -520,12 +524,35 @@
   
   
     <li class="md-nav__item">
+      <a href="categories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    3. Categories
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="households-and-couples/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    3. Households and Couples
+    4. Households and Couples
     
   </span>
   
@@ -548,7 +575,7 @@
   
   
   <span class="md-ellipsis">
-    4. Choosing Models
+    5. Choosing Models
     
   </span>
   
@@ -571,7 +598,7 @@
   
   
   <span class="md-ellipsis">
-    5. Running and Checking
+    6. Running and Checking
     
   </span>
   
@@ -594,7 +621,7 @@
   
   
   <span class="md-ellipsis">
-    6. A Whole Survey
+    7. A Whole Survey
     
   </span>
   
@@ -765,43 +792,22 @@
   
   
   
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="design/" class="md-nav__link">
         
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_2_5" id="__nav_2_2_5_label" tabindex="0">
-            
   
   
   <span class="md-ellipsis">
-    Compared with mice
+    Design Decisions
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_2_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_2_5">
-            <span class="md-nav__icon md-icon"></span>
-            Compared with mice
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -821,37 +827,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="mice-comparison/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    A Small Test
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -1217,15 +1192,6 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#when-to-use-this-vs-other-packages" class="md-nav__link">
-    <span class="md-ellipsis">
-      When to Use This vs. Other Packages
-    </span>
-  </a>
-  
-</li>
-        
       </ul>
     </nav>
   
@@ -1288,6 +1254,7 @@
 <li><strong>How do you account for uncertainty?</strong>  You should use multiple imputation (<a href="https://onlinelibrary.wiley.com/doi/book/10.1002/9780470316696">Rubin, 1987</a>), which means that you take some number of independent draws of <span class="arithmatex">\(y\)</span> for each missing observation.  This allows you to account for uncertainty in <span class="arithmatex">\(f(y|X)\)</span>.  However, most estimation methods involve estimating <span class="arithmatex">\(f(y|X,\theta)\)</span>, where <span class="arithmatex">\(\theta\)</span> could be the regression coefficients from an OLS regression.  Since you are estimating <span class="arithmatex">\(\hat{\theta}\)</span>, the estimates have uncertainty as well, which should be incorporated into the imputation.  This package handles this through taking a <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3703677/">Bayes Bootstrap</a> of the sample at each step of the estimation.</li>
 </ol>
 <p>The tutorials below show how you can make some of these choices.  For example, by choosing the imputation model type and the method for drawing imputed values, you are choosing <span class="arithmatex">\(f\)</span>.  By specifying the imputation formula (either as an R-style formula or a list of variables names), you are specifying <span class="arithmatex">\(X\)</span>.  By setting the number of iterations (n_iterations), you are choosing to/not to do SRMI.  By setting the number of implicates (n_implicates), you choose whether to do single/multiple imputation.</p>
+<p>No imputation gets every statistic right. Only the true values would. The aim is estimates and confidence intervals you can trust for the questions you'll ask. A relationship that isn't included in the model, or that the model only partly captures, will usually be too weak in the imputed data. Include the variables you plan to analyze, and check the relationships you care about most.</p>
 <h2 id="why-use-it">Why Use It<a class="headerlink" href="#why-use-it" title="Permanent link">&para;</a></h2>
 <p>This package was built to handle production-scale multiple imputation for complex survey data. It provides capabilities that go beyond typical imputation packages:</p>
 <ul>
@@ -1325,23 +1292,6 @@
 <li><a href="https://www.census.gov/data/experimental-data-products/national-experimental-wellbeing-statistics.html">Development of the National Experimental Well-being Statistics Project</a></li>
 </ul>
 <p>It was designed to handle imputing hundreds of variables across multiple iterations (SRMI) with samples ranging from hundreds of thousands to hundreds of millions of records, with complex dependency structures between variables.</p>
-<h3 id="when-to-use-this-vs-other-packages">When to Use This vs. Other Packages<a class="headerlink" href="#when-to-use-this-vs-other-packages" title="Permanent link">&para;</a></h3>
-<p><strong>Use this package when you:</strong></p>
-<ul>
-<li>Work with large datasets (&gt;100K rows) where performance matters</li>
-<li>Need production reliability with checkpoint/resume capability</li>
-<li>Want to mix different imputation methods intelligently</li>
-<li>Have complex variable dependencies that require custom logic</li>
-<li>Need modern ML approaches (gradient boosting, quantile regression)</li>
-<li>Require hot deck or statistical matching methods</li>
-</ul>
-<p><strong>Use mice or similar packages when you:</strong></p>
-<ul>
-<li>Work with smaller datasets (&lt;100K rows)</li>
-<li>Just want something that works and you can cite</li>
-<li>Want a simpler API with simpler defaults</li>
-</ul>
-<p><strong>Note:</strong> This package assumes familiarity with imputation methodology. It provides powerful, flexible tools for implementing complex imputation strategies correctly at scale. If you need a point-and-click solution with extensive guardrails, traditional packages may be more appropriate.</p>
 <h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">&para;</a></h2>
 <p>See the full <a href="../../api/srmi/">Imputation/SRMI API documentation</a></p>
 <h2 id="a-simple-example">A Simple Example<a class="headerlink" href="#a-simple-example" title="Permanent link">&para;</a></h2>
@@ -1372,7 +1322,7 @@ spouse's line number (<code>spouse</code>, 0 for none):</p>
 </code></pre></div>
 <p>Each variable is predicted from <code>predictors</code>, all of the other variables, and the spouse's and
 other household members' earnings, by LightGBM with predictive mean matching. Start with
-<strong><a href="first-imputation/">Setting Up an Imputation Model</a></strong>, the first of six short tutorials that build
+<strong><a href="first-imputation/">Setting Up an Imputation Model</a></strong>, the first of seven short tutorials that build
 up to a whole survey.</p>
 <p>If your data has no such structure, <code>SRMI.simple_model()</code> is shorter still: it finds the
 columns with missing values and picks a model for each.</p>
@@ -1391,9 +1341,10 @@ The examples all use the same made-up income survey, which comes with the packag
    for each</li>
 <li><a href="who-was-asked/">Who Was Asked</a>: questions only some people were asked, and files that have already been
    imputed</li>
+<li><a href="categories/">Categories</a>: education and occupation, with and without an order</li>
 <li><a href="households-and-couples/">Households and Couples</a>: spouses, joint accounts, and one answer for the whole
    household</li>
-<li><a href="choosing-models/">Choosing Models</a>: categories, amounts that vary a lot, regressions and hot decks</li>
+<li><a href="choosing-models/">Choosing Models</a>: amounts that vary a lot, regressions and hot decks</li>
 <li><a href="running-and-reviewing/">Running and Checking</a>: saving a long run, and whether to trust the results</li>
 <li><a href="impute-a-survey/">A Whole Survey</a>: from start to finish, with standard errors</li>
 </ol>
@@ -1405,11 +1356,9 @@ no skip patterns or households.</p>
 <li><a href="lightgbm/">LightGBM Settings</a>: how values are matched, and tuning</li>
 <li><a href="variables-and-models/">Building Variables by Hand</a>: what <code>add()</code> does for you, and every type of model</li>
 </ul>
-<p><strong>If you use R's <code>mice</code>:</strong></p>
-<ul>
-<li><a href="coming-from-mice/">Coming from mice</a>: the same imputation in both, and where to find each <code>mice</code> setting</li>
-<li><a href="mice-comparison/">A Small Test Against mice</a>: accuracy and speed, on data where the answers are known</li>
-</ul>
+<p><strong>Why it works the way it does:</strong> <a href="design/">Design Decisions</a> covers the main choices we made, and how they might help you</p>
+<p><strong>If you use R's <code>mice</code>:</strong> <a href="coming-from-mice/">Coming from mice</a> has the same imputation in both, and where to find each
+<code>mice</code> setting</p>
 
 
 

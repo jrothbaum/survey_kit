@@ -9,10 +9,10 @@
       
       
       
-        <link rel="prev" href="../variables-and-models/">
+        <link rel="prev" href="../design/">
       
       
-        <link rel="next" href="../mice-comparison/">
+        <link rel="next" href="../../statistics/">
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
@@ -375,6 +375,8 @@
       
         
       
+        
+      
     
     
     
@@ -423,6 +425,8 @@
   
     
     
+      
+        
       
         
       
@@ -520,12 +524,35 @@
   
   
     <li class="md-nav__item">
+      <a href="../categories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    3. Categories
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../households-and-couples/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    3. Households and Couples
+    4. Households and Couples
     
   </span>
   
@@ -548,7 +575,7 @@
   
   
   <span class="md-ellipsis">
-    4. Choosing Models
+    5. Choosing Models
     
   </span>
   
@@ -571,7 +598,7 @@
   
   
   <span class="md-ellipsis">
-    5. Running and Checking
+    6. Running and Checking
     
   </span>
   
@@ -594,7 +621,7 @@
   
   
   <span class="md-ellipsis">
-    6. A Whole Survey
+    7. A Whole Survey
     
   </span>
   
@@ -763,47 +790,24 @@
                 
   
   
-    
   
   
-  
-    
-    
-      
+    <li class="md-nav__item">
+      <a href="../design/" class="md-nav__link">
         
-      
-        
-      
-    
-    
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2_5" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_2_2_5" id="__nav_2_2_5_label" tabindex="0">
-            
   
   
   <span class="md-ellipsis">
-    Compared with mice
+    Design Decisions
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_2_5_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_2_2_5">
-            <span class="md-nav__icon md-icon"></span>
-            Compared with mice
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -924,37 +928,6 @@
     </ul>
   
 </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../mice-comparison/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    A Small Test
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
       
     </li>
   
@@ -1646,12 +1619,12 @@ doesn't learn from it.</p>
 </tr>
 <tr>
 <td><code>polyreg</code></td>
-<td><code>Variable.ModelType.Multinomial</code></td>
+<td><code>Variable.ModelType.Multinomial</code>, or <code>categorical=[...]</code> in <code>SRMI()</code></td>
 <td><code>Parameters.Multinomial()</code></td>
 </tr>
 <tr>
 <td><code>polr</code></td>
-<td><code>Variable.ModelType.OrderedCategorical</code></td>
+<td><code>Variable.ModelType.OrderedCategorical</code>, or <code>ordered={...}</code> in <code>SRMI()</code></td>
 <td><code>Parameters.OrderedCategorical(categories=[...])</code></td>
 </tr>
 <tr>
@@ -1661,8 +1634,8 @@ doesn't learn from it.</p>
 </tr>
 <tr>
 <td><code>2l.*</code>, for people within groups</td>
-<td>Any of the regressions or trees</td>
-<td><code>group_levels=["state"]</code></td>
+<td>Any of the regressions, trees or category models</td>
+<td><code>add(..., group_levels=["state"])</code></td>
 </tr>
 </tbody>
 </table>
@@ -1718,7 +1691,7 @@ everything, as <code>mice</code> does, set <code>modeltype=</code> and <code>par
 <p><strong><code>mice</code></strong> has many more methods, including ones other people have written for it, and can impute several variables
 at once from one joint model. It's also much more widely used and cited, and
 <a href="https://stefvanbuuren.name/fimd">van Buuren's book</a> explains it thoroughly.</p>
-<p>For how the two compare on accuracy and speed, see <a href="../mice-comparison/">A Small Test Against mice</a>.</p>
+<p>For the thinking behind survey_kit's defaults, see <a href="../design/">Design Decisions</a>.</p>
 
 
 
@@ -1754,7 +1727,7 @@ at once from one joint model. It's also much more widely used and cited, and
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../variables-and-models/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Building Variables by Hand">
+          <a href="../design/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Design Decisions">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1764,20 +1737,20 @@ at once from one joint model. It's also much more widely used and cited, and
                 Previous
               </span>
               <div class="md-ellipsis">
-                Building Variables by Hand
+                Design Decisions
               </div>
             </div>
           </a>
         
         
           
-          <a href="../mice-comparison/" class="md-footer__link md-footer__link--next" aria-label="Next: A Small Test">
+          <a href="../../statistics/" class="md-footer__link md-footer__link--next" aria-label="Next: Statistics/Standard Errors">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                A Small Test
+                Statistics/Standard Errors
               </div>
             </div>
             <div class="md-footer__button md-icon">
