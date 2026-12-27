@@ -5,6 +5,8 @@ Monte Carlo evaluation of imputation models on CPS ASEC earnings.
     earnings  earnings alone (scenarios.py)
     work      earnings, weeks and hours together, chained, with richer
               predictors (scenarios_work.py)
+    categories  education and occupation (about 525 codes) as well as
+              earnings, weeks and hours (scenarios_categories.py)
 
 Each replication:
     1. draws a sample from the population (population.py: ASEC adults
@@ -80,6 +82,7 @@ DESIGNS = {
     "work": "scenarios_work",
     "complex": "scenarios_complex",
     "complex_real": "scenarios_complex_real",
+    "categories": "scenarios_categories",
 }
 
 #   SRMI's survey weight column when --sampling pps
@@ -263,11 +266,13 @@ def run_reps(
                             df_missing, args.implicates, design.N_ITERATIONS, seed
                         )
                         return design.analyze_implicates(implicates, df_weights, replicates)
-                    df_in, variables = design_models(design)[model_name](df_missing)
+                    #   variables, or a function that adds them to the SRMI, with settings for it
+                    df_in, variables, *settings = design_models(design)[model_name](df_missing)
                     srmi = SRMI(
                         df=df_in,
-                        variables=variables,
-                        defaults=SRMI.Defaults(weight=DESIGN_WEIGHT if weighted else ""),
+                        variables=None if callable(variables) else variables,
+                        **(settings[0] if settings else {}),
+                        weight=DESIGN_WEIGHT if weighted else "",
                         replication=SRMI.Replication(
                             n_implicates=args.implicates, n_iterations=design.N_ITERATIONS
                         ),
@@ -277,6 +282,8 @@ def run_reps(
                             path_model=str(dir_srmi / cell), force_start=True
                         ),
                     )
+                    if callable(variables):
+                        variables(srmi)
                     srmi.run()
                     try:
                         return design.analyze_implicates(

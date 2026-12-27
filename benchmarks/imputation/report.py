@@ -10,8 +10,10 @@ Prints, per mechanism x method:
     - coverage, |standardized bias| and SE ratio, averaged over the
       estimands in each family:
           marginal       overall statistics
+          shares         share in each category (categories design)
           by_covariate   by model covariates (educ / female / agegrp / lfstat)
-          by_target      by an imputed target (work design: weeks group)
+          by_target      by an imputed target (work design: weeks group;
+                         categories: education and occupation)
           reg_*/lpm_*    regression coefficients
       Estimands on variables held out of the imputation models aren't
       scored (the design's REPORT says which): they'd measure that
@@ -55,6 +57,8 @@ def family(config: dict, present: list[str]) -> pl.Expr:
         .then(pl.lit("by_target"))
         .when(any_set(config["by_covariates"], present))
         .then(pl.lit("by_covariate"))
+        .when(pl.col("Variable").str.contains(config["shares"]) if "shares" in config else pl.lit(False))
+        .then(pl.lit("shares"))
         .otherwise(pl.lit("marginal"))
         .alias("family")
     )
@@ -104,7 +108,7 @@ def main():
     scores = scores.with_columns(family(config, scores.columns))
     scores.write_parquet(dir_study / "scores.parquet")
 
-    leading = ["marginal", "by_covariate", "by_target"]
+    leading = ["marginal", "shares", "by_covariate", "by_target"]
     families = leading + sorted(f for f in scores["family"].unique() if f not in leading)
     summary = summarize_scores(scores, group_by=["mechanism", "method", "family"])
 

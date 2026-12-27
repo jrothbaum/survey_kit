@@ -26,6 +26,11 @@ Columns (all numeric, no nulls):
                         (51 levels), detailed occupation (A_DTOCC, 0 NIU),
                         log(1 + other household members' earnings),
                         persons in the household
+    occupation, occ_group
+                      - longest job last year: the detailed code (OCCUP,
+                        about 525) and its major group (WEMOCG, 22 and the
+                        armed forces), 0 for people who didn't work - for
+                        the categories design
     penplan           1 if a pension plan at work (held out everywhere -
                         drives the work design's held-out MNAR mechanism)
     weight            CPS supplement weight (MARSUPWT) - only used to set
@@ -34,6 +39,9 @@ Columns (all numeric, no nulls):
     work_reported     weeks and hours reported too (not allocated), and
                         earnings > 0 exactly when weeks > 0 - the work
                         design's population
+    categories_reported
+                      - work_reported, with occupation and education not
+                        allocated either - the categories design's population
     empirical_logit   fitted logit of real earnings allocation on the
                       model covariates, from all supplement respondents
                       18-64 (drives the empirical MAR mechanism)
@@ -82,6 +90,7 @@ COVARIATES = [
 CATEGORICAL = ["educ", "race", "region", "lfstat", "clswkr", "occ"]
 HELD_OUT = ["weeks", "hours", "firm_size"]
 WORK_ALLOCATION_FLAGS = ["I_WKSWK", "I_HRSWK"]
+CATEGORY_ALLOCATION_FLAGS = ["I_OCCUP", "AXHGA"]
 
 
 def path_population(year: int) -> Path:
@@ -131,9 +140,12 @@ def _recode(df: pl.LazyFrame) -> pl.LazyFrame:
         pl.col("A_DTOCC").cast(pl.Int8).alias("dtocc"),
         (pl.col("hh_earn") - pl.col("PEARNVAL")).clip(lower_bound=0).log1p().alias("log_hh_other_earn"),
         pl.col("H_NUMPER").cast(pl.Int8).alias("hh_size"),
+        pl.col("OCCUP").cast(pl.Int64).alias("occupation"),
+        pl.when(pl.col("OCCUP") > 0).then(pl.col("WEMOCG")).otherwise(0).cast(pl.Int8).alias("occ_group"),
         (pl.col("MARSUPWT") / 100).alias("weight"),
         pl.max_horizontal([pl.col(c) for c in ALLOCATION_FLAGS]).alias("allocated"),
         pl.max_horizontal([pl.col(c) for c in WORK_ALLOCATION_FLAGS]).alias("work_allocated"),
+        pl.max_horizontal([pl.col(c) for c in CATEGORY_ALLOCATION_FLAGS]).alias("category_allocated"),
         pl.col("FL_665"),
     ).with_columns(
         ((pl.col("age") - 15) // 10).clip(1, 5).cast(pl.Int8).alias("agegrp")
@@ -211,7 +223,14 @@ def build_population(year: int = 2025) -> pl.DataFrame:
                 & ((pl.col("weeks") > 0) == (pl.col("hours") > 0))
             ).alias("work_reported"),
         )
-        .drop("allocated", "work_allocated", "FL_665")
+        .with_columns(
+            (
+                pl.col("work_reported")
+                & (pl.col("category_allocated") == 0)
+                & ((pl.col("occupation") > 0) == (pl.col("weeks") > 0))
+            ).alias("categories_reported")
+        )
+        .drop("allocated", "work_allocated", "category_allocated", "FL_665")
         .with_row_index("id")
         .with_columns(pl.col("id").cast(pl.Int64))
     )
@@ -229,7 +248,8 @@ def load_population(year: int | str = 2025, rebuild: bool = False) -> pl.DataFra
         years = [load_population(y, rebuild).drop("id") for y in range(first, last + 1)]
         return pl.concat(years).with_row_index("id").with_columns(pl.col("id").cast(pl.Int64))
     path = path_population(year)
-    if rebuild or not path.exists():
+    #   (a file from before the categories design doesn't have its columns)
+    if rebuild or not path.exists() or "categories_reported" not in pl.read_parquet_schema(path):
         df = build_population(year)
         path.parent.mkdir(parents=True, exist_ok=True)
         df.write_parquet(path)
