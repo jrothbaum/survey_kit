@@ -272,11 +272,19 @@ class Config:
         #       own pool, and spinning pools across processes oversubscribe
         #       the cores - LightGBM imputations went from ~6s to several
         #       minutes with 4 workers. Not set when using the whole
-        #       machine, where spinning is faster (~20% for LightGBM). Only
-        #       a default: an OMP_WAIT_POLICY already set is kept. Takes
+        #       machine, where spinning is faster (~20% for LightGBM).
+        #
+        #       GNU's runtime, which LightGBM uses, spins very briefly
+        #       first: LightGBM's parallel steps are so short that waking a
+        #       sleeping thread for each made 3 threads slower than 1 for
+        #       small models. More spinning is no faster, and much slower
+        #       if the machine is overcommitted.
+        #
+        #       Only defaults: an OMP_WAIT_POLICY already set is kept. Takes
         #       effect for OpenMP runtimes not yet loaded.
-        if n_cpus < (os.cpu_count() or n_cpus):
-            os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
+        if n_cpus < (os.cpu_count() or n_cpus) and "OMP_WAIT_POLICY" not in os.environ:
+            os.environ["OMP_WAIT_POLICY"] = "PASSIVE"
+            os.environ.setdefault("GOMP_SPINCOUNT", "1000")
 
     @property
     def mem_in_gb(self) -> int:

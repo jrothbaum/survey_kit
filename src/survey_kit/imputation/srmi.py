@@ -364,10 +364,9 @@ class SRMI(Serializable):
             call_inputs : CallInputs | None, optional
                 How to run the jobs, e.g. CallInputs.budget(max_mem_in_mb=...,
                 mem_per_job_mb=...) to cap the run. By default None:
-                CallInputs.budget(), the whole machine shared among the
-                implicates (with 1 CPU each for files under 100,000 rows,
-                unless a model is slow to fit, such as a forest). To choose
-                the CPUs for each: CallInputs(n_cpu=...).
+                CallInputs.budget(), the whole machine split evenly among the
+                implicates, which all run at once. To choose the CPUs for
+                each: CallInputs(n_cpu=...).
             testing : bool, optional
                 Test parallel jobs without running them, by default False.
             iterations_per_job : int, optional
@@ -1487,31 +1486,6 @@ class SRMI(Serializable):
         self.save()
         self._run_iterations(first_iteration=first_iteration)
 
-    def _job_call_inputs(self) -> CallInputs:
-        """
-        call_inputs, with 1 CPU for each job for files under 100,000 rows, if
-        the CPUs are to be shared (n_cpu isn't set).
-
-        The implicates already run at once, and in a small model, threads
-        cost about as much time as they save. Not for models that take longer
-        to fit, such as forests.
-        """
-        call_inputs = self.parallel.call_inputs
-        quick = (
-            Variable.ModelType.LightGBM,
-            Variable.ModelType.Regression,
-            Variable.ModelType.HotDeck,
-            Variable.ModelType.StatMatch,
-        )
-        if (
-            call_inputs is not None
-            and call_inputs.shares_cpus
-            and safe_height(self.df) < 100_000
-            and all(v.modelfunction is None and v.modeltype in quick for v in self.variables)
-        ):
-            return call_inputs.set_cpus(1)
-        return call_inputs
-
     def _run_iterations(self, first_iteration: int = 1) -> None:
         """
         Run every implicate through iteration replication.n_iterations
@@ -1570,7 +1544,7 @@ class SRMI(Serializable):
 
             run_function_list(
                 function_list=f_implicates,
-                call_input=self._job_call_inputs(),
+                call_input=self.parallel.call_inputs,
                 run_all=True,
                 testing=self.parallel.testing,
                 function_check_every=progress.update,

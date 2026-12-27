@@ -68,7 +68,8 @@ With `config.require_path_temp_files = True`, a run stops with an error if you h
 
 ## Issue 2: It uses too much of the computer
 
-The completed files are made at the same time, using all of the CPUs. To set limits:
+The completed files are made at the same time, with the CPUs split evenly among them. If you run more than one
+imputation at once, or share the computer, set limits, or they'll slow each other down:
 
 ```python
 from survey_kit.orchestration.utilities import CallInputs

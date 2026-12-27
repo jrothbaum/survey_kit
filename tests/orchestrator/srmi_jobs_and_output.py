@@ -21,7 +21,6 @@ def main():
     from survey_kit import config, logger
     from survey_kit.imputation.srmi import SRMI
     from survey_kit.imputation.variable import Variable
-    from survey_kit.orchestration.utilities import CallInputs
     from survey_kit.utilities.logging import SurveyKitLoggingStreamHandler
     from survey_kit.utilities.random import RandomData
 
@@ -114,13 +113,6 @@ def main():
     else:
         raise AssertionError("should have failed")
     assert "Traceback" in Path(f"{path}_fails.srmi/logs/run.log").read_text(encoding="utf-8")
-
-    #   5) CPUs: 1 for each job in a small file, unless they're set or a model is slow to fit
-    assert build("cpus", True)._job_call_inputs().n_cpu == 1
-    assert build("cpus", CallInputs(n_cpu=2))._job_call_inputs().n_cpu == 2
-    forest = build("cpus", True)
-    forest.variables[0].modeltype = Variable.ModelType.RandomForest
-    assert forest._job_call_inputs().n_cpu == 0
 
     logger.info("srmi_jobs_and_output tests passed")
 
