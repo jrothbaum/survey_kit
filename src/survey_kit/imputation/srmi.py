@@ -64,6 +64,7 @@ from .selection import Selection
 from .implicate import Implicate
 from .impute import Impute
 from . import add_variables, pre_check
+from . import same_as as same_answers
 from .imputer import Imputer, draws
 
 from ..serializable import Serializable
@@ -1010,6 +1011,7 @@ class SRMI(Serializable):
         first_alone: bool = False,
         before: str | None = None,
         group_levels: list[str] | str | None = None,
+        same_as: str | None = None,
         **settings,
     ) -> SRMI:
         """
@@ -1063,6 +1065,13 @@ class SRMI(Serializable):
             hardly use otherwise. They're no longer in the list of
             predictors. If occupation is imputed too, the major group follows
             it. By default None.
+        same_as : str, optional
+            A column with an answer that's often the same, such as the one
+            from last year's survey. First, a model decides whether it's the
+            same. If so, it's copied. If not, or if there's no other answer,
+            the usual model imputes it, fit to everyone. A category that
+            isn't the same is never given the other answer. If the other one
+            is imputed as well, use same_as= for both. By default None.
         **settings
             model=, modeltype=, parameters= (or anything else Variable()
             takes) for this variable, instead of the SRMI's.
@@ -1089,12 +1098,12 @@ class SRMI(Serializable):
         if name in self.categories and "modeltype" not in settings:
             return self.add_category(
                 name, value=value, missing=missing, universe=universe, unit=unit, no_value=no_value,
-                first_alone=first_alone, before=before, group_levels=group_levels, **settings,
+                first_alone=first_alone, before=before, group_levels=group_levels, same_as=same_as, **settings,
             )
         with add_variables.unchanged_if_it_fails(self):
             settings = add_variables.with_group_levels(self, name, group_levels, settings)
             add_variables.add(
-                self, name, value, missing, universe, unit, no_value, first_alone, before, settings,
+                self, name, value, missing, universe, unit, no_value, first_alone, before, settings, same_as,
             )
         return self
 
@@ -1113,6 +1122,7 @@ class SRMI(Serializable):
         first_alone: bool = False,
         before: str | None = None,
         group_levels: list[str] | str | None = None,
+        same_as: str | None = None,
         **settings,
     ) -> SRMI:
         """
@@ -1149,7 +1159,7 @@ class SRMI(Serializable):
             bachelor's or a doctorate). By default False: it's the category
             of the donor from the last step. True fits another model within
             each group to choose.
-        value, missing, universe, unit, first_alone, before, group_levels
+        value, missing, universe, unit, first_alone, before, group_levels, same_as
             As for add().
         no_value : optional
             What it is for people outside its universe, e.g. "" or -1.
@@ -1176,7 +1186,7 @@ class SRMI(Serializable):
         with add_variables.unchanged_if_it_fails(self):
             add_variables.add_category(
                 self, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value,
-                first_alone, before, group_levels, settings,
+                first_alone, before, group_levels, settings, same_as,
             )
         return self
 
@@ -1497,6 +1507,9 @@ class SRMI(Serializable):
         """Create or load the implicates, and for a new run, finish and save the models."""
         #   Create/Load the implicates
         n_before = len(self.implicates)
+        if not self.setup_complete:
+            #   (what add(same_as=) imputes is part of each implicate's data)
+            same_answers.prepare(self)
         self._initialize_implicates()
 
         if not self.setup_complete:

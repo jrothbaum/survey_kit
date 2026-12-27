@@ -18,8 +18,8 @@ imputation/utilities/random_intercepts.py):
   5. leaf matching with group_levels: the matching forest sees the group
      intercept, so donations carry the recipient's group effect (plain
      leaf matching doesn't)
-  6. input errors: missing group values; Logit with group_levels and no
-     polyagamma installed
+  6. missing group values, which are a group of their own, and an input
+     error: Logit with group_levels and no polyagamma installed
   7. LightGBM with group_levels, against LightGBM without: continuous and
      binary-objective targets pick up the group effects (without them the
      imputations miss them); quantiles + group_levels is an error, a binary
@@ -453,27 +453,25 @@ s_plain = _slope(imp["y"] - imp["x"], imp["u_state"])
 logger.info(f"leaf without group_levels: group effect carried {s_plain:.3f}")
 assert abs(s_plain) < 0.2, s_plain
 
-#   6) Input errors
-logger.info("=== 6) input errors ===")
-df_null = df_one.select("state", "x", "y").with_columns(
-    state=pl.when(pl.col("x") > 2).then(None).otherwise(pl.col("state"))
+#   6) A missing group is a group of its own: the state with the largest
+#       effect, without its name
+logger.info("=== 6) a missing group, and input errors ===")
+largest = df_one.sort("u_state")["state"][-1]
+out = _run(
+    df_one.with_columns(pl.when(pl.col("state") != largest).then("state").alias("state")),
+    Variable(
+        impute_var="y",
+        model=["x"],
+        modeltype=Variable.ModelType.Regression,
+        parameters=Parameters.Regression(group_levels=["state"]),
+    ),
+    "null_group",
 )
-try:
-    _run(
-        df_null,
-        Variable(
-            impute_var="y",
-            model=["x"],
-            modeltype=Variable.ModelType.Regression,
-            parameters=Parameters.Regression(group_levels=["state"]),
-        ),
-        "null_group",
-        n_iterations=1,
-    )
-    raise AssertionError("missing group values should raise")
-except ValueError as e:
-    assert "missing value" in str(e), e
-
+imp = out.filter(pl.col("state").is_null() & pl.col("miss"))
+effect, true_effect = float((imp["y"] - imp["x"]).mean()), float(imp["u_state"][0])
+others = float((df_one.drop_nulls("y")["y"] - df_one.drop_nulls("y")["x"]).mean())
+logger.info(f"missing group: {imp.height} imputed, effect {effect:.2f} (true {true_effect:.2f}, everyone {others:.2f})")
+assert abs(effect - true_effect) < 0.35 * abs(true_effect - others), (effect, true_effect, others)
 
 #   Logit with group_levels needs polyagamma - an error when the variable
 #       is added, not when it comes up

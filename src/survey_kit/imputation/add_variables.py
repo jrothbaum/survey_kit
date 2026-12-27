@@ -15,6 +15,7 @@ from .. import logger
 from ..utilities.dataframe import apply_expr
 from . import groups as unit_groups
 from . import imputer as own_model
+from . import same_as as same_answers
 from .parameters import Parameters
 from .utilities.auto_detect import _apply_categorical_feature
 from .utilities.category_steps import step_codes
@@ -34,7 +35,9 @@ def unchanged_if_it_fails(srmi):
         raise
 
 
-def add(srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings) -> None:
+def add(
+    srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings, same_as=None,
+) -> None:  # fmt: skip
     _check(srmi, [name], unit, before)
     asked = universe
     parent, universe = _split_universe(srmi, name, universe, before)
@@ -80,8 +83,17 @@ def add(srmi, name, value, missing, universe, unit, no_value, first_alone, befor
         no_value=no_value,
         **_settings(srmi, settings),
     )
+    variable.has_universe = asked is not None
     _drop_after_run([variable], name, universe)
-    variables = _split_first(srmi, variable) if first_alone else [variable]
+    if same_as is not None:
+        if first_alone:
+            _fail(name, "same_as= and first_alone=True can't be used together")
+        if problem := same_answers.check(srmi, name, dtype, same_as):
+            _fail(name, problem)
+        yes_no = _settings(srmi, {"model": settings["model"]} if "model" in settings else {})
+        variables = same_answers.split(srmi, variable, same_as, yes_no)
+    else:
+        variables = _split_first(srmi, variable) if first_alone else [variable]
     _append(srmi, {name: variables}, before, everything="model" not in settings)
     srmi.universes[name] = asked
 
@@ -97,7 +109,7 @@ _CATEGORY_MODELS = (
 
 def add_category(
     srmi, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value, first_alone,
-    before, group_levels, settings,
+    before, group_levels, settings, same_as=None,
 ) -> None:
     MT = Variable.ModelType
     _check(srmi, [name], unit, before)
@@ -173,9 +185,12 @@ def add_category(
 
     add(
         srmi, name, value, missing, universe, unit, no_value, first_alone, before,
-        {**settings, "modeltype": modeltype},
+        {**settings, "modeltype": modeltype}, same_as,
     )  # fmt: skip
     srmi.categories[name] = order
+    if same_as is not None:
+        #   (the same categories, unless SRMI() or add_category() says otherwise)
+        srmi.categories.setdefault(same_as, order)
 
 
 _TEXT = (pl.String, pl.Categorical, pl.Enum)
@@ -355,6 +370,7 @@ def _split_first(srmi, variable: Variable) -> list[Variable]:
 def finish(srmi) -> None:
     """In run(): what needs every variable to have been added."""
     if srmi.added:
+        same_answers.prepare(srmi)
         _finish_models(srmi)
     _use_categories(srmi)
     _imputed_groups(srmi)
@@ -443,7 +459,8 @@ def _finish_models(srmi) -> None:
         if getattr(variable, "predict_from_everything", False):
             #   (its group_levels= are predictors in their own way)
             grouped = (variable.parameters or {}).get("group_levels") or []
-            variable.model = [name for name in model if name not in grouped]
+            also = getattr(variable, "also_predict_from", [])
+            variable.model = [name for name in dict.fromkeys([*model, *also]) if name not in grouped]
             variable.exclude_variables_from_models(df=srmi.df)
     _check_household(srmi)
 

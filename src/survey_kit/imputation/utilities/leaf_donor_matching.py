@@ -146,14 +146,22 @@ def draw_from_cells(
     recipient_cells: np.ndarray,
     weight: np.ndarray,
     rng: np.random.Generator,
+    donor_values: np.ndarray | None = None,
+    avoid: np.ndarray | None = None,
 ) -> np.ndarray:
     """
     A weighted hot deck on integer cells: for each recipient, the position
     of a donor from its cell, drawn on its own with probability
     proportional to weight. -1 where the cell has no donor with a
     positive weight.
+
+    With avoid, never a donor whose donor_values is the recipient's avoid
+    (whole numbers, and -1 for nothing to avoid).
     """
     usable = np.flatnonzero(weight > 0)
+    if avoid is not None:
+        #   In order of cell, then value: what to avoid is one block of the cell
+        usable = usable[np.argsort(donor_values[usable], kind="stable")]
     order = usable[np.argsort(donor_cells[usable], kind="stable")]
     sorted_cells = donor_cells[order]
     first = np.searchsorted(sorted_cells, recipient_cells, side="left")
@@ -165,17 +173,51 @@ def draw_from_cells(
     #   The cell's donors split [start[first], start[last + 1]) in
     #       proportion to their weights
     start = np.concatenate([[0.0], np.cumsum(weight[order], dtype=np.float64)])
+    if avoid is not None:
+        drawn[found] = _draw_avoiding(
+            order, sorted_cells, donor_values[order], start, first, last, recipient_cells[found], avoid[found], rng
+        )
+        return drawn
     at = start[first] + rng.random(len(first)) * (start[last + 1] - start[first])
     #   (clip: rounding can put at on the edge of the next cell)
     drawn[found] = order[np.clip(np.searchsorted(start, at, side="right") - 1, first, last)]
     return drawn
 
 
+def _draw_avoiding(order, cells, values, start, first, last, recipient_cells, avoid, rng) -> np.ndarray:
+    """draw_from_cells() with avoid: a draw from the cell with one block of it cut out."""
+    n_values = int(max(values.max(initial=0), avoid.max(initial=0))) + 2
+    keys = cells.astype(np.int64) * n_values + values + 1
+    wanted = recipient_cells.astype(np.int64) * n_values + avoid + 1
+    block, block_end = np.searchsorted(keys, wanted, side="left"), np.searchsorted(keys, wanted, side="right")
+    before = start[block] - start[first]
+    total = before + start[last + 1] - start[block_end]
+    #   (all of the block's cell: nothing left to draw)
+    left = (block - first) + (last + 1 - block_end) > 0
+    at = rng.random(len(first)) * total
+    after = at >= before
+    at = np.where(after, start[block_end] + at - before, start[first] + at)
+    lowest, highest = np.where(after, block_end, first), np.where(after, last, block - 1)
+    #   (rounding, when the block is at an end of the cell)
+    wrong = lowest > highest
+    lowest, highest = np.where(wrong, np.where(after, first, block_end), lowest), np.where(
+        wrong, np.where(after, block - 1, last), highest
+    )
+    at = np.clip(np.searchsorted(start, at, side="right") - 1, lowest, highest)
+    return np.where(left, order[np.clip(at, 0, len(order) - 1)], -1)
+
+
+#   In a category hot deck's parameters: the column with the category that
+#       each recipient can't be given (SRMI.add(same_as=), for the ones who changed)
+AVOID = "___avoid___"
+
+
 class RandomTreeHotDeck:
     """
     A hot deck where the cells are the leaves of a random forest: each
     recipient gets one tree, chosen at random, and a donor from its leaf in
-    that tree, drawn in proportion to weight. That is a draw from the
+    that tree, drawn in proportion to weight. With avoid, see
+    draw_from_cells(). That is a draw from the
     forest's prediction, the average over the trees of the weighted
     distribution in the recipient's leaf.
 
@@ -193,8 +235,12 @@ class RandomTreeHotDeck:
         rng: np.random.Generator,
         donor_groups: np.ndarray | None = None,
         recipient_groups: np.ndarray | None = None,
+        donor_values: np.ndarray | None = None,
+        avoid: np.ndarray | None = None,
     ):
         self.weight = weight
+        self.donor_values = donor_values
+        self.avoid = avoid
         self.rng = rng
         self.donor_groups = donor_groups
         self.recipient_groups = recipient_groups
@@ -207,7 +253,9 @@ class RandomTreeHotDeck:
             donor_leaves = donor_leaves.astype(np.int64) * n_groups + self.donor_groups
             recipient_leaves = recipient_leaves.astype(np.int64) * n_groups + self.recipient_groups
 
-        drawn = draw_from_cells(donor_leaves, recipient_leaves, self.weight, self.rng)
+        drawn = draw_from_cells(
+            donor_leaves, recipient_leaves, self.weight, self.rng, self.donor_values, self.avoid
+        )
         #   The k-th tree with a donor replaces the ones before it with
         #       probability 1/k, so in the end each is equally likely
         found = drawn != -1

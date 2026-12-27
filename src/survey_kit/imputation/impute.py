@@ -45,7 +45,9 @@ from .utilities.lightgbm_wrapper import is_binary_objective, mean_importance, si
 from .utilities.cross_fit import CrossFit, fold_count, informative_donors
 from .utilities.tuning import load_tuned_params
 from .utilities.leaf_donor_matching import (
+    AVOID,
     RandomTreeHotDeck,
+    draw_from_cells,
     extract_leaf_indices,
     leaf_cooccurrence_match,
 )
@@ -906,7 +908,9 @@ class Impute:
         donate_by = self.variable.parameters.get("donate_by", [])
         group_levels = self.variable.parameters.get("group_levels") or []
 
-        for vari in donate_vars + donate_by + group_levels:
+        avoid = [self.variable.parameters[AVOID]] if self.variable.parameters.get(AVOID) else []
+
+        for vari in donate_vars + donate_by + group_levels + avoid:
             if vari not in keep_vars:
                 keep_vars.append(vari)
 
@@ -1659,12 +1663,20 @@ class Impute:
             X_model = np.column_stack([X_model, effects_model])
             X_impute = np.column_stack([X_impute, effects_impute])
 
+        weight_donors = np.ones(len(y_model)) if weight is None else weight
+        donor_values = avoid = None
+        if self.variable.parameters.get(AVOID):
+            donor_values, avoid = _values_to_avoid(
+                df_model_pl[self.variable.impute_var], df_impute_pl[self.variable.parameters[AVOID]]
+            )
         hot_deck = RandomTreeHotDeck(
-            weight=np.ones(len(y_model)) if weight is None else weight,
+            weight=weight_donors,
             n_recipients=X_impute.shape[0],
             rng=rng,
             donor_groups=donor_groups,
             recipient_groups=recipient_groups,
+            donor_values=donor_values,
+            avoid=avoid,
         )
 
         settings = random_forest_classifier(
@@ -1704,6 +1716,24 @@ class Impute:
             del forest
 
         matched_donor_idx = hot_deck.donors
+        if avoid is not None and (none := np.flatnonzero(matched_donor_idx == -1)).size:
+            #   Every donor in their leaves had the one to avoid: any other donor (in their group)
+            in_group = (np.zeros(len(y_model), int), np.zeros(len(none), int))
+            if donate_by:
+                in_group = (donor_groups, recipient_groups[none])
+            matched_donor_idx[none] = draw_from_cells(
+                in_group[0], in_group[1], weight_donors, rng, donor_values, avoid[none]
+            )
+            if (matched_donor_idx[none] == -1).any():
+                #   (or every donor did)
+                still = none[matched_donor_idx[none] == -1]
+                self._warn(
+                    f"     {len(still)} recipient(s) had no donor with a different answer than "
+                    f"{self.variable.parameters[AVOID]}, and were given the same one"
+                )
+                matched_donor_idx[still] = draw_from_cells(
+                    in_group[0], in_group[1][np.isin(none, still)], weight_donors, rng
+                )
         self._match_nearest_where_no_leaf(
             matched_donor_idx,
             rng,
@@ -6086,6 +6116,18 @@ def _at_least(ranks: pl.Series) -> np.ndarray:
     y = (ranks[:, None] >= observed[1:]).astype(np.int8)
     #   (scikit-learn wants one y as a vector, and there's always at least one)
     return y if y.shape[1] > 1 else y.sum(axis=1)
+
+
+def _values_to_avoid(donors: pl.Series, avoid: pl.Series) -> tuple[np.ndarray, np.ndarray]:
+    """The donors' categories, and the one each recipient can't be given, as numbers. -1: no donor has it."""
+    dtype = donors.dtype if donors.dtype.is_numeric() else pl.String
+    donors, avoid = donors.cast(dtype), avoid.cast(dtype)
+    values = donors.unique()
+    codes = pl.arange(0, len(values), eager=True)
+    return (
+        donors.replace_strict(values, codes, return_dtype=pl.Int64).to_numpy(),
+        avoid.replace_strict(values, codes, default=-1, return_dtype=pl.Int64).fill_null(-1).to_numpy(),
+    )
 
 
 def _probabilities(forest, X: np.ndarray) -> np.ndarray:

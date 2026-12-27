@@ -175,15 +175,12 @@ fails("Use only one of them", parameters=Parameters.OrderedCategorical(group_lev
 fails("isn't available with error=", parameters=Parameters.OrderedCategorical(error=Parameters.ErrorDraw.pmm))
 fails("is in more than one major", data=both.with_columns(major=c("id") % 7))
 
-#   A major group that's missing for only some of an occupation
+#   No major group for some of them: a group of its own
 some_missing = df.with_columns(pl.when(c("id") > 100).then(c("major")).alias("major"))
-srmi = new(some_missing, parallel=SRMI.Parallel(enabled=False))
+srmi = new(some_missing, n_iterations=1)
 srmi.add("education", group_levels=OCCUPATION)
-try:
-    srmi.run()
-except (RuntimeError, ValueError) as error:
-    assert "missing value(s)" in str(error), error
-else:
-    raise AssertionError("No error for a missing major group")
+for d in completed(srmi):
+    assert d["education"].null_count() == 0
+    assert abs(between(d, "occupation") / between(truth, "occupation") - 1) < 0.1
 
 print("PASSED")

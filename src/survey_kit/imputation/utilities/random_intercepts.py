@@ -169,6 +169,8 @@ def encode_nested_groups(
     across donors and recipients together, so a recipient in a group with
     donors gets that group's code, and one in a group with none gets a code
     of its own (with no data - its intercept is drawn from the prior).
+    Missing values are a group: they're real ones, because groups that are
+    still to be imputed aren't used (Variable.exclude_variables_from_models).
     """
     n_model = df_model_groups.height
     df_all = pl.concat(
@@ -178,22 +180,6 @@ def encode_nested_groups(
         ],
         how="vertical_relaxed",
     ).with_row_index("___row___")
-
-    #   A smallest group that's never in a larger one is outside all of them,
-    #       such as the occupation of people who don't work: the nulls are a
-    #       group. Otherwise a null is a missing value
-    smallest = group_levels[-1]
-    for vari in group_levels:
-        missing = pl.col(vari).is_null()
-        if vari != smallest:
-            missing &= pl.col(smallest).is_null() | pl.col(vari).is_not_null().any().over(smallest)
-        n_null = df_all.select(missing.sum()).item()
-        if n_null:
-            raise ValueError(
-                f"group_levels column '{vari}' has {n_null} missing value(s). "
-                "Each row needs a group at every level to get a random "
-                "intercept - impute or recode it before this variable."
-            )
 
     codes_model, codes_impute, parents, n_nodes, has_data = [], [], [], [], []
     df_keys = None
