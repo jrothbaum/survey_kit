@@ -3,7 +3,7 @@
 <html lang="en">
 <head><meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>add_4_choosing_models</title><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.1.10/require.min.js"></script>
+<title>add_6_running_and_checking</title><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.1.10/require.min.js"></script>
 <style type="text/css">
     pre { line-height: 125%; }
 td.linenos .normal { color: inherit; background-color: transparent; padding-left: 5px; padding-right: 5px; }
@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4634e9f5">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cda11e6d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7519,15 +7519,16 @@ a.anchor-link {
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
-<span class="sd">Choosing models: a method for each kind of variable, in one run.</span>
+<span class="sd">Running and checking: save the run, check it for warnings and missing values,</span>
+<span class="sd">see if it has settled, add iterations, and compare imputed to reported values.</span>
 <span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">Parameters</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span><span class="p">,</span> <span class="n">logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.variable</span><span class="w"> </span><span class="kn">import</span> <span class="n">Variable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
 
 <span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
@@ -7549,7 +7550,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=2427f10d">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=6c575ecb">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7559,30 +7560,16 @@ a.anchor-link {
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">2_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
-    <span class="n">household_id</span><span class="o">=</span><span class="s2">"h_seq"</span><span class="p">,</span> <span class="n">person_number</span><span class="o">=</span><span class="s2">"a_lineno"</span><span class="p">,</span>
+    <span class="n">household_id</span><span class="o">=</span><span class="s2">"h_seq"</span><span class="p">,</span> <span class="n">person_number</span><span class="o">=</span><span class="s2">"a_lineno"</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">"repwt_0"</span><span class="p">,</span>
     <span class="n">age</span><span class="o">=</span><span class="s2">"a_age"</span><span class="p">,</span> <span class="n">sex</span><span class="o">=</span><span class="s2">"a_sex"</span><span class="p">,</span> <span class="n">education</span><span class="o">=</span><span class="s2">"a_hga"</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="s2">"gereg"</span><span class="p">,</span>
-    <span class="n">worked</span><span class="o">=</span><span class="s2">"ern_yn"</span><span class="p">,</span> <span class="n">earnings</span><span class="o">=</span><span class="s2">"ern_val"</span><span class="p">,</span> <span class="n">hours</span><span class="o">=</span><span class="s2">"hrswk"</span><span class="p">,</span> <span class="n">insured</span><span class="o">=</span><span class="s2">"hi_yn"</span><span class="p">,</span>
-    <span class="c1">#   A category, stored as text. Missing for one person in ten</span>
-    <span class="n">marital</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">int_range</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">len</span><span class="p">())</span> <span class="o">%</span> <span class="mi">10</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">"a_spouse"</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">lit</span><span class="p">(</span><span class="s2">"married"</span><span class="p">))</span>
-    <span class="o">.</span><span class="n">when</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">"a_age"</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">70</span><span class="p">)</span><span class="o">.</span><span class="n">then</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">lit</span><span class="p">(</span><span class="s2">"widowed"</span><span class="p">))</span>
-    <span class="o">.</span><span class="n">otherwise</span><span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">lit</span><span class="p">(</span><span class="s2">"never married"</span><span class="p">)),</span>
+    <span class="n">insured</span><span class="o">=</span><span class="s2">"hi_yn"</span><span class="p">,</span> <span class="n">worked</span><span class="o">=</span><span class="s2">"ern_yn"</span><span class="p">,</span> <span class="n">earnings</span><span class="o">=</span><span class="s2">"ern_val"</span><span class="p">,</span> <span class="n">hours</span><span class="o">=</span><span class="s2">"hrswk"</span><span class="p">,</span>
 <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-
-<span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
-    <span class="n">df</span><span class="p">,</span>
-    <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">"household_id"</span><span class="p">,</span> <span class="s2">"person_number"</span><span class="p">],</span>
-    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"sex"</span><span class="p">,</span> <span class="s2">"education"</span><span class="p">,</span> <span class="s2">"region"</span><span class="p">],</span>
-    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-    <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
-<span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4f11f41c">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=fb84f899">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7590,31 +7577,21 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Marital status: a category, so predict the chance of each answer"</span><span class="p">)</span>
-<span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
-    <span class="s2">"marital"</span><span class="p">,</span>
-    <span class="n">no_value</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
-    <span class="n">modeltype</span><span class="o">=</span><span class="n">Variable</span><span class="o">.</span><span class="n">ModelType</span><span class="o">.</span><span class="n">Multinomial</span><span class="p">,</span>
-    <span class="n">parameters</span><span class="o">=</span><span class="n">Parameters</span><span class="o">.</span><span class="n">Multinomial</span><span class="p">(),</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"A run that's saved in a folder. force_start=True deletes what's in it and starts over"</span><span class="p">)</span>
+<span class="n">path</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">config</span><span class="o">.</span><span class="n">path_temp_files</span><span class="si">}</span><span class="s2">/tutorial_running_and_checking"</span>
+<span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
+    <span class="n">df</span><span class="p">,</span>
+    <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">"household_id"</span><span class="p">,</span> <span class="s2">"person_number"</span><span class="p">],</span>
+    <span class="n">weight</span><span class="o">=</span><span class="s2">"weight"</span><span class="p">,</span>
+    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"sex"</span><span class="p">,</span> <span class="s2">"education"</span><span class="p">,</span> <span class="s2">"region"</span><span class="p">],</span>
+    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
+    <span class="n">storage</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Storage</span><span class="p">(</span><span class="n">path_model</span><span class="o">=</span><span class="n">path</span><span class="p">,</span> <span class="n">force_start</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
 <span class="p">)</span>
-
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Earnings: estimate a distribution for each person to draw from, not only the average"</span><span class="p">)</span>
-<span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span>
-    <span class="s2">"earnings"</span><span class="p">,</span>
-    <span class="n">yn_var</span><span class="o">=</span><span class="s2">"worked"</span><span class="p">,</span>
-    <span class="n">parameters</span><span class="o">=</span><span class="n">Parameters</span><span class="o">.</span><span class="n">LightGBM</span><span class="p">(</span><span class="n">quantiles</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]),</span>
-<span class="p">)</span>
-
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Hours: the default method, with a shorter list of predictors"</span><span class="p">)</span>
-<span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"hours"</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">"worked"</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"sex"</span><span class="p">,</span> <span class="s2">"earnings"</span><span class="p">])</span>
-
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Insurance: a logit"</span><span class="p">)</span>
-<span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
-    <span class="s2">"insured"</span><span class="p">,</span>
-    <span class="n">modeltype</span><span class="o">=</span><span class="n">Variable</span><span class="o">.</span><span class="n">ModelType</span><span class="o">.</span><span class="n">Regression</span><span class="p">,</span>
-    <span class="n">parameters</span><span class="o">=</span><span class="n">Parameters</span><span class="o">.</span><span class="n">Regression</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">Parameters</span><span class="o">.</span><span class="n">RegressionModel</span><span class="o">.</span><span class="n">Logit</span><span class="p">),</span>
-    <span class="n">predictors</span><span class="o">=</span><span class="n">Variable</span><span class="o">.</span><span class="n">Predictors</span><span class="p">(</span><span class="n">exclude</span><span class="o">=</span><span class="p">[</span><span class="s2">"marital"</span><span class="p">]),</span>
-<span class="p">)</span>
+<span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"insured"</span><span class="p">)</span>
+<span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">"earnings"</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">"worked"</span><span class="p">)</span>
+<span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"hours"</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">"worked"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -7627,45 +7604,72 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Marital status: a category, so predict the chance of each answer
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Earnings: estimate a distribution for each person to draw from, not only the average
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Hours: the default method, with a shorter list of predictors
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Insurance: a logit
+<pre>A run that's saved in a folder. force_start=True deletes what's in it and starts over
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[3]:</div>
 <div class="jp-RenderedText jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/plain" tabindex="0">
-<pre>&lt;survey_kit.imputation.srmi.SRMI at 0x79f4963506e0&gt;</pre>
+<pre>&lt;survey_kit.imputation.srmi.SRMI at 0x7e6fc01bb380&gt;</pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=93059e11">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=71a7e194">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
 <div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Before running it: does any predictor give a variable away? (none, if this is empty)"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">pre_check</span><span class="p">())</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Before running it: does any predictor give a variable away? (none, if this is empty)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>pre_check: no predictors that give a variable away
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>shape: (0, 3)
+┌──────────┬────────────┬─────────┐
+│ variable ┆ predictors ┆ message │
+│ ---      ┆ ---        ┆ ---     │
+│ str      ┆ list[str]  ┆ str     │
+╞══════════╪════════════╪═════════╡
+└──────────┴────────────┴─────────┘
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=158fd940">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [5]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
@@ -7681,2285 +7685,90 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     worked: excluding universe relatives ['earnings', 'hours']
+<pre>Imputing 4 variable(s): 4 implicates, 6 iterations. The logs are in /tmp/claude-1000/s/408918928387/scratchpad/t/r_add_6_running_and_checking/temp_files/tutorial_running_and_checking.srmi/logs
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     earnings: excluding universe relatives ['worked']
+<pre>  4 of 24 iterations done (0:01)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     hours: excluding universe relatives ['worked']
+<pre>  8 of 24 iterations done (0:02)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Variable selection before SRMI run, if necessary
+<pre>  12 of 24 iterations done (0:02)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     marital: Method.No
+<pre>  16 of 24 iterations done (0:02)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     worked: Method.No
+<pre>  20 of 24 iterations done (0:03)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     earnings: Method.No
+<pre>  24 of 24 iterations done (0:03)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     hours: Method.No
+<pre>Finished in 0:04
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>     insured: Method.No
+<pre>Average of the imputed values, and its range across the completed files:
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Hyperparameter tuning before SRMI run, if necessary
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/1.srmi.implicate
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/2.srmi.implicate
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Budget: 2 job(s) at a time, 8 CPU(s) each
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-
-Starting call:
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 0 seconds
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>      Because:    RunBecause.SetToRun
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Function: run_implicate_async
-language: Languages.Python
-
-BEGIN CODE
-
-from survey_kit.orchestration.config import Config
-Config().cpus = 1
-from survey_kit.utilities.logging import set_logging, PrintLogger
-set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
-capture_prints_log = PrintLogger('.',to_console=False)
-from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/g0oo_yr0.srmi',implicate=1,iteration=1,variable_start=0,variable_end=0)
-
-
-END CODE
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 0 seconds
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>      Because:    RunBecause.SetToRun
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Function: run_implicate_async
-language: Languages.Python
-
-BEGIN CODE
-
-from survey_kit.orchestration.config import Config
-Config().cpus = 1
-from survey_kit.utilities.logging import set_logging, PrintLogger
-set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
-capture_prints_log = PrintLogger('.',to_console=False)
-from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/g0oo_yr0.srmi',implicate=2,iteration=1,variable_start=0,variable_end=0)
-
-
-END CODE
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>..................................</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/002_run_implicate_async_xiayfuej.py
-SHELL LOG/ERROR BEGIN
-Running implicate #2
-*********************************************************
-*********************************************************
-Iteration #1
-*********************************************************
-*********************************************************
-
-
-
-#########################################################
-     Variable: 1.1
-     Name:     marital
-        Excluding from the first pass: ['worked', 'earnings', 'hours', 'insured']
-     END:      marital
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.2
-     Name:     worked
-        Excluding from the first pass: ['earnings', 'hours', 'insured']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1990053276}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2271655381}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 584169904}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2210883926}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 973961697}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      worked
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.3
-     Name:     earnings
-
-
-Calling _two_part_value_consistency
-        Excluding from the first pass: ['hours', 'insured']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'alpha': 0.1, 'seed': 3528067146}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.25, 'seed': 79365618}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.5, 'seed': 151527341}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 3093945705}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 3972241789}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1948582644}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2322031515}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2681722133}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3997549246}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 316388539}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      earnings
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.4
-     Name:     hours
-Updating data according to narwhals expression: when_then(all_horizontal(col(worked).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hours)).cast(dtype=Float64).alias(name=hours)
-        Excluding from the first pass: ['insured']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2848594169}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4273710723}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1966909163}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1716930651}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1651270829}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hours
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.5
-     Name:     insured
-        Excluding from the first pass: []
-     END:      insured
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-Imputation statistics after iteration #1
-┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 2.0 ┆ earnings ┆         ┆ 3972.0 ┆       3707.0 ┆ 43030.0 ┆ 65450.0 ┆      70950.0 ┆     71290.0 ┆     17380.0 ┆     29040.0 ┆     50460.0 ┆     88530.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3732.0 ┆   26.06 ┆    22.0 ┆        42.79 ┆       8.884 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆  0.6327 ┆  0.4821 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2774.0 ┆ 43220.0 ┆ 65270.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2792.0 ┆   26.25 ┆   21.94 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        933.0 ┆ 42450.0 ┆ 66010.0 ┆      71880.0 ┆     72550.0 ┆     17380.0 ┆     29260.0 ┆     51780.0 ┆     91880.0 ┆    140500.0 ┆      3573.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        940.0 ┆    25.5 ┆    22.2 ┆        42.95 ┆       8.947 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        16.0 ┆        67.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6153 ┆  0.4868 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│ 3.0 ┆ earnings ┆         ┆ 2513.0 ┆       2513.0 ┆ 70420.0 ┆ 70470.0 ┆      70420.0 ┆     70470.0 ┆     17210.0 ┆     28150.0 ┆     49460.0 ┆     87910.0 ┆    144800.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  816.0 ┆        816.0 ┆ 69960.0 ┆ 69600.0 ┆      69960.0 ┆     69600.0 ┆     16680.0 ┆     26230.0 ┆     48690.0 ┆     89010.0 ┆    148000.0 ┆      3265.0 ┆    804600.0 │
-│ 4.0 ┆    hours ┆         ┆ 2513.0 ┆       2513.0 ┆   42.58 ┆   8.871 ┆        42.58 ┆       8.871 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     1.0 ┆  798.0 ┆        798.0 ┆   42.24 ┆   8.879 ┆        42.24 ┆       8.879 ┆        31.0 ┆        37.0 ┆        42.0 ┆        48.0 ┆        54.0 ┆        16.0 ┆        71.0 │
-│ 5.0 ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆   0.715 ┆  0.4515 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆  0.6748 ┆  0.4691 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆ earnings ┆         ┆ 3972.0 ┆       3972.0 ┆ 44560.0 ┆ 65530.0 ┆      70420.0 ┆     70470.0 ┆     17210.0 ┆     28150.0 ┆     49460.0 ┆     87910.0 ┆    144800.0 ┆      3265.0 ┆    804600.0 │
-│     ┆    hours ┆         ┆ 3972.0 ┆       3972.0 ┆   26.94 ┆   21.71 ┆        42.58 ┆       8.871 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆   0.715 ┆  0.4515 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Imputation tabulations after iteration #1
-marital
-┌───────────────┬────────────┬────────────┬─────────────┬─────────────┬───────────┐
-│         Value ┆ n (donors) ┆ % (donors) ┆ n (imputed) ┆ % (imputed) ┆ diff (pp) │
-╞═══════════════╪════════════╪════════════╪═════════════╪═════════════╪═══════════╡
-│       married ┆      2,017 ┆      56.44 ┆         208 ┆       52.26 ┆     -4.17 │
-│ never married ┆      1,311 ┆      36.68 ┆         163 ┆       40.95 ┆      4.27 │
-│       widowed ┆        246 ┆       6.88 ┆          27 ┆        6.78 ┆      -0.1 │
-│         Total ┆      3,574 ┆      100.0 ┆         398 ┆       99.99 ┆      null │
-└───────────────┴────────────┴────────────┴─────────────┴─────────────┴───────────┘
-*********************************************************
-*********************************************************
-END: Iteration #1
-*********************************************************
-*********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/2.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/2.srmi.implicate
-SHELL LOG/ERROR END
-
-PRINT OUTPUT BEGIN
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-PRINT OUTPUT END
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 6 seconds
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>      Because:    RunBecause.SetToRun
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Function: run_implicate_async
-language: Languages.Python
-
-BEGIN CODE
-
-from survey_kit.orchestration.config import Config
-Config().cpus = 1
-from survey_kit.utilities.logging import set_logging, PrintLogger
-set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
-capture_prints_log = PrintLogger('.',to_console=False)
-from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/g0oo_yr0.srmi',implicate=2,iteration=2,variable_start=0,variable_end=0)
-
-
-END CODE
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>.</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/001_run_implicate_async_j94ezj43.py
-SHELL LOG/ERROR BEGIN
-Running implicate #1
-*********************************************************
-*********************************************************
-Iteration #1
-*********************************************************
-*********************************************************
-
-
-
-#########################################################
-     Variable: 1.1
-     Name:     marital
-        Excluding from the first pass: ['worked', 'earnings', 'hours', 'insured']
-     END:      marital
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.2
-     Name:     worked
-        Excluding from the first pass: ['earnings', 'hours', 'insured']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2690427708}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 828480739}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 802568423}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 909964213}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 310513222}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      worked
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.3
-     Name:     earnings
-
-
-Calling _two_part_value_consistency
-        Excluding from the first pass: ['hours', 'insured']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'alpha': 0.1, 'seed': 4182091522}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.25, 'seed': 531680542}
-     Iterations:                        40
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.5, 'seed': 3375350993}
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 189899069}
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 3976992722}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4235337245}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2144670654}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3668251286}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1983881097}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 4241402215}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      earnings
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.4
-     Name:     hours
-Updating data according to narwhals expression: when_then(all_horizontal(col(worked).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hours)).cast(dtype=Float64).alias(name=hours)
-        Excluding from the first pass: ['insured']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1077981275}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2114433854}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1891983786}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 64167298}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3027545054}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hours
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 1.5
-     Name:     insured
-        Excluding from the first pass: []
-     END:      insured
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-Imputation statistics after iteration #1
-┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 2.0 ┆ earnings ┆         ┆ 3972.0 ┆       3703.0 ┆ 43720.0 ┆ 63820.0 ┆      70510.0 ┆     68420.0 ┆     17870.0 ┆     29070.0 ┆     50900.0 ┆     88290.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3723.0 ┆   26.71 ┆   21.96 ┆        42.94 ┆       8.865 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆  0.6458 ┆  0.4783 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2774.0 ┆ 43220.0 ┆ 65270.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2792.0 ┆   26.25 ┆   21.94 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        929.0 ┆ 45190.0 ┆ 59300.0 ┆      70090.0 ┆     60900.0 ┆     19430.0 ┆     29410.0 ┆     53680.0 ┆     90050.0 ┆    137500.0 ┆      3265.0 ┆    485900.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        931.0 ┆   28.08 ┆    22.0 ┆        43.51 ┆       8.845 ┆        33.0 ┆        37.0 ┆        43.0 ┆        50.0 ┆        55.0 ┆        20.0 ┆        71.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6677 ┆  0.4713 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│ 3.0 ┆ earnings ┆         ┆ 2565.0 ┆       2565.0 ┆ 70930.0 ┆ 71370.0 ┆      70930.0 ┆     71370.0 ┆     17750.0 ┆     28850.0 ┆     50700.0 ┆     87180.0 ┆    147600.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  868.0 ┆        868.0 ┆ 71460.0 ┆ 72320.0 ┆      71460.0 ┆     72320.0 ┆     18170.0 ┆     28260.0 ┆     51390.0 ┆     85970.0 ┆    148300.0 ┆      3685.0 ┆    804600.0 │
-│ 4.0 ┆    hours ┆         ┆ 2565.0 ┆       2565.0 ┆   42.72 ┆   8.852 ┆        42.72 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     1.0 ┆  850.0 ┆        850.0 ┆    42.7 ┆   8.829 ┆         42.7 ┆       8.829 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│ 5.0 ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7205 ┆  0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆  0.7344 ┆  0.4422 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆ earnings ┆         ┆ 3972.0 ┆       3972.0 ┆ 45800.0 ┆ 66630.0 ┆      70930.0 ┆     71370.0 ┆     17750.0 ┆     28850.0 ┆     50700.0 ┆     87180.0 ┆    147600.0 ┆      3265.0 ┆    804600.0 │
-│     ┆    hours ┆         ┆ 3972.0 ┆       3972.0 ┆   27.59 ┆   21.64 ┆        42.72 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7205 ┆  0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Imputation tabulations after iteration #1
-marital
-┌───────────────┬────────────┬────────────┬─────────────┬─────────────┬───────────┐
-│         Value ┆ n (donors) ┆ % (donors) ┆ n (imputed) ┆ % (imputed) ┆ diff (pp) │
-╞═══════════════╪════════════╪════════════╪═════════════╪═════════════╪═══════════╡
-│       married ┆      2,017 ┆      56.44 ┆         223 ┆       56.03 ┆     -0.41 │
-│ never married ┆      1,311 ┆      36.68 ┆         153 ┆       38.44 ┆      1.76 │
-│       widowed ┆        246 ┆       6.88 ┆          22 ┆        5.53 ┆     -1.36 │
-│         Total ┆      3,574 ┆      100.0 ┆         398 ┆       100.0 ┆      null │
-└───────────────┴────────────┴────────────┴─────────────┴─────────────┴───────────┘
-*********************************************************
-*********************************************************
-END: Iteration #1
-*********************************************************
-*********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/1.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/1.srmi.implicate
-SHELL LOG/ERROR END
-
-PRINT OUTPUT BEGIN
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-PRINT OUTPUT END
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 7 seconds
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>      Because:    RunBecause.SetToRun
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Function: run_implicate_async
-language: Languages.Python
-
-BEGIN CODE
-
-from survey_kit.orchestration.config import Config
-Config().cpus = 1
-from survey_kit.utilities.logging import set_logging, PrintLogger
-set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
-capture_prints_log = PrintLogger('.',to_console=False)
-from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/g0oo_yr0.srmi',implicate=1,iteration=2,variable_start=0,variable_end=0)
-
-
-END CODE
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>..................................</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/004_run_implicate_async_7jzg01lk.py
-SHELL LOG/ERROR BEGIN
-Running implicate #1
-*********************************************************
-*********************************************************
-Iteration #2
-*********************************************************
-*********************************************************
-
-
-
-#########################################################
-     Variable: 2.1
-     Name:     marital
-     END:      marital
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.2
-     Name:     worked
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2899907381}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2910049320}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3706332959}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2230726748}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 18589848}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      worked
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.3
-     Name:     earnings
-
-
-Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'alpha': 0.1, 'seed': 1388265452}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.25, 'seed': 3293714283}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.5, 'seed': 3387034414}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 290795851}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 1585088422}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1543049079}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1475690412}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1107078732}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 950478900}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 431809380}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      earnings
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.4
-     Name:     hours
-Updating data according to narwhals expression: when_then(all_horizontal(col(worked).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hours)).cast(dtype=Float64).alias(name=hours)
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2655992133}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3856530155}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1609567023}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3234006606}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 713722911}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hours
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.5
-     Name:     insured
-     END:      insured
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-Imputation statistics after iteration #2
-┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 2.0 ┆ earnings ┆         ┆ 3972.0 ┆       3972.0 ┆ 44680.0 ┆ 64650.0 ┆      70230.0 ┆     69100.0 ┆     17620.0 ┆     28360.0 ┆     49460.0 ┆     85970.0 ┆    144800.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   27.21 ┆   21.77 ┆        42.77 ┆       8.901 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆  0.6362 ┆  0.4812 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆ 44970.0 ┆ 65240.0 ┆      70440.0 ┆     69810.0 ┆     17650.0 ┆     28870.0 ┆     49380.0 ┆     87320.0 ┆    144700.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆   27.25 ┆    21.7 ┆        42.69 ┆       8.868 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆ 43800.0 ┆ 62870.0 ┆      69580.0 ┆     66980.0 ┆     17230.0 ┆     27440.0 ┆     49670.0 ┆     84150.0 ┆    147600.0 ┆      3573.0 ┆    424900.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆   27.08 ┆   21.99 ┆        43.03 ┆       9.003 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        16.0 ┆        71.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6294 ┆  0.4832 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│ 3.0 ┆ earnings ┆         ┆ 2527.0 ┆       2527.0 ┆ 71720.0 ┆ 72990.0 ┆      71720.0 ┆     72990.0 ┆     17520.0 ┆     28870.0 ┆     50230.0 ┆     87910.0 ┆    147800.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  830.0 ┆        830.0 ┆ 73890.0 ┆ 77070.0 ┆      73890.0 ┆     77070.0 ┆     17650.0 ┆     28950.0 ┆     50930.0 ┆     88710.0 ┆    152400.0 ┆      3573.0 ┆    804600.0 │
-│ 4.0 ┆    hours ┆         ┆ 2527.0 ┆       2527.0 ┆   42.74 ┆   8.879 ┆        42.74 ┆       8.879 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     1.0 ┆  812.0 ┆        812.0 ┆   42.75 ┆   8.913 ┆        42.75 ┆       8.913 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        71.0 │
-│ 5.0 ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7213 ┆  0.4484 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆  0.7425 ┆  0.4378 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆ earnings ┆         ┆ 3972.0 ┆       3972.0 ┆ 45630.0 ┆ 67670.0 ┆      71720.0 ┆     72990.0 ┆     17520.0 ┆     28870.0 ┆     50230.0 ┆     87910.0 ┆    147800.0 ┆      3265.0 ┆    804600.0 │
-│     ┆    hours ┆         ┆ 3972.0 ┆       3972.0 ┆   27.19 ┆   21.75 ┆        42.74 ┆       8.879 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7213 ┆  0.4484 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Imputation tabulations after iteration #2
-marital
-┌───────────────┬────────────┬────────────┬─────────────┬─────────────┬───────────┐
-│         Value ┆ n (donors) ┆ % (donors) ┆ n (imputed) ┆ % (imputed) ┆ diff (pp) │
-╞═══════════════╪════════════╪════════════╪═════════════╪═════════════╪═══════════╡
-│       married ┆      2,017 ┆      56.44 ┆         225 ┆       56.53 ┆       0.1 │
-│ never married ┆      1,311 ┆      36.68 ┆         148 ┆       37.19 ┆       0.5 │
-│       widowed ┆        246 ┆       6.88 ┆          25 ┆        6.28 ┆      -0.6 │
-│         Total ┆      3,574 ┆      100.0 ┆         398 ┆       100.0 ┆      null │
-└───────────────┴────────────┴────────────┴─────────────┴─────────────┴───────────┘
-*********************************************************
-*********************************************************
-END: Iteration #2
-*********************************************************
-*********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/1.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/1.srmi.implicate
-SHELL LOG/ERROR END
-
-PRINT OUTPUT BEGIN
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-PRINT OUTPUT END
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 14 seconds
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>      Because:    RunBecause.SetToRun
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Function: run_implicate_async
-language: Languages.Python
-
-BEGIN CODE
-
-from survey_kit.orchestration.config import Config
-Config().cpus = 1
-from survey_kit.utilities.logging import set_logging, PrintLogger
-set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
-capture_prints_log = PrintLogger('.',to_console=False)
-from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/g0oo_yr0.srmi',implicate=1,iteration=3,variable_start=0,variable_end=0)
-
-
-END CODE
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>..</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/003_run_implicate_async_0p95_afs.py
-SHELL LOG/ERROR BEGIN
-Running implicate #2
-*********************************************************
-*********************************************************
-Iteration #2
-*********************************************************
-*********************************************************
-
-
-
-#########################################################
-     Variable: 2.1
-     Name:     marital
-     END:      marital
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.2
-     Name:     worked
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1298606310}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1881931764}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1502930619}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1714288872}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 20392517}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      worked
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.3
-     Name:     earnings
-
-
-Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'alpha': 0.1, 'seed': 2221848076}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.25, 'seed': 1366795837}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.5, 'seed': 639878743}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 1738606398}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 444354320}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2445638111}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2563115150}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3148303639}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1055609305}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1153977596}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      earnings
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.4
-     Name:     hours
-Updating data according to narwhals expression: when_then(all_horizontal(col(worked).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hours)).cast(dtype=Float64).alias(name=hours)
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3023369218}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 915795160}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 593940237}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3548203713}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 319042307}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hours
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 2.5
-     Name:     insured
-     END:      insured
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-Imputation statistics after iteration #2
-┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 2.0 ┆ earnings ┆         ┆ 3972.0 ┆       3972.0 ┆ 44850.0 ┆ 65470.0 ┆      70300.0 ┆     70210.0 ┆     17270.0 ┆     28010.0 ┆     48800.0 ┆     87180.0 ┆    144800.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   27.19 ┆   21.69 ┆        42.62 ┆       8.911 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   0.638 ┆  0.4806 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆ 45320.0 ┆ 66030.0 ┆      70980.0 ┆     70770.0 ┆     17300.0 ┆     28410.0 ┆     50390.0 ┆     87620.0 ┆    147600.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆   27.31 ┆   21.72 ┆        42.77 ┆       8.818 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆ 43450.0 ┆ 63760.0 ┆      68260.0 ┆     68510.0 ┆     16890.0 ┆     26230.0 ┆     45730.0 ┆     84560.0 ┆    137800.0 ┆      3265.0 ┆    512400.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆   26.86 ┆   21.59 ┆         42.2 ┆       9.181 ┆        31.0 ┆        36.0 ┆        42.0 ┆        48.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6365 ┆  0.4813 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│ 3.0 ┆ earnings ┆         ┆ 2534.0 ┆       2534.0 ┆ 69840.0 ┆ 69140.0 ┆      69840.0 ┆     69140.0 ┆     17360.0 ┆     28740.0 ┆     48710.0 ┆     87500.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  837.0 ┆        837.0 ┆ 68210.0 ┆ 65440.0 ┆      68210.0 ┆     65440.0 ┆     16950.0 ┆     28360.0 ┆     46280.0 ┆     87550.0 ┆    148000.0 ┆      3265.0 ┆    804600.0 │
-│ 4.0 ┆    hours ┆         ┆ 2534.0 ┆       2534.0 ┆    42.7 ┆   8.932 ┆         42.7 ┆       8.932 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     1.0 ┆  819.0 ┆        819.0 ┆   42.61 ┆   9.074 ┆        42.61 ┆       9.074 ┆        32.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│ 5.0 ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7226 ┆  0.4478 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆  0.7561 ┆    0.43 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆ earnings ┆         ┆ 3972.0 ┆       3972.0 ┆ 44560.0 ┆ 64620.0 ┆      69840.0 ┆     69140.0 ┆     17360.0 ┆     28740.0 ┆     48710.0 ┆     87500.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆    hours ┆         ┆ 3972.0 ┆       3972.0 ┆   27.24 ┆   21.73 ┆         42.7 ┆       8.932 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7226 ┆  0.4478 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Imputation tabulations after iteration #2
-marital
-┌───────────────┬────────────┬────────────┬─────────────┬─────────────┬───────────┐
-│         Value ┆ n (donors) ┆ % (donors) ┆ n (imputed) ┆ % (imputed) ┆ diff (pp) │
-╞═══════════════╪════════════╪════════════╪═════════════╪═════════════╪═══════════╡
-│       married ┆      2,017 ┆      56.44 ┆         228 ┆       57.29 ┆      0.85 │
-│ never married ┆      1,311 ┆      36.68 ┆         148 ┆       37.19 ┆       0.5 │
-│       widowed ┆        246 ┆       6.88 ┆          22 ┆        5.53 ┆     -1.36 │
-│         Total ┆      3,574 ┆      100.0 ┆         398 ┆       100.0 ┆      null │
-└───────────────┴────────────┴────────────┴─────────────┴─────────────┴───────────┘
-*********************************************************
-*********************************************************
-END: Iteration #2
-*********************************************************
-*********************************************************
-Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/2.srmi.implicate
-Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/2.srmi.implicate
-SHELL LOG/ERROR END
-
-PRINT OUTPUT BEGIN
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-PRINT OUTPUT END
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Starting call at 14 seconds
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>      Because:    RunBecause.SetToRun
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Function: run_implicate_async
-language: Languages.Python
-
-BEGIN CODE
-
-from survey_kit.orchestration.config import Config
-Config().cpus = 1
-from survey_kit.utilities.logging import set_logging, PrintLogger
-set_logging(path_log='.',force=True,to_console=False,append_to_file=True,name='.')
-capture_prints_log = PrintLogger('.',to_console=False)
-from survey_kit.imputation.srmi import run_implicate_async
-run_implicate_async(path_model='survey_kit/.scratch/temp_files/g0oo_yr0.srmi',implicate=2,iteration=3,variable_start=0,variable_end=0)
-
-
-END CODE
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>...................................</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/005_run_implicate_async_f3436lwq.py
-SHELL LOG/ERROR BEGIN
-Running implicate #1
-*********************************************************
-*********************************************************
-Iteration #3
-*********************************************************
-*********************************************************
-
-
-
-#########################################################
-     Variable: 3.1
-     Name:     marital
-     END:      marital
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.2
-     Name:     worked
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1111306767}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2345204265}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2999150213}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1119304633}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2262872420}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      worked
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.3
-     Name:     earnings
-
-
-Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'alpha': 0.1, 'seed': 1007255706}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.25, 'seed': 548737783}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.5, 'seed': 1220848272}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 1729574091}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 339812301}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3795271161}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 217576811}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 686077741}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2553000440}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3389619467}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      earnings
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.4
-     Name:     hours
-Updating data according to narwhals expression: when_then(all_horizontal(col(worked).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hours)).cast(dtype=Float64).alias(name=hours)
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3592493387}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 752881865}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1601414000}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2927404054}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2057922263}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hours
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.5
-     Name:     insured
-     END:      insured
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-Imputation statistics after iteration #3
-┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 2.0 ┆ earnings ┆         ┆ 3972.0 ┆       3972.0 ┆ 45490.0 ┆ 67370.0 ┆      70910.0 ┆     72620.0 ┆     17690.0 ┆     28900.0 ┆     49380.0 ┆     87320.0 ┆    145100.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   27.45 ┆   21.72 ┆         42.8 ┆       8.858 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆  0.6415 ┆  0.4796 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆ 45100.0 ┆ 66440.0 ┆      70640.0 ┆     71480.0 ┆     17690.0 ┆     28900.0 ┆     49650.0 ┆     87320.0 ┆    146000.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆    27.3 ┆   21.75 ┆        42.76 ┆       8.928 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆ 46650.0 ┆ 70130.0 ┆      71710.0 ┆     75920.0 ┆     17690.0 ┆     28950.0 ┆     48740.0 ┆     87550.0 ┆    143100.0 ┆      3685.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆    27.9 ┆   21.62 ┆        42.89 ┆       8.652 ┆        32.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        69.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6506 ┆   0.477 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│ 3.0 ┆ earnings ┆         ┆ 2548.0 ┆       2548.0 ┆ 70700.0 ┆ 67660.0 ┆      70700.0 ┆     67660.0 ┆     17650.0 ┆     29200.0 ┆     51390.0 ┆     88290.0 ┆    147000.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  851.0 ┆        851.0 ┆ 70790.0 ┆ 60730.0 ┆      70790.0 ┆     60730.0 ┆     17850.0 ┆     30360.0 ┆     53910.0 ┆     89140.0 ┆    148000.0 ┆      4268.0 ┆    491300.0 │
-│ 4.0 ┆    hours ┆         ┆ 2548.0 ┆       2548.0 ┆    42.5 ┆   8.982 ┆         42.5 ┆       8.982 ┆        31.0 ┆        36.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     1.0 ┆  833.0 ┆        833.0 ┆   42.01 ┆   9.203 ┆        42.01 ┆       9.203 ┆        31.0 ┆        36.0 ┆        42.0 ┆        48.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│ 5.0 ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7173 ┆  0.4504 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆  0.6992 ┆  0.4592 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆ earnings ┆         ┆ 3972.0 ┆       3972.0 ┆ 45350.0 ┆ 63920.0 ┆      70700.0 ┆     67660.0 ┆     17650.0 ┆     29200.0 ┆     51390.0 ┆     88290.0 ┆    147000.0 ┆      3265.0 ┆    804600.0 │
-│     ┆    hours ┆         ┆ 3972.0 ┆       3972.0 ┆   27.26 ┆   21.62 ┆         42.5 ┆       8.982 ┆        31.0 ┆        36.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7173 ┆  0.4504 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Imputation tabulations after iteration #3
-marital
-┌───────────────┬────────────┬────────────┬─────────────┬─────────────┬───────────┐
-│         Value ┆ n (donors) ┆ % (donors) ┆ n (imputed) ┆ % (imputed) ┆ diff (pp) │
-╞═══════════════╪════════════╪════════════╪═════════════╪═════════════╪═══════════╡
-│       married ┆      2,017 ┆      56.44 ┆         223 ┆       56.03 ┆     -0.41 │
-│ never married ┆      1,311 ┆      36.68 ┆         153 ┆       38.44 ┆      1.76 │
-│       widowed ┆        246 ┆       6.88 ┆          22 ┆        5.53 ┆     -1.36 │
-│         Total ┆      3,574 ┆      100.0 ┆         398 ┆       100.0 ┆      null │
-└───────────────┴────────────┴────────────┴─────────────┴─────────────┴───────────┘
-*********************************************************
-*********************************************************
-END: Iteration #3
-*********************************************************
-*********************************************************
-
-
-earnings
-┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 3.0 ┆         ┆ 2565.0 ┆       2565.0 ┆ 70930.0 ┆ 71370.0 ┆      70930.0 ┆     71370.0 ┆     17750.0 ┆     28850.0 ┆     50700.0 ┆     87180.0 ┆    147600.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  868.0 ┆        868.0 ┆ 71460.0 ┆ 72320.0 ┆      71460.0 ┆     72320.0 ┆     18170.0 ┆     28260.0 ┆     51390.0 ┆     85970.0 ┆    148300.0 ┆      3685.0 ┆    804600.0 │
-│       2.0 ┆ 3.0 ┆         ┆ 2527.0 ┆       2527.0 ┆ 71720.0 ┆ 72990.0 ┆      71720.0 ┆     72990.0 ┆     17520.0 ┆     28870.0 ┆     50230.0 ┆     87910.0 ┆    147800.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  830.0 ┆        830.0 ┆ 73890.0 ┆ 77070.0 ┆      73890.0 ┆     77070.0 ┆     17650.0 ┆     28950.0 ┆     50930.0 ┆     88710.0 ┆    152400.0 ┆      3573.0 ┆    804600.0 │
-│       3.0 ┆ 3.0 ┆         ┆ 2548.0 ┆       2548.0 ┆ 70700.0 ┆ 67660.0 ┆      70700.0 ┆     67660.0 ┆     17650.0 ┆     29200.0 ┆     51390.0 ┆     88290.0 ┆    147000.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  851.0 ┆        851.0 ┆ 70790.0 ┆ 60730.0 ┆      70790.0 ┆     60730.0 ┆     17850.0 ┆     30360.0 ┆     53910.0 ┆     89140.0 ┆    148000.0 ┆      4268.0 ┆    491300.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-earnings
-┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 3.0 ┆         ┆ 2565.0 ┆       2565.0 ┆ 70930.0 ┆ 71370.0 ┆      70930.0 ┆     71370.0 ┆     17750.0 ┆     28850.0 ┆     50700.0 ┆     87180.0 ┆    147600.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  868.0 ┆        868.0 ┆ 71460.0 ┆ 72320.0 ┆      71460.0 ┆     72320.0 ┆     18170.0 ┆     28260.0 ┆     51390.0 ┆     85970.0 ┆    148300.0 ┆      3685.0 ┆    804600.0 │
-│       2.0 ┆ 3.0 ┆         ┆ 2527.0 ┆       2527.0 ┆ 71720.0 ┆ 72990.0 ┆      71720.0 ┆     72990.0 ┆     17520.0 ┆     28870.0 ┆     50230.0 ┆     87910.0 ┆    147800.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  830.0 ┆        830.0 ┆ 73890.0 ┆ 77070.0 ┆      73890.0 ┆     77070.0 ┆     17650.0 ┆     28950.0 ┆     50930.0 ┆     88710.0 ┆    152400.0 ┆      3573.0 ┆    804600.0 │
-│       3.0 ┆ 3.0 ┆         ┆ 2548.0 ┆       2548.0 ┆ 70700.0 ┆ 67660.0 ┆      70700.0 ┆     67660.0 ┆     17650.0 ┆     29200.0 ┆     51390.0 ┆     88290.0 ┆    147000.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  851.0 ┆        851.0 ┆ 70790.0 ┆ 60730.0 ┆      70790.0 ┆     60730.0 ┆     17850.0 ┆     30360.0 ┆     53910.0 ┆     89140.0 ┆    148000.0 ┆      4268.0 ┆    491300.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-hours
-┌───────────┬─────┬─────────┬────────┬──────────────┬───────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆  mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪═══════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 4.0 ┆         ┆ 2565.0 ┆       2565.0 ┆ 42.72 ┆ 8.852 ┆        42.72 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     1.0 ┆  850.0 ┆        850.0 ┆  42.7 ┆ 8.829 ┆         42.7 ┆       8.829 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       2.0 ┆ 4.0 ┆         ┆ 2527.0 ┆       2527.0 ┆ 42.74 ┆ 8.879 ┆        42.74 ┆       8.879 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     1.0 ┆  812.0 ┆        812.0 ┆ 42.75 ┆ 8.913 ┆        42.75 ┆       8.913 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        71.0 │
-│       3.0 ┆ 4.0 ┆         ┆ 2548.0 ┆       2548.0 ┆  42.5 ┆ 8.982 ┆         42.5 ┆       8.982 ┆        31.0 ┆        36.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     1.0 ┆  833.0 ┆        833.0 ┆ 42.01 ┆ 9.203 ┆        42.01 ┆       9.203 ┆        31.0 ┆        36.0 ┆        42.0 ┆        48.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴───────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-insured
-┌───────────┬─────┬─────────┬────────┬──────────────┬────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆   mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 5.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7205 ┆ 0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆ 0.7344 ┆ 0.4422 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       2.0 ┆ 5.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7213 ┆ 0.4484 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆ 0.7425 ┆ 0.4378 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       3.0 ┆ 5.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7173 ┆ 0.4504 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆ 0.6992 ┆ 0.4592 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-Final Estimates by Iteration
-┌───────────┬──────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪══════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ earnings ┆       3972.0 ┆ 45800.0 ┆ 66630.0 ┆      70930.0 ┆     71370.0 ┆     17750.0 ┆     28850.0 ┆     50700.0 ┆     87180.0 ┆    147600.0 ┆      3265.0 ┆    804600.0 │
-│       2.0 ┆ earnings ┆       3972.0 ┆ 45630.0 ┆ 67670.0 ┆      71720.0 ┆     72990.0 ┆     17520.0 ┆     28870.0 ┆     50230.0 ┆     87910.0 ┆    147800.0 ┆      3265.0 ┆    804600.0 │
-│       3.0 ┆ earnings ┆       3972.0 ┆ 45350.0 ┆ 63920.0 ┆      70700.0 ┆     67660.0 ┆     17650.0 ┆     29200.0 ┆     51390.0 ┆     88290.0 ┆    147000.0 ┆      3265.0 ┆    804600.0 │
-│       1.0 ┆    hours ┆       3972.0 ┆   27.59 ┆   21.64 ┆        42.72 ┆       8.852 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       2.0 ┆    hours ┆       3972.0 ┆   27.19 ┆   21.75 ┆        42.74 ┆       8.879 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       3.0 ┆    hours ┆       3972.0 ┆   27.26 ┆   21.62 ┆         42.5 ┆       8.982 ┆        31.0 ┆        36.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       1.0 ┆  insured ┆       3972.0 ┆  0.7205 ┆  0.4488 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       2.0 ┆  insured ┆       3972.0 ┆  0.7213 ┆  0.4484 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       3.0 ┆  insured ┆       3972.0 ┆  0.7173 ┆  0.4504 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└───────────┴──────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-Imputed category shares by iteration
-┌────────────────────────┬───────┬───────┬───────┐
-│ marital (% of imputed) ┆  it 1 ┆  it 2 ┆  it 3 │
-╞════════════════════════╪═══════╪═══════╪═══════╡
-│                married ┆ 56.03 ┆ 56.53 ┆ 56.03 │
-│          never married ┆ 38.44 ┆ 37.19 ┆ 38.44 │
-│                widowed ┆  5.53 ┆  6.28 ┆  5.53 │
-└────────────────────────┴───────┴───────┴───────┘
-Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/1.srmi.implicate
-SHELL LOG/ERROR END
-
-PRINT OUTPUT BEGIN
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-PRINT OUTPUT END
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>...</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-LOGGING INFORMATION FOR:
-    FILE:       survey_kit/.scratch/temp_files/006_run_implicate_async_ovat6z2o.py
-SHELL LOG/ERROR BEGIN
-Running implicate #2
-*********************************************************
-*********************************************************
-Iteration #3
-*********************************************************
-*********************************************************
-
-
-
-#########################################################
-     Variable: 3.1
-     Name:     marital
-     END:      marital
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.2
-     Name:     worked
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2898334103}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 976354784}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1959018724}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 952300501}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 12, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'binary', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3873003057}
-     Iterations:                        34
-Model:     worked=f(age, sex, education, region, marital, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      worked
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.3
-     Name:     earnings
-
-
-Calling _two_part_value_consistency
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'alpha': 0.1, 'seed': 2369988161}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.25, 'seed': 2523466877}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.5, 'seed': 3254886836}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.75, 'seed': 28389961}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'quantile', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 2, 'verbose': -1, 'alpha': 0.9, 'seed': 2376154636}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 909657325}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1531441892}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2669582495}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 2781087385}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3571289708}
-     Iterations:                        40
-Model:     earnings=f(age, sex, education, region, marital, hours, insured)
-Weight:    bbweight__1
-Categorical features: ['marital']
-     END:      earnings
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.4
-     Name:     hours
-Updating data according to narwhals expression: when_then(all_horizontal(col(worked).cast(dtype=Boolean).__invert__(), ignore_nulls=False), lit(value=0, dtype=None), col(hours)).cast(dtype=Float64).alias(name=hours)
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3509474866}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 481789851}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 1722612902}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 206534880}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-Running lightgbm model with parameters: {'num_leaves': 15, 'learning_rate': 0.1, 'min_data_in_leaf': 50, 'objective': 'regression', 'metric': 'rmse', 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 8, 'verbose': -1, 'seed': 3763833524}
-     Iterations:                        40
-Model:     hours=f(age, sex, earnings)
-Weight:    bbweight__1
-Categorical features: []
-     END:      hours
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-#########################################################
-     Variable: 3.5
-     Name:     insured
-     END:      insured
-#########################################################
-
-
-
-
-
-
-
-
-
-
-
-Imputation statistics after iteration #3
-┌─────┬──────────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│   # ┆ Variable ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═════╪══════════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│ 2.0 ┆ earnings ┆         ┆ 3972.0 ┆       3972.0 ┆ 44340.0 ┆ 63470.0 ┆      69250.0 ┆     67580.0 ┆     17650.0 ┆     29040.0 ┆     48860.0 ┆     85960.0 ┆    143800.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆   27.32 ┆   21.67 ┆        42.67 ┆       8.828 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆         ┆ 3972.0 ┆       3972.0 ┆  0.6402 ┆    0.48 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆ 44780.0 ┆ 65070.0 ┆      70140.0 ┆     69670.0 ┆     17360.0 ┆     28820.0 ┆     49460.0 ┆     86940.0 ┆    143400.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆   27.26 ┆   21.72 ┆        42.69 ┆       8.945 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 2979.0 ┆       2979.0 ┆  0.6385 ┆  0.4805 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆ 43000.0 ┆ 58430.0 ┆      66610.0 ┆     60960.0 ┆     18040.0 ┆     29400.0 ┆     47620.0 ┆     82870.0 ┆    144800.0 ┆      5299.0 ┆    491300.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆    27.5 ┆    21.5 ┆         42.6 ┆       8.478 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        53.0 ┆        18.0 ┆        70.0 │
-│     ┆          ┆     1.0 ┆  993.0 ┆        993.0 ┆  0.6455 ┆  0.4786 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│ 3.0 ┆ earnings ┆         ┆ 2543.0 ┆       2543.0 ┆ 70330.0 ┆ 69520.0 ┆      70330.0 ┆     69520.0 ┆     17750.0 ┆     29370.0 ┆     50700.0 ┆     86940.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│     ┆          ┆     1.0 ┆  846.0 ┆        846.0 ┆ 69690.0 ┆ 66710.0 ┆      69690.0 ┆     66710.0 ┆     18020.0 ┆     30410.0 ┆     51830.0 ┆     84030.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
-│ 4.0 ┆    hours ┆         ┆ 2543.0 ┆       2543.0 ┆   42.66 ┆   8.823 ┆        42.66 ┆       8.823 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆   42.74 ┆   8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆          ┆     1.0 ┆  828.0 ┆        828.0 ┆   42.49 ┆   8.738 ┆        42.49 ┆       8.738 ┆        31.0 ┆        37.0 ┆        42.0 ┆        48.0 ┆        54.0 ┆        14.0 ┆        71.0 │
-│ 5.0 ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7203 ┆  0.4489 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆  0.7191 ┆  0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆          ┆     1.0 ┆  369.0 ┆        369.0 ┆  0.7317 ┆  0.4437 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│     ┆ earnings ┆         ┆ 3972.0 ┆       3972.0 ┆ 45030.0 ┆ 65070.0 ┆      70330.0 ┆     69520.0 ┆     17750.0 ┆     29370.0 ┆     50700.0 ┆     86940.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│     ┆    hours ┆         ┆ 3972.0 ┆       3972.0 ┆   27.31 ┆   21.66 ┆        42.66 ┆       8.823 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│     ┆  insured ┆         ┆ 3972.0 ┆       3972.0 ┆  0.7203 ┆  0.4489 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└─────┴──────────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-Imputation tabulations after iteration #3
-marital
-┌───────────────┬────────────┬────────────┬─────────────┬─────────────┬───────────┐
-│         Value ┆ n (donors) ┆ % (donors) ┆ n (imputed) ┆ % (imputed) ┆ diff (pp) │
-╞═══════════════╪════════════╪════════════╪═════════════╪═════════════╪═══════════╡
-│       married ┆      2,017 ┆      56.44 ┆         236 ┆        59.3 ┆      2.86 │
-│ never married ┆      1,311 ┆      36.68 ┆         143 ┆       35.93 ┆     -0.75 │
-│       widowed ┆        246 ┆       6.88 ┆          19 ┆        4.77 ┆     -2.11 │
-│         Total ┆      3,574 ┆      100.0 ┆         398 ┆       100.0 ┆      null │
-└───────────────┴────────────┴────────────┴─────────────┴─────────────┴───────────┘
-*********************************************************
-*********************************************************
-END: Iteration #3
-*********************************************************
-*********************************************************
-
-
-earnings
-┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 3.0 ┆         ┆ 2513.0 ┆       2513.0 ┆ 70420.0 ┆ 70470.0 ┆      70420.0 ┆     70470.0 ┆     17210.0 ┆     28150.0 ┆     49460.0 ┆     87910.0 ┆    144800.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  816.0 ┆        816.0 ┆ 69960.0 ┆ 69600.0 ┆      69960.0 ┆     69600.0 ┆     16680.0 ┆     26230.0 ┆     48690.0 ┆     89010.0 ┆    148000.0 ┆      3265.0 ┆    804600.0 │
-│       2.0 ┆ 3.0 ┆         ┆ 2534.0 ┆       2534.0 ┆ 69840.0 ┆ 69140.0 ┆      69840.0 ┆     69140.0 ┆     17360.0 ┆     28740.0 ┆     48710.0 ┆     87500.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  837.0 ┆        837.0 ┆ 68210.0 ┆ 65440.0 ┆      68210.0 ┆     65440.0 ┆     16950.0 ┆     28360.0 ┆     46280.0 ┆     87550.0 ┆    148000.0 ┆      3265.0 ┆    804600.0 │
-│       3.0 ┆ 3.0 ┆         ┆ 2543.0 ┆       2543.0 ┆ 70330.0 ┆ 69520.0 ┆      70330.0 ┆     69520.0 ┆     17750.0 ┆     29370.0 ┆     50700.0 ┆     86940.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  846.0 ┆        846.0 ┆ 69690.0 ┆ 66710.0 ┆      69690.0 ┆     66710.0 ┆     18020.0 ┆     30410.0 ┆     51830.0 ┆     84030.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-earnings
-┌───────────┬─────┬─────────┬────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 3.0 ┆         ┆ 2513.0 ┆       2513.0 ┆ 70420.0 ┆ 70470.0 ┆      70420.0 ┆     70470.0 ┆     17210.0 ┆     28150.0 ┆     49460.0 ┆     87910.0 ┆    144800.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  816.0 ┆        816.0 ┆ 69960.0 ┆ 69600.0 ┆      69960.0 ┆     69600.0 ┆     16680.0 ┆     26230.0 ┆     48690.0 ┆     89010.0 ┆    148000.0 ┆      3265.0 ┆    804600.0 │
-│       2.0 ┆ 3.0 ┆         ┆ 2534.0 ┆       2534.0 ┆ 69840.0 ┆ 69140.0 ┆      69840.0 ┆     69140.0 ┆     17360.0 ┆     28740.0 ┆     48710.0 ┆     87500.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  837.0 ┆        837.0 ┆ 68210.0 ┆ 65440.0 ┆      68210.0 ┆     65440.0 ┆     16950.0 ┆     28360.0 ┆     46280.0 ┆     87550.0 ┆    148000.0 ┆      3265.0 ┆    804600.0 │
-│       3.0 ┆ 3.0 ┆         ┆ 2543.0 ┆       2543.0 ┆ 70330.0 ┆ 69520.0 ┆      70330.0 ┆     69520.0 ┆     17750.0 ┆     29370.0 ┆     50700.0 ┆     86940.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     0.0 ┆ 1697.0 ┆       1697.0 ┆ 70650.0 ┆ 70900.0 ┆      70650.0 ┆     70900.0 ┆     17510.0 ┆     28850.0 ┆     49750.0 ┆     87320.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│           ┆     ┆     1.0 ┆  846.0 ┆        846.0 ┆ 69690.0 ┆ 66710.0 ┆      69690.0 ┆     66710.0 ┆     18020.0 ┆     30410.0 ┆     51830.0 ┆     84030.0 ┆    141200.0 ┆      3265.0 ┆    804600.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-hours
-┌───────────┬─────┬─────────┬────────┬──────────────┬───────┬───────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆  mean ┆   std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪═══════╪═══════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 4.0 ┆         ┆ 2513.0 ┆       2513.0 ┆ 42.58 ┆ 8.871 ┆        42.58 ┆       8.871 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     1.0 ┆  798.0 ┆        798.0 ┆ 42.24 ┆ 8.879 ┆        42.24 ┆       8.879 ┆        31.0 ┆        37.0 ┆        42.0 ┆        48.0 ┆        54.0 ┆        16.0 ┆        71.0 │
-│       2.0 ┆ 4.0 ┆         ┆ 2534.0 ┆       2534.0 ┆  42.7 ┆ 8.932 ┆         42.7 ┆       8.932 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     1.0 ┆  819.0 ┆        819.0 ┆ 42.61 ┆ 9.074 ┆        42.61 ┆       9.074 ┆        32.0 ┆        37.0 ┆        42.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       3.0 ┆ 4.0 ┆         ┆ 2543.0 ┆       2543.0 ┆ 42.66 ┆ 8.823 ┆        42.66 ┆       8.823 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     0.0 ┆ 1715.0 ┆       1715.0 ┆ 42.74 ┆ 8.866 ┆        42.74 ┆       8.866 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│           ┆     ┆     1.0 ┆  828.0 ┆        828.0 ┆ 42.49 ┆ 8.738 ┆        42.49 ┆       8.738 ┆        31.0 ┆        37.0 ┆        42.0 ┆        48.0 ┆        54.0 ┆        14.0 ┆        71.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴───────┴───────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-insured
-┌───────────┬─────┬─────────┬────────┬──────────────┬────────┬────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆   # ┆ Imputed ┆      n ┆ n (not null) ┆   mean ┆    std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪═════╪═════════╪════════╪══════════════╪════════╪════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ 5.0 ┆         ┆ 3972.0 ┆       3972.0 ┆  0.715 ┆ 0.4515 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆ 0.6748 ┆ 0.4691 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       2.0 ┆ 5.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7226 ┆ 0.4478 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆ 0.7561 ┆   0.43 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       3.0 ┆ 5.0 ┆         ┆ 3972.0 ┆       3972.0 ┆ 0.7203 ┆ 0.4489 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     0.0 ┆ 3603.0 ┆       3603.0 ┆ 0.7191 ┆ 0.4495 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│           ┆     ┆     1.0 ┆  369.0 ┆        369.0 ┆ 0.7317 ┆ 0.4437 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└───────────┴─────┴─────────┴────────┴──────────────┴────────┴────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-Final Estimates by Iteration
-┌───────────┬──────────┬──────────────┬─────────┬─────────┬──────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐
-│ Iteration ┆ Variable ┆ n (not null) ┆    mean ┆     std ┆ mean (not 0) ┆ std (not 0) ┆ q10 (not 0) ┆ q25 (not 0) ┆ q50 (not 0) ┆ q75 (not 0) ┆ q90 (not 0) ┆ min (not 0) ┆ max (not 0) │
-╞═══════════╪══════════╪══════════════╪═════════╪═════════╪══════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╪═════════════╡
-│       1.0 ┆ earnings ┆       3972.0 ┆ 44560.0 ┆ 65530.0 ┆      70420.0 ┆     70470.0 ┆     17210.0 ┆     28150.0 ┆     49460.0 ┆     87910.0 ┆    144800.0 ┆      3265.0 ┆    804600.0 │
-│       2.0 ┆ earnings ┆       3972.0 ┆ 44560.0 ┆ 64620.0 ┆      69840.0 ┆     69140.0 ┆     17360.0 ┆     28740.0 ┆     48710.0 ┆     87500.0 ┆    144500.0 ┆      3265.0 ┆    804600.0 │
-│       3.0 ┆ earnings ┆       3972.0 ┆ 45030.0 ┆ 65070.0 ┆      70330.0 ┆     69520.0 ┆     17750.0 ┆     29370.0 ┆     50700.0 ┆     86940.0 ┆    143200.0 ┆      3265.0 ┆    804600.0 │
-│       1.0 ┆    hours ┆       3972.0 ┆   26.94 ┆   21.71 ┆        42.58 ┆       8.871 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       2.0 ┆    hours ┆       3972.0 ┆   27.24 ┆   21.73 ┆         42.7 ┆       8.932 ┆        32.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       3.0 ┆    hours ┆       3972.0 ┆   27.31 ┆   21.66 ┆        42.66 ┆       8.823 ┆        31.0 ┆        37.0 ┆        43.0 ┆        49.0 ┆        54.0 ┆        12.0 ┆        76.0 │
-│       1.0 ┆  insured ┆       3972.0 ┆   0.715 ┆  0.4515 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       2.0 ┆  insured ┆       3972.0 ┆  0.7226 ┆  0.4478 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-│       3.0 ┆  insured ┆       3972.0 ┆  0.7203 ┆  0.4489 ┆          1.0 ┆         0.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 ┆         1.0 │
-└───────────┴──────────┴──────────────┴─────────┴─────────┴──────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘
-
-
-Imputed category shares by iteration
-┌────────────────────────┬───────┬───────┬───────┐
-│ marital (% of imputed) ┆  it 1 ┆  it 2 ┆  it 3 │
-╞════════════════════════╪═══════╪═══════╪═══════╡
-│                married ┆ 52.26 ┆ 57.29 ┆  59.3 │
-│          never married ┆ 40.95 ┆ 37.19 ┆ 35.93 │
-│                widowed ┆  6.78 ┆  5.53 ┆  4.77 │
-└────────────────────────┴───────┴───────┴───────┘
-Removing existing directory survey_kit/.scratch/temp_files/g0oo_yr0.srmi/2.srmi.implicate
-SHELL LOG/ERROR END
-
-PRINT OUTPUT BEGIN
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-PRINT OUTPUT END
-
-
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Complete=True
+<pre>  insured         0.7073   (0.6992 to 0.7182)
+  worked          0.6352   (0.6143 to 0.6576)
+  earnings        70,876   (69,910 to 73,197)
+  hours            42.55   (42.14 to 42.95)
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=60a4d5ad">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=b04104b5">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [5]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [6]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"What each variable was imputed with"</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">variable</span> <span class="ow">in</span> <span class="n">srmi</span><span class="o">.</span><span class="n">variables</span><span class="p">:</span>
-    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="o">.</span><span class="n">impute_var</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">variable</span><span class="o">.</span><span class="n">modeltype</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">, from </span><span class="si">{</span><span class="n">variable</span><span class="o">.</span><span class="n">model</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="n">imputed</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"marital"</span><span class="p">,</span> <span class="s2">"worked"</span><span class="p">,</span> <span class="s2">"earnings"</span><span class="p">,</span> <span class="s2">"hours"</span><span class="p">,</span> <span class="s2">"insured"</span><span class="p">]</span>
-<span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Nothing is missing:"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">imputed</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Marital status, reported and imputed:"</span><span class="p">)</span>
-<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-    <span class="n">first</span><span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">imputed</span><span class="o">=</span><span class="n">df</span><span class="p">[</span><span class="s2">"marital"</span><span class="p">]</span><span class="o">.</span><span class="n">is_null</span><span class="p">())</span>
-    <span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">"imputed"</span><span class="p">,</span> <span class="s2">"marital"</span><span class="p">)</span><span class="o">.</span><span class="n">len</span><span class="p">()</span>
-    <span class="o">.</span><span class="n">with_columns</span><span class="p">(</span><span class="n">share</span><span class="o">=</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">"len"</span><span class="p">)</span> <span class="o">/</span> <span class="n">c</span><span class="p">(</span><span class="s2">"len"</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="o">.</span><span class="n">over</span><span class="p">(</span><span class="s2">"imputed"</span><span class="p">))</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
-    <span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="s2">"imputed"</span><span class="p">,</span> <span class="s2">"marital"</span><span class="p">)</span>
-<span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Check 1 - warnings, and anything still missing"</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">warnings</span><span class="p">())</span>
+<span class="n">imputed</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"insured"</span><span class="p">,</span> <span class="s2">"worked"</span><span class="p">,</span> <span class="s2">"earnings"</span><span class="p">,</span> <span class="s2">"hours"</span><span class="p">]</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="n">imputed</span><span class="p">)</span><span class="o">.</span><span class="n">null_count</span><span class="p">()))</span>
 </pre></div>
 </div>
 </div>
@@ -9972,89 +7781,456 @@ PRINT OUTPUT END
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>What each variable was imputed with
+<pre>Check 1 - warnings, and anything still missing
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>marital: Multinomial, from ['age', 'sex', 'education', 'region', 'worked', 'earnings', 'hours', 'insured']
+<pre>shape: (0, 5)
+┌───────────┬───────────┬─────────────────┬──────────┬─────────┐
+│ implicate ┆ iteration ┆ variable_number ┆ variable ┆ message │
+│ ---       ┆ ---       ┆ ---             ┆ ---      ┆ ---     │
+│ i64       ┆ i64       ┆ i64             ┆ str      ┆ str     │
+╞═══════════╪═══════════╪═════════════════╪══════════╪═════════╡
+└───────────┴───────────┴─────────────────┴──────────┴─────────┘
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>worked: LightGBM, from ['age', 'sex', 'education', 'region', 'insured', 'marital']
+<pre>shape: (1, 4)
+┌─────────┬────────┬──────────┬───────┐
+│ insured ┆ worked ┆ earnings ┆ hours │
+│ ---     ┆ ---    ┆ ---      ┆ ---   │
+│ u32     ┆ u32    ┆ u32      ┆ u32   │
+╞═════════╪════════╪══════════╪═══════╡
+│ 0       ┆ 0      ┆ 0        ┆ 0     │
+└─────────┴────────┴──────────┴───────┘
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=90eea811">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [7]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Check 2 - has it settled? psrf near 1, and drift between -2 and 2"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">last_iteration</span><span class="p">(</span><span class="n">table</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">table</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">".it"</span><span class="p">)</span> <span class="o">==</span> <span class="n">c</span><span class="p">(</span><span class="s2">".it"</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+
+
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">last_iteration</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">convergence</span><span class="p">()))</span>
+
+<span class="c1">#   The plots on this tutorial's page</span>
+<span class="n">plots</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">code_root</span><span class="p">,</span> <span class="s2">".."</span><span class="p">,</span> <span class="s2">".."</span><span class="p">,</span> <span class="s2">"docs"</span><span class="p">,</span> <span class="s2">"tutorials"</span><span class="p">,</span> <span class="s2">"srmi"</span><span class="p">,</span> <span class="s2">"diagnostics"</span><span class="p">)</span>
+<span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">fig</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">plot_convergence</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="s2">"convergence_trace.html"</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Check 2 - has it settled? psrf near 1, and drift between -2 and 2
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>earnings: LightGBM, from ['age', 'sex', 'education', 'region', 'hours', 'insured', 'marital']
+<pre>shape: (4, 5)
+┌─────┬──────────┬───────────┬──────────┬───────────┐
+│ .it ┆ vrb      ┆ ac        ┆ psrf     ┆ drift     │
+│ --- ┆ ---      ┆ ---       ┆ ---      ┆ ---       │
+│ i64 ┆ str      ┆ f64       ┆ f64      ┆ f64       │
+╞═════╪══════════╪═══════════╪══════════╪═══════════╡
+│ 6   ┆ insured  ┆ -0.417373 ┆ 1.063535 ┆ -0.524679 │
+│ 6   ┆ worked   ┆ -0.05285  ┆ 0.989639 ┆ -0.430049 │
+│ 6   ┆ earnings ┆ 0.078498  ┆ 1.280488 ┆ -0.662977 │
+│ 6   ┆ hours    ┆ 0.461869  ┆ 1.312597 ┆ 0.355022  │
+└─────┴──────────┴───────────┴──────────┴───────────┘
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=953fa5c8">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Not sure? Continue the saved run, up to 10 iterations"</span><span class="p">)</span>
+<span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+<span class="n">srmi</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+<span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">last_iteration</span><span class="p">(</span><span class="n">srmi</span><span class="o">.</span><span class="n">convergence</span><span class="p">()))</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Not sure? Continue the saved run, up to 10 iterations
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>hours: LightGBM, from ['age', 'sex', 'earnings']
+<pre>Extending the SRMI run from 6 to 10 iterations
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>insured: Regression, from ['age', 'sex', 'education', 'region', 'worked', 'earnings', 'hours']
+<pre>Removing existing directory /tmp/claude-1000/s/408918928387/scratchpad/t/r_add_6_running_and_checking/temp_files/tutorial_running_and_checking.srmi/SRMI.srmi
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Nothing is missing:
+<pre>Removing existing directory /tmp/claude-1000/s/408918928387/scratchpad/t/r_add_6_running_and_checking/temp_files/tutorial_running_and_checking.srmi/1.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (1, 5)
-┌─────────┬────────┬──────────┬───────┬─────────┐
-│ marital ┆ worked ┆ earnings ┆ hours ┆ insured │
-│ ---     ┆ ---    ┆ ---      ┆ ---   ┆ ---     │
-│ u32     ┆ u32    ┆ u32      ┆ u32   ┆ u32     │
-╞═════════╪════════╪══════════╪═══════╪═════════╡
-│ 0       ┆ 0      ┆ 0        ┆ 0     ┆ 0       │
-└─────────┴────────┴──────────┴───────┴─────────┘
+<pre>Removing existing directory /tmp/claude-1000/s/408918928387/scratchpad/t/r_add_6_running_and_checking/temp_files/tutorial_running_and_checking.srmi/2.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Marital status, reported and imputed:
+<pre>Removing existing directory /tmp/claude-1000/s/408918928387/scratchpad/t/r_add_6_running_and_checking/temp_files/tutorial_running_and_checking.srmi/3.srmi.implicate
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>shape: (6, 4)
-┌─────────┬───────────────┬──────┬───────┐
-│ imputed ┆ marital       ┆ len  ┆ share │
-│ ---     ┆ ---           ┆ ---  ┆ ---   │
-│ bool    ┆ str           ┆ u32  ┆ f64   │
-╞═════════╪═══════════════╪══════╪═══════╡
-│ false   ┆ married       ┆ 2017 ┆ 0.564 │
-│ false   ┆ never married ┆ 1311 ┆ 0.367 │
-│ false   ┆ widowed       ┆ 246  ┆ 0.069 │
-│ true    ┆ married       ┆ 223  ┆ 0.56  │
-│ true    ┆ never married ┆ 153  ┆ 0.384 │
-│ true    ┆ widowed       ┆ 22   ┆ 0.055 │
-└─────────┴───────────────┴──────┴───────┘
+<pre>Removing existing directory /tmp/claude-1000/s/408918928387/scratchpad/t/r_add_6_running_and_checking/temp_files/tutorial_running_and_checking.srmi/4.srmi.implicate
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  28 of 40 iterations done (0:01)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  32 of 40 iterations done (0:01)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  36 of 40 iterations done (0:02)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  40 of 40 iterations done (0:02)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Finished in 0:03
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Average of the imputed values, and its range across the completed files:
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>  insured         0.7182   (0.6856 to 0.7534)
+  worked          0.6377   (0.6304 to 0.6495)
+  earnings        70,465   (68,594 to 72,932)
+  hours            42.71   (42.4 to 43.11)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>shape: (4, 5)
+┌─────┬──────────┬───────────┬──────────┬──────────┐
+│ .it ┆ vrb      ┆ ac        ┆ psrf     ┆ drift    │
+│ --- ┆ ---      ┆ ---       ┆ ---      ┆ ---      │
+│ i64 ┆ str      ┆ f64       ┆ f64      ┆ f64      │
+╞═════╪══════════╪═══════════╪══════════╪══════════╡
+│ 10  ┆ insured  ┆ -0.061349 ┆ 1.088224 ┆ 0.308248 │
+│ 10  ┆ worked   ┆ 0.104133  ┆ 1.185605 ┆ 0.2979   │
+│ 10  ┆ earnings ┆ -0.033397 ┆ 1.030418 ┆ 0.521202 │
+│ 10  ┆ hours    ┆ 0.202116  ┆ 1.074271 ┆ 0.201531 │
+└─────┴──────────┴───────────┴──────────┴──────────┘
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0cf08095">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [9]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Check 3 - do the imputed values look reasonable next to the reported ones?"</span><span class="p">)</span>
+<span class="n">fig</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">plot_imputation_quality</span><span class="p">(</span><span class="s2">"hours"</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="s2">"quality_density.html"</span><span class="p">))</span>
+<span class="n">fig</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">plot_propensity</span><span class="p">(</span><span class="s2">"hours"</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plots</span><span class="p">,</span> <span class="s2">"propensity_density.html"</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Check 3 - do the imputed values look reasonable next to the reported ones?
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'objective': 'binary', 'metric': 'binary_logloss', 'num_leaves': 15, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 3166842009}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        100
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ___imp_missing_hours_4=f(age, sex, education, region, insured, earnings)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 161013320}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ___y=f(___propensity)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 2604598956}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ___y=f(___propensity)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 2439798294}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ___y=f(___propensity)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 3934668129}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ___y=f(___propensity)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 1742718072}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ___y=f(___propensity)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Running lightgbm model with parameters: {'objective': 'regression', 'metric': 'rmse', 'num_leaves': 8, 'learning_rate': 0.05, 'min_data_in_leaf': 30, 'verbose': -1, 'boosting': 'gbdt', 'min_data_per_group': 25, 'num_threads': 4, 'seed': 735497609}
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>     Iterations:                        50
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Model:     ___y=f(___propensity)
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Categorical features: []
 </pre>
 </div>
 </div>
