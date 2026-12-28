@@ -997,13 +997,13 @@ class Impute:
         df_model_pl = df_model_pl.with_row_index(name="___row_pos___")
         df_impute_pl = df_impute_pl.with_row_index(name="___row_pos___")
 
-        X_model = df_model_mm.to_numpy()
+        X_model, X_impute = _matrix_32_bit(df_model_mm), _matrix_32_bit(df_impute_mm)
+        del df_model_mm, df_impute_mm
         if categories is None:
             y_model = df_model_pl[self.variable.impute_var].to_numpy()
         else:
             self._check_categories(df_model_pl, categories)
             y_model = _at_least(self._category_ranks(df_model_pl, categories))
-        X_impute = df_impute_mm.to_numpy()
 
         weight = df_model_pl[self.weight].to_numpy() if self.weight != "" else None
         hot_deck = self._random_tree_hot_deck
@@ -1720,8 +1720,8 @@ class Impute:
 
         rng = RandomNumberGenerator()
         for effects_model, effects_impute in self._group_effect_predictors(df_model_pl, df_impute_pl, y_model, rng):
-            X_model = np.column_stack([X_model, effects_model])
-            X_impute = np.column_stack([X_impute, effects_impute])
+            X_model = np.column_stack([X_model, effects_model.astype(np.float32)])
+            X_impute = np.column_stack([X_impute, effects_impute.astype(np.float32)])
 
         weight_donors = np.ones(len(y_model)) if weight is None else weight
         donor_values = avoid = None
@@ -1753,14 +1753,17 @@ class Impute:
             oob_score=False,
             warm_start=False,
         )
-        batch = effective_n_jobs(settings["n_jobs"])
+        cpus = effective_n_jobs(settings["n_jobs"])
+        batch = _trees_at_once(cpus, _most_tree_bytes(y_model, settings))
 
         #   Class probabilities, only for a group whose donors are never in
         #       a recipient's leaf
         probabilities_model = probabilities_impute = 0
-        self.logging.info(f"     Fitting {n_trees} trees, {batch} at a time")
-        for start in range(0, n_trees, batch):
-            settings["n_estimators"] = min(batch, n_trees - start)
+        self.logging.info(f"     Fitting {n_trees} trees, up to {cpus} at a time")
+        fitted = 0
+        while fitted < n_trees:
+            settings["n_estimators"] = min(batch, n_trees - fitted)
+            fitted += settings["n_estimators"]
             forest = random_forest_classifier(settings).fit(
                 X_model, y_model, sample_weight=weight
             )
@@ -1770,8 +1773,9 @@ class Impute:
                 hot_deck.add_tree(donor_leaves[:, t], recipient_leaves[:, t])
             if donate_by:
                 share = settings["n_estimators"] / n_trees
-                probabilities_model = probabilities_model + share * _probabilities(forest, X_model)
-                probabilities_impute = probabilities_impute + share * _probabilities(forest, X_impute)
+                probabilities_model += share * _probabilities(forest, X_model)
+                probabilities_impute += share * _probabilities(forest, X_impute)
+            batch = _trees_at_once(cpus, max(tree.tree_.value.nbytes for tree in forest.estimators_))
             #   Before the next batch is fit, not after
             del forest
 
@@ -6090,15 +6094,14 @@ class Impute:
         #   Merge results onto main file
         replace_list = []
         #   A y/n's follow-ups (see SRMI._donate_follow_ups): only where they're
-        #       imputed, and not for someone who was a yes already
+        #       imputed, and not for someone whose y/n hasn't changed
         follow_ups = getattr(self.variable, "follow_ups", {})
         yn = self.variable.impute_var
         for vari in merge_list:
             replace = ~nw.col(f"{vari}_right").is_null()
             if vari in follow_ups:
-                was_yes = nw.col(yn).cast(nw.Boolean).fill_null(False)
-                still_yes = was_yes & nw.col(f"{yn}_right").cast(nw.Boolean).fill_null(False)
-                replace = replace & nw.col(follow_ups[vari]) & ~still_yes
+                same = (nw.col(yn) == nw.col(f"{yn}_right")).fill_null(False)
+                replace = replace & nw.col(follow_ups[vari]) & ~same
             replace_list.append(
                 nw.when(replace)
                 .then(nw.col(f"{vari}_right"))
@@ -6456,7 +6459,51 @@ def _values_to_avoid(donors: pl.Series, avoid: pl.Series) -> tuple[np.ndarray, n
     )
 
 
-def _probabilities(forest, X: np.ndarray) -> np.ndarray:
-    """predict_proba() with a column for each category, or for each of _at_least()'s y/n's."""
-    found = forest.predict_proba(X)
-    return np.stack([p[:, -1] for p in found], axis=1) if isinstance(found, list) else found
+def _matrix_32_bit(df: pl.DataFrame, columns_at_a_time: int = 64) -> np.ndarray:
+    """
+    df's columns as scikit-learn's trees use them, so that it doesn't copy them.
+
+    One predictor with decimals makes all of .to_numpy() 64-bit: with the 0/1
+    columns of a few long lists of categories, twice as much as this, and then
+    scikit-learn's own copy of it.
+    """
+    matrix = np.empty(df.shape, dtype=np.float32)
+    for start in range(0, df.width, columns_at_a_time):
+        block = df[:, start : start + columns_at_a_time]
+        matrix[:, start : start + block.width] = block.select(pl.all().cast(pl.Float32)).to_numpy()
+    return matrix
+
+
+#   Each tree has a count of every category at every node: 140 MB for 50,000
+#       people and 500 categories
+_TREES_IN_MEMORY = 500 * 2**20
+
+
+def _trees_at_once(cpus: int, tree_bytes: float) -> int:
+    """As many trees as there are CPUs, or as fit in _TREES_IN_MEMORY. The trees are the same either way."""
+    return max(1, min(cpus, int(_TREES_IN_MEMORY // max(tree_bytes, 1))))
+
+
+def _most_tree_bytes(y: np.ndarray, settings: dict) -> float:
+    """The most a tree can take, before there's one to measure: a leaf for each person that it's fit to."""
+    limit, n = settings.get("max_samples"), len(y)
+    if settings.get("bootstrap") and limit is not None:
+        n = min(n, int(n * limit) if isinstance(limit, float) else int(limit))
+    counts = 2 * y.shape[1] if y.ndim > 1 else len(np.unique(y))
+    #   (a bootstrap sample has 63% of the people, and there are up to 2 nodes for each leaf)
+    return 2 * n * (0.64 if settings.get("bootstrap") else 1) * counts * 8
+
+
+def _probabilities(forest, X: np.ndarray, rows_at_a_time: int = 5_000) -> np.ndarray:
+    """
+    predict_proba() with a column for each category, or for each of _at_least()'s y/n's.
+
+    Some rows at a time, because each of scikit-learn's threads has every
+    category's probability for all of the rows that it's given.
+    """
+    found = []
+    for start in range(0, len(X), rows_at_a_time):
+        p = forest.predict_proba(X[start : start + rows_at_a_time])
+        p = np.stack([yn[:, -1] for yn in p], axis=1) if isinstance(p, list) else p
+        found.append(p.astype(np.float32))
+    return np.concatenate(found)

@@ -108,8 +108,7 @@ def fails(text: str, **kwargs):
 fails("hours was already added", name="hours")
 fails("universe='worked' has to be added first", name="pay", value=c("PAY"), universe="worked")
 fails("universe='WORK' has to be True/False", name="pay", value=c("PAY"), universe="WORK")
-#   (what's imputed changes, so the universe would too)
-fails("uses hours, which is imputed", name="pay", value=c("PAY"), universe=c("hours") >= 35)
+fails("has to be True/False", name="pay", value=c("PAY"), universe=c("hours") + 35)
 fails("before='pay' hasn't been added", name="food", value=c("FOOD"), before="pay")
 fails("unit='hh' isn't in", name="food", value=c("FOOD"), unit="hh")
 fails("yn=pl.col('WORK') == 1", name="pay", value=c("PAY"), yn_var="WORK")
@@ -154,13 +153,14 @@ for col in [pl.col, nw.col]:
     #   A chain: the lowest one is enough
     lowest = ("self", [30, 0, None, None, 70, 0, 65, None])
     assert universe_of(col("self")) == universe_of(col("worked") & col("self")) == lowest
-    for universe in [~col("worked"), col("worked") | (col("age") > 60), col("worked") & col("alone")]:
-        try:
-            universe_of(universe)
-        except ValueError as e:
-            assert "aren't supported" in str(e), e
-        else:
-            raise AssertionError("no error for a universe that can't be kept up to date")
+    #   Any other condition: a column with who's in it, missing where it isn't known yet
+    asked = "___asked_y___"
+    for universe, expected in [
+        (~col("worked"), [0, 0, 0, None, 0, 80, 0, None]),
+        (col("worked") | (col("age") > 60), [30, 40, 50, None, 70, 80, 65, 66]),
+        (col("worked") & col("alone"), [30, 0, 50, 0, None, 0, 0, None]),
+    ]:
+        assert universe_of(universe) == (asked, expected), universe_of(universe)
 
 #   A universe that uses something added after it
 for universe in ["worked", c("worked"), c("worked") & (c("age") > 40)]:

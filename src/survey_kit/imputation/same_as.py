@@ -7,7 +7,8 @@ One Variable becomes three, for the people whose answer is missing:
               the usual model, without the other answer as a predictor
     same      is it the same as the other answer? True copies it
     full      everyone who's still missing: the usual model, fit to everyone
-              who answered. Whether it was the same is a predictor, and people
+              who answered. Whether it was the same is a predictor (and the
+              other answer, unless it's a category's forest), and people
               without another answer are a category or a group of their own.
               If it wasn't the same, it's never given the other answer again
 
@@ -109,6 +110,13 @@ def split(srmi, variable: Variable, other: str, y_n: dict) -> list[Variable]:
     full.transforms.pre = []
     full.also_predict_from = [column["same"], *(c for c in [other] if c not in grouped)]
     if full.modeltype in (Variable.ModelType.Multinomial, Variable.ModelType.OrderedCategorical):
+        #   The usual forest, and whether it was the same. The other answer
+        #       itself is nearly always the same as this one, so the trees
+        #       would only sort people by it, one category at a time: 5 times
+        #       slower for occupation in the CPS, and no better for the people
+        #       who changed
+        full.also_predict_from = [column["same"]]
+        full.predictors = full.predictors.with_exclude([*full.predictors.exclude, other])
         #   Someone who changed can't be given the answer they changed from
         full.parameters = {**full.parameters, AVOID: column["other"]}
     full.transforms.post_finalize.append(

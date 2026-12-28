@@ -23,6 +23,7 @@ from ..utilities.dataframe import (
     concat_wrapper,
     NarwhalsType,
     apply_expr,
+    expression_kind,
 )
 
 from ..utilities.random import set_seed, RandomNumberGenerator
@@ -719,6 +720,11 @@ class SRMI(Serializable):
         self.added = []
         #   ...and the universes they were given (until run())
         self.universes = {}
+        #   Universes that use imputed variables in other ways than a "yes": their column's name, and
+        #       the imputed variables it uses (all) and the ones that are the same for everyone in it (same)
+        self.universe_uses = {}
+        #   ...and the expressions, until they're steps of the variables
+        self.universe_steps = {}
         #   Which columns are categories: {name: the categories from lowest to
         #       highest, [] for numbers in their own order, or None if they
         #       don't have one}
@@ -1041,9 +1047,10 @@ class SRMI(Serializable):
             file's allocation flag is set. By default None.
         universe : expression, optional
             Who is in the universe: the name of a y/n, such as "worked" for
-            hours, or an expression, such as pl.col("age") >= 60 or
-            pl.col("worked") & (pl.col("age") >= 60). A y/n that's imputed
-            has to be added first. By default everyone.
+            hours, or any True/False expression, such as pl.col("age") >= 60,
+            pl.col("worked") & (pl.col("age") >= 60) or
+            ~pl.col("public_housing"). Variables in it that are imputed have
+            to be added first. By default everyone.
         unit : str, optional
             The group it's collected for, e.g. the household: imputed on the
             group's representative and copied to every member. By default
@@ -1330,29 +1337,45 @@ class SRMI(Serializable):
                 .alias(var)
             ),
         )
+        if (universe := self.universe_steps.get(parent)) is not None:
+            #   Who's in it now
+            step = Variable.PrePost.NarwhalsExpression
+            if expression_kind(universe) == "polars":
+                step = Variable.PrePost.PolarsExpression
+            variable.transforms.pre.insert(0, step(universe.fill_null(False).alias(parent)))
         variable._universe_set = True
+
+    def _universe_ancestors(self, name: str, same: bool = False) -> list[str]:
+        """
+        The imputed variables that decide whether name is asked. same: only the
+        ones that are the same for everyone it's asked of.
+        """
+        parents = {v.impute_var: getattr(v, "parent", None) for v in self.variables}
+        uses = getattr(self, "universe_uses", {})
+        out, to_do = [], [name]
+        while to_do:
+            parent = parents.get(to_do.pop())
+            if parent is None:
+                continue
+            above = uses[parent]["same" if same else "all"] if parent in uses else [parent]
+            new = [v for v in above if v not in out]
+            out.extend(new)
+            #   (same already has the ones above it)
+            if not (same and parent in uses):
+                to_do.extend(new)
+        return out
 
     def _exclude_universe_relatives(self, donate: bool = True) -> None:
         """
         Drop each variable's ancestors and descendants (by parent) from its
         predictors and, with donate, set up _donate_follow_ups().
         """
-        parents = {
-            v.impute_var: v.parent
-            for v in self.variables
-            if getattr(v, "parent", None) is not None
-        }
-
-        def ancestors(var: str) -> list[str]:
-            out = []
-            while (var := parents.get(var)) is not None and var not in out:
-                out.append(var)
-            return out
+        ancestors = {v.impute_var: self._universe_ancestors(v.impute_var) for v in self.variables}
 
         for variable in self.variables:
             var = variable.impute_var
-            related = ancestors(var) + [
-                child for child in parents if var in ancestors(child)
+            related = self._universe_ancestors(var, same=True) + [
+                child for child, above in ancestors.items() if var in above
             ]
             if related:
                 if donate:
@@ -1368,7 +1391,7 @@ class SRMI(Serializable):
                 {
                     v.impute_var: v.imputation_flag
                     for v in self.variables
-                    if variable.impute_var in ancestors(v.impute_var)
+                    if variable.impute_var in ancestors[v.impute_var]
                     and v.sample.bimpute_if_missing
                     and getattr(v, "unit", None) == getattr(variable, "unit", None)
                     and not v.impute_var.startswith("___")
@@ -1378,7 +1401,8 @@ class SRMI(Serializable):
     def _donate_follow_ups(self, variable: Variable, follow_ups: dict[str, str]) -> None:
         """
         Someone drawn as a "yes" who was a "no" in the last iteration still has
-        the "no" value of every follow-up (0 hours). The first follow-up's
+        the "no" value of every follow-up (0 hours), and the other way around for
+        what's only asked after a "no". The first follow-up's
         model would read the others' as answers, so they come from the y/n's
         donor until each one's own model draws it. follow_ups: {name: the
         column that says where it's imputed}.

@@ -9,6 +9,7 @@ import numpy as np
 import polars as pl
 
 from survey_kit import logger
+from survey_kit.imputation import impute
 from survey_kit.imputation.parameters import (
     Parameters,
     multinomial_forest_parameters,
@@ -117,6 +118,17 @@ assert run("cpus_7", cpus=7).equals(run("cpus_1", cpus=1))
 #   ... and with a seed for the forest: if each batch started from it, their
 #       trees would repeat, more often the smaller the batches
 assert run("seed_1", cpus=1, random_state=3).equals(run("seed_4", cpus=4, random_state=3))
+
+#   ... or with little memory for the trees, which makes the batches smaller
+at_once = impute._trees_at_once
+assert at_once(16, 1e6) == 16 and at_once(16, 140 * 2**20) == 3 and at_once(16, 1e12) == 1
+in_memory, asked = impute._TREES_IN_MEMORY, []
+impute._TREES_IN_MEMORY = 1
+impute._trees_at_once = lambda *a: asked.append(at_once(*a)) or asked[-1]
+one_by_one = run("little_memory", cpus=4)
+impute._TREES_IN_MEMORY, impute._trees_at_once = in_memory, at_once
+assert asked and set(asked) == {1}, asked
+assert one_by_one.equals(run("cpus_1_again", cpus=1))
 
 #   (Multinomial fits the forest in batches, which needs scikit-learn's own)
 assert type(random_forest_classifier({})).__module__.startswith("sklearn.")

@@ -17,6 +17,8 @@ when they ran (and their thread limit). From those intervals:
      as its thread limit. parallel=True/CallInputs settings resolve to it.
   6. enforce_mem: a job using more than its mem_in_mb is killed - with
      everything it started (its shell and python) - and marked failed
+     (6b: not for memory that it's given back, which Linux still counts
+     until it needs it; and return_freed_memory=True is for the jobs only)
   7. SRMI end to end: parallel=CallInputs.budget(...) runs the implicates
      as shell jobs, 2 at a time, and they complete
 """
@@ -24,6 +26,7 @@ when they ran (and their thread limit). From those intervals:
 import json
 import os
 import shutil
+import sys
 import time
 
 from survey_kit import config, logger
@@ -54,6 +57,26 @@ def hold(i: int, mb: int, seconds: float, path: str) -> None:
             f,
         )
     del block
+
+
+@as_function(inputs_as_dictionary=False)
+def give_back(mb: int, seconds: float, path: str) -> None:
+    import mmap
+
+    import psutil
+
+    block = mmap.mmap(-1, mb * 1024 * 1024, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)
+    #   (a little at a time, so it's never over its limit)
+    step = 50 * 1024 * 1024
+    for start in range(0, len(block), step):
+        block[start : start + step] = b"1" * step
+        #   (8: MADV_FREE on Linux, which some builds of Python leave out)
+        block.madvise(getattr(mmap, "MADV_FREE", 8), start, step)
+    time.sleep(seconds)
+    with open(f"{path}/given_back.json", "w") as f:
+        json.dump(
+            dict(counted=psutil.Process().memory_info().rss / 2**20, setting=os.environ.get("_RJEM_MALLOC_CONF")), f
+        )
 
 
 def run(
@@ -177,6 +200,26 @@ def main():
     check("KILLED" in status.stderr, "over-memory job's log doesn't say it was killed")
     check(not os.path.exists(f"{path}/0.json"), "over-memory job ran to the end")
     check(not alive, f"processes left running after the kill: {alive}")
+
+    #   6b) twice its limit, but given back
+    if sys.platform == "linux":
+        shutil.rmtree(path, ignore_errors=True)
+        os.makedirs(path)
+        ours = os.environ.get("_RJEM_MALLOC_CONF")
+        for call_type, give in [(CallTypes.shell, False), (CallTypes.shell, True), (CallTypes.multiprocessing, True)]:
+            limit = CallInputs.budget(
+                max_mem_in_mb=700, mem_per_job_mb=600, call_type=call_type, return_freed_memory=give
+            )
+            job = give_back.as_function(mb=1000, seconds=2, path=path, call_input=limit)
+            run_function_list([job], run_all=True, call_input=limit)
+            check(job.call_status.state == State.SUCCESS, f"killed for memory it gave back: {job.call_status.stderr[:200]}")
+            with open(f"{path}/given_back.json") as f:
+                found = json.load(f)
+            logger.info(f"6b) given back, {call_type.name}, return_freed_memory={give}: {found}")
+            check(found["counted"] > 1000, f"6b doesn't test anything: {found}")
+            check((found["setting"] or "").endswith("muzzy_decay_ms:0") == give, f"return_freed_memory={give}: {found}")
+            check(os.environ.get("_RJEM_MALLOC_CONF") == ours, "return_freed_memory changed this process's environment")
+            os.remove(f"{path}/given_back.json")
 
     #   7) SRMI in parallel, with a budget
     import narwhals as nw

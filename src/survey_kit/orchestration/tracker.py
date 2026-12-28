@@ -399,7 +399,7 @@ class FunctionTracker:
         if handle is None or not hasattr(handle, "memory_mb") or handle.killed_because:
             return
         declared = self._job_call_input(function).mem_in_mb
-        used = handle.memory_mb()
+        used = handle.memory_mb(limit=declared)
         if used > declared:
             because = f"using {used:,.0f} MB, over its mem_in_mb={declared:,}"
             logger.error(f"{function.name}: {because} - killed")

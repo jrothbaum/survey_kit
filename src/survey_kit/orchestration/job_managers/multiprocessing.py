@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from ..call_status import State
 from ..shared_memory import SharedMemoryUtility
+from ._memory import job_environment
 
 from ... import logger
 
@@ -116,7 +117,8 @@ class Executor:
                 args=(memory_items, call_status.logfile_pythonlogging, code),
             )
 
-            process.start()
+            with job_environment(call_status.call_input):
+                process.start()
 
             call_status.handle = Handle(
                 process=process,

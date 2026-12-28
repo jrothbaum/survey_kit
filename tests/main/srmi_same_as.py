@@ -4,6 +4,7 @@ occupation in two surveys.
 
     - how often they're the same, overall and by age, and how often it is for
       people missing both
+    - the other answer predicts whether it's the same, but isn't in the forest
     - nobody whose answer isn't the same is given the answer they changed from
     - people without another answer get one as well
     - with both imputed (same_as= on each), text, number and ordered
@@ -99,6 +100,15 @@ for d in data:
     assert d["now"].null_count() == 0
     assert d.filter(~was_missing)["now"].equals(truth.filter(~was_missing)["now"])
     assert d["last_year"].equals(known["last_year"])
+
+#   In the forest, the trees would only sort people by the other answer. Not even if it's a predictor
+for predictors in (["age"], ["age", "last_year"]):
+    srmi = new(known, predictors=predictors, n_implicates=1, n_iterations=1)
+    srmi.add("now", same_as="last_year")
+    completed(srmi)
+    _, same, forest = [str(v.model) for v in srmi.variables]
+    assert "last_year" in same and "last_year" not in forest, (same, forest)
+    assert "age" in forest and "_same_" in forest, forest
 
 # %%
 #   Both imputed, each from the other: also for the people missing both

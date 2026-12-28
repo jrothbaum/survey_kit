@@ -99,6 +99,7 @@ class CallInputs(Serializable):
         max_mem_in_mb: int = 0,
         max_cpus: int = 0,
         enforce_mem: bool = False,
+        return_freed_memory: bool = False,
     ):
         """
         How to run jobs: where, how many at once, and with what resources.
@@ -143,6 +144,13 @@ class CallInputs(Serializable):
             short spike can be missed, and approximate: memory shared between
             processes counts in each. Without it mem_in_mb is only a promise
             (PBS does its own enforcing). Default is False.
+        return_freed_memory : bool, optional
+            Have polars give memory back to the computer as soon as it's freed,
+            in shell and multiprocessing jobs. Otherwise polars before
+            version 2 keeps it: the computer can take it back when it runs
+            low, but it still shows as used by the job. (enforce_mem doesn't
+            count it either way, on Linux.) Jobs can be a little slower. It
+            does nothing on Windows. Default is False.
 
         Examples
         --------
@@ -182,6 +190,7 @@ class CallInputs(Serializable):
         self.max_mem_in_mb = max_mem_in_mb
         self.max_cpus = max_cpus
         self.enforce_mem = enforce_mem
+        self.return_freed_memory = return_freed_memory
 
     @classmethod
     def budget(
@@ -191,6 +200,7 @@ class CallInputs(Serializable):
         mem_per_job_mb: int = 0,
         call_type: CallTypes = CallTypes.shell,
         enforce_mem: bool | None = None,
+        return_freed_memory: bool = False,
     ) -> CallInputs:
         """
         Split this machine's CPUs and memory among the jobs.
@@ -212,6 +222,9 @@ class CallInputs(Serializable):
         enforce_mem : bool | None, optional
             Kill a shell job that uses more than mem_per_job_mb. The default,
             None, does so when mem_per_job_mb is given.
+        return_freed_memory : bool, optional
+            Have polars give memory back as soon as it's freed (see CallInputs).
+            Default is False.
 
         Examples
         --------
@@ -228,6 +241,7 @@ class CallInputs(Serializable):
             max_cpus=max_cpus or Config().cpus,
             max_mem_in_mb=max_mem_in_mb,
             enforce_mem=bool(mem_per_job_mb) if enforce_mem is None else enforce_mem,
+            return_freed_memory=return_freed_memory,
         )
 
     @property

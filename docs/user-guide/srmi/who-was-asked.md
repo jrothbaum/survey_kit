@@ -27,6 +27,13 @@ You can combine them:
 srmi.add("job_tenure", universe=c("worked") & (c("age") >= 62))
 ```
 
+Or use any other condition, such as a question that was only asked after a "no":
+
+```python
+srmi.add("public_housing", universe=c("renter"))
+srmi.add("reduced_rent", universe=c("renter") & ~c("public_housing"))
+```
+
 People outside the universe get 0, or False for a yes/no variable. For another value, such as -1, use
 `no_value=-1`.
 

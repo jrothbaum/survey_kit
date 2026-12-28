@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from ..utilities import Languages
 from ..call_status import State
 from ._logs import read_and_delete as _read_and_delete
+from ._memory import freed_mb, job_environment
 
 from ... import logger
 
@@ -31,8 +32,12 @@ class Handle:
     exit_code: int = 0
     killed_because: str = ""
 
-    def memory_mb(self) -> float:
-        """Resident memory of the job's whole process tree (0 once it's gone)."""
+    def memory_mb(self, limit: float = 0) -> float:
+        """
+        Resident memory of the job's whole process tree (0 once it's gone).
+        If that's over the limit, without what's been freed (which takes
+        longer to find out).
+        """
         import psutil
 
         try:
@@ -46,7 +51,10 @@ class Handle:
                 total += process.memory_info().rss
             except psutil.NoSuchProcess:
                 pass
-        return total / 2**20
+        used = total / 2**20
+        if used > limit:
+            used -= sum(freed_mb(process.pid) for process in processes)
+        return used
 
     def kill(self, because: str) -> None:
         """Kill the job and everything it started (its own session / process group)."""
@@ -137,15 +145,16 @@ class Executor:
                 group = dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
             else:
                 group = dict(start_new_session=True)
-            process = subprocess.Popen(
-                cmd,
-                stdout=stdout_handle,
-                stderr=stderr_handle,
-                text=True,
-                cwd=os.path.dirname(call_status.callfile),
-                shell=True,
-                **group,
-            )
+            with job_environment(call_status.call_input):
+                process = subprocess.Popen(
+                    cmd,
+                    stdout=stdout_handle,
+                    stderr=stderr_handle,
+                    text=True,
+                    cwd=os.path.dirname(call_status.callfile),
+                    shell=True,
+                    **group,
+                )
 
             call_status.handle = Handle(
                 process=process,

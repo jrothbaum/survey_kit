@@ -28,11 +28,17 @@ _TEMPORARY = ["___value___", "___missing___", "___universe___", "___all_missing_
 @contextmanager
 def unchanged_if_it_fails(srmi):
     """After a mistake, the SRMI is as it was, so the variable can be added again."""
-    before = (srmi.df, list(srmi.variables), list(srmi.added), dict(srmi.universes), dict(srmi.categories))
+    before = (
+        srmi.df, list(srmi.variables), list(srmi.added), dict(srmi.universes), dict(srmi.categories),
+        dict(srmi.universe_uses), dict(srmi.universe_steps),
+    )  # fmt: skip
     try:
         yield
     except Exception:
-        srmi.df, srmi.variables, srmi.added, srmi.universes, srmi.categories = before
+        (
+            srmi.df, srmi.variables, srmi.added, srmi.universes, srmi.categories,
+            srmi.universe_uses, srmi.universe_steps,
+        ) = before  # fmt: skip
         raise
 
 
@@ -87,7 +93,7 @@ def add(
         **_settings(srmi, settings),
     )
     variable.has_universe = asked is not None
-    _drop_after_run([variable], name, universe)
+    _drop_after_run(srmi, [variable], name)
     if same_as is not None:
         if first_alone:
             _fail(name, "same_as= and first_alone=True can't be used together")
@@ -345,7 +351,7 @@ def add_two_part(
         amounts = _split_first(srmi, amount_variable)
     if transforms is not None:
         _add_transforms(yns + amounts, transforms)
-    _drop_after_run(amounts, name, universe)
+    _drop_after_run(srmi, amounts, name)
     _append(srmi, {yn_var: yns, name: amounts}, before, everything="model" not in settings)
     srmi.universes[name] = asked
 
@@ -508,7 +514,7 @@ def _imputed_groups(srmi) -> None:
 
 
 def _finish_models(srmi) -> None:
-    srmi.universes = {}
+    srmi.universes, srmi.universe_steps = {}, {}
     _partner_categories(srmi)
     if srmi.groups:
         #   Again, from the data as it is now
@@ -734,6 +740,8 @@ def _split_universe(srmi, name: str, universe, before: str | None):
 
     The y/n changes as it's imputed, so it's the Variable's parent. The rest
     doesn't, so it's worked out once: the universe if that y/n is a "yes".
+    For any other condition on imputed variables, the parent is a column with
+    the condition itself (_changing_universe()).
     """
     if universe is None:
         return None, None
@@ -769,16 +777,37 @@ def _split_universe(srmi, name: str, universe, before: str | None):
         yes_nos = all(schema[v] == nw.Boolean for v in imputed)
         rest = asked() if parent is not None and yes_nos else None
         if rest is None or asked(no=parent).any():
-            _fail(
-                name,
-                f"its universe uses {', '.join(imputed)}, which {'is' if len(imputed) == 1 else 'are'} imputed. "
-                "It can use one imputed y/n that has to be a yes, alone or with & and conditions on variables "
-                "that aren't imputed. Other conditions on imputed variables aren't supported",
-            )
+            if before is not None and (late := [v for v in imputed if v in srmi.added[srmi.added.index(before) :]]):
+                _fail(name, f"before={before!r} puts it ahead of {late[0]!r}, which its universe uses")
+            return _changing_universe(srmi, name, universe, imputed), None
         rest = None if rest.all() else rest
     if before is not None and parent in srmi.added[srmi.added.index(before) :]:
         _fail(name, f"before={before!r} puts it ahead of {parent!r}, which its universe uses")
     return parent, rest
+
+
+def _changing_universe(srmi, name: str, universe, imputed: list[str]) -> str:
+    """
+    A column with a universe that uses imputed variables, such as
+    pl.col("renter") & ~pl.col("public_housing"). It's worked out again just
+    before each imputation of name (SRMI._set_universe()), and is missing where
+    it isn't known yet.
+    """
+    column = _universe_column(name)
+    df = apply_expr(nw.from_native(srmi.df), "with_columns", universe.alias(column))
+    if df.collect_schema()[column] != nw.Boolean:
+        _fail(name, "its universe has to be True/False")
+    not_yet = nw.any_horizontal(*[nw.col(v).is_null() for v in imputed], ignore_nulls=True)
+    df = df.with_columns(nw.when(nw.col(column).is_null() & ~not_yet).then(nw.lit(False)).otherwise(nw.col(column)).alias(column))
+    srmi.df = df.to_native()
+
+    #   What's the same for everyone it's asked of can't help predict it
+    before = list(dict.fromkeys([*imputed, *(a for v in imputed for a in srmi._universe_ancestors(v))]))
+    inside = df.lazy().filter(nw.col(column)).select(before).collect()
+    same = [v for v in before if inside[v].drop_nulls().n_unique() <= 1]
+    srmi.universe_uses[column] = dict(all=imputed, same=same)
+    srmi.universe_steps[column] = universe
+    return column
 
 
 def _with_columns(srmi, columns: dict):
@@ -825,10 +854,9 @@ def _sample(name: str, universe) -> Variable.Sample | None:
     return None if universe is None else Variable.Sample(Where=nw.col(_universe_column(name)))
 
 
-def _drop_after_run(variables: list[Variable], name: str, universe) -> None:
-    if universe is not None:
-        variables[-1].transforms.post_finalize.append(
-            Variable.PrePost.Function(
-                unit_groups._drop_columns, parameters={"columns": [_universe_column(name)]}
-            )
-        )
+def _drop_after_run(srmi, variables: list[Variable], name: str) -> None:
+    if _universe_column(name) not in nw.from_native(srmi.df).collect_schema().names():
+        return
+    variables[-1].transforms.post_finalize.append(
+        Variable.PrePost.Function(unit_groups._drop_columns, parameters={"columns": [_universe_column(name)]})
+    )
