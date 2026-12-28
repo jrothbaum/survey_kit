@@ -4,13 +4,16 @@ If you know R's `mice`, you already know how SRMI works. It's the same method un
 the variables one at a time, predict each from the others, and repeat. This page shows a small example in both,
 and then where to find each `mice` setting.
 
-There are two main differences:
+There are three main differences:
 
 - **The default model is LightGBM**, where `mice` uses a regression. Both then use predictive mean matching by
   default for amounts. LightGBM looks for interactions and nonlinearities, so you don't have to write them into a
   formula.
 - **You say who was asked each question**, and SRMI handles what follows from that. In `mice`, you do it with
   `predictorMatrix`, `post` and the order of the variables.
+- **Validation is one call.** `srmi.validate()` hides answers that people gave, imputes them, and lists what's clearly
+  off. In `mice`, you'd set the answers to missing, run it, and write the comparison yourself. See
+  [Validation](validation.md).
 
 ## The same example in both
 
@@ -107,7 +110,10 @@ everything, as `mice` does, set `modeltype=` and `parameters=` in `SRMI()`.
 | `plot(imp)` | `srmi.plot_convergence()` |
 | `convergence(imp)` | `srmi.convergence()` |
 | `densityplot(imp)` | `srmi.plot_imputation_quality("hours")` |
+| Fit a model of who's missing, and plot against it with `xyplot()` | `srmi.plot_propensity("hours")` |
+| Set answers to missing, impute them, and compare | `srmi.validate()`, see [Validation](validation.md) |
 | `mice.mids(imp, maxit = 10)`, 10 more iterations | `srmi.extend(20)`, up to 20 in total |
+| A loop of `mice.mids()` and `convergence()`, to stop once it has settled | `n_iterations=SRMI.Convergence(...)`, see [Running and Checking](running-and-reviewing.md#issue-4-has-it-settled) |
 | `with()` and `pool()` | `mi_ses_from_function()`, or a [regression adapter](../adapters.md) such as `mi_ses_from_statsmodels()` |
 | `futuremice()` | Runs in parallel by default. See [limits](running-and-reviewing.md#issue-2-it-uses-too-much-of-the-computer) |
 

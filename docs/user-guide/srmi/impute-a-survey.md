@@ -78,11 +78,4 @@ The example has 3 completed files and 3 iterations, to keep it quick. Use at lea
         style="width: 100%; height: 800px; border: none;">
     </iframe>
 
-## What next?
-
-- [Multiple imputation standard errors](../statistics.md#exampletutorial): in the "MI SEs" tab, more on calculating
-  estimates from the completed files, including your own statistics
-- [Regression Adapters](../adapters.md): regressions on the completed files, with Python, R or Stata
-- [Your Own Steps](transforms.md): edit rules, and predictors calculated from imputed values
-- [LightGBM Settings](lightgbm.md): tuning and matching
-- [Building Variables by Hand](variables-and-models.md): full control over each model
+**Next:** [Validation](validation.md)

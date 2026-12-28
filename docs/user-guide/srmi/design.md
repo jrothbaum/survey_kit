@@ -66,3 +66,17 @@ and whether the values look reasonable.
 
 **How it helps:** you find out about a mistake before you use the results. See
 [Running and Checking](running-and-reviewing.md#before-you-run).
+
+## Validation should be easy
+
+The best test of an imputation is to hide answers you know, impute them, and compare. It's also a lot of work to set up, so
+it's easy to skip. `srmi.validate()` does it in one call, with the models you've already set up, and lists the estimates
+that are clearly off first.
+
+**How it helps:** you see what your models get wrong, such as a relationship that's too weak, before you rely on it. You can
+also ask how they'd do if a whole group hadn't answered. See [Validation](validation.md).
+
+It shows how well your models do for people like the ones who answered. It can't tell you whether the people who didn't
+answer are different in ways that the predictors miss. A few estimates will be off by chance, and with only 2 or 3
+completed files, the intervals are rough. A predictor you calculated from an answer before `add()`, such as a total, still
+has the hidden answer in it, so the results would look better than they are.

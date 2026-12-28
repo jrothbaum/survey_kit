@@ -22,6 +22,9 @@ behind it, and what to do. If the table is empty, it didn't find any. There are 
 
 It doesn't change anything, so if a predictor belongs there, you can ignore it. `run()` doesn't do this check for you.
 
+To see how well your models do before a long run, hide some answers you know and impute them. That's one call,
+`srmi.validate()`: see [Validation](validation.md).
+
 ## While it runs
 
 `run()` prints how far along it is, and any warnings at the end:

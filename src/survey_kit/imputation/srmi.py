@@ -12,6 +12,7 @@ import random
 import math
 import inspect
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..utilities.inputs import create_folders_if_needed
 
@@ -26,7 +27,7 @@ from ..utilities.dataframe import (
     expression_kind,
 )
 
-from ..utilities.random import set_seed, RandomNumberGenerator
+from ..utilities.random import get_random_state, set_random_state, set_seed, RandomNumberGenerator
 from ..utilities.dataframe_list import DataFrameList
 
 from ..orchestration.utilities import CallInputs
@@ -71,6 +72,12 @@ from .imputer import Imputer, draws
 
 from ..serializable import Serializable
 from .. import logger
+
+if TYPE_CHECKING:
+    from .evaluation.validation import Validation
+
+#   A file that marks a validation's folder, which the next one can replace
+_IS_VALIDATION = "validation.txt"
 
 
 class SRMI(Serializable):
@@ -1498,6 +1505,87 @@ class SRMI(Serializable):
         return pl.DataFrame(
             records, schema={"variable": pl.String, "predictors": pl.List(pl.String), "message": pl.String}
         )
+
+    def validate(
+        self,
+        hide_share: float | None = None,
+        hide_where=None,
+        sample_share: float = 1.0,
+        n_implicates: int | None = None,
+        n_iterations: int | str | SRMI.Convergence | None = None,
+        path_model: str | None = None,
+    ) -> Validation:
+        """
+        Check the imputation on answers you know: hide some that were
+        reported, impute them, and compare the two.
+
+        Call it instead of run(), or before it, once you've added the
+        variables. It imputes a copy, with the same models, and doesn't change
+        this SRMI. The hidden people's answers to every variable are treated as
+        missing, so nobody's imputed from them either.
+
+        A predictor that you calculated from an answer before adding the
+        variable, such as a total, still has the hidden answer in it. And the
+        people who really didn't answer can differ from the ones who did in
+        ways that this doesn't show.
+
+        Parameters
+        ----------
+        hide_share : float, optional
+            Hide the answers of this share of rows, chosen at random: whole
+            households with household= (or whole groups, with groups= or
+            Bootstrap(index=)). By default 0.2, without hide_where=.
+        hide_where : expression, optional
+            Hide the answers of these rows, such as pl.col("state") == 6: how
+            well would they be imputed if none of them had answered? It can
+            use the imputed variables too, such as pl.col("earnings") >
+            100_000. A True/False column's name works as well. Use this or
+            hide_share, not both.
+        sample_share : float, optional
+            Use a random share of the data (whole households, as for
+            hide_share), for a faster check. By default 1, all of it.
+        n_implicates, n_iterations : optional
+            By default the same as run() would use. Coverage needs at least
+            two implicates, and is more precise with five or more.
+        path_model : str, optional
+            The folder to save the run in. By default this SRMI's, with
+            .validation at the end. A validation that's already there is
+            replaced.
+
+        Returns
+        -------
+        Validation
+            summary has a row for each variable, with its bias and coverage,
+            and estimates has every estimate behind them. compare() does the
+            same for statistics of yours.
+
+        Examples
+        --------
+        >>> check = srmi.validate(hide_share=0.2, n_iterations=5)
+        >>> check.summary
+        >>> srmi.run()
+        """
+        from .evaluation.validation import validate
+
+        state = get_random_state()
+        try:
+            if self.replication.seed > 0:
+                set_seed(self.replication.seed)
+            return validate(self, hide_share, hide_where, sample_share, n_implicates, n_iterations, path_model)
+        finally:
+            #   (so that run() does what it would have without this)
+            set_random_state(state)
+
+    def _clear_validation(self) -> None:
+        """Delete an earlier validation in this one's folder."""
+        path = self.storage.path_model
+        if not os.path.isdir(path):
+            return
+        if os.path.isdir(f"{path}/SRMI.{self._save_suffix}") and not os.path.isfile(f"{path}/{_IS_VALIDATION}"):
+            message = f"validate(): {path} has a saved run that isn't a validation. Use another path_model="
+            logger.error(message)
+            raise ValueError(message)
+        shutil.rmtree(path)
 
     def run(self) -> None:
         """

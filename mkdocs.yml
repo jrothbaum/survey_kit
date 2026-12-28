@@ -16,6 +16,7 @@ nav:
         - 5. Choosing Models: user-guide/srmi/choosing-models.md
         - 6. Running and Checking: user-guide/srmi/running-and-reviewing.md
         - 7. A Whole Survey: user-guide/srmi/impute-a-survey.md
+        - 8. Validation: user-guide/srmi/validation.md
       - "A Shortcut: simple_model()": user-guide/srmi/getting-started.md
       - When You Need More Control:
         - Your Own Steps: user-guide/srmi/transforms.md

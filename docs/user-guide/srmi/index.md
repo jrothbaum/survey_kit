@@ -33,6 +33,8 @@ This package was built to handle production-scale multiple imputation for comple
 
     No reshaping, and no separate runs that would break SRMI's iteration.
 
+* **Validation in One Call** - `srmi.validate()` hides answers that people gave, imputes them with your models, and lists what's clearly off: bias, coverage, and relationships that are too weak ([Validation](validation.md)).
+
 * **Arbitrary Pre/Post Processing** - Run your own expressions or functions before or after any variable's imputation: recompute derived variables, apply edits, update household totals ([Your Own Steps](transforms.md)).
 
 * **Modern Methods** - Gradient boosting ([LightGBM](https://lightgbm.readthedocs.io/en/stable/)) with quantile models, cross-fitted predicted mean matching and hyperparameter tuning ([LightGBM Settings](lightgbm.md)), plus convergence checks that can stop the run or extend it ([Running and Checking](running-and-reviewing.md)).
@@ -85,7 +87,7 @@ df_imputed = srmi.df_implicates
 
 Each variable is predicted from `predictors`, all of the other variables, and the spouse's and
 other household members' earnings, by LightGBM with predictive mean matching. Start with
-**[Setting Up an Imputation Model](first-imputation.md)**, the first of seven short tutorials that build
+**[Setting Up an Imputation Model](first-imputation.md)**, the first of eight short tutorials that build
 up to a whole survey.
 
 If your data has no such structure, `SRMI.simple_model()` is shorter still: it finds the
@@ -117,6 +119,7 @@ The examples all use the same made-up income survey, which comes with the packag
 5. [Choosing Models](choosing-models.md): amounts that vary a lot, regressions and hot decks
 6. [Running and Checking](running-and-reviewing.md): saving a long run, and whether to trust the results
 7. [A Whole Survey](impute-a-survey.md): from start to finish, with standard errors
+8. [Validation](validation.md): hide answers you know, impute them, and see what the models get wrong
 
 **In a hurry?** [`simple_model()`](getting-started.md) imputes every column with missing values, if your file has
 no skip patterns or households.

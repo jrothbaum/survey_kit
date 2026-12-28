@@ -318,6 +318,72 @@ def rounds_group(groups: dict[str, Group], df, names: list[str]) -> str:
     return largest
 
 
+def _pair_columns(group: str, v: str) -> list[str]:
+    return [f"___{group}_{v}_{s}___" for s in ("role", "first", "pobs", "pbase", "same")]
+
+
+def _partner_value(g: Group, group: str, v: str) -> nw.Expr:
+    """The other row's exact value (sum - own isn't exact in floating point)."""
+    is_first = nw.col(_pair_columns(group, v)[1])
+
+    def value_if(cond):
+        return nw.when(cond).then(nw.col(v)).max().over(*g.index_columns(group))
+
+    return nw.when(is_first).then(value_if(~is_first)).otherwise(value_if(is_first))
+
+
+def _partner_in_base(g: Group, group: str, v: str, base: nw.Expr | None, has_partner: nw.Expr) -> nw.Expr:
+    pbase = _pair_columns(group, v)[3]
+    if base is None:
+        #   No Where: everyone is in it
+        return has_partner.alias(pbase)
+    b = base.fill_null(False).cast(nw.Int64)
+    return (has_partner & ((b.sum().over(*g.index_columns(group)) - b) > 0)).alias(pbase)
+
+
+def pair_roles(df, groups: dict[str, Group], group: str, v: str, base: nw.Expr | None):
+    """shared_value()'s columns: who's first and second, from which values are missing in df."""
+    g = groups[group]
+    idx = g.index_columns(group)
+    role, first, pobs, pbase, same = _pair_columns(group, v)
+    df = nw.from_native(df).lazy().collect()
+    df = df.drop([role, first, pobs, pbase, same], strict=False)
+    df = df.with_columns(g.index_exprs(group)).with_row_index("___r___")
+    size = nw.col("___r___").count().over(*idx)
+    if df.select(size.max()).item() > 2:
+        raise ValueError(f"shared_value: group {group!r} has more than 2 members")
+    has_partner = size == 2
+    miss = nw.col(v).is_null()
+    m = miss.cast(nw.Int64)
+    partner_miss = (m.sum().over(*idx) - m) > 0
+    df = df.with_columns(
+        (has_partner & (nw.col("___r___") == nw.col("___r___").min().over(*idx))).alias(first)
+    )
+    later = has_partner & ~nw.col(first)
+    in_base = base.fill_null(False) if base is not None else has_partner
+    df = (
+        df.with_columns(
+            nw.when(miss & has_partner & (~partner_miss | later))
+            .then(2)
+            .when(miss)
+            .then(1)
+            .otherwise(None)
+            .cast(nw.Int8)
+            .alias(role),
+            (~miss & has_partner & ~partner_miss).alias(pobs),
+            _partner_in_base(g, group, v, base, has_partner),
+        )
+        .with_columns(
+            nw.when(nw.col(pobs) & in_base & nw.col(pbase))
+            .then(nw.col(v) == _partner_value(g, group, v))
+            .otherwise(None)
+            .alias(same)
+        )
+        .drop(["___r___"] + [c for c in idx if c.startswith("___group_")])
+    )
+    return df.to_native()
+
+
 def shared_value(
     df,
     variable,
@@ -371,67 +437,15 @@ def shared_value(
         variable = deepcopy(variable)
         variable.parameters = default_parameters(variable.modeltype, v)
 
-    role, first, pobs, pbase, same = (
-        f"___{group}_{v}_{s}___" for s in ("role", "first", "pobs", "pbase", "same")
-    )
-    idx = g.index_columns(group)
+    role, first, pobs, pbase, same = _pair_columns(group, v)
     base = variable.sample.Where
+    df = pair_roles(df, groups, group, v, base)
 
     def _and(a, b):
         return b if a is None else a & b
 
-    def partner() -> nw.Expr:
-        #   The other row's exact value (sum - own isn't exact in floating point)
-        is_first = nw.col(first)
-        value_if = lambda cond: nw.when(cond).then(nw.col(v)).max().over(*idx)
-        return nw.when(is_first).then(value_if(~is_first)).otherwise(value_if(is_first))
-
-    def partner_in_base(has_partner):
-        if base is None:
-            #   No Where: everyone is in it
-            return has_partner.alias(pbase)
-        b = base.fill_null(False).cast(nw.Int64)
-        return (has_partner & ((b.sum().over(*idx) - b) > 0)).alias(pbase)
-
-    #   Roles, from the original missingness
-    df = nw.from_native(df).lazy().collect()
-    df = df.with_columns(g.index_exprs(group)).with_row_index("___r___")
-    size = nw.col("___r___").count().over(*idx)
-    if df.select(size.max()).item() > 2:
-        raise ValueError(f"shared_value: group {group!r} has more than 2 members")
-    has_partner = size == 2
-    miss = nw.col(v).is_null()
-    m = miss.cast(nw.Int64)
-    partner_miss = (m.sum().over(*idx) - m) > 0
-    df = df.with_columns(
-        (has_partner & (nw.col("___r___") == nw.col("___r___").min().over(*idx))).alias(first)
-    )
-    later = has_partner & ~nw.col(first)
-    in_base = base.fill_null(False) if base is not None else has_partner
-    df = (
-        df.with_columns(
-            nw.when(miss & has_partner & (~partner_miss | later))
-            .then(2)
-            .when(miss)
-            .then(1)
-            .otherwise(None)
-            .cast(nw.Int8)
-            .alias(role),
-            (~miss & has_partner & ~partner_miss).alias(pobs),
-            partner_in_base(has_partner),
-        )
-        .with_columns(
-            nw.when(nw.col(pobs) & in_base & nw.col(pbase))
-            .then(nw.col(v) == partner())
-            .otherwise(None)
-            .alias(same)
-        )
-        .drop(["___r___"] + [c for c in idx if c.startswith("___group_")])
-    )
-    df = df.to_native()
-
     #   In the implicate: partner in Where, from the current values
-    refresh_pbase = partner_in_base(nw.col(g.n_name(group)) > 0)
+    refresh_pbase = _partner_in_base(g, group, v, base, nw.col(g.n_name(group)) > 0)
     r = nw.col(role)
     eq = nw.col(same).fill_null(False)
     own_base = base.fill_null(False) if base is not None else nw.col(g.n_name(group)) > 0
@@ -476,7 +490,7 @@ def shared_value(
             )
     copy_partner = (
         nw.when((r == 2) & nw.col(pbase) & eq & own_base)
-        .then(partner())
+        .then(_partner_value(g, group, v))
         .otherwise(nw.col(v))
         .alias(v)
     )
@@ -504,7 +518,7 @@ def shared_value(
     draw_rest.sample = draw_rest.sample.with_Where(
         _and(
             base,
-            (r.is_null() & nw.col(pobs) & ~(nw.col(pbase) & (nw.col(v) == partner())))
+            (r.is_null() & nw.col(pobs) & ~(nw.col(pbase) & (nw.col(v) == _partner_value(g, group, v))))
             | (r == 2),
         )
     ).with_Where_impute(
@@ -518,7 +532,34 @@ def shared_value(
         post=list(variable.transforms.post),
         post_finalize=list(variable.transforms.post_finalize) + [drop],
     )
+    #   (for SRMI.validate(), which hides more of them)
+    draw_first.roles = {"group": group, "where": base}
     return df, [draw_first, draw_same, draw_rest]
+
+
+def _first_missing_column(v: str) -> str:
+    return f"___alone_{v}___"
+
+
+def first_missing(df, groups: dict[str, Group], group: str, v: str):
+    """first_alone()'s column: the first of the group's members whose values are missing in df."""
+    idx = groups[group].index_columns(group)
+    df = nw.from_native(df).lazy().collect()
+    df = df.with_columns(groups[group].index_exprs(group)).with_row_index("___r___")
+    row = nw.when(nw.col(v).is_null()).then(nw.col("___r___"))
+    return (
+        df.with_columns(
+            (
+                nw.col(v).is_null()
+                & (nw.col("___r___") == row.min().over(*idx))
+                & (row.max().over(*idx) > row.min().over(*idx))
+            )
+            .fill_null(False)
+            .alias(_first_missing_column(v))
+        )
+        .drop("___r___")
+        .to_native()
+    )
 
 
 def first_alone(df, variable, groups: dict[str, Group], group: str):
@@ -535,24 +576,8 @@ def first_alone(df, variable, groups: dict[str, Group], group: str):
     from .variable import Variable
 
     v = variable.impute_var
-    flag = f"___alone_{v}___"
-    idx = groups[group].index_columns(group)
-    df = nw.from_native(df).lazy().collect()
-    df = df.with_columns(groups[group].index_exprs(group)).with_row_index("___r___")
-    row = nw.when(nw.col(v).is_null()).then(nw.col("___r___"))
-    df = (
-        df.with_columns(
-            (
-                nw.col(v).is_null()
-                & (nw.col("___r___") == row.min().over(*idx))
-                & (row.max().over(*idx) > row.min().over(*idx))
-            )
-            .fill_null(False)
-            .alias(flag)
-        )
-        .drop("___r___")
-        .to_native()
-    )
+    df = first_missing(df, groups, group, v)
+    flag = _first_missing_column(v)
 
     def only(copy, who):
         where = copy.sample.Where_impute_original
@@ -568,6 +593,7 @@ def first_alone(df, variable, groups: dict[str, Group], group: str):
     rest.transforms.post_finalize.append(
         Variable.PrePost.Function(_drop_columns, parameters={"columns": [flag]})
     )
+    first.roles = {"group": group, "alone": True}
     return df, [first, rest]
 
 
