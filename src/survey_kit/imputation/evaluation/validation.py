@@ -609,12 +609,13 @@ class Validation(Serializable):
                 K[:, j] = here
                 X[:, j] = x.fill_null(0).to_numpy()
         p = len(names)
-        S = {k: np.zeros((p, p)) for k in ("w", "n", "high", "x", "xx", "xy")}
+        S = {k: np.zeros((p, p)) for k in ("w", "ww", "n", "high", "x", "xx", "xy")}
         middle = np.array([(x.min() + x.max()) / 2 if x.null_count() < len(x) else 0 for x in ranks], dtype=np.float32)
         for start in range(0, df.height, 20_000):
             x, k, v = X[start : start + 20_000], K[start : start + 20_000], w[start : start + 20_000, None]
             S["n"] += k.T @ k
             S["w"] += (k * v).T @ k
+            S["ww"] += (k * v**2).T @ k
             S["high"] += (k * (x > middle)).T @ k
             S["x"] += (x * v).T @ k
             S["xx"] += (x**2 * v).T @ k
@@ -625,7 +626,8 @@ class Validation(Serializable):
             a, b = S["x"][i, j] / total, S["x"][j, i] / total
             va, vb = S["xx"][i, j] / total - a**2, S["xx"][j, i] / total - b**2
             r = (S["xy"][i, j] / total - a * b) / np.sqrt(va * vb)
-            r = np.where((va > 1e-9) & (vb > 1e-9), r, np.nan)
+            #   (nothing if one of them's the same for everyone, apart from rounding)
+            r = np.where((va > 1e-6) & (vb > 1e-6), r, np.nan)
         n = S["n"][i, j]
         for a_, b_ in ((i, j), (j, i)):
             high = S["high"][a_, b_]
@@ -646,7 +648,11 @@ class Validation(Serializable):
                 y = (X[:, jj] - b[these]) / np.sqrt(vb[these])
                 u = K[:, ii] * K[:, jj] * w * (x * y - r[these] * (x**2 + y**2) / 2) / total[these]
             se[these] = np.sqrt((np.add.reduceat(u, starts, axis=0) ** 2).sum(axis=0))
-        return r, n, se
+        #   With two rare answers that nobody gave both of, that's almost 0, as if a different sample
+        #       couldn't have had any either. So at least what it is for as many people, one by one
+        with np.errstate(invalid="ignore", divide="ignore"):
+            least = (1 - r**2) * np.sqrt(S["ww"][i, j]) / total
+        return r, n, np.fmax(se, least)
 
     def _order(self, name) -> pl.Enum | None:
         """For text categories with an order."""

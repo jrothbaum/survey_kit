@@ -22,16 +22,16 @@ percentiles, and how each variable goes with the others.
 What's clearly off is printed first, with the worst at the top:
 
 ```
-POTENTIAL ISSUES: 14 of the 127 estimates are clearly off, where up to about 6 would be by chance
-┌───────────────┬────────────────────────────┬─────┬──────────┬─────────┬────────┬───────────┬────────┬────────┐
-│ variable      ┆ statistic                  ┆   n ┆ reported ┆ imputed ┆   bias ┆ bias / se ┆    low ┆   high │
-╞═══════════════╪════════════════════════════╪═════╪══════════╪═════════╪════════╪═══════════╪════════╪════════╡
-│ worked        ┆ correlation with interest  ┆ 160 ┆    0.291 ┆   0.121 ┆ -0.170 ┆    -4.263 ┆ -0.019 ┆  0.260 │
-│ earnings      ┆ correlation with insured   ┆ 120 ┆    0.377 ┆   0.221 ┆ -0.156 ┆    -4.190 ┆  0.120 ┆  0.322 │
-│ interest      ┆ correlation with insured   ┆ 127 ┆    0.263 ┆   0.133 ┆ -0.131 ┆    -3.586 ┆  0.028 ┆  0.238 │
-│ interest      ┆ correlation with education ┆ 716 ┆    0.171 ┆   0.038 ┆ -0.133 ┆    -3.386 ┆ -0.114 ┆  0.191 │
-│ insured       ┆ correlation with education ┆ 388 ┆    0.171 ┆   0.077 ┆ -0.094 ┆    -3.375 ┆ -0.012 ┆  0.165 │
-│ snap          ┆ share                      ┆ 630 ┆    0.106 ┆   0.147 ┆  0.041 ┆     3.138 ┆  0.088 ┆  0.206 │
+POTENTIAL ISSUES: 13 of the 127 estimates are clearly off, where up to about 6 would be by chance
+┌──────────┬────────────────────────────┬─────┬──────────┬─────────┬────────┬───────────┬────────┬────────┐
+│ variable ┆ statistic                  ┆   n ┆ reported ┆ imputed ┆   bias ┆ bias / se ┆    low ┆   high │
+╞══════════╪════════════════════════════╪═════╪══════════╪═════════╪════════╪═══════════╪════════╪════════╡
+│ earnings ┆ correlation with insured   ┆ 120 ┆    0.377 ┆   0.221 ┆ -0.156 ┆    -4.190 ┆  0.120 ┆  0.322 │
+│ worked   ┆ correlation with interest  ┆ 160 ┆    0.291 ┆   0.121 ┆ -0.170 ┆    -4.102 ┆ -0.019 ┆  0.260 │
+│ interest ┆ correlation with insured   ┆ 127 ┆    0.263 ┆   0.133 ┆ -0.131 ┆    -3.392 ┆  0.028 ┆  0.238 │
+│ interest ┆ correlation with education ┆ 716 ┆    0.171 ┆   0.038 ┆ -0.133 ┆    -3.386 ┆ -0.114 ┆  0.191 │
+│ insured  ┆ correlation with education ┆ 388 ┆    0.171 ┆   0.077 ┆ -0.094 ┆    -3.375 ┆ -0.012 ┆  0.165 │
+│ snap     ┆ share                      ┆ 630 ┆    0.106 ┆   0.147 ┆  0.041 ┆     3.138 ┆  0.088 ┆  0.206 │
   ...
 ```
 

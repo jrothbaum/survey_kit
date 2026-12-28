@@ -195,6 +195,19 @@ def main() -> None:
     else:
         raise AssertionError("validate() after run()")
 
+    #   Two rare answers that nobody gave both of, imputed at random, aren't an issue
+    set_seed(5)
+    rng = RandomNumberGenerator()
+    u = rng.random(6000)
+    rare = pl.DataFrame({"id": range(6000), "x": rng.normal(size=6000), "a": u < 0.03, "b": u > 0.97})
+    srmi = SRMI(
+        rare, index="id", predictors=["x"], modeltype=MT.Regression, parameters=Parameters.Regression(),
+        n_implicates=3, n_iterations=1, seed=5, parallel=False,
+        storage=SRMI.Storage(path_model=f"{folder}/rare", force_start=True),
+    )  # fmt: skip
+    both = srmi.add("a").add("b").validate(hide_share=0.5).estimates.filter(variable="a", by="b")
+    assert both["reported"].item() < 0 and both["se"].item() > 0.015 and abs(both["error"].item()) < 3, both
+
     #   2) A wrong model: only for the people with a large x, who are the ones who are hidden
     wrong = linear(4000, squared=0.7, name="wrong").validate(hide_where=c("x") > 1)
     print(wrong.summary)
