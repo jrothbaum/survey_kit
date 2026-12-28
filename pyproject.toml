@@ -57,6 +57,8 @@ pyfixest = [
     "pyfixest>=0.40.1; python_version >= '3.10'",
     #   Later versions say they support Python 3.9, but fail on import there
     "pyfixest>=0.24.2,<0.27; python_version < '3.10'",
+    #   (pyfixest needs it, and later ones can't be installed there)
+    "lets-plot<4.10; python_version < '3.10'",
 ]
 #   R-based adapters (fixest, lm/glm) - also requires R itself and, for now,
 #   the R "arrow" package to be installed separately (not something pip/uv
