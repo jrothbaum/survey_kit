@@ -1429,8 +1429,17 @@ class SRMI(Serializable):
                 )
             return
         #   (a copy: the parameters can be shared with other variables)
-        variable.parameters = {**parameters, "donate_list": [*donated, *follow_ups]}
+        #   A donor's occupation comes with the donor's major group (for group_levels=)
+        larger = {
+            group: v.impute_var
+            for v in self.variables
+            if v.impute_var in follow_ups
+            for group in getattr(v, "group_lookup", {})
+            if group not in donated and group not in follow_ups
+        }
+        variable.parameters = {**parameters, "donate_list": [*donated, *follow_ups, *larger]}
         variable.follow_ups = follow_ups
+        variable.donated_groups = larger
         variable.group_refresh = [*getattr(variable, "group_refresh", []), *follow_ups]
 
     def pre_check(self, threshold: float = pre_check.THRESHOLD) -> pl.DataFrame:

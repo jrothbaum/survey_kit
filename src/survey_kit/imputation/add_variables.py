@@ -487,7 +487,10 @@ def check_category_model(srmi, variable: Variable) -> None:
 def _imputed_groups(srmi) -> None:
     """
     group_levels=["major_group", "occupation"], when occupation is imputed: which
-    major group each one is in, for Variable.with_larger_groups().
+    major group each one is in, for Variable.with_larger_groups(). Until it's
+    imputed, someone with a missing occupation has no major group either: the
+    data's can be the real one of an answer that was hidden, or go with an
+    occupation that isn't used.
     """
     imputed = {v.impute_var: v for v in srmi.variables}
     for variable in srmi.variables:
@@ -511,6 +514,8 @@ def _imputed_groups(srmi) -> None:
                     f"imputed {smallest} isn't known. Make {group} missing where {smallest} is",
                 )
             imputed[smallest].group_lookup[group] = [pairs[smallest].to_list(), pairs[group].to_list()]
+            known = nw.when(~nw.col(smallest).is_null()).then(nw.col(group)).alias(group)
+            srmi.df = nw.from_native(srmi.df).with_columns(known).to_native()
 
 
 def _finish_models(srmi) -> None:

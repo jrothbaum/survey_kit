@@ -1483,10 +1483,11 @@ class Variable(Serializable):
         schema = df.lazy().collect_schema()
         return nw_type.from_polars(
             df.with_columns(
-                pl.coalesce(
-                    pl.col(self.impute_var).replace_strict(known, groups, default=None).cast(schema[larger]),
-                    pl.col(larger),
-                ).alias(larger)
+                #   (none if nobody who reported a larger group has this one)
+                pl.when(pl.col(self.impute_var).is_null())
+                .then(pl.col(larger))
+                .otherwise(pl.col(self.impute_var).replace_strict(known, groups, default=None).cast(schema[larger]))
+                .alias(larger)
                 for larger, (known, groups) in lookup.items()
             )
         )

@@ -6096,12 +6096,18 @@ class Impute:
         #   A y/n's follow-ups (see SRMI._donate_follow_ups): only where they're
         #       imputed, and not for someone whose y/n hasn't changed
         follow_ups = getattr(self.variable, "follow_ups", {})
+        #   ... and the major group of an occupation, just where the occupation is
+        donated_groups = getattr(self.variable, "donated_groups", {})
+        replaced = {}
         yn = self.variable.impute_var
         for vari in merge_list:
             replace = ~nw.col(f"{vari}_right").is_null()
-            if vari in follow_ups:
+            if vari in donated_groups:
+                replace = replaced[donated_groups[vari]]
+            elif vari in follow_ups:
                 same = (nw.col(yn) == nw.col(f"{yn}_right")).fill_null(False)
                 replace = replace & nw.col(follow_ups[vari]) & ~same
+            replaced[vari] = replace
             replace_list.append(
                 nw.when(replace)
                 .then(nw.col(f"{vari}_right"))

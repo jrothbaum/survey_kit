@@ -161,6 +161,38 @@ for d in completed(srmi):
     assert d.filter(~c("works")).select("major", "occupation").unique().rows() == [(None, -1)]
 
 # %%
+#   Whether they work is imputed first, and its donor's occupation comes with the major group. The one in
+#       the data for a missing occupation (here, a wrong one) is never used
+seen = []
+
+
+def majors_match(df):
+    rows = df.lazy().select("works", *OCCUPATION).collect()
+    expected = pl.when(c("occupation") >= 0).then(c("occupation") // 20)
+    seen.append(rows.filter(c("works") == (c("occupation") >= 0)).height / rows.height)
+    wrong = rows.filter(~c("major").eq_missing(expected))
+    assert wrong.height == 0, wrong
+    return df
+
+
+works = c("id") % 4 > 0
+unknown = pl.Series(rng.random(df.height) < 0.2)
+workers = df.with_columns(
+    works=pl.when(~unknown).then(works),
+    occupation=pl.when(~unknown & works).then("occupation").when(~unknown).then(-1),
+    major=pl.when(unknown).then(9 - c("major")).when(works).then("major"),
+)
+check_it = Variable.Transforms(pre=Variable.PrePost.Function(majors_match))
+srmi = new(workers, n_iterations=3)
+srmi.add("works")
+srmi.add("education", group_levels=OCCUPATION, transforms=check_it)
+srmi.add("occupation", universe="works", no_value=-1)
+srmi.add("earnings", group_levels=OCCUPATION, transforms=check_it)
+for d in completed(srmi):
+    majors_match(d)
+assert min(seen) == 1, seen
+
+# %%
 #   In steps, for a category without an order, and for amounts only
 srmi = new(df.with_columns(worked=pl.lit(True), pension=c("earnings") * (c("age") > 40)), n_iterations=1)
 srmi.add_category("education", steps=[c("education") >= 3], split_within=True, group_levels=OCCUPATION)
