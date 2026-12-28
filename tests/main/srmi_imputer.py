@@ -21,6 +21,7 @@ import numpy as np
 import polars as pl
 from sklearn.ensemble import ExtraTreesRegressor
 
+from sklearn.linear_model import LinearRegression
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
@@ -229,6 +230,37 @@ assert set(out["wage"].to_list()) <= reported, "predictions are matched to repor
 out = run(model(Linear(), parameters=Parameters.Imputer(error=Parameters.ErrorDraw.Random, cv_folds=0)))
 check(out, "predictions, error=Random", regression)
 
+#   A y/n is a yes with the predicted probability
+chance = Parameters.Imputer(error=Parameters.ErrorDraw.Random)
+yes = {}
+for name, own in [("Linear", Linear()), ("sklearn", None)]:
+    settings = dict(modeltype=own, parameters=chance) if own else dict(
+        modeltype=Variable.ModelType.SklearnModel,
+        parameters=Parameters.SklearnModel(factory=LinearRegression, error=Parameters.ErrorDraw.Random),
+    )  # fmt: skip
+    srmi = SRMI(df, predictors=["x1", "x2"], **BASE)
+    srmi.add("worked", **settings)
+    out = run(srmi)
+    assert out["worked"].dtype == pl.Boolean and out["worked"].null_count() == 0
+    shares = out.filter(hidden).group_by(c("x1") > 0).agg(c("worked").mean())
+    yes[name] = dict(shares.iter_rows())
+    assert "between 0 and 1" not in str(srmi.warnings().rows()), srmi.warnings()
+print(f"y/n, error=Random: {yes}")
+assert all(abs(yes["Linear"][k] - yes["sklearn"][k]) < 0.08 for k in (True, False))
+
+
+class Score(Linear):
+    """Not a probability."""
+
+    def predict(self, X, seed):
+        return SRMI.Imputer.Predictions(super().predict(X, seed).values * 10 - 5)
+
+
+srmi = SRMI(df, predictors=["x1", "x2"], **BASE)
+srmi.add("worked", modeltype=Score(), parameters=chance)
+run(srmi)
+assert "between 0 and 1" in str(srmi.warnings().rows()), srmi.warnings()
+
 # ----- two_part and joint amounts ------------------------------------------
 for own in [Linear(), DrawAnswer()]:
     srmi = SRMI(df, predictors=["x1", "x2"], groups=couples("interest"), shared="couple", **BASE)
@@ -359,7 +391,6 @@ fails(lambda: add(NoReturns()), "worked", "NoReturns", "Predictions")
 fails(lambda: add(DrawAnswer(), parameters=Parameters.Imputer()), "worked", "makes its own draws", "parameters=")
 fails(lambda: add(DrawAnswer(), group_levels=["region"]), "worked", "makes its own draws", "group_levels=")
 fails(lambda: add(Linear(), parameters=Parameters.LightGBM()), "worked", "Parameters.Imputer")
-fails(lambda: add(Linear(), parameters=Parameters.Imputer(error=Parameters.ErrorDraw.Random)), "worked", "Random")
 missing_region = df.with_columns(pl.when(c("id") > 50).then("region").alias("region"))
 fails(
     lambda: SRMI(missing_region, predictors=["x1"], **BASE).add("region", no_value="", modeltype=Linear()),

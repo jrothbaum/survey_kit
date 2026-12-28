@@ -125,8 +125,10 @@ srmi.run()
   regression coefficients, and the distribution of reported values for groups of people with similar predictions. They
   are calculated from the secure data, so they may need a disclosure review. `save_disclosure_support=True` also saves
   the number of people in each group, for the reviewer.
-- **The predictors** have to be numbers, and be in both files with the same names and meaning. Turn categories into 0/1
-  columns first.
+- **The predictors** have to be in both files, with the same names and meaning. Text and the columns in
+  `SRMI(categorical=, ordered=)` are categories, and the other file can only have the categories that are in the secure
+  one. Their names and coefficients are saved. With `min_n_x_var=10`, categories with fewer than 10 people aren't, and
+  are imputed as the average category.
 - **The secure file needs at least one missing value** for the variable. If there's nothing to impute, the model isn't
   estimated or saved. If there aren't any, set a few to null.
 - **Use a full path** for `path_save=` and `path_load=`. A relative one is saved in a temporary folder, not where you

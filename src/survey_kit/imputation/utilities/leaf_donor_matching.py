@@ -265,37 +265,24 @@ class RandomTreeHotDeck:
 
 
 def has_leaves(model) -> bool:
-    """Whether extract_leaf_indices() works for a model, fitted or not."""
+    """Whether a model has trees, fitted or not."""
     return hasattr(model, "apply") or hasattr(model, "calc_leaf_indexes")
+
+
+def is_boosted(model) -> bool:
+    """
+    Whether each tree is a small correction to the ones before it, as in XGBoost,
+    CatBoost, LightGBM and scikit-learn's gradient boosting. Being in the same leaf
+    of one says little about how alike two people are.
+    """
+    classes = [f"{of.__module__}.{of.__name__}" for of in type(model).__mro__]
+    return any(name.startswith(("xgboost.", "catboost.", "lightgbm.", "sklearn.ensemble._gb.")) for name in classes)
 
 
 def extract_leaf_indices(model: object, X: object) -> np.ndarray:
     """
     Per-tree leaf/node id for each row of X, shape (n_rows, n_trees) -
-    the format leaf_cooccurrence_match needs. Different tree-ensemble
-    libraries expose this under different method names, so this just
-    tries each in turn:
-      - .apply(X) - scikit-learn's RandomForestRegressor/
-        RandomForestClassifier and xgboost's XGBRegressor/XGBClassifier
-        (sklearn API) both use this name.
-      - .calc_leaf_indexes(X) - CatBoostRegressor/CatBoostClassifier's
-        own name for the same thing.
-
-    Raises AttributeError (with a message naming what IS supported) for
-    any estimator exposing neither - e.g. a plain LinearRegression,
-    which has no tree structure to extract at all.
+    the format leaf_cooccurrence_match needs, from scikit-learn's .apply(X).
+    Parameters checks that the model has it (and isn't boosted: is_boosted()).
     """
-    if hasattr(model, "apply"):
-        leaves = model.apply(X)
-    elif hasattr(model, "calc_leaf_indexes"):
-        leaves = model.calc_leaf_indexes(X)
-    else:
-        message = (
-            f"Leaf-based donor matching needs an estimator that exposes "
-            f"per-tree leaf indices (.apply() - scikit-learn/XGBoost - or "
-            f".calc_leaf_indexes() - CatBoost), but {type(model).__name__} "
-            f"exposes neither."
-        )
-        raise AttributeError(message)
-
-    return np.asarray(leaves).astype(np.int64)
+    return np.asarray(model.apply(X)).astype(np.int64)

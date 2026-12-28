@@ -5,7 +5,7 @@ categoricals, in fit and predict.
 SRMI.simple_model(categorical_predictors=...) used to declare them only after
 the estimator was built, so CatBoost read text as numbers and killed Python.
 
-    - simple_model: pmm, leaf and cv_folds; the y/n has its own exclude
+    - simple_model: pmm and cv_folds; the y/n has its own exclude
     - numeric codes and nulls in a categorical predictor
     - a parallel run gives the same values
     - categoricals declared in the user's own Parameters are kept
@@ -93,8 +93,6 @@ if __name__ == "__main__":
     run((MT.CatBoost, Parameters.CatBoost(parameters=small)))
     check_declared()
     run((MT.CatBoost, Parameters.CatBoost(parameters=small, cv_folds=3)))
-    check_declared()
-    run((MT.CatBoost, Parameters.CatBoost(parameters=small, error=Parameters.ErrorDraw.leaf)))
     check_declared()
     small_xgb = (MT.XGBoost, Parameters.XGBoost(parameters={"n_estimators": 20, "n_jobs": 2}))
     run(small_xgb)

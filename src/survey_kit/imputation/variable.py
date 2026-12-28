@@ -1407,6 +1407,7 @@ class Variable(Serializable):
         ModelType.Multinomial,
         ModelType.OrderedCategorical,
         ModelType.SklearnModel,
+        ModelType.TwoSampleRegression,
     )
 
     def needs_indicators(self) -> bool:
@@ -1427,7 +1428,8 @@ class Variable(Serializable):
         if self.modeltype == Variable.ModelType.SklearnModel:
             return self.needs_indicators() and has_leaves(self.parameters["estimator"]())
         return self.modeltype in self._native_categories or (
-            self.needs_indicators() and self.modeltype != Variable.ModelType.Regression
+            self.needs_indicators()
+            and self.modeltype not in (Variable.ModelType.Regression, Variable.ModelType.TwoSampleRegression)
         )
 
     def declared_categories(self) -> list[str]:
@@ -1633,7 +1635,7 @@ class Variable(Serializable):
         self._validate_match_on(df=df, added=added or [])
 
         if self.modeltype == Variable.ModelType.TwoSampleRegression:
-            self._validate_two_sample_regression_numeric_only()
+            self._validate_two_sample_regression_formula()
 
         if (
             self.modeltype == Variable.ModelType.HotDeck
@@ -1844,15 +1846,10 @@ class Variable(Serializable):
             logger.error(str(e))
             raise
 
-    def _validate_two_sample_regression_numeric_only(self):
+    def _validate_two_sample_regression_formula(self):
         """
-        TwoSampleRegression() persists its fitted model as plain CSV/JSON
-        (never pickle - see Parameters.TwoSampleRegression()'s docstring),
-        so a categorical predictor's fitted encoding (levels/contrasts)
-        has no portable plain-text representation to reload later -
-        model= has to already be numeric-only: either the list form
-        (raw, untouched columns) or a formula with no C(...)/factor
-        terms.
+        TwoSampleRegression() saves the coefficients of columns in the data
+        and of categories, not a formula's own way to code them.
         """
         if type(self.model) is list:
             return
@@ -1860,11 +1857,9 @@ class Variable(Serializable):
         if "C(" in self.model:
             message = (
                 f"{self.impute_var}: TwoSampleRegression's model= can't "
-                f"contain C(...)/factor terms ({self.model!r}) - its "
-                f"fitted model is persisted as plain CSV/JSON, which has "
-                f"no portable way to carry a categorical encoding across "
-                f"runs. Pre-encode any categorical predictor into "
-                f"numeric/dummy columns yourself first."
+                f"contain C(...)/factor terms ({self.model!r}). Use a list "
+                f"of predictors instead: text and the columns in "
+                f"SRMI(categorical=, ordered=) are categories."
             )
             logger.error(message)
             raise ValueError(message)

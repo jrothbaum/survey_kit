@@ -266,6 +266,108 @@ logger.info("min_n_x_var / numeric-only validation: PASSED")
 
 
 #   ============================================================
+#   6) Categories: text, number codes in categorical=, and no answer
+#   ============================================================
+logger.info("=== categories ===")
+
+set_seed(20261227)
+rng6 = RandomNumberGenerator()
+n6 = 6000
+effects = {"north": 0.0, "south": 3.0, "east": -2.0, None: 5.0}
+region = [list(effects)[i] for i in rng6.integers(0, 4, size=n6)]
+job = rng6.integers(1, 5, size=n6)
+x6 = rng6.normal(size=n6)
+y6 = x6 + np.array([effects[r] for r in region]) + 2.0 * (job == 2) + rng6.normal(scale=0.5, size=n6)
+df_6 = pl.DataFrame(dict(idx=range(n6), x=x6, region=region, job=job, y=y6, yn=y6 > 1))
+fit_on, other = df_6[:4000], df_6[4000:]
+
+
+def categories_run(name, df, y="y", model=("x", "region", "job"), **parameters):
+    set_seed(3)
+    srmi = SRMI(
+        df, index="idx", categorical=["job"], n_implicates=1, n_iterations=1, seed=5,
+        parallel=SRMI.Parallel(enabled=False), bootstrap=SRMI.Bootstrap(enabled=False),
+        storage=SRMI.Storage(path_model=f"{path_scratch}/py_two_sample_categories_{name}", force_start=True),
+    )  # fmt: skip
+    srmi.add(
+        y, model=list(model), modeltype=Variable.ModelType.TwoSampleRegression,
+        parameters=Parameters.TwoSampleRegression(is_boolean=y == "yn", **parameters),
+    )  # fmt: skip
+    srmi.run()
+    return _collect(srmi).sort("idx"), srmi
+
+
+hide = pl.col("idx") % 4 == 0
+for y in ["y", "yn"]:
+    saved_6 = f"{path_scratch}/two_sample_categories_saved_{y}"
+    shutil.rmtree(saved_6, ignore_errors=True)
+    hidden = fit_on.with_columns(pl.when(~hide).then(pl.col(y)).alias(y))
+    here, _ = categories_run("fit", hidden, y, path_save=saved_6)
+    betas = dict(pl.read_csv(f"{saved_6}/{y}/betas.csv").iter_rows())
+    found = {r: betas[f"region = {r or '(missing)'}"] for r in effects}
+    logger.info(f"{y}: {found}")
+    assert abs(sum(found.values())) < 1e-3, "each is a difference from the average category"
+    if y == "y":
+        for r in effects:
+            assert abs(found[r] - (effects[r] - 1.5)) < 0.1, (r, found[r])
+        assert abs(betas["job = 2"] - 1.5) < 0.1 and abs(betas["job = 3"] + 0.5) < 0.1
+
+    #   The same in the other file, where the codes are decimals and the text is an Enum
+    given = other.with_columns(
+        pl.lit(None, other.schema[y]).alias(y), pl.col("job").cast(pl.Float64), pl.col("region").cast(pl.Categorical)
+    )
+    there, _ = categories_run("load", given, y, path_load=saved_6, load_from_save=True)
+    for name, imputed, truth in [("fit", here.filter(hide), fit_on.filter(hide)), ("load", there, other)]:
+        means = [d.group_by("region").agg(pl.col(y).cast(pl.Float64).mean()) for d in (imputed, truth)]
+        for r in effects:
+            a, b = (dict(m.with_columns(pl.col("region").cast(pl.String)).iter_rows())[r] for m in means)
+            assert abs(a - b) < (0.6 if y == "y" else 0.12), (name, y, r, a, b)
+
+    #   Another name for each category, in another order: the same values
+    renamed = hidden.with_columns(pl.col("region").replace({"north": "z", "south": "m", "east": "a"}))
+    again, _ = categories_run("renamed", renamed, y)
+    if y == "y":
+        assert (again[y] - here[y]).abs().max() < 1e-6
+    else:
+        assert (again[y] != here[y]).sum() == 0
+
+    #   A category that isn't in the saved model
+    unknown = given.with_columns(region=pl.lit("west"))
+    problem = ""
+    try:
+        categories_run("unknown", unknown, y, path_load=saved_6, load_from_save=True)
+    except Exception as e:
+        problem = str(e)
+    assert "['west'], which nobody had" in problem, problem
+
+#   In the same run, it's the average category, with a warning
+one = fit_on.with_columns(
+    pl.when(~hide).then(pl.col("y")).alias("y"), pl.when(hide).then(pl.lit("west")).otherwise(pl.col("region")).alias("region")
+)
+out, srmi_one = categories_run("average", one)
+assert "'west'" in str(srmi_one.warnings().rows()), srmi_one.warnings()
+assert abs(out.filter(hide)["y"].mean() - fit_on["y"].mean()) < 0.3
+
+#   Too few people: not saved, and the average in the other file
+few = fit_on.with_columns(
+    pl.when(~hide).then(pl.col("y")).alias("y"),
+    pl.when(pl.col("idx") < 40).then(pl.lit("few")).otherwise(pl.col("region")).alias("region"),
+)
+saved_few = f"{path_scratch}/two_sample_categories_few"
+shutil.rmtree(saved_few, ignore_errors=True)
+categories_run("few_fit", few, path_save=saved_few, min_n_x_var=50)
+assert "few" not in "".join(open(f"{saved_few}/y/{f}").read() for f in ["betas.csv", "meta.json"])
+given = other.with_columns(y=pl.lit(None, pl.Float64), region=pl.lit("few"))
+_, srmi_few = categories_run("few_load", given, path_load=saved_few, load_from_save=True)
+assert "min_n_x_var" in str(srmi_few.warnings().rows()), srmi_few.warnings()
+
+#   Only categories
+out, _ = categories_run("only", fit_on.with_columns(pl.when(~hide).then(pl.col("y")).alias("y")), model=["region"], bins=2)
+assert out["y"].null_count() == 0
+logger.info("categories: PASSED")
+
+
+#   ============================================================
 #   6) save_disclosure_support is opt-in - off by default (no audit
 #      files persisted at all), on when asked (adds the audit files
 #      without changing distribution.csv or the actual draw)

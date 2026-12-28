@@ -420,11 +420,6 @@ def with_group_levels(
         parameters = default_parameters(modeltype, name)
     if parameters.get("group_levels"):
         _fail(name, "group_levels= is in parameters= too. Use only one of them")
-    for other, used in {
-        "error=": modeltype == Variable.ModelType.OrderedCategorical and parameters.get("error") is not None,
-    }.items():
-        if used:
-            _fail(name, f"group_levels= isn't available with {other}")
     return {**settings, "parameters": {**parameters, "group_levels": group_levels}}
 
 
@@ -438,9 +433,8 @@ def _has_user_steps(variable: Variable) -> bool:
 
 def _check_predictors(srmi) -> None:
     """
-    Nobody's missing a predictor in a regression, and a two-sample regression
-    only has numbers. (A list of predictors only: a formula has its own way to
-    use both.)
+    Nobody's missing a predictor in a regression, except a category. (A list of
+    predictors only: a formula has its own way to use them.)
     """
     imputed = {v.impute_var for v in srmi.variables} | {
         name for v in srmi.variables for name in (v.parameters or {}).get("donate_list") or []
@@ -450,8 +444,7 @@ def _check_predictors(srmi) -> None:
     can_change = srmi.is_continuing_srmi or any(_has_user_steps(v) for v in srmi.variables)
     schema = srmi.df.schema
     for variable in srmi.variables:
-        two_sample = variable.modeltype == Variable.ModelType.TwoSampleRegression
-        needs_values = two_sample or variable.modeltype == Variable.ModelType.Regression
+        needs_values = variable.modeltype in (Variable.ModelType.Regression, Variable.ModelType.TwoSampleRegression)
         if variable.modeltype == Variable.ModelType.SklearnModel:
             parameters = variable.parameters
             needs_values = parameters.get("estimator_prepare_data") is None and not uses_missing_values(
@@ -461,8 +454,6 @@ def _check_predictors(srmi) -> None:
             continue
         predictors = [c for c in variable.model if c in schema and c not in imputed]
         categories = [c for c in predictors if schema[c] in _TEXT or c in srmi.categories]
-        if two_sample and categories:
-            _fail(variable.impute_var, f"TwoSampleRegression needs numbers as predictors, and {categories} are categories")
         #   (nor who's in its universe, if that's imputed)
         if can_change or variable.sample.Where is not None:
             continue

@@ -111,7 +111,7 @@ logger.info("cv_folds: PASSED")
 
 
 #   ============================================================
-#   2) error: Random / pmm / leaf
+#   2) error: Random / pmm
 #   ============================================================
 logger.info("=== error: Random / pmm / leaf ===")
 
@@ -150,18 +150,14 @@ imputed_random = _collect(srmi_random).filter(pl.Series(miss_e))["y"].to_list()
 n_exact = sum(1 for v in imputed_random if v in observed_e_values)
 assert n_exact < len(imputed_random) * 0.2
 
-v_leaf = Variable(
-    impute_var="y",
-    model=["x1"],
-    modeltype=Variable.ModelType.XGBoost,
-    parameters=Parameters.XGBoost(error=Parameters.ErrorDraw.leaf),
-)
-srmi_leaf = _build_and_run(df_e, v_leaf, "error_leaf")
-log_leaf = read_variable_log(srmi_leaf, "y")
-assert "Extracting leaf indices" in log_leaf
-imputed_leaf = _collect(srmi_leaf).filter(pl.Series(miss_e))["y"].to_list()
-assert all(v in observed_e_values for v in imputed_leaf)
-logger.info("error: Random / pmm / leaf - PASSED")
+#   People in the same leaf of a boosted tree aren't alike
+try:
+    Parameters.XGBoost(error=Parameters.ErrorDraw.leaf)
+except ValueError as e:
+    assert "boosted trees" in str(e), e
+else:
+    raise AssertionError("error=leaf should be an error with XGBoost")
+logger.info("error: Random / pmm - PASSED")
 
 
 #   ============================================================

@@ -15,7 +15,7 @@ import logging
 
 import numpy as np
 import polars as pl
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import ExtraTreesRegressor, GradientBoostingRegressor, HistGradientBoostingRegressor
 from sklearn.linear_model import Ridge
 
 from survey_kit import logger
@@ -182,7 +182,15 @@ assert (impute("yn", MT.Regression, logit, change=(truth["latent"] * 5).alias("x
 #   These can't work
 binary = Parameters.LightGBM(parameters={**SMALL, "objective": "binary"})
 gap = pl.when(c("id") % 5 > 0).then(c("x")).alias("x")
-fails(lambda: Parameters.LightGBM(error=Error.leaf), "same leaves", "ErrorDraw.pmm")
+for boosted in (
+    lambda: Parameters.LightGBM(error=Error.leaf),
+    lambda: Parameters.XGBoost(error=Error.leaf),
+    lambda: Parameters.CatBoost(error=Error.leaf),
+    lambda: Parameters.SklearnModel(factory=GradientBoostingRegressor, error=Error.leaf),
+    lambda: Parameters.OrderedCategorical(categories=[0, 1, 2], estimator=GradientBoostingRegressor, error=Error.leaf),
+):
+    fails(boosted, "boosted trees", "ErrorDraw.pmm")
+Parameters.SklearnModel(factory=ExtraTreesRegressor, error=Error.leaf)
 fails(lambda: Parameters.Regression(error=Error.leaf), "same leaves")
 fails(lambda: Parameters.SklearnModel(factory=Ridge, error=Error.leaf), "same leaves")
 fails(lambda: Parameters.OrderedCategorical(categories=[0, 1, 2], error=Error.Random), "isn't a category")
@@ -199,7 +207,6 @@ fails(
 )
 fails(lambda: make("y", MT.Regression, Parameters.Regression(), change=gap).run(), "['x'] is missing", "LightGBM")
 fails(lambda: make("y", MT.SklearnModel, Parameters.SklearnModel(factory=Ridge), change=gap).run(), "['x'] is missing")
-fails(lambda: make("y", MT.TwoSampleRegression, Parameters.TwoSampleRegression(), ("x", "text")).run(), "are categories")
 fails(
     lambda: make("y", MT.Regression, Parameters.Regression(), groups={"hh": SRMI.Group(index="hh", sources=["text"])}).run(),
     "is text",

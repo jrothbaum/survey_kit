@@ -6,6 +6,7 @@ each group, such as an occupation, pulled toward its major group's.
       kept, and it's much too weak without group_levels=
     - group and code numbers, and their order, don't matter
     - donors' own answers aren't in their own group's effect
+    - matching on the average rank, or on leaves, uses the groups too
     - an imputed occupation brings its major group with it
     - it's for the amount, not the y/n, of add_two_part()
     - mistakes are errors, and leave the SRMI as it was
@@ -84,6 +85,23 @@ for d in files[str(OCCUPATION)]:
     known = df["education"].is_not_null()
     assert d["education"].null_count() == 0
     assert d["education"].filter(known).to_list() == df["education"].drop_nulls().to_list()
+
+#   Matching on the average rank, or on the leaves of its forest
+Error = Parameters.ErrorDraw
+for how, settings in {"pmm": dict(error=Error.pmm), "folds": dict(error=Error.pmm, cv_folds=5), "leaf": dict(error=Error.leaf)}.items():
+    found = {}
+    for levels in [None, OCCUPATION, [["major"], ["occupation"]]]:
+        srmi = new(n_implicates=1, categorical=None)
+        srmi.add("education", group_levels=levels, parameters=Parameters.OrderedCategorical(**settings))
+        (d,) = completed(srmi)
+        known = df["education"].is_not_null()
+        assert d["education"].null_count() == 0
+        assert d["education"].filter(known).to_list() == df["education"].drop_nulls().to_list()
+        found[str(levels)] = [round(between(d, g) / between(truth, g) - 1, 3) for g in OCCUPATION]
+    print("Education by major group and occupation,", how, found)
+    without, *grouped = found.values()
+    for one in grouped:
+        assert max(map(abs, one)) < 0.12 and without[0] < one[0] - 0.05, found
 
 # %%
 #   Other names and numbers for the same groups: the same effects
@@ -173,7 +191,6 @@ fails("which isn't in the data", group_levels=["majr", "occupation"])
 fails("can't include it", group_levels=["education"])
 fails("isn't available for", name="earnings", modeltype=MT.HotDeck, parameters=Parameters.HotDeck(model_list=["age"]))
 fails("Use only one of them", parameters=Parameters.OrderedCategorical(group_levels=OCCUPATION))
-fails("isn't available with error=", parameters=Parameters.OrderedCategorical(error=Parameters.ErrorDraw.pmm))
 fails("is in more than one major", data=both.with_columns(major=c("id") % 7))
 
 #   No major group for some of them: a group of its own

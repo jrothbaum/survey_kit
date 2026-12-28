@@ -133,12 +133,14 @@ class Parameters:
         Random = 0
         pmm = 1
         #   Donor matching via tree leaf co-occurrence, instead of
-        #       PMM's knearest-on-scalar-yhat - only meaningful for a
-        #       tree-ensemble estimator (RandomForest()/XGBoost()/
-        #       CatBoost(), or a SklearnModel() wrapping one) that
-        #       exposes per-tree leaf/node ids for a row (.apply() or
-        #       .calc_leaf_indexes()). Not usable with Regression()
-        #       (OLS/Logit have no tree structure to match on) - see
+        #       PMM's knearest-on-scalar-yhat - only for a random
+        #       forest (RandomForest(), or a SklearnModel() wrapping one)
+        #       that exposes per-tree leaf/node ids for a row (.apply()).
+        #       Not usable with Regression() (OLS/Logit have no tree
+        #       structure to match on), or with boosted trees (LightGBM()/
+        #       XGBoost()/CatBoost()), where people in the same leaf aren't
+        #       alike and most relationships are lost - see
+        #       benchmarks/imputation/leaf-matching.md,
         #       utilities/leaf_donor_matching.py and _run_regression's
         #       "leaf" handling. Same mechanism Multinomial() already
         #       uses for its RandomForestClassifier donor pool, just
@@ -200,15 +202,26 @@ class Parameters:
 
     @staticmethod
     def _needs_leaves(method_name: str, error, estimator=None) -> None:
-        """Raise if error=leaf is for a model without trees to match on. estimator: a factory for yours."""
-        from .utilities.leaf_donor_matching import has_leaves
+        """Raise if error=leaf is for a model without a forest to match on. estimator: a factory for yours."""
+        from .utilities.leaf_donor_matching import is_boosted
 
-        if error == Parameters.ErrorDraw.leaf and (estimator is None or not has_leaves(estimator())):
-            message = (
-                f"Parameters.{method_name}(): error=ErrorDraw.leaf matches people who are in the same leaves of a forest, "
-                "and is for RandomForest(), XGBoost(), CatBoost(), OrderedCategorical(), or a SklearnModel() with trees "
-                "(one that has .apply()). Use error=ErrorDraw.pmm"
+        if error != Parameters.ErrorDraw.leaf:
+            return
+        model = None if estimator is None else estimator()
+        problem = None
+        if is_boosted(model):
+            problem = (
+                "isn't available with boosted trees. Each tree is a small correction, so people in the same leaves aren't "
+                "alike, and most of the relationships between variables would be lost. Use error=ErrorDraw.pmm, or a "
+                "random forest"
             )
+        elif not hasattr(model, "apply"):
+            problem = (
+                "matches people who are in the same leaves of a forest, and is for RandomForest(), OrderedCategorical(), "
+                "or a SklearnModel() with a forest (one that has .apply()). Use error=ErrorDraw.pmm"
+            )
+        if problem:
+            message = f"Parameters.{method_name}(): error=ErrorDraw.leaf {problem}"
             logger.error(message)
             raise ValueError(message)
 
@@ -382,7 +395,10 @@ class Parameters:
             logger.error(message)
             raise Exception(message)
 
-        Parameters._needs_leaves("LightGBM", error)
+        if error == Parameters.ErrorDraw.leaf:
+            from lightgbm import LGBMRegressor
+
+            Parameters._needs_leaves("LightGBM", error, LGBMRegressor)
         group_levels = as_given(group_sets(group_levels))
         if tune and tuner is None:
             from .utilities.tuning import Tuner
@@ -958,8 +974,7 @@ class Parameters:
             co-occurrence in the fitted tree ensemble instead of
             PMM's knearest-on-scalar-yhat, the same mechanism
             Multinomial() uses for its RandomForestClassifier donor
-            pool. Requires the fitted model to expose .apply() or
-            .calc_leaf_indexes() - see ErrorDraw.leaf's own docstring.
+            pool.
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
         cv_folds : int, optional
@@ -1050,13 +1065,9 @@ class Parameters:
             remedy - see its caveat).
         error : ErrorDraw, optional
             Method for drawing errors - see Regression()'s error
-            docstring, by default ErrorDraw.pmm. ErrorDraw.leaf is also
-            available here (unlike Regression()) - donates by leaf
-            co-occurrence in the fitted tree ensemble instead of
-            PMM's knearest-on-scalar-yhat, the same mechanism
-            Multinomial() uses for its RandomForestClassifier donor
-            pool. Requires the fitted model to expose .apply() or
-            .calc_leaf_indexes() - see ErrorDraw.leaf's own docstring.
+            docstring, by default ErrorDraw.pmm. ErrorDraw.leaf isn't
+            available: people in the same leaf of a boosted tree aren't
+            alike.
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
         cv_folds : int, optional
@@ -1116,6 +1127,7 @@ class Parameters:
         }
 
         factory = _XGBoostEstimator(parameters, cat_list)
+        Parameters._needs_leaves("XGBoost", error, factory)
 
         return Parameters._sklearn_model_params(
             method_name="XGBoost",
@@ -1161,13 +1173,9 @@ class Parameters:
             own defaults pushed imputed earnings up 2-6%).
         error : ErrorDraw, optional
             Method for drawing errors - see Regression()'s error
-            docstring, by default ErrorDraw.pmm. ErrorDraw.leaf is also
-            available here (unlike Regression()) - donates by leaf
-            co-occurrence in the fitted tree ensemble instead of
-            PMM's knearest-on-scalar-yhat, the same mechanism
-            Multinomial() uses for its RandomForestClassifier donor
-            pool. Requires the fitted model to expose .apply() or
-            .calc_leaf_indexes() - see ErrorDraw.leaf's own docstring.
+            docstring, by default ErrorDraw.pmm. ErrorDraw.leaf isn't
+            available: people in the same leaf of a boosted tree aren't
+            alike.
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
         cv_folds : int, optional
@@ -1221,6 +1229,7 @@ class Parameters:
         }
 
         factory = _CatBoostEstimator(parameters, cat_features_list)
+        Parameters._needs_leaves("CatBoost", error, factory)
 
         return Parameters._sklearn_model_params(
             method_name="CatBoost",
@@ -1271,8 +1280,7 @@ class Parameters:
             co-occurrence in the fitted tree ensemble instead of
             PMM's knearest-on-scalar-yhat, the same mechanism
             Multinomial() uses for its RandomForestClassifier donor
-            pool. Requires the fitted model to expose .apply() or
-            .calc_leaf_indexes() - see ErrorDraw.leaf's own docstring.
+            pool. Requires a random forest with .apply(), not boosted trees.
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
         cv_folds : int, optional
@@ -1383,8 +1391,8 @@ class Parameters:
         ----------
         error : ErrorDraw, optional
             pmm (the default) uses the answer of someone with a similar
-            prediction. Random uses the prediction plus a random error, for
-            numbers only.
+            prediction. Random uses the prediction plus a random error. For a
+            True/False variable, it's True with the predicted probability.
         random_share : float, optional
             Share of the people who answered to fit the model to, by default 1.0.
         cv_folds : int, optional
@@ -1595,8 +1603,8 @@ class Parameters:
         error : ErrorDraw, optional
             By default None: the hot deck. pmm uses one of the knearest
             donors on the average rank, and leaf one that shares leaves
-            with the recipient (`estimator` has to expose them, as a
-            RandomForestRegressor, XGBRegressor or CatBoostRegressor does).
+            with the recipient (`estimator` has to be a random forest with
+            .apply(), such as a RandomForestRegressor).
             Random isn't available: a category plus an error isn't one.
         random_share : float, optional
             Fraction of data to use for fitting, by default 1.0.
@@ -1688,8 +1696,6 @@ class Parameters:
         if steps and error is not None:
             raise ValueError("OrderedCategorical: steps= is for the default hot deck, without error=")
         groups = Parameters._category_groups(group_levels)
-        if groups and error is not None:
-            raise ValueError("OrderedCategorical: group_levels= is for the default hot deck, without error=")
 
         return {
             "categories": None if categories is None else list(categories),
@@ -1746,11 +1752,15 @@ class Parameters:
         in a variable-specific folder (never pickle - not reliably
         portable across machines/environments/library versions - and
         never a bundled archive either, so every file can be opened
-        directly without an extraction step), so model= must resolve to
-        numeric-only predictors (a plain column list, or a formula with
-        no C(...)/factor terms) - a fitted categorical encoding has no
-        portable plain-text representation. Pre-encode any categorical
-        predictor into numeric/dummy columns yourself first.
+        directly without an extraction step).
+
+        Text predictors, and those in SRMI(categorical=, ordered=), are
+        categories: each one's coefficient is its difference from the
+        average category. They're saved too, by name, so the other file
+        needs the same ones. For someone in a category that nobody had, a
+        saved model is an error that says which, and one that's fit in the
+        same run uses the average category, with a warning. model= has to
+        be a list of predictors for this, not a formula with C(...).
 
         Parameters
         ----------
@@ -1799,7 +1809,9 @@ class Parameters:
         min_n_x_var : int, optional
             Minimum non-zero observations required per predictor to keep
             it in the model, by default 0 (no restriction) - for
-            disclosure, same as _build_model_matrix's min_n_x_var.
+            disclosure, same as _build_model_matrix's min_n_x_var. For a
+            category, the people in it: smaller ones aren't saved, and are
+            imputed as the average category.
         draw_error : bool, optional
             Draw from the bin's empirical distribution of residuals
             (yhat - y) and add the draw to yhat, instead of drawing

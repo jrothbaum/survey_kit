@@ -188,11 +188,6 @@ def check_settings(modeltype, impute_var: str, parameters: dict, dtype) -> None:
     error = parameters["error"]
     if error == Parameters.ErrorDraw.leaf:
         _fail(f"{impute_var}: error=leaf isn't available for {name}")
-    if error == Parameters.ErrorDraw.Random and dtype == nw.Boolean:
-        _fail(
-            f"{impute_var}: error=Random isn't available for {name} with a True/False variable. "
-            "Use error=pmm"
-        )
 
 
 def fitted(imputer: Imputer, X: pl.DataFrame, y: pl.Series, weight: pl.Series | None) -> Imputer:

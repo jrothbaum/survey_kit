@@ -54,6 +54,7 @@ from .utilities.leaf_donor_matching import (
 )
 from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute, match_nearest_k
 from .utilities.match_targets import prediction_columns, with_target
+from .utilities import category_effects
 from .utilities.category_steps import split, step_codes
 from .utilities.group_effects import group_effects
 from .utilities.group_sets import describe, group_columns, group_sets
@@ -1117,7 +1118,8 @@ class Impute:
         ordered_categorical() with error=pmm or leaf: predict the average of
         the categories' ranks (0, 1, 2, ...) with a mean-regression
         estimator, and take the category of a donor with a similar
-        prediction (pmm) or in the same leaves (leaf).
+        prediction (pmm) or in the same leaves (leaf). group_levels adds
+        each group's effects as predictors, as in the hot deck.
 
         For pmm, each donor is predicted by a model that wasn't fit on it,
         as for RandomForest()/XGBoost(): predictions of the rows a model was
@@ -1136,7 +1138,7 @@ class Impute:
 
         donate_by = self.variable.parameters.get("donate_by", [])
 
-        for vari in donate_vars + donate_by:
+        for vari in donate_vars + donate_by + group_columns(self.variable.parameters.get("group_levels")):
             if vari not in keep_vars:
                 keep_vars.append(vari)
 
@@ -1201,6 +1203,13 @@ class Impute:
         prepare_data = self.variable.parameters.get("estimator_prepare_data")
         if prepare_data is not None:
             df_model_mm, df_impute_mm = prepare_data(df_model_mm, df_impute_mm)
+
+        at_least = _at_least(df_model_pl[rank_col])
+        effects = self._group_effect_predictors(df_model_pl, df_impute_pl, at_least, RandomNumberGenerator())
+        for i, (effects_model, effects_impute) in enumerate(effects):
+            names = [f"___group_effect_{i}_{j}___" for j in range(effects_model.shape[1])]
+            df_model_mm = df_model_mm.with_columns(pl.from_numpy(effects_model, schema=names))
+            df_impute_mm = df_impute_mm.with_columns(pl.from_numpy(effects_impute, schema=names))
 
         model_factory = self.variable.parameters["estimator"]
         model = model_factory()
@@ -1352,9 +1361,7 @@ class Impute:
         folder (see _two_sample_save/_two_sample_load) - never pickle,
         which isn't reliably portable across machines/environments/
         library versions, and never a bundled archive either, so every
-        file can be opened directly without an extraction step - so
-        model= must resolve to numeric-only predictors (enforced by
-        Variable._validate_two_sample_regression_numeric_only).
+        file can be opened directly without an extraction step.
 
         Parameters
         ----------
@@ -1382,6 +1389,7 @@ class Impute:
         if load_from_save:
             saved = self._two_sample_load(path_load)
             predictors = saved["predictors"]
+            categories = saved["categories"]
             bin_by = saved["bin_by"]
             #   No model sample in this run at all - just predictors +
             #       impute_var (still needed as a column, even though
@@ -1425,9 +1433,13 @@ class Impute:
             cuts = saved["cuts"]
             df_distribution = saved["distribution"]
 
+            self._two_sample_check_categories(
+                df_impute_pl, predictors, categories, saved["categories_left_out"], in_other_file=True
+            )
             predict_impute = self._two_sample_predict(
                 df_pl=df_impute_pl,
                 predictors=predictors,
+                categories=categories,
                 df_betas=saved["betas"],
                 regmodel=saved["model"],
             )
@@ -1466,17 +1478,26 @@ class Impute:
                     fraction=random_share, seed=generate_seed()
                 )
 
+            categories, categories_left_out = {}, []
+            for vari in self._text_predictors(df_model_pl) if type(self.variable.model) is list else []:
+                categories[vari], left_out = category_effects.find_categories(df_model_pl[vari], min_n_x_var)
+                if left_out:
+                    categories_left_out.append(vari)
+            self._two_sample_check_categories(df_impute_pl, predictors, categories, categories_left_out)
+
             if min_n_x_var:
-                predictors = self._two_sample_min_n_x_var(
+                kept = self._two_sample_min_n_x_var(
                     df_model_pl=df_model_pl,
-                    predictors=predictors,
+                    predictors=[v for v in predictors if v not in categories],
                     min_n_x_var=min_n_x_var,
                 )
+                predictors = [v for v in predictors if v in kept or v in categories]
 
             (df_betas, predict_model, predict_impute) = self._two_sample_fit(
                 df_model_pl=df_model_pl,
                 df_impute_pl=df_impute_pl,
                 predictors=predictors,
+                categories=categories,
                 regmodel=regmodel,
             )
             df_model_pl = df_model_pl.with_columns(
@@ -1577,6 +1598,8 @@ class Impute:
                 self._two_sample_save(
                     path_save=path_save,
                     predictors=predictors,
+                    categories=categories,
+                    categories_left_out=categories_left_out,
                     df_betas=df_betas,
                     regmodel=regmodel,
                     cuts=cuts,
@@ -1656,6 +1679,18 @@ class Impute:
         self.logging.warning(message)
         self.warning_records.append(message.strip())
 
+    def _group_effect_predictors(
+        self, df_model_pl: pl.DataFrame, df_impute_pl: pl.DataFrame, y_model: np.ndarray, rng: np.random.Generator
+    ) -> list[tuple[np.ndarray, np.ndarray]]:
+        """The donors' and recipients' group effects for a category's model, for each set in group_levels."""
+        found = []
+        for levels in group_sets(self.variable.parameters.get("group_levels")):
+            found.append(group_effects(df_model_pl, df_impute_pl, levels, y_model, rng))
+            self.logging.info(
+                f"     group_levels, {describe(levels)}: {found[-1][0].shape[1]} effect(s) of each group as predictors"
+            )
+        return found
+
     def _random_tree_hot_deck(
         self,
         X_model: np.ndarray,
@@ -1684,15 +1719,9 @@ class Impute:
             )
 
         rng = RandomNumberGenerator()
-        if group_levels := self.variable.parameters.get("group_levels"):
-            for levels in group_sets(group_levels):
-                effects_model, effects_impute = group_effects(df_model_pl, df_impute_pl, levels, y_model, rng)
-                self.logging.info(
-                    f"     group_levels, {describe(levels)}: {effects_model.shape[1]} effect(s) of each group "
-                    "as predictors"
-                )
-                X_model = np.column_stack([X_model, effects_model])
-                X_impute = np.column_stack([X_impute, effects_impute])
+        for effects_model, effects_impute in self._group_effect_predictors(df_model_pl, df_impute_pl, y_model, rng):
+            X_model = np.column_stack([X_model, effects_model])
+            X_impute = np.column_stack([X_impute, effects_impute])
 
         weight_donors = np.ones(len(y_model)) if weight is None else weight
         donor_values = avoid = None
@@ -3237,6 +3266,19 @@ class Impute:
     #   HELPERS - Regression - START
     ##########################################################
     ##########################################################
+    def _check_probabilities(self, df_impute: IntoFrameT) -> None:
+        """
+        Your own model may return something else for a y/n, such as a score. (A
+        few below 0 or above 1 are fine: a linear model's are always no or yes.)
+        """
+        predictions = nw.from_native(df_impute).lazy().select("___prediction").collect()["___prediction"]
+        outside = ((predictions < 0) | (predictions > 1)).mean()
+        if outside > 0.1:
+            self._warn(
+                f"{self.variable.impute_var}: {outside:.0%} of {self.variable.modeltype.name}'s predictions aren't "
+                "between 0 and 1. error=Random uses them as the probability of a yes, so those are always yes or no"
+            )
+
     def _regression_draw_errors(
         self,
         df_model: IntoFrameT,
@@ -3261,6 +3303,8 @@ class Impute:
             schema = nw.from_native(df_model).lazy().collect_schema()
             if regmodel == Parameters.RegressionModel.Logit or schema[self.variable.impute_var] == nw.Boolean:
                 #   Draw the values for df_impute from the uniform where 1 if <= prediction
+                if isinstance(self.variable.modeltype, own_model.Imputer):
+                    self._check_probabilities(df_impute)
 
                 nw_type = NarwhalsType(df_impute)
                 df_impute = (
@@ -4124,6 +4168,8 @@ class Impute:
             f"        Restricting to X variables with more than "
             f"{min_n_x_var} observations != 0"
         )
+        if not predictors:
+            return []
         sc = StatCalculator(
             df=df_model_pl,
             statistics=Statistics(stats=["n|not0"], columns=predictors),
@@ -4150,27 +4196,40 @@ class Impute:
         df_model_pl: pl.DataFrame,
         df_impute_pl: pl.DataFrame,
         predictors: list[str],
+        categories: dict[str, list[str]],
         regmodel: Parameters.RegressionModel,
     ) -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
         """
-        Fit a plain OLS/Logit on df_model_pl's raw (already numeric,
-        already validated by
-        Variable._validate_two_sample_regression_numeric_only) predictor
-        columns, and predict for both df_model_pl and df_impute_pl.
+        Fit a plain OLS/Logit on df_model_pl's raw predictor columns, with
+        an effect for each category of those in categories (see
+        utilities/category_effects.py), and predict for both df_model_pl
+        and df_impute_pl.
         Deliberately NOT _run_regression - that carries cv_folds/
         group_levels/leaf machinery for same-run donor matching that
         two-sample regression has no use for (it always draws from an
         aggregated per-bin distribution, never donates a row), and its
         model matrix construction goes through ModelSpec, whose fitted
-        encoding can't be persisted as plain CSV/JSON - see
-        Parameters.TwoSampleRegression()'s docstring.
+        encoding can't be saved as plain CSV/JSON.
 
         Returns (df_betas, predict_model, predict_impute) - df_betas has
         Variable/Beta columns (predictor names plus "_Intercept_"), same
         convention _run_regression's own df_betas uses.
         """
-        X_model = df_model_pl.select(predictors).to_numpy()
-        X_impute = df_impute_pl.select(predictors).to_numpy()
+        numbers = [v for v in predictors if v not in categories]
+        #   (a Logit has a small penalty, so it can have every category's column)
+        every_category = regmodel == Parameters.RegressionModel.Logit
+
+        def _matrix(df_pl: pl.DataFrame) -> np.ndarray:
+            if not categories:
+                return df_pl.select(numbers).to_numpy()
+            columns = [df_pl[v].cast(pl.Float64).to_numpy() for v in numbers]
+            for vari, found in categories.items():
+                own = category_effects.indicators(df_pl[vari], found)
+                columns.append(own if every_category else category_effects.from_average(own))
+            return np.column_stack(columns)
+
+        X_model = _matrix(df_model_pl)
+        X_impute = _matrix(df_impute_pl)
         y_model = df_model_pl[self.variable.impute_var].to_numpy()
 
         if regmodel == Parameters.RegressionModel.OLS:
@@ -4197,10 +4256,18 @@ class Impute:
         intercept = (
             model.intercept_[0] if np.ndim(model.intercept_) > 0 else model.intercept_
         )
+        names, betas = list(numbers), list(coef[: len(numbers)])
+        at = len(numbers)
+        for vari, found in categories.items():
+            n = len(found) if every_category else max(len(found) - 1, 0)
+            effects = coef[at : at + n]
+            at += n
+            names.extend(category_effects.coefficient_name(vari, c) for c in found)
+            betas.extend(effects if every_category or not found else category_effects.with_last(effects))
         df_betas = pl.DataFrame(
             {
-                "Variable": list(predictors) + ["_Intercept_"],
-                "Beta": [float(v) for v in list(coef)] + [float(intercept)],
+                "Variable": names + ["_Intercept_"],
+                "Beta": [float(v) for v in betas] + [float(intercept)],
             }
         )
 
@@ -4213,10 +4280,53 @@ class Impute:
 
         return (df_betas, predict_model, predict_impute)
 
+    def _two_sample_check_categories(
+        self,
+        df_impute_pl: pl.DataFrame,
+        predictors: list[str],
+        categories: dict[str, list[str]],
+        left_out: list[str],
+        in_other_file: bool = False,
+    ) -> None:
+        """
+        Whether the recipients' categories are all in the model. If not, it's a
+        mistake in another file, unless min_n_x_var left some out (their names
+        aren't saved). Otherwise they get the average category's effect.
+        """
+        for vari in predictors:
+            column = df_impute_pl[vari]
+            if vari not in categories:
+                if in_other_file and column.dtype in (pl.String, pl.Categorical, pl.Enum):
+                    message = (
+                        f"{self.variable.impute_var}: {vari} is text, and it was a number in the file that "
+                        "TwoSampleRegression's model was saved from"
+                    )
+                    self.logging.error(message)
+                    raise ValueError(message)
+                continue
+            found = category_effects.as_text(column).unique().to_list()
+            if not (unknown := sorted(set(found) - set(categories[vari]))):
+                continue
+            some = f"{unknown[:10]}{' and others' if len(unknown) > 10 else ''}"
+            if in_other_file and vari not in left_out:
+                message = (
+                    f"{self.variable.impute_var}: {vari} has {some}, which nobody had in the file that "
+                    f"TwoSampleRegression's model was saved from. Its categories there: {categories[vari][:50]}. "
+                    "Change them to one of those"
+                )
+                self.logging.error(message)
+                raise ValueError(message)
+            why = "too few people have (min_n_x_var)" if vari in left_out else "nobody with an answer has"
+            self._warn(
+                f"{self.variable.impute_var}: {vari} has {some}, which {why}. They're imputed as the average "
+                f"category of {vari}"
+            )
+
     def _two_sample_predict(
         self,
         df_pl: pl.DataFrame,
         predictors: list[str],
+        categories: dict[str, list[str]],
         df_betas: pl.DataFrame,
         regmodel: Parameters.RegressionModel,
     ) -> np.ndarray:
@@ -4229,11 +4339,16 @@ class Impute:
         """
         intercept = df_betas.filter(pl.col("Variable") == "_Intercept_")["Beta"][0]
         xb = pl.lit(intercept)
+        betas = dict(df_betas.select("Variable", "Beta").iter_rows())
         for vari in predictors:
-            beta = df_betas.filter(pl.col("Variable") == vari)["Beta"][0]
-            xb = xb + pl.col(vari) * beta
+            if vari not in categories:
+                xb = xb + pl.col(vari) * betas[vari]
 
-        prediction = df_pl.select(xb.alias("___prediction")).to_series()
+        #   (with_columns: only an intercept would be one row in a select)
+        prediction = df_pl.with_columns(xb.alias("___prediction"))["___prediction"]
+        for vari, found in categories.items():
+            effects = np.array([betas[category_effects.coefficient_name(vari, c)] for c in found], dtype=float)
+            prediction = prediction + category_effects.indicators(df_pl[vari], found) @ effects
         if regmodel == Parameters.RegressionModel.Logit:
             prediction = 1 / (1 + (-prediction).exp())
 
@@ -4503,6 +4618,8 @@ class Impute:
         self,
         path_save: str,
         predictors: list[str],
+        categories: dict[str, list[str]],
+        categories_left_out: list[str],
         df_betas: pl.DataFrame,
         regmodel: Parameters.RegressionModel,
         cuts: list[float],
@@ -4536,6 +4653,8 @@ class Impute:
         meta = {
             "impute_var": self.variable.impute_var,
             "predictors": list(predictors),
+            "categories": categories,
+            "categories_left_out": categories_left_out,
             "model": regmodel.name,
             "bin_by": list(bin_by),
             "is_boolean": is_boolean,
@@ -4588,6 +4707,9 @@ class Impute:
 
         return {
             "predictors": meta["predictors"],
+            #   (not in models saved by 0.6.0 and before)
+            "categories": meta.get("categories", {}),
+            "categories_left_out": meta.get("categories_left_out", []),
             "model": Parameters.RegressionModel[meta["model"]],
             "bin_by": meta["bin_by"],
             "is_boolean": meta["is_boolean"],

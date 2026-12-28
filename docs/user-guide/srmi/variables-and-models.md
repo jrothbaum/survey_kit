@@ -92,7 +92,7 @@ For most of them, `error=` sets how the imputed value is chosen:
 - `Parameters.ErrorDraw.Random` uses the prediction plus a random error. For a yes/no variable, it draws a yes with the
   predicted probability.
 - `Parameters.ErrorDraw.leaf` uses the answer of someone in the same leaves of the trees. It's for `RandomForest`,
-  `XGBoost`, `CatBoost`, `OrderedCategorical`, and a `SklearnModel` with trees.
+  `OrderedCategorical`, and a `SklearnModel` with a random forest.
 
 The first two work differently with LightGBM's `quantiles=`. See
 [LightGBM Settings](lightgbm.md#issue-1-the-same-average-but-a-different-range).

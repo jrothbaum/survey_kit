@@ -653,7 +653,7 @@ logger.info("tabular_ml.py: group_levels checks passed")
 
 #   ============================================================
 #   error=ErrorDraw.leaf - generic leaf co-occurrence donor matching for
-#       RandomForest()/XGBoost()/CatBoost()/SklearnModel() mean-regression
+#       RandomForest()/SklearnModel() mean-regression
 #       targets, not just Multinomial's unordered categorical case - same
 #       donor-selection mechanism (see utilities/leaf_donor_matching.py),
 #       now reused via the shared _leaf_match_donor_positions/
@@ -695,59 +695,31 @@ assert imputed_var_rf.issubset(observed_var_rf), (
 logger.info("error=ErrorDraw.leaf: RandomForest passed")
 
 
-logger.info("error=ErrorDraw.leaf: XGBoost with categorical_feature + donate_by")
-v_xgb_leaf = Variable(
+logger.info("error=ErrorDraw.leaf: RandomForest + donate_by")
+v_leaf_by = Variable(
     impute_var="var_xgb",
-    model=["x1", "x2", "cat1"],
-    modeltype=Variable.ModelType.XGBoost,
-    parameters=Parameters.XGBoost(
+    model=["x1", "x2"],
+    modeltype=Variable.ModelType.RandomForest,
+    parameters=Parameters.RandomForest(
         parameters={"n_estimators": 100},
-        categorical_feature=["cat1"],
         error=Parameters.ErrorDraw.leaf,
         parameters_pmm=Parameters.pmm(donate_by="group"),
     ),
 )
-srmi_xgb_leaf = SRMI(
+srmi_leaf_by = SRMI(
     df=df,
-    variables=[v_xgb_leaf],
+    variables=[v_leaf_by],
     replication=SRMI.Replication(n_implicates=1, n_iterations=1),
     parallel=SRMI.Parallel(enabled=False),
     bootstrap=SRMI.Bootstrap(enabled=True),
     storage=SRMI.Storage(
-        path_model=f"{path_scratch}/py_tabular_ml_leaf_xgb", force_start=True
+        path_model=f"{path_scratch}/py_tabular_ml_leaf_by", force_start=True
     ),
 )
-srmi_xgb_leaf.run()
-df_xgb_leaf_out = srmi_xgb_leaf.df_implicates[0].select("var_xgb").collect()
-assert df_xgb_leaf_out["var_xgb"].null_count() == 0
-logger.info("error=ErrorDraw.leaf: XGBoost + donate_by passed")
-
-
-logger.info("error=ErrorDraw.leaf: CatBoost, formula model + categorical_feature")
-v_cb_leaf = Variable(
-    impute_var="var_cb",
-    model="~1+x1+x2",
-    modeltype=Variable.ModelType.CatBoost,
-    parameters=Parameters.CatBoost(
-        parameters={"iterations": 100, "depth": 4},
-        categorical_feature=["cat1"],
-        error=Parameters.ErrorDraw.leaf,
-    ),
-)
-srmi_cb_leaf = SRMI(
-    df=df,
-    variables=[v_cb_leaf],
-    replication=SRMI.Replication(n_implicates=1, n_iterations=1),
-    parallel=SRMI.Parallel(enabled=False),
-    bootstrap=SRMI.Bootstrap(enabled=True),
-    storage=SRMI.Storage(
-        path_model=f"{path_scratch}/py_tabular_ml_leaf_cb", force_start=True
-    ),
-)
-srmi_cb_leaf.run()
-df_cb_leaf_out = srmi_cb_leaf.df_implicates[0].select("var_cb").collect()
-assert df_cb_leaf_out["var_cb"].null_count() == 0
-logger.info("error=ErrorDraw.leaf: CatBoost passed")
+srmi_leaf_by.run()
+df_leaf_by_out = srmi_leaf_by.df_implicates[0].select("var_xgb").collect()
+assert df_leaf_by_out["var_xgb"].null_count() == 0
+logger.info("error=ErrorDraw.leaf: RandomForest + donate_by passed")
 
 
 #   donate_by group with NO donors at all: an error, as for Multinomial
@@ -848,7 +820,7 @@ try:
 except AssertionError:
     raise
 except Exception as e:
-    assert "apply" in str(e) or "calc_leaf_indexes" in str(e), (
+    assert "apply" in str(e), (
         f"expected a leaf-index-support error, got: {e}"
     )
     logger.info(f"Correctly rejected: {e}")
