@@ -136,6 +136,9 @@ srmi.run()
   `continuous_qtiles_y_cuts=[0.1, 0.25, 0.5, 0.75, 0.9, 0.95]`. The more you add, the more people you need in each
   group.
 - **For a yes/no variable**, add `is_boolean=True`.
+- **For a yes/no and its amount**, use `srmi.add_two_part("earnings", yn_var="worked", ...)` with the same
+  `modeltype=` and `parameters=` in both places. It saves and loads a model for each, in folders named `worked` and
+  `earnings`. The yes/no is estimated only if it has missing values in the secure file, too.
 - **The uncertainty in the model itself isn't included**, because every completed file uses the same saved
   coefficients. Standard errors will be somewhat too small.
 

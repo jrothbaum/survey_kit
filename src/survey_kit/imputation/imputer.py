@@ -71,6 +71,10 @@ class Imputer:
         one-dimensional numpy array that has one value for each row of X, in the
         same order. For a True/False variable, a prediction is the probability.
 
+    With group_levels=, SRMI adds each group's effect to your predictions. y is
+    then the answers less their group's effect, so it's numbers that can be
+    negative, for a True/False variable too. Use a model for numbers.
+
     Text columns in X are polars Enums, with the same categories every time. X can
     have missing values, if the predictors do, and columns that are constant or
     repeat each other.
@@ -255,13 +259,23 @@ def predicted(model: Imputer, X: pl.DataFrame, impute_var: str, dtype=None) -> p
 class Estimator:
     """An Imputer that returns predictions, as the scikit-learn-style estimator Impute.regression() uses."""
 
-    def __init__(self, imputer: Imputer, impute_var: str):
+    def __init__(self, imputer: Imputer, impute_var: str, grouped: bool = False):
         self.imputer = imputer
         self.impute_var = impute_var
+        self.grouped = grouped
 
     def fit(self, X, y, sample_weight=None):
         weight = None if sample_weight is None else pl.Series("weight", sample_weight)
-        self.fitted = fitted(self.imputer, X, y, weight)
+        try:
+            self.fitted = fitted(self.imputer, X, y, weight)
+        except Exception as e:
+            if self.grouped:
+                #   (such as a classifier's, or a log's)
+                logger.error(
+                    f"{self.impute_var}: {self.imputer.name}.fit() failed. With group_levels=, y is the answers less "
+                    "their group's effect: numbers that can be negative, for a True/False variable too"
+                )
+            raise e
         return self
 
     def predict(self, X):

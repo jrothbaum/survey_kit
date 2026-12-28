@@ -168,7 +168,7 @@ What the methods get is always the same:
 `Predictions()` and `Draws()` take a polars Series or a one-dimensional numpy array, with a value for each row of `X`, in
 the same order. SRMI checks them.
 
-Three things to know:
+Four things to know:
 
 - **Uncertainty.** SRMI reweights people at random before each fit, so that the completed files differ by how uncertain
   the model is. Use `weight`, or that's lost. If your model can't, set `uses_weight = False`, and SRMI repeats rows
@@ -179,6 +179,9 @@ Three things to know:
 - **Draws have no donor.** For a yes/no variable with follow-up questions, SRMI uses the donor's answers to them until
   each one is imputed. Without one, someone who changes to a yes starts with 0 for all of them, which can bias them. SRMI
   warns you, and names the variables.
+- **Groups.** With predictions, `group_levels=["state", "county"]` adds each group's effect to them, as for SRMI's own
+  models. `y` is then each answer less its group's effect, so it's a number that can be negative, for a yes/no variable
+  too. A model that makes draws can use the groups as predictors instead.
 
 ## Example: every variable by hand
 

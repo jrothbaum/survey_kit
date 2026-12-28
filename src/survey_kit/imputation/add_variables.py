@@ -403,7 +403,13 @@ def with_group_levels(
     columns = group_columns(group_levels)
     resolved = _settings(srmi, settings)
     modeltype, parameters = resolved["modeltype"], resolved["parameters"]
-    if getattr(modeltype, "name", "") not in _GROUPED_MODELS:
+    if own_model.draws(modeltype):
+        _fail(
+            name,
+            f"{modeltype.name} makes its own draws, so group_levels= doesn't apply. It's for a model that returns "
+            "Predictions. Or put the groups in predictors=, for your model to use"
+        )
+    if not isinstance(modeltype, own_model.Imputer) and getattr(modeltype, "name", "") not in _GROUPED_MODELS:
         _fail(name, f"group_levels= isn't available for {modeltype}. It is for {', '.join(_GROUPED_MODELS)}")
     schema = srmi.df.schema
     if unknown := [level for level in columns if level not in schema]:

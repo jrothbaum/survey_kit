@@ -122,9 +122,11 @@ assert run("seed_1", cpus=1, random_state=3).equals(run("seed_4", cpus=4, random
 assert type(random_forest_classifier({})).__module__.startswith("sklearn.")
 
 logger.info("=== Defaults, which parameters= overrides ===")
-assert multinomial_forest_parameters({}, 50_000) == {"n_estimators": 25}
-assert multinomial_forest_parameters({}, 50_001) == {"n_estimators": 25, "max_samples": 50_000}
-theirs = {"n_estimators": 100, "max_samples": None}
+assert multinomial_forest_parameters({}, 50_000) == {"n_estimators": 25, "max_features": 1.0}
+assert multinomial_forest_parameters({}, 50_001) == {
+    "n_estimators": 25, "max_features": 1.0, "max_samples": 50_000
+}  # fmt: skip
+theirs = {"n_estimators": 100, "max_features": "sqrt", "max_samples": None}
 assert multinomial_forest_parameters(theirs, 60_000) == theirs
 assert "max_samples" not in multinomial_forest_parameters({"bootstrap": False}, 60_000)
 #   What's used in a run

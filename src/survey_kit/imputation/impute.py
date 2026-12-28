@@ -699,7 +699,9 @@ class Impute:
         if not own_model.draws(imputer):
             self.variable.parameters = {
                 **self.variable.parameters,
-                "estimator": lambda: own_model.Estimator(imputer, impute_var),
+                "estimator": lambda: own_model.Estimator(
+                    imputer, impute_var, grouped=bool(self.variable.parameters.get("group_levels"))
+                ),
                 "estimator_prepare_data": prepare,
             }
             return self.regression(df=df)
@@ -3754,7 +3756,7 @@ class Impute:
         prior_intercept_cols = self._group_intercept_cols(len(match_on))
         joint = JointDraws() if len(match_on) > 1 else None
 
-        def _fit(entry: int) -> dict:
+        def _fit(entry: int, same_folds: CrossFit | None = None) -> dict:
             """The model for one match_on entry (y as is, unless match_on is set)."""
             df_target = with_target(df_model, self.variable.impute_var, match_on, entry)
             if group_levels:
@@ -3766,6 +3768,7 @@ class Impute:
                     regmodel=regmodel,
                     group_levels=group_levels,
                     prior_intercept_col=prior_intercept_cols[entry],
+                    predict=lambda fit: _fixed_part(fit, same_folds),
                     joint=joint,
                 )
             #   A 1-D target: a one-column frame is a column vector to sklearn,
@@ -3790,37 +3793,6 @@ class Impute:
                 y_for_fit=y_for_fit,
                 fit_sample_weight=fit_sample_weight,
             )
-
-        first = _fit(0)
-        model = first["model"]
-
-        #   Linear models (OLS/Logit) expose coef_/intercept_ - report
-        #       those as before. Tree/ensemble estimators don't have
-        #       linear coefficients but usually expose
-        #       feature_importances_ instead; fall back to that, or an
-        #       empty table if the estimator exposes neither.
-        if hasattr(model, "coef_"):
-            coef = model.coef_[0] if np.ndim(model.coef_) > 1 else model.coef_
-            intercept = (
-                model.intercept_[0]
-                if np.ndim(model.intercept_) > 0
-                else model.intercept_
-            )
-            df_betas = pl.DataFrame(
-                dict(
-                    Variable=safe_columns(df_model_mm) + ["_Intercept_"],
-                    Beta=[float(vali) for vali in list(coef) + [float(intercept)]],
-                )
-            )
-        elif hasattr(model, "feature_importances_"):
-            df_betas = pl.DataFrame(
-                dict(
-                    Variable=safe_columns(df_model_mm),
-                    Beta=[float(vali) for vali in model.feature_importances_],
-                )
-            )
-        else:
-            df_betas = pl.DataFrame(dict(Variable=[], Beta=[]))
 
         #   For Logit, model.predict() returns the hard 0/1 class label, not a
         #   probability - PMM matching and the "Random" error draw both need the
@@ -3853,8 +3825,11 @@ class Impute:
         if use_folds:
             self.logging.info(f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models")
 
-        def _predictions(fit: dict, same_folds: CrossFit | None = None) -> tuple[np.ndarray, np.ndarray]:
-            """The donors' and recipients' predictions from a _fit(). Adds its cross_fit, if any."""
+        def _fixed_part(fit: dict, same_folds: CrossFit | None = None) -> tuple[np.ndarray, np.ndarray]:
+            """
+            The donors' and recipients' predictions from the model itself,
+            without any group intercepts. Adds the fit's cross_fit, if any.
+            """
             model = fit["model"]
             fit["cross_fit"] = None
             if use_folds:
@@ -3906,7 +3881,11 @@ class Impute:
                 p_model = _predict_raw(model, df_model_mm)  # noqa: F821
             if not use_folds:
                 p_impute = _predict_raw(model, df_impute_mm)  # noqa: F821
+            return p_model, p_impute
 
+        def _predictions(fit: dict, same_folds: CrossFit | None = None) -> tuple[np.ndarray, np.ndarray]:
+            """The donors' and recipients' predictions from a _fit()."""
+            p_model, p_impute = fit.pop("fixed_part", None) or _fixed_part(fit, same_folds)
             if group_levels:
                 #   Donors get their groups' posterior MEAN intercepts and
                 #       recipients a posterior DRAW - the same split as mice's
@@ -3922,15 +3901,45 @@ class Impute:
                     p_impute = 1.0 / (1.0 + np.exp(-p_impute))
             return np.asarray(p_model, dtype=float), np.asarray(p_impute, dtype=float)
 
+        first = _fit(0)
+        model = first["model"]
+
+        #   Linear models (OLS/Logit) expose coef_/intercept_ - report
+        #       those as before. Tree/ensemble estimators don't have
+        #       linear coefficients but usually expose
+        #       feature_importances_ instead; fall back to that, or an
+        #       empty table if the estimator exposes neither.
+        if hasattr(model, "coef_"):
+            coef = model.coef_[0] if np.ndim(model.coef_) > 1 else model.coef_
+            intercept = (
+                model.intercept_[0]
+                if np.ndim(model.intercept_) > 0
+                else model.intercept_
+            )
+            df_betas = pl.DataFrame(
+                dict(
+                    Variable=safe_columns(df_model_mm) + ["_Intercept_"],
+                    Beta=[float(vali) for vali in list(coef) + [float(intercept)]],
+                )
+            )
+        elif hasattr(model, "feature_importances_"):
+            df_betas = pl.DataFrame(
+                dict(
+                    Variable=safe_columns(df_model_mm),
+                    Beta=[float(vali) for vali in model.feature_importances_],
+                )
+            )
+        else:
+            df_betas = pl.DataFrame(dict(Variable=[], Beta=[]))
+
         fits = {}
         predict_model, predict_impute = {}, {}
         for i, column in enumerate(prediction_columns(match_on)):
             if i > 0:
                 self.logging.info(f"     The model for match_on[{i}]: {match_on[i]}")
-            fits[column] = first if i == 0 else _fit(i)
-            predict_model[column], predict_impute[column] = _predictions(
-                fits[column], same_folds=None if i == 0 else first["cross_fit"]
-            )
+            same_folds = None if i == 0 else first["cross_fit"]
+            fits[column] = first if i == 0 else _fit(i, same_folds)
+            predict_model[column], predict_impute[column] = _predictions(fits[column], same_folds)
         predict_model, predict_impute = pl.DataFrame(predict_model), pl.DataFrame(predict_impute)
 
         #   error=ErrorDraw.leaf (RandomForest()/XGBoost()/CatBoost()/
@@ -5422,6 +5431,7 @@ class Impute:
         regmodel: Parameters.RegressionModel | None,
         group_levels: list,
         prior_intercept_col: str,
+        predict: Callable[[dict], tuple[np.ndarray, np.ndarray]],
         joint: JointDraws | None = None,
     ) -> dict:
         """
@@ -5447,6 +5457,11 @@ class Impute:
         any other estimator once per call. The SRMI iterations continue it,
         each starting from the intercepts persisted by the last.
 
+        For an estimator, what the fixed part leaves is from predictions by
+        models that didn't see each donor (cv_folds or out-of-bag), if there
+        are any: a flexible model can fit its own donors so closely that
+        nothing is left for the groups.
+
         Why unweighted: a weight inside a group counts a row as several
         identical members of it, overstating how alike the group's members
         are (badly so for small groups such as households). The survey
@@ -5458,6 +5473,9 @@ class Impute:
 
         Parameters.Regression()'s group_shrinkage_k, if set, holds every
         level's variance at sigma2_e / k instead of estimating it.
+
+        predict: the donors' and recipients' predictions from a fit's model,
+        as they're matched on (an estimator's only).
 
         joint: the random numbers for the recipients' draws, with several
         match_on entries.
@@ -5501,6 +5519,7 @@ class Impute:
         self._warn_sparse_group_levels(groups)
 
         fit = None
+        estimated = {}
         fit_sample_weight = w_original if self.weight != "" else None
         has_prior = prior_intercept_col in df_model.columns
         linear = (
@@ -5588,14 +5607,22 @@ class Impute:
                     else {"sample_weight": fit_sample_weight}
                 ),
             )
-            f = np.asarray(model.predict(df_model_mm)).ravel()
+            y_fit = y - u
+            estimator_fit = dict(
+                model=model,
+                fit_factory=fit_factory,
+                y_for_fit=pl.Series(impute_var, y_fit),
+                fit_sample_weight=fit_sample_weight,
+            )
+            fixed_part = predict(estimator_fit)
+            f = fixed_part[0]
             fit = fit_intercepts(groups, y - f, w, rng, variance_ratio_k=k)
             n_steps, step_label = 1, "backfitting step"
             u_model = fit.total_model(groups)
             rng_draw = rng if joint is None else joint.rng(y - f)
             v_draw, sigma2_draw = draw_intercepts(groups, y - f, w, fit, rng_draw, variance_ratio_k=k)
             u_impute = groups.total_impute(v_draw)
-            y_fit = y - u_model
+            estimated = dict(fixed_part=fixed_part, cross_fit=estimator_fit["cross_fit"])
 
         if is_logit or linear:
             #   The fixed part as an ordinary sklearn model, for prediction,
@@ -5626,6 +5653,7 @@ class Impute:
             u_impute=u_impute,
             sigma2=fit.sigma2.copy(),
             df_group_intercepts=groups.by_group(fit, prior_intercept_col),
+            **estimated,
         )
 
     ##########################################################

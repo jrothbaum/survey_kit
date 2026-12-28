@@ -55,7 +55,12 @@ MULTINOMIAL_MAX_SAMPLES = 50_000
 
 def multinomial_forest_parameters(parameters: dict, n_donors: int) -> dict:
     """parameters for Multinomial's forest, with its defaults for what isn't there."""
-    defaults = {"n_estimators": MULTINOMIAL_TREES}
+    #   Every predictor is tried at each split. Trying a few of them, as
+    #       scikit-learn does, makes the trees different, which is for
+    #       averaging them. Here each recipient uses one tree, and it's worse:
+    #       in a CPS test, differences in earnings between occupations were 18%
+    #       too small instead of 5%
+    defaults = {"n_estimators": MULTINOMIAL_TREES, "max_features": 1.0}
     #   (scikit-learn doesn't take more than there are, or a limit without
     #       its bootstrap)
     if n_donors > MULTINOMIAL_MAX_SAMPLES and parameters.get("bootstrap", True):
@@ -1366,6 +1371,8 @@ class Parameters:
         random_share: float = 1.0,
         cv_folds: int = 5,
         parameters_pmm: dict | None = None,
+        group_levels: list[str] | list[list[str]] | str | None = None,
+        group_shrinkage_k: float | None = None,
     ) -> dict:
         """
         Parameters for a model of your own (SRMI.Imputer) that returns
@@ -1386,6 +1393,14 @@ class Parameters:
             0 turns it off.
         parameters_pmm : dict, optional
             Matching settings, from Parameters.pmm(), by default None.
+        group_levels : list[str] | list[list[str]], optional
+            Groups with an effect of their own, added to your model's
+            predictions. A list of names is nested, and a list of lists is
+            separate sets of groups - see Regression()'s group_levels, by
+            default None. Keep cv_folds on: with 0, a model that fits its own
+            data closely leaves nothing for the groups.
+        group_shrinkage_k : float, optional
+            See Regression()'s group_shrinkage_k, by default None.
 
         Returns
         -------
@@ -1400,6 +1415,8 @@ class Parameters:
             cv_folds=cv_folds,
             categorical_feature=None,
             parameters_pmm=parameters_pmm,
+            group_levels=group_levels,
+            group_shrinkage_k=group_shrinkage_k,
         )
 
     @staticmethod
@@ -1455,12 +1472,15 @@ class Parameters:
             Keyword arguments passed straight through to
             sklearn.ensemble.RandomForestClassifier(**parameters), by
             default None: 25 trees ("n_estimators"), each fit to at most
-            50,000 donors ("max_samples", None for no limit), and
+            50,000 donors ("max_samples", None for no limit), every
+            predictor tried at each split ("max_features"), and
             RandomForestClassifier's own defaults for the rest. Each
             recipient draws from one tree, so more trees are slower but
             not better. More donors for each tree does give closer
             matches, but takes more memory. Every donor can be drawn,
-            whatever max_samples is. No
+            whatever max_samples is. "max_features" of "sqrt" is faster,
+            but the matches aren't as good. Bigger leaves
+            ("min_samples_leaf") predict better, but impute worse. No
             native categorical predictor handling (same restriction as
             RandomForest()) - model= can be a plain column list or an
             R-style formula string. Text predictors are one-hot encoded

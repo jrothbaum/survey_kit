@@ -13,6 +13,9 @@ Every case checks, per implicate:
 
 from __future__ import annotations
 
+import os
+import shutil
+
 import numpy as np
 import narwhals as nw
 import polars as pl
@@ -209,6 +212,7 @@ for name, modeltype, parameters, kwargs in [
         {},
     ),
     ("randomforest", Variable.ModelType.RandomForest, Parameters.RandomForest(), {}),
+    ("two_sample", Variable.ModelType.TwoSampleRegression, Parameters.TwoSampleRegression(bins=5), {}),
     (
         "hotdeck_yn_model",
         Variable.ModelType.HotDeck,
@@ -365,6 +369,62 @@ run_case(
     yn_col="has_amount",
     yn_created=False,
 )
+
+# ---------------------------------------------------------------------------
+#   F: TwoSampleRegression - both models saved from one file, and loaded for
+#      another where neither the y/n nor the amount is ever observed
+# ---------------------------------------------------------------------------
+saved = f"{path_scratch}/py_two_part_two_sample_saved"
+shutil.rmtree(saved, ignore_errors=True)
+
+
+def two_sample(case, df, **parameters):
+    srmi = SRMI(
+        df=df,
+        index=["person_id"],
+        n_implicates=1,
+        n_iterations=1,
+        parallel=SRMI.Parallel(enabled=False),
+        bootstrap=SRMI.Bootstrap(enabled=False),
+        storage=SRMI.Storage(path_model=f"{path_scratch}/py_two_part_{case}", force_start=True),
+    )
+    srmi.add_two_part(
+        "amount",
+        yn_var="has_amount",
+        model=model,
+        modeltype=Variable.ModelType.TwoSampleRegression,
+        parameters=Parameters.TwoSampleRegression(**parameters),
+    )
+    srmi.run()
+    return nw.from_native(srmi.implicates[0].df).lazy().collect().to_native()
+
+
+two_sample("two_sample_save", df_base, path_save=saved)
+for name in ["has_amount", "amount"]:
+    check("two_sample_save", os.path.isfile(f"{saved}/{name}/betas.csv"), f"no saved model for {name}")
+
+df_f = df_base.with_columns(amount=pl.lit(None, pl.Float64))
+out = two_sample("two_sample_load", df_f, path_load=saved, load_from_save=True)
+yes = pl.col("amount") != 0
+check("two_sample_load", out["amount"].null_count() == 0, "amount still null")
+check("two_sample_load", out.filter(yes != pl.col("has_amount")).height == 0, "the y/n and the amount disagree")
+share, share_true = out.select(yes.mean()).item(), float(has_true.mean())
+mean, mean_true = out.filter(yes)["amount"].mean(), float(amount_true[has_true].mean())
+logger.info(f"[two_sample_load] share {share:.3f} (truth {share_true:.3f}), mean {mean:,.0f} ({mean_true:,.0f})")
+check("two_sample_load", abs(share - share_true) < 0.07, f"share {share:.3f} vs {share_true:.3f}")
+check("two_sample_load", abs(mean / mean_true - 1) < 0.2, f"mean {mean:,.0f} vs {mean_true:,.0f}")
+
+try:
+    Variable.two_part(
+        df=df_base,
+        impute_var="amount",
+        model=model,
+        modeltype=Variable.ModelType.TwoSampleRegression,
+        parameters=Parameters.TwoSampleRegression(is_boolean=True),
+    )
+    check("two_sample_boolean", False, "is_boolean=True for the amount didn't raise")
+except ValueError:
+    pass
 
 # ---------------------------------------------------------------------------
 logger.info("========== SUMMARY ==========")

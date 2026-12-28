@@ -7,6 +7,7 @@ SRMI.Imputer: a model of your own, with fit(), predict() and what it returns.
     - the weights: bootstrapped, or the survey's with draws_parameters, or as
       repeated rows without uses_weight
     - universes, two_part, couples drawn in turn, joint amounts
+    - group effects, also with a model that fits its own data exactly
     - the same seed gives the same answers; saving, and running in parallel
     - errors for an incomplete class, settings that don't apply and bad returns
     - a warning that names the follow-ups when a y/n is drawn without a donor
@@ -18,6 +19,7 @@ import tempfile
 
 import numpy as np
 import polars as pl
+from sklearn.ensemble import ExtraTreesRegressor
 
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
@@ -239,6 +241,56 @@ for own in [Linear(), DrawAnswer()]:
     print(f"joint amounts, {own.name}: {same:.2f} the same")
     assert abs(same - 0.85) < 0.1
 
+# ----- group_levels= --------------------------------------------------------
+
+
+class Trees(SRMI.Imputer):
+    returns = Predictions
+
+    def fit(self, X, y, weight, seed):
+        self.model = trees(seed).fit(X.to_numpy(), y.to_numpy(), weight.to_numpy())
+
+    def predict(self, X, seed):
+        return Predictions(self.model.predict(X.to_numpy()))
+
+
+def trees(seed=0):
+    #   Each tree fits its own data exactly: nothing's left for the groups in-sample
+    return ExtraTreesRegressor(50, random_state=seed)
+
+
+n_groups, size = 50, 60
+group = np.repeat(np.arange(n_groups), size)
+effect = rng.normal(size=n_groups)[group]
+x = rng.normal(size=n_groups * size) + 0.5 * effect
+amount = x + effect + rng.normal(size=len(x))
+grouped = pl.DataFrame(
+    {"id": np.arange(len(x)), "group": [f"g{g}" for g in group], "x": x, "amount": amount, "yes": amount > 0}
+)
+asked = ~pl.Series(rng.uniform(size=len(x)) < 1 / (1 + np.exp(-x)))
+grouped_missing = grouped.with_columns(pl.when(asked).then(v).alias(v) for v in ["amount", "yes"])
+
+
+def group_effect(name, modeltype, **settings) -> float:
+    """The groups' effect among the people imputed, given x: 1 is the same as in the truth."""
+    srmi = SRMI(grouped_missing, index="id", predictors=["x"], n_implicates=1, n_iterations=5, seed=3, parallel=False)
+    srmi.add(name, modeltype=modeltype, **settings)
+    out = run(srmi)
+    X = np.column_stack([np.ones(len(x)), x, effect])[~asked.to_numpy()]
+    imputed, real = (np.linalg.lstsq(X, d.filter(~asked)[name].cast(pl.Float64).to_numpy())[0][2] for d in (out, grouped))
+    print(f"group effect, {name}, {getattr(modeltype, 'name', modeltype)}, {list(settings)}: {imputed / real:.2f}")
+    return imputed / real
+
+
+levels = dict(group_levels=["group"])
+sklearn = dict(modeltype=Variable.ModelType.SklearnModel, parameters=Parameters.SklearnModel(factory=trees))
+assert abs(group_effect("amount", Linear())) < 0.3
+assert abs(group_effect("amount", Linear(), **levels) - 1) < 0.2
+assert abs(group_effect("yes", Linear(), **levels) - 1) < 0.35
+assert group_effect("amount", Trees(), **levels) > 0.6
+assert group_effect("amount", **sklearn, **levels) > 0.6
+print("group_levels: ok")
+
 # ----- Saving, resuming and parallel ---------------------------------------
 with tempfile.TemporaryDirectory() as path:
     srmi = SRMI(df, predictors=["x1", "x2"], path_model=f"{path}/m", **{**BASE, "n_implicates": 2, "parallel": True})
@@ -305,6 +357,7 @@ fails(lambda: add(NoFit()), "worked", "NoFit", "fit()")
 fails(lambda: add(NoPredict()), "worked", "NoPredict", "predict()")
 fails(lambda: add(NoReturns()), "worked", "NoReturns", "Predictions")
 fails(lambda: add(DrawAnswer(), parameters=Parameters.Imputer()), "worked", "makes its own draws", "parameters=")
+fails(lambda: add(DrawAnswer(), group_levels=["region"]), "worked", "makes its own draws", "group_levels=")
 fails(lambda: add(Linear(), parameters=Parameters.LightGBM()), "worked", "Parameters.Imputer")
 fails(lambda: add(Linear(), parameters=Parameters.Imputer(error=Parameters.ErrorDraw.Random)), "worked", "Random")
 missing_region = df.with_columns(pl.when(c("id") > 50).then("region").alias("region"))

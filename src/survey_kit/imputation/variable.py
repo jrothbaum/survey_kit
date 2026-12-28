@@ -825,7 +825,10 @@ class Variable(Serializable):
             that don't transfer across that boundary, and there's no
             way to do it at all for SklearnModel's arbitrary factory);
             HotDeck, StatMatch (donation doesn't care about target
-            dtype, no swap needed - see the collapse behavior below).
+            dtype, no swap needed - see the collapse behavior below);
+            TwoSampleRegression (yn is a Logit with is_boolean=True and
+            the same other settings. With path_save, each of the two is
+            saved in its own folder, and load_from_save loads both).
             Anything else (Multinomial, OrderedCategorical) raises -
             not semicontinuous-shaped as value's own type. By default
             Variable.ModelType.Regression.
@@ -918,7 +921,13 @@ class Variable(Serializable):
             Variable.ModelType.SklearnModel,
         )
         trivial_reuse = (Variable.ModelType.HotDeck, Variable.ModelType.StatMatch)
-        supported = direct_swap + ordered_categorical_reuse + trivial_reuse
+        two_sample = modeltype == Variable.ModelType.TwoSampleRegression
+        supported = (
+            *direct_swap,
+            *ordered_categorical_reuse,
+            *trivial_reuse,
+            Variable.ModelType.TwoSampleRegression,
+        )
         own_model.check(modeltype, impute_var)
         is_own_model = isinstance(modeltype, own_model.Imputer)
 
@@ -933,6 +942,13 @@ class Variable(Serializable):
 
         if not parameters:
             parameters = default_parameters(modeltype, impute_var)
+        if two_sample and parameters.get("is_boolean"):
+            message = (
+                f"{impute_var}: two_part() with TwoSampleRegression(is_boolean=True) - parameters= is for the "
+                "amount, which isn't a y/n. Leave out is_boolean (yn_parameters= is for the y/n)"
+            )
+            logger.error(message)
+            raise ValueError(message)
 
         no_yn_signal = (
             yn_var is None
@@ -1122,6 +1138,16 @@ class Variable(Serializable):
                 yn_parameters = {**Parameters.pmm(), **yn_parameters}
                 yn_parameters["donate_list"] = [impute_var]
                 yn_parameters["error"] = Parameters.ErrorDraw.pmm
+        elif two_sample:
+            #   Its own version for a y/n, with the same settings. It's saved
+            #       and loaded under its own name in the same folder
+            yn_modeltype = modeltype
+            yn_parameters = {
+                **deepcopy(parameters),
+                "is_boolean": True,
+                "model": Parameters.RegressionModel.Logit,
+                "draw_error": False,
+            }
         elif modeltype in direct_swap:
             yn_modeltype = modeltype
             yn_parameters = deepcopy(parameters)
