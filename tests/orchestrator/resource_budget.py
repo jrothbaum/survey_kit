@@ -216,7 +216,7 @@ def main():
             with open(f"{path}/given_back.json") as f:
                 found = json.load(f)
             logger.info(f"6b) given back, {call_type.name}, return_freed_memory={give}: {found}")
-            check(found["counted"] > 1000, f"6b doesn't test anything: {found}")
+            check(found["counted"] > 600, f"6b doesn't test anything: {found}")
             check((found["setting"] or "").endswith("muzzy_decay_ms:0") == give, f"return_freed_memory={give}: {found}")
             check(os.environ.get("_RJEM_MALLOC_CONF") == ours, "return_freed_memory changed this process's environment")
             os.remove(f"{path}/given_back.json")

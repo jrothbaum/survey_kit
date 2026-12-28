@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from ..utilities import Languages
 from ..call_status import State
 from ._logs import read_and_delete as _read_and_delete
-from ._memory import freed_mb, job_environment
+from ._memory import in_use_mb, job_environment
 
 from ... import logger
 
@@ -45,15 +45,15 @@ class Handle:
             processes = [root] + root.children(recursive=True)
         except psutil.NoSuchProcess:
             return 0.0
-        total = 0
+        counted = {}
         for process in processes:
             try:
-                total += process.memory_info().rss
+                counted[process.pid] = process.memory_info().rss / 2**20
             except psutil.NoSuchProcess:
                 pass
-        used = total / 2**20
+        used = sum(counted.values())
         if used > limit:
-            used -= sum(freed_mb(process.pid) for process in processes)
+            used = sum(in_use_mb(pid, mb) for pid, mb in counted.items())
         return used
 
     def kill(self, because: str) -> None:

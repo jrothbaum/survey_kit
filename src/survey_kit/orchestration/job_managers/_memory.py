@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
@@ -34,11 +35,21 @@ def job_environment(call_input: CallInputs):
             os.environ[_ALLOCATOR_SETTINGS] = before
 
 
-def freed_mb(pid: int) -> float:
-    """What's counted as the process's memory, but is free for Linux to take. 0 if we can't tell."""
+def in_use_mb(pid: int, counted: float) -> float:
+    """
+    What the process uses of the memory that's counted as its own, without what
+    it's freed that Linux hasn't taken back yet. counted (MB) if we can't tell.
+    """
     try:
+        #   (both from one reading: it can be giving memory back meanwhile)
         with open(f"/proc/{pid}/smaps_rollup", encoding="utf-8") as f:
-            return sum(int(line.split()[1]) for line in f if line.startswith("LazyFree:")) / 1024
-    except OSError:
-        #   (not Linux, or the process is gone)
-        return 0.0
+            kb = {name: int(rest.split()[0]) for name, _, rest in (line.partition(":") for line in f) if name in _READ}
+        return (kb["Rss"] - kb["LazyFree"]) / 1024
+    except PermissionError:
+        return counted
+    except (OSError, KeyError):
+        #   (the process just ended, or this isn't Linux)
+        return 0.0 if sys.platform == "linux" else counted
+
+
+_READ = ("Rss", "LazyFree")
