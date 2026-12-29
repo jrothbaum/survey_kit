@@ -417,19 +417,21 @@ def fit_random_intercepts(
     if variance_ratio_k is not None:
         sigma2 = np.full(n_levels, s2e / variance_ratio_k)
 
+    #   Each step only needs the finest groups' totals, not the rows
     sum_w = weight.sum()
+    w_group, wr_group = (
+        np.bincount(groups.codes_model[-1], weights=x, minlength=groups.n_nodes[-1]) for x in (weight, weight * resid)
+    )
+    sum_wr2 = np.sum(weight * resid**2)
     converged = False
     for iteration in range(1, max_iter + 1):
-        P, h = _upward(groups, resid, weight / s2e, sigma2)
+        P, h = _upward_from_nodes(groups, w_group / s2e, wr_group / s2e, sigma2)
         K, a, c = _conditionals(P, h, sigma2)
         mean_v, var_v, cov_parent = _posterior_moments(groups, K, a, c)
 
         if estimate_e:
-            last = groups.codes_model[-1]
-            s2e_new = (
-                np.sum(weight * ((resid - mean_v[-1][last]) ** 2 + var_v[-1][last]))
-                / sum_w
-            )
+            m = mean_v[-1]
+            s2e_new = (sum_wr2 - 2 * (wr_group @ m) + w_group @ (m**2 + var_v[-1])) / sum_w
             s2e_new = max(s2e_new, floor)
         else:
             s2e_new = s2e
@@ -471,7 +473,7 @@ def fit_random_intercepts(
         converged = barely
 
     #   Final posterior at the converged variance components
-    P, h = _upward(groups, resid, weight / s2e, sigma2)
+    P, h = _upward_from_nodes(groups, w_group / s2e, wr_group / s2e, sigma2)
     K, a, c = _conditionals(P, h, sigma2)
     mean_v, var_v, _ = _posterior_moments(groups, K, a, c)
     return RandomInterceptFit(

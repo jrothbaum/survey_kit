@@ -10,6 +10,7 @@ SRMI.Household: the partner's and other members' columns, for the models you wan
       category if the original is one
     - the groups it makes: answers, one per household, and joint amounts
     - someone's characteristics aren't mixed up with their partner's answers
+    - a category that partners share, when neither answered
     - saving, and errors that say what to do
 """
 
@@ -17,10 +18,12 @@ import tempfile
 
 import numpy as np
 import polars as pl
+from polars.testing import assert_frame_equal
 
 from survey_kit.imputation import add_variables
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
+from survey_kit.imputation.utilities.propensity_diagnostics import fit_propensity
 from survey_kit.imputation.variable import Variable
 from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 
@@ -164,6 +167,125 @@ print(f"without: {partners_x(without.df_implicates[0].lazy().collect()):.2f}")
 assert partners_x(without.df_implicates[0].lazy().collect()) < 0.3
 print("run: ok")
 
+# ----- Everyone's answers, without a list ----------------------------------
+SMALL_TREES = Parameters.LightGBM(parameters={"num_iterations": 40, "num_leaves": 8})
+everyone = df.head(6000).with_columns(
+    job=c("code").cast(pl.String), larger=c("code") // 3, kind=pl.when(pl.Series(rng.random(6000) > 0.1)).then("code"), spouse=pl.when(c("hh") % 5 == 0).then(0).otherwise("spouse"),
+    insured=pl.when(~hidden.head(6000)).then(pl.Series(shared[:6000] + 0.3 * rng.normal(size=6000) > 0.3)),
+)  # fmt: skip
+
+
+def automatic(household, path=None, others=True, **settings) -> SRMI:
+    settings = {"parameters": SMALL_TREES, **settings}
+    srmi = SRMI(
+        everyone, index=["hh", "line"], predictors=["x"], household=household, categorical=["kind", "job"], seed=5,
+        n_implicates=1, path_model=path, **{"parallel": False, "n_iterations": 4, **settings},
+    )  # fmt: skip
+    srmi.add("insured", others=others).add("wage")
+    return srmi
+
+
+everything = automatic(Household(**who, head=c("line") == 1)).add_two_part("interest", yn_var="has_interest").add("food", unit="hh")
+everything.add("kind").add("job")
+add_variables.finish(everything)
+models = {v.impute_var: set(v.model) for v in everything.variables}
+partners = {"sp_insured", "sp_wage", "sp_interest", "sp_has_interest", "sp_kind"}
+assert all({m for m in model if m[:3] == "sp_"} == {*partners, "sp_n_oth"} for model in models.values()), models
+#   ... and the others' to the same question. Not text, a household's answer, or a sum of categories
+assert {name: [m for m in model if m[:5] == "unit_"] for name, model in models.items()} == {
+    "food": [], "kind": [], "job": [], **{v: [f"unit_{v}"] for v in ["insured", "wage", "has_interest", "interest"]}
+}  # fmt: skip
+#   Except for ones without it, for a list, and in a regression, which only has the same question, without missing values
+srmi = automatic(Household(**who), others=False)
+add_variables.finish(srmi)
+assert all("sp_wage" in v.model and not {"sp_insured", "unit_insured"} & set(v.model) for v in srmi.variables)
+srmi = automatic(Household(**who, partner_answers=["wage"], others_answers=[]))
+add_variables.finish(srmi)
+assert not any(m[:3] == "sp_" or m[:5] == "unit_" for v in srmi.variables for m in v.model), "only where it's put"
+srmi = automatic(Household(**who), modeltype=Variable.ModelType.Regression, parameters=None)
+add_variables.finish(srmi)
+assert [m for m in srmi.variables[1].model if m[:3] == "sp_"] == ["sp_n_oth", "sp_wage"] and not srmi.df["sp_wage"].null_count()
+#   A mistake doesn't leave it half added
+fails(lambda: srmi.add("interest", same_as="nothing"), "nothing")
+assert "interest" not in srmi.groups["couple"].sources
+
+#   A partner's value is the partner's, and missing without one
+found = everything.df.sort("hh", "line").select("hh", "spouse", "wage", "sp_wage", "insured", "sp_insured")
+theirs = found.with_columns(c("wage", "insured").reverse().over("hh")).filter(c("spouse") > 0)
+assert found.filter(c("spouse") > 0)["sp_wage"].equals(theirs["wage"].fill_null(0), check_names=False)
+assert found.filter(c("spouse") > 0)["sp_insured"].equals(theirs["insured"].cast(pl.Float64).fill_null(0), check_names=False)
+assert found.filter(c("spouse") == 0)["sp_wage"].null_count() == found.filter(c("spouse") == 0).height > 0
+
+
+def insured_too(srmi) -> float:
+    """How often someone's insured if their partner is, among the imputed."""
+    out = srmi.df_implicates[0].lazy().collect()
+    assert not [name for name in out.columns if name in ("sp_wage", "sp_insured", "unit_wage")], "not in the data"
+    out = out.sort("hh", "line").filter(hidden.head(6000) & (c("spouse") > 0))
+    return out.filter(c("insured").reverse().over("hh"))["insured"].mean()
+
+
+#   A category that partners often share (health, from 1 to 4), when neither answered. One's drawn and then the
+#       other, who sees the first one's: drawn together, they'd each see the other's last answer, and not match
+pairs = 1500
+health = pl.Series(rng.integers(1, 5, pairs)).repeat_by(2).explode()
+couples = pl.DataFrame({"hh": [i // 2 for i in range(2 * pairs)], "line": [1 + i % 2 for i in range(2 * pairs)]}).with_columns(
+    spouse=3 - c("line"), x=pl.Series(rng.normal(size=2 * pairs)), neither=c("hh") % 4 == 0,
+    health=pl.when(pl.Series(rng.random(2 * pairs) < 0.85)).then(health).otherwise(pl.Series(rng.integers(1, 5, 2 * pairs))),
+)  # fmt: skip
+
+
+def matching(**settings) -> float:
+    """The share of couples with the same answer, among those where neither answered."""
+    srmi = SRMI(
+        couples, index=["hh", "line"], predictors=["x"], household=Household(**who), n_implicates=1, n_iterations=4,
+        seed=5, parallel=False,
+    ).add_category("health", missing=c("neither"), **settings)  # fmt: skip
+    srmi.run()
+    out = srmi.df_implicates[0].lazy().collect().filter("neither").sort("hh", "line")
+    assert not out["health"].null_count()
+    return out.group_by("hh").agg(c("health").n_unique() == 1)["health"].mean()
+
+
+same = couples.filter(~c("neither")).group_by("hh").agg(c("health").n_unique() == 1)["health"].mean()
+pmm = Parameters.OrderedCategorical(categories=[1, 2, 3, 4], error=Parameters.ErrorDraw.pmm)
+drawn = {
+    "ordered": matching(ordered=True), "unordered": matching(), "pmm": matching(ordered=True, parameters=pmm),
+    "steps": matching(ordered=True, steps=[c("health") > 2], split_within=True),
+}  # fmt: skip
+assert min(drawn.values()) > same - 0.12, (same, drawn)
+assert (together := matching(ordered=True, within_unit=False)) < 0.45, (same, together)
+print("couples with the same answer:", same, drawn, "drawn together:", together)
+
+
+with tempfile.TemporaryDirectory() as path:
+    srmi = automatic(Household(**who), f"{path}/a")
+    #   (a step that's also run between one partner and the next, who still needs the first one's)
+    srmi.variables[1].transforms.post_between_draws = True
+    srmi.run()
+    jobs = automatic(Household(**who), f"{path}/b", parallel=True)
+    jobs.variables[1].transforms.post_between_draws = True
+    jobs.run()
+    assert jobs.df_implicates[0].lazy().collect().equals(srmi.df_implicates[0].lazy().collect()), "the same in a job"
+    #   Saved, loaded and extended: the same as if it had run that long from the start. With a household's
+    #       answer, and an occupation that brings its donor's major group
+    ends = []
+    for name, iterations in [("c", 2), ("d", 4)]:
+        longer = automatic(Household(**who, head=c("line") == 1), f"{path}/{name}", n_iterations=iterations)
+        longer.add("food", unit="hh").add("kind", in_every_model=False)
+        longer.add("interest", group_levels=["larger", "kind"]).run()
+        loaded = SRMI.load(f"{path}/{name}")
+        if iterations == 2:
+            loaded.extend(4)
+        ends.append(loaded.df_implicates[0].lazy().collect())
+        assert ends[-1].select((c("larger") == c("kind") // 3).all(), c("food").n_unique().over("hh").max() == 1).row(0) == (True, True)
+    assert_frame_equal(*ends)
+none = automatic(Household(**who, partner_answers=[], others_answers=[]))
+none.run()
+print(f"insured, if the partner is: {insured_too(srmi):.2f}, and without their answers: {insured_too(none):.2f}")
+assert insured_too(srmi) > 0.7 and insured_too(none) < 0.55
+print("everyone's answers: ok")
+
 # ----- With people who have no partner --------------------------------------
 #   Everyone in the last quarter lives alone, and earns more
 alone = np.arange(n) >= n * 3 // 4
@@ -217,6 +339,9 @@ srmi.add("wage")
 add_variables.finish(srmi)
 assert srmi.variables[0].parameters["parameters"]["categorical_feature"] == ["code", "sp_code"]
 assert settings["parameters"]["categorical_feature"] == ["code"], "the caller's settings aren't changed"
+#   Codes that are decimal numbers, as some partners' are, in plot_propensity()'s model
+codes = truth.head(1000).select("x", code=c("code").cast(pl.Float64), flag=pl.Series(rng.random(1000) < 0.3))
+assert len(fit_propensity(codes, predictors=["x", "code"], flag_col="flag", categorical_feature=["code"])) == 1000
 print("categories: ok")
 
 # ----- Errors --------------------------------------------------------------

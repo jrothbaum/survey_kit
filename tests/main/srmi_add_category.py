@@ -9,20 +9,23 @@ use it as one everywhere else.
       ordered ones are ranks for trees and categories for regressions
     - a partner's column and the other one's in a pair are too
     - what's imputed is one of the categories, and related to the predictors
-    - steps=: each one is a model for the people it can make a difference for
+    - steps=: each one is a model for the people it can make a difference for, with
+      LightGBM if there's an order, for couples too
     - mistakes are caught as they're made, and leave the SRMI as it was
 """
 
 import tempfile
 
 import narwhals as nw
+import numpy as np
 import polars as pl
 
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.selection import Selection
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
-from survey_kit.utilities.random import RandomData
+from survey_kit.imputation.utilities.tuning import HyperparameterSpace, IntRange, Tuner
+from survey_kit.utilities.random import RandomData, RandomNumberGenerator, set_seed
 
 from _backends import backends, to_backend
 
@@ -108,6 +111,70 @@ def fails(says: str, name: str = "education", data=df, **options):
     assert srmi.df is before and (srmi.added, srmi.variables, srmi.categories) == ([], [], {})
 
 
+def steps_with_lightgbm() -> None:
+    """Weeks worked: most people say 52, more so with a partner who does, and the rest depends on x and the job."""
+    set_seed(4)
+    rng = RandomNumberGenerator()
+    n = 4000
+    x, job, pair = rng.normal(size=n), rng.integers(0, 12, n), np.repeat(rng.normal(size=n // 2), 2)
+    full_year = x + (job % 3 == 0) + 1.5 * pair + 0.5 * rng.normal(size=n) > -1
+    weeks = np.where(full_year, 52, np.clip(np.round(26 + 12 * x + 6 * (job % 3 == 0) + 5 * rng.normal(size=n)), 1, 51))
+    people = pl.DataFrame({"hh": np.repeat(np.arange(n // 2), 2), "line": np.tile([1, 2], n // 2), "x": x, "job": job})
+    people = people.with_columns(
+        partner=3 - c("line"), weeks=pl.Series(weeks).cast(pl.Int64), hidden=pl.Series(np.repeat(rng.random(n // 2) < 0.25, 2))
+    ).with_columns(
+        level=pl.when(c("weeks") == 52).then(pl.lit("all")).when(c("weeks") >= 26).then(pl.lit("some")).otherwise(pl.lit("few"))
+    )
+    y = c("weeks")
+
+    def imputed(name="weeks", path=None, **options):
+        srmi = SRMI(
+            people, index=["hh", "line"], predictors=["x"], categorical=["job"], n_implicates=2, n_iterations=3, seed=2,
+            parallel=False, household=SRMI.Household("hh", line="line", partner="partner", others_answers=[]), path_model=path,
+            parameters=Parameters.LightGBM(parameters={"num_iterations": 40, "num_leaves": 8, "num_threads": 2}),
+        )  # fmt: skip
+        srmi.add_category(name, ordered=True, missing=c("hidden"), **options)
+        srmi.run()
+        out = srmi.df_implicates[0].lazy().collect().sort("hh", "line")
+        assert set(out[name]) <= set(people[name]) and not {"___in_step___", "___cell___", "___weeks_step_1___"} & set(out.columns)
+        assert out.filter(~c("hidden"))[name].to_list() == people.filter(~c("hidden"))[name].to_list()
+        return srmi, out.filter("hidden")
+
+    def described(df) -> list[float]:
+        both = (y == 52) & (y.reverse().over("hh") == 52)
+        return list(df.select(a=(y == 52).mean(), b=both.mean(), c=(y < 26).mean(), d=pl.corr("weeks", "x"), e=y.filter(y < 52).std()).row(0))
+
+    steps = [y == 52, y >= 26]
+    truth = described(people.filter("hidden"))
+    for split_within in [True, False]:
+        srmi, out = imputed(steps=steps, split_within=split_within)
+        assert srmi.variables[0].modeltype == MT.LightGBM and len(srmi.variables) == 1
+        assert srmi.variables[0].impute_var == "weeks" and srmi.convergence()["vrb"].unique().to_list() == ["weeks"]
+        found = described(out)
+        print("weeks in steps:", np.round(truth, 2), np.round(found, 2))
+        assert np.abs(np.subtract(truth, found))[:4].max() < 0.06 and abs(found[4] / truth[4] - 1) < 0.2
+    #   Groups, and another model if it's asked for
+    found = described(imputed(steps=steps, split_within=True, group_levels="job")[1])
+    assert np.abs(np.subtract(truth, found))[:4].max() < 0.07, found
+    for other in [dict(modeltype=MT.OrderedCategorical), dict(parameters=Parameters.OrderedCategorical(categories=sorted(set(weeks.astype(int).tolist()))))]:
+        assert imputed(steps=steps, **other)[0].variables[0].modeltype == MT.OrderedCategorical
+    #   Text, with settings that are tuned, saved and loaded
+    level = c("level")
+    tuner = Tuner(HyperparameterSpace(num_leaves=IntRange(2, 8)), n_trials=2)
+    with tempfile.TemporaryDirectory() as folder:
+        srmi, out = imputed(
+            "level", path=f"{folder}/a", categories=["few", "some", "all"], steps=[level == "all", level != "few"],
+            parameters=Parameters.LightGBM(tune=True, tuner=tuner, parameters={"num_iterations": 20, "num_threads": 2}),
+        )  # fmt: skip
+        assert srmi.variables[0].modeltype == MT.LightGBM
+        shares = [df["level"].value_counts(normalize=True).sort("level")["proportion"].to_numpy() for df in (out, people)]
+        assert np.abs(shares[0] - shares[1]).max() < 0.08, shares
+        loaded = SRMI.load(f"{folder}/a")
+        loaded.extend(4)
+        assert not loaded.df_implicates[0].lazy().collect()["level"].null_count()
+    print("ok - steps with LightGBM")
+
+
 if __name__ == "__main__":
     #   The models, and who has a value
     srmi = set_up()
@@ -152,6 +219,10 @@ if __name__ == "__main__":
     fails("category alone", steps=[c("age") > 30])
     fails("the same for all", steps=[c("education") == "no such level"])
     fails("needs steps=", split_within=True)
+    fails(
+        "have to be yes/nos", ordered=True, categories=levels,
+        steps=[c("education").replace_strict(dict(zip(levels, range(3))))], modeltype=MT.LightGBM,
+    )  # fmt: skip
     for says, options in {
         "both": dict(categorical=["education"], ordered=["education"]),
         "order isn't known": dict(ordered=["education"]),
@@ -250,9 +321,12 @@ if __name__ == "__main__":
         #   (polars or narwhals, one that splits nothing more, and a category)
         steps = [y != "none", nw.col("education").is_in(["degree"]), y == "degree"]
         srmi.add_category("education", steps=steps if split_within else [y.str.slice(0, 1)]).add("income")
-        assert [v.modeltype for v in srmi.variables[:2]] == [MT.Multinomial, MT.OrderedCategorical]
+        #   (with an order, yes/nos are LightGBM's)
+        ordered_model = MT.LightGBM if split_within else MT.OrderedCategorical
+        assert [v.modeltype for v in srmi.variables[:2]] == [MT.Multinomial, ordered_model]
         check(run(srmi))
     print("ok - steps")
+    steps_with_lightgbm()
 
     #   Variable selection gets them as categories
     y = Variable("y", model=["a", "b"], modeltype=MT.Regression, parameters=Parameters.Regression())

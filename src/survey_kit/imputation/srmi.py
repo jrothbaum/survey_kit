@@ -39,6 +39,7 @@ from .utilities.progress import Console, Progress, elapsed
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm, size_defaults
 from .utilities.group_sets import group_columns
 from .utilities.tuning import load_tuned_params
+from .utilities import tuning_jobs
 from .utilities.match_targets import with_target
 from .utilities.cross_fit import fold_count, informative_donors
 from .utilities.convergence_diagnostics import (
@@ -63,7 +64,6 @@ from .variable import Variable, default_parameters
 from . import groups as unit_groups
 from .groups import Group
 from .household import Household
-from .parameters import Parameters
 from .selection import Selection
 from .implicate import Implicate
 from .impute import Impute
@@ -1045,6 +1045,7 @@ class SRMI(Serializable):
         group_levels: list[str] | list[list[str]] | str | None = None,
         same_as: str | None = None,
         in_every_model: bool = True,
+        others: bool = True,
         **settings,
     ) -> SRMI:
         """
@@ -1123,6 +1124,10 @@ class SRMI(Serializable):
             Whether this variable helps predict all of the others. False for
             one with many small categories, such as an occupation: then it's
             only used where it's in group_levels=. By default True.
+        others : bool, optional
+            With household=, whether the partner's and other household
+            members' answers to it are predictors, as SRMI.Household()
+            describes. By default True.
         **settings
             model=, modeltype=, parameters= (or anything else Variable()
             takes) for this variable, instead of the SRMI's.
@@ -1150,12 +1155,13 @@ class SRMI(Serializable):
             return self.add_category(
                 name, value=value, missing=missing, universe=universe, unit=unit, no_value=no_value,
                 first_alone=first_alone, before=before, group_levels=group_levels, same_as=same_as,
-                in_every_model=in_every_model, **settings,
+                in_every_model=in_every_model, others=others, **settings,
             )
         with add_variables.unchanged_if_it_fails(self):
             settings = add_variables.with_group_levels(self, name, group_levels, settings)
             add_variables.add(
                 self, name, value, missing, universe, unit, no_value, first_alone, before, settings, same_as,
+                others,
             )
             add_variables.set_in_every_model(self, name, in_every_model)
         return self
@@ -1177,6 +1183,7 @@ class SRMI(Serializable):
         group_levels: list[str] | list[list[str]] | str | None = None,
         same_as: str | None = None,
         in_every_model: bool = True,
+        others: bool = True,
         **settings,
     ) -> SRMI:
         """
@@ -1207,13 +1214,15 @@ class SRMI(Serializable):
             pl.col("education") >= 43] is "finished high school?" and then,
             for those who did, "finished college?". Each step is a model of
             its own, for the people it can still make a difference for. By
-            default None, one model for all of the categories.
+            default None, one model for all of the categories. With an
+            order, steps that are all y/n's use LightGBM, like any other
+            y/n. For the forest instead, pass modeltype=OrderedCategorical.
         split_within : bool, optional
             With steps=, more than one category can be left at the end (a
             bachelor's or a doctorate). By default False: it's the category
             of the donor from the last step. True fits another model within
             each group to choose.
-        value, missing, universe, unit, first_alone, before, group_levels, same_as, in_every_model
+        value, missing, universe, unit, first_alone, before, group_levels, same_as, in_every_model, others
             As for add().
         no_value : optional
             What it is for people outside its universe, e.g. "" or -1.
@@ -1222,7 +1231,7 @@ class SRMI(Serializable):
             model=, modeltype=, parameters= (or anything else Variable()
             takes) for this variable. modeltype= has to be one that imputes
             categories: Multinomial, OrderedCategorical, HotDeck, StatMatch
-            or your own model.
+            or your own model. Or LightGBM, for the steps= of an ordered one.
 
         Returns
         -------
@@ -1240,7 +1249,7 @@ class SRMI(Serializable):
         with add_variables.unchanged_if_it_fails(self):
             add_variables.add_category(
                 self, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value,
-                first_alone, before, group_levels, settings, same_as,
+                first_alone, before, group_levels, settings, same_as, others,
             )
             add_variables.set_in_every_model(self, name, in_every_model)
         return self
@@ -1260,6 +1269,7 @@ class SRMI(Serializable):
         before: str | None = None,
         transforms: Variable.Transforms | None = None,
         group_levels: list[str] | list[list[str]] | str | None = None,
+        others: bool = True,
         **settings,
     ) -> SRMI:
         """
@@ -1298,6 +1308,8 @@ class SRMI(Serializable):
         group_levels : list[str] | list[list[str]], optional
             As for add(), for the amount. For the y/n as well, use
             yn_parameters=Parameters.LightGBM(group_levels=...).
+        others : bool, optional
+            As for add(), for both.
         **settings
             model=, modeltype=, parameters= (or anything else
             Variable.two_part() takes) for this variable, instead of the
@@ -1311,7 +1323,7 @@ class SRMI(Serializable):
         with add_variables.unchanged_if_it_fails(self):
             add_variables.add_two_part(
                 self, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared,
-                first_alone, before, transforms, group_levels, settings,
+                first_alone, before, transforms, group_levels, settings, others,
             )
         return self
 
@@ -1442,7 +1454,7 @@ class SRMI(Serializable):
         follow_ups = {v: flag for v, flag in follow_ups.items() if v not in donated}
         if not follow_ups:
             return
-        if "donate_list" not in parameters or parameters.get("error") == Parameters.ErrorDraw.Random:
+        if not add_variables.has_donors(variable):
             if len(follow_ups) + len(donated) > 1 and draws(variable.modeltype):
                 self._warn(
                     f"{variable.impute_var}: {variable.modeltype.name} makes its own draws, so there is "
@@ -1712,8 +1724,10 @@ class SRMI(Serializable):
 
             if len(missing_cols) > 0:
                 self.df = nw.from_native(self.df).with_columns(missing_cols).to_native()
+            add_variables.add_steps(self)
             self._exclude_universe_relatives()
             self._preprocess(console)
+            add_variables.use_others_as_needed(self)
 
             #   Done, save the srmi information
             self.setup_complete = True
@@ -2125,8 +2139,6 @@ class SRMI(Serializable):
         for vari in self.variables:
             self._preprocess_selection(vari)
 
-        #   Once per impute_var: its passes (e.g. shared_value's draws) share
-        #       one saved result
         logger.info("Hyperparameter tuning before SRMI run, if necessary")
         for vari in self.variables:
             #   A tuner without a save folder saves in the run's:
@@ -2138,13 +2150,7 @@ class SRMI(Serializable):
                 vari.parameters["tune_hyperparameter_path"] = os.path.join(
                     self.storage.path_model, "tuning"
                 )
-        if tuning := dict.fromkeys(v.impute_var for v in self.variables if v.parameters.get("tune")):
-            console.say(f"Choosing model settings (tune=True) for: {', '.join(tuning)}")
-        tuned = set()
-        for vari in self.variables:
-            if vari.impute_var not in tuned:
-                tuned.add(vari.impute_var)
-                self._preprocess_tune(vari)
+        tuning_jobs.tune(self, console)
 
     def _preprocess_selection(self, variable: Variable):
         selection_method = variable.preselection.method
@@ -2207,6 +2213,12 @@ class SRMI(Serializable):
                 .to_native()
             )
             df_tune = variable.with_categories(variable.df_where(df_tune))
+            dtype = nw.from_native(df_tune).collect_schema()[variable.impute_var]
+            if variable.parameters.get("steps") and not dtype.is_numeric():
+                #   (one choice for all of its steps, from predicting its place in the order)
+                order = {category: float(i) for i, category in enumerate(variable.parameters["categories"])}
+                rank = nw.col(variable.impute_var).cast(nw.String).replace_strict(order, return_dtype=nw.Float64)
+                df_tune = nw.from_native(df_tune).with_columns(rank).to_native()
 
             parameters = {
                 **size_defaults(informative_donors(df_tune, variable.impute_var)),
@@ -3320,6 +3332,9 @@ class SRMI(Serializable):
         or everything, missing - no propensity model to fit).
         """
         df0 = nw.from_native(self.implicates[0].df).lazy().collect().to_native()
+        for name, group in self.groups.items():
+            if group.automatic:
+                df0 = unit_groups.with_others(df0, group, name, group.sources)
         data = {}
         for vari in variables:
             impute_col = vari.impute_var

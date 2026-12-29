@@ -122,7 +122,8 @@ Your own values take priority over these. Set them with
 srmi.add("hours", universe="worked", parameters=Parameters.LightGBM(tune=True))
 ```
 
-It does this once for each variable, before the first iteration. Settings are compared on what the model is trying to
+It does this once for each variable, before the first iteration, with several variables at a time if there are enough
+CPUs and memory. Settings are compared on what the model is trying to
 predict: the chance of a yes, an average, or each quantile. With `match_on=`, they're chosen for all of its versions
 of the variable together. To control the search, or to save the results
 and use them again in later runs, make your own `Tuner`:

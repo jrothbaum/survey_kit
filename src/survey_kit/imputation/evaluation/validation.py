@@ -62,6 +62,11 @@ def _fail(problem: str) -> None:
     raise ValueError(f"validate(): {problem}")
 
 
+def _fail_differences(problem: str) -> None:
+    logger.error(f"differences(): {problem}")
+    raise ValueError(f"differences(): {problem}")
+
+
 def _units(srmi: SRMI) -> list[str]:
     """The columns for the largest unit there is, e.g. the household. []: each row on its own."""
     index = srmi.bootstrap.index
@@ -281,7 +286,15 @@ def _related(srmi: SRMI, kinds: dict[str, str]) -> tuple[list[str], dict[str, li
         #   ... and an imputed group's larger ones
         for larger in getattr(v, "group_lookup", None) or {}:
             by.setdefault("", []).append(f"{larger}|{v.impute_var}")
-    others = [[name, v] for name, g in srmi.groups.items() for v in g.sources if v in kinds]
+    #   Every member's own answers (not the household's), whether or not the models use the others': a
+    #       model that should and doesn't is what this is for. The others' are added up, so not for categories
+    household = {v.impute_var for v in srmi.variables if v.unit is not None}
+    others = [
+        [name, v]
+        for name, g in srmi.groups.items()
+        for v in kinds
+        if v in g.sources or (kinds[v] in ("yes/no", "number") and v not in household)
+    ]
     return predictors, by, others
 
 
@@ -305,8 +318,9 @@ class Validation(Serializable):
     estimates : pl.DataFrame
         Every estimate, as compare() returns them: shares, means, percentiles,
         by group (for a variable with group_levels=) and correlations with
-        the other variables, the predictors and the other household members'
-        answers.
+        the other variables and the predictors, and between household members'
+        (or partners') answers to the same question, even if the models don't
+        use them.
     issues : pl.DataFrame
         The estimates that are clearly off, worst first: more than 3 standard
         errors from the reported one, or more than 2 and outside of its 95%
@@ -450,6 +464,100 @@ class Validation(Serializable):
             table = table.join(df, on=keys, how="left", nulls_equal=True, maintain_order="left")
         imputed = table.select(f"___{i}" for i in range(len(files))).to_numpy()
         return _with_results(table.select(keys), table["estimate"].to_numpy(), table["se"].to_numpy(), imputed)
+
+    # -----------------------------------------------------------------------
+    def differences(
+        self,
+        df=None,
+        columns: list[str] | None = None,
+        variables: list[str] | None = None,
+        whose: list[str] | None = None,
+        categorical: list[str] | None = None,
+    ) -> pl.DataFrame:
+        """
+        Where the reported and the imputed answers differ, by any column: a way
+        to look for what a model is missing, including columns it was never given.
+
+        Each variable is compared with every column for the person, for their
+        partner and for the others in their household (each of the SRMI's
+        groups), and with everyone's other imputed answers. For each of a
+        column's values (or fifths, for a number), it compares the average of the
+        reported answers with the average of the imputed ones.
+
+        With many columns and variables, this can take a while. Pass columns=,
+        variables= or whose= to do less.
+
+        It's a list of what differs, not of what's wrong. Some reasons:
+
+        - The model needs that column, or the partner's.
+        - It's a total that includes the answer. It has to be calculated again
+          from the imputed answers.
+        - It wasn't known for the hidden people either, such as another question
+          they didn't answer. Then no model could use it.
+        - Chance, for the smaller ones.
+
+        Parameters
+        ----------
+        df : DataFrame, optional
+            More columns to look at, such as the original file. It's matched to
+            the data by the SRMI's index=. By default, the SRMI's own data.
+        columns : list[str], optional
+            Only these columns. By default, all of them.
+        variables : list[str], optional
+            Only these imputed variables. By default, all of them.
+        whose : list[str], optional
+            Only the columns of the person ("") or of these groups, such as
+            ["", "couple"]. By default, the person's and every group's.
+        categorical : list[str], optional
+            Numbers that are codes, such as occupations. Each of the most common
+            is compared, instead of fifths. (Not needed with 25 values or fewer, or
+            for the SRMI's own categories.)
+
+        Returns
+        -------
+        pl.DataFrame
+            One row for each variable and column that differ, largest first:
+
+            - variable, by : the imputed variable, and the column
+            - whose : "" for the person's own, or the group it's from ("couple", "hh")
+            - group : the value where they differ the most, and n, how many people
+            - reported, imputed : the averages there. A share for a yes/no, and for
+              a number, the average percentile among people who have some
+            - error : how much further apart they are than for everyone, in
+              standard errors. At least 3
+            - explains : how much of the variation in the reported answers is
+              between the column's groups. Near 1, it nearly is the answer
+            - in_model : whether the variable's model has it, by this name
+
+        Examples
+        --------
+        >>> check = srmi.validate()
+        >>> check.differences()
+        >>> check.differences(original).filter(pl.col("variable") == "medicaid")
+        """
+        from .differences import find
+
+        rows = self._reported()
+        index = [c for c in self.srmi.index if not c.startswith("___")]
+        given = _collected(self.srmi.df if df is None else df)
+        if missing := [c for c in [*index, *(columns or [])] if c not in given.columns]:
+            _fail_differences(f"{missing} not in the data")
+        for name, asked, known in [("variables", variables, [*self.kinds]), ("whose", whose, ["", *self.srmi.groups])]:
+            if unknown := [v for v in asked or [] if v not in known]:
+                _fail_differences(f"{name}= has {unknown}, and it can have {known}")
+        variables = [*self.kinds] if variables is None else variables
+        whose = ["", *self.srmi.groups] if whose is None else whose
+        if columns is None:
+            columns = [c for c in given.columns if not c.startswith("___") and c not in (*index, self.weight)]
+        columns = [c for c in columns if c not in self.kinds]
+        given = given.select(*(c for c in index if c not in columns), *columns).cast({c: rows.schema[c] for c in index})
+        if given.select(index).is_duplicated().any():
+            _fail_differences(f"more than one row for some of {index}")
+        given = rows.select(index).join(given, on=index, how="left", maintain_order="left")
+        codes = [*(categorical or []), *self.srmi.categories]
+        found = find(self, given, columns, codes, variables, whose)
+        logger.info(f"differences(): {found.height:,} found, in {len(columns):,} columns and {len(variables):,} variables")
+        return found
 
     # -----------------------------------------------------------------------
     #   The hidden rows of a file. An answer that wasn't hidden, or wasn't reported, is missing

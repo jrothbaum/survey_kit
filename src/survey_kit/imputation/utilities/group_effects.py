@@ -20,7 +20,7 @@ from dataclasses import replace
 import numpy as np
 import polars as pl
 
-from .random_intercepts import NestedGroups, encode_nested_groups, fit_random_intercepts
+from .random_intercepts import NestedGroups, _posterior_at, encode_nested_groups, fit_random_intercepts
 
 #   Donors' own answers aren't in their own group's effect: each fold's come
 #       from the others
@@ -55,13 +55,19 @@ def _reduce(answers: np.ndarray, codes: np.ndarray) -> np.ndarray:
     return answers @ directions[:_MAX_EFFECTS].T
 
 
-def _effects(groups: NestedGroups, answer: np.ndarray, rows: np.ndarray, init=None):
-    """Every finest group's effect on one column of the answers, from these donors."""
+def _effects(groups: NestedGroups, answer: np.ndarray, rows: np.ndarray, variances_of=None):
+    """
+    Every finest group's effect on one column of the answers, from these donors. variances_of: a fit to use the
+    variances of, instead of estimating them. (Leaving out a fold hardly changes them, and they're the slow part.)
+    """
     codes = [level[rows] for level in groups.codes_model]
     some = replace(groups, codes_model=codes)
     y = answer[rows]
     average = y.mean()
-    fit = fit_random_intercepts(some, y - average, np.ones(len(y)), init=init, tol=_TOLERANCE)
+    if variances_of is None:
+        fit = fit_random_intercepts(some, y - average, np.ones(len(y)), tol=_TOLERANCE)
+    else:
+        fit = _posterior_at(some, y - average, np.ones(len(y)), variances_of)
     return average + fit.mean_v[-1], fit
 
 
@@ -91,7 +97,7 @@ def group_effects(
         out_recipients[:, j] = effect[finest_recipients]
         for k in range(fold.max() + 1) if n > 1 else []:
             mine = fold == k
-            effect, _ = _effects(groups, answer, np.flatnonzero(~mine), init=fit)
+            effect, _ = _effects(groups, answer, np.flatnonzero(~mine), variances_of=fit)
             out_donors[mine, j] = effect[finest[mine]]
     if n == 1:
         out_donors[:] = answers

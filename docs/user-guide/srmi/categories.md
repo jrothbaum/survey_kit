@@ -168,6 +168,9 @@ srmi.add_category(
 Each step has its own model, and only uses people it still matters for. Someone who didn't finish high school isn't in
 the models for college. If education were numbers, you could write the steps as `c("education") >= 2`.
 
+When the category is ordered and every step is a yes/no, as here, the steps use LightGBM, like any other yes/no. To use
+the category model instead, add `modeltype=Variable.ModelType.OrderedCategorical`.
+
 A step can also be a category. For occupation, you could impute the major group first, such as professional or service:
 
 ```python

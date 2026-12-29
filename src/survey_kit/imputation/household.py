@@ -24,10 +24,18 @@ class Household:
       models that can't, set missing_value=0
     - unit_{name}, about the other household members
 
-    Those from imputed answers are kept up to date as they're imputed. None are
-    in a model unless you put them there: partner_columns(), unit_columns(), or
-    columns() for both, give you the names. Each takes the original variables'
-    names, or nothing for all of them.
+    Partners' answers to everything you impute help to predict each other's, as
+    they're related in nearly everything. By default they're in every model (in
+    a regression, only the partner's answer to the same question), and the other
+    household members' answers are in the model for the same question. Leave one
+    out with add(others=False). These columns are only made while a model uses
+    them, so they aren't in the completed data.
+
+    The columns you ask for here are in the data, and those from imputed answers
+    are kept up to date as they're imputed. They're only in the models you put
+    them in: partner_columns(), unit_columns(), or columns() for both, give you
+    the names. Each takes the original variables' names, or nothing for all of
+    them.
 
     Parameters
     ----------
@@ -44,7 +52,9 @@ class Household:
         Variables you don't impute, such as age, to make the partner's value of.
     partner_answers : list[str], optional
         Variables you do impute, to make the partner's value of. For a
-        True/False variable it's 1 or 0.
+        True/False variable it's 1 or 0. By default None, to use all of
+        them, as above. With a list, it's only those, in the models you put
+        them in. [] is for none.
     others : dict[str, polars expression], optional
         A name, and a summary of everyone else in the household, e.g.
         {"children": (pl.col("age") < 18).sum()} for unit_children. For
@@ -52,7 +62,9 @@ class Household:
         missing (or missing_value). Of variables you don't impute.
     others_answers : list[str], optional
         Variables you do impute, to make the total over the other household
-        members of. (For a True/False variable, how many are True.)
+        members of. (For a True/False variable, how many are True.) By
+        default None, to use each one for the same question, as above. With a
+        list, it's only those, in the models you put them in. [] is for none.
     partner_prefix, unit_prefix : str, optional
         What the new names start with. By default "sp_" and "unit_".
     missing_value : float, optional
@@ -113,6 +125,9 @@ class Household:
         self.head = head
         self.others = others or {}
         self.partner_characteristics = partner_characteristics or []
+        #   Without a list, everything that's imputed
+        self.all_partner_answers = partner_answers is None
+        self.all_others_answers = others_answers is None
         self.partner_answers = partner_answers or []
         self.others_answers = others_answers or []
         self.partner_prefix = partner_prefix
@@ -157,6 +172,7 @@ class Household:
             prefix=self.unit_prefix,
             in_every_model=False,
         )
+        hh.automatic = self.all_others_answers
         out = {"hh": hh}
         if self.partner is not None:
             out["couple"] = Group.pairs(
@@ -166,8 +182,9 @@ class Household:
                 sources=self.partner_answers,
                 prefix=self.partner_prefix,
                 alone_value=self.missing_value,
-                in_every_model=False,
+                in_every_model=self.all_partner_answers,
             )
+            out["couple"].automatic = self.all_partner_answers
         return out
 
     def add_to(self, df: pl.DataFrame) -> pl.DataFrame:

@@ -69,6 +69,46 @@ check.compare(by_region)
 
 It has the same columns: the reported and imputed estimates, the interval, and whether it's covered.
 
+## Look for what the models are missing
+
+`differences()` lists where the imputed answers go with another column differently than the reported ones do. Start with
+the variables in the imputation, and then try all of the columns in your original data, including those that aren't in
+any model:
+
+```python
+check.differences()
+check.differences(original)
+```
+
+It also compares each person to the others in the groups you set up with `Household`, such as their spouse. Each row is
+one variable and one column, with the largest differences first:
+
+| Column | What it is |
+|---|---|
+| `variable`, `by` | The imputed variable, and the column it goes with |
+| `whose` | Whose column it is: empty for the person's own, or the group's name, such as `couple` |
+| `group` | The people for whom it's furthest off: a value of the column, or a range of it |
+| `reported`, `imputed` | Their average: the share of "yes", or for a number, the average percentile |
+| `error` | The difference, in standard errors, compared to everyone's |
+| `explains` | How much of the reported answers the column explains, from 0 to 1 |
+| `in_model` | Whether the variable's model has that column |
+
+A survey's original file often has the same answer under another name, or its follow-up questions. They come first, with
+`explains` near 1. To see the others:
+
+```python
+check.differences(original).filter(pl.col("explains") < 0.5)
+```
+
+It's a list of places to look, such as a predictor to add, a spouse's answer to include, or a total to recalculate. Which
+ones matter is up to you.
+
+With many columns it can take a while. To do less, choose the columns, the imputed variables, or whose columns:
+
+```python
+check.differences(original, columns=["occupation", "tenure"], variables=["insured"], whose=["couple"])
+```
+
 ## What if a whole group hadn't answered?
 
 Choose who to hide, instead of a random share:

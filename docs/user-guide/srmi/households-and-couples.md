@@ -56,9 +56,9 @@ So a spouse's earnings help to predict someone's insurance and SNAP, as well as 
 If both spouses skipped the question, SRMI imputes one first and uses that value to predict the other. The two are
 then related, as they are for couples who answered.
 
-??? tip "A shorter way, with their characteristics too"
-    Spouses' ages and education help as well as their answers. `SRMI.Household` makes both groups and all of the new
-    columns from one description:
+??? tip "A shorter way, for all of their answers"
+    With `SRMI.Household`, you don't have to list the answers. It makes both groups, and spouses' answers to everything
+    you impute are in every model:
 
     ```python
     people = SRMI.Household(
@@ -67,31 +67,26 @@ then related, as they are for couples who answered.
         partner="spouse_number",
         head=pl.col("person_number") == 1,
         partner_characteristics=["age", "sex", "education"],
-        partner_answers=["earnings", "interest"],
-        others={"children": (pl.col("age") < 18).sum()},
-        others_answers=["earnings"],
     )
+    srmi = SRMI(df, predictors=["age", "sex", "education", *people.columns()], household=people, shared="couple")
     ```
 
-    `_characteristics` are variables you don't impute, and `_answers` are ones you do, updated as they're imputed. The
-    new columns are only in the models you put them in. `people` gives you their names, for all the variables or
-    the ones you ask for:
+    The other household members' answers are used too, to predict the same question. To leave one out, use
+    `srmi.add("hours", others=False)`. These columns are temporary, so they aren't in your completed files.
+
+    `partner_characteristics` are variables you don't impute, such as a spouse's age. They're only in the models you put
+    them in. `people` gives you their names, for all the variables or the ones you ask for:
 
     ```python
-    people.partner_columns()  # sp_age, sp_sex, sp_education, sp_earnings, sp_interest and no_partner
-    people.unit_columns()     # unit_children and unit_earnings
-    people.columns()          # both
-    people.columns("age")     # sp_age, no_partner and unit_children
+    people.columns()       # sp_age, sp_sex, sp_education and no_partner
+    people.columns("age")  # sp_age and no_partner
     ```
 
-    To have them in every model, or only in one:
+    You can also make your own from everyone else in the household, with
+    `others={"children": (pl.col("age") < 18).sum()}`.
 
-    ```python
-    predictors = ["age", "sex", "education"]
-    srmi = SRMI(df, predictors=[*predictors, *people.columns()], household=people, shared="couple")
-
-    srmi.add("hours", model=[*predictors, *people.columns("age", "sex")])
-    ```
+    To choose the answers yourself, list them in `partner_answers=` and `others_answers=`. Then those columns stay in the
+    data, and they're only in the models you put them in, as above.
 
     For people without a partner, the `sp_` columns are missing. LightGBM can use them that way. Regressions can't, so
     set `missing_value=0` for those: people without a partner get 0, and `no_partner` tells them apart from a real 0.

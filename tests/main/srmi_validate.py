@@ -9,6 +9,9 @@ SRMI.validate(): hides answers that were reported, imputes them, and compares.
 5. hide_where= hides exactly those rows; both or neither, and other mistakes
 6. The SRMI is as it was: run() gives the same imputations with and without validate()
 7. compare(), save and load
+8. Partners' answers are compared with each other, even if the model doesn't use them
+9. differences() finds what the models don't have: a code, a partner's code, partners' own answers and
+   an old total, and not much else
 """
 
 import os
@@ -96,6 +99,89 @@ def households(n_households: int = 3000) -> SRMI:
     return srmi
 
 
+def couples(answers: list[str]) -> Validation:
+    """Partners nearly always have the same coverage. partner_answers= says whether the model knows that."""
+    set_seed(11)
+    rng = RandomNumberGenerator()
+    n = 3000
+    df = pl.DataFrame({"hh": [i // 2 for i in range(2 * n)], "line": [1 + i % 2 for i in range(2 * n)]}).with_columns(
+        partner=3 - c("line"), age=pl.Series(rng.integers(16, 80, 2 * n)),
+        covered=pl.Series(rng.random(n) < 0.3).repeat_by(2).explode() ^ pl.Series(rng.random(2 * n) < 0.05),
+        rent=pl.Series(rng.lognormal(5, 1, n)).repeat_by(2).explode(),
+    )  # fmt: skip
+    people = SRMI.Household("hh", line="line", partner="partner", head=c("line") == 1, partner_answers=answers, others_answers=[])
+    srmi = SRMI(
+        df, index=["hh", "line"], predictors=["age", *people.columns()], household=people,
+        parameters=Parameters.LightGBM(parameters={"num_iterations": 20, "num_leaves": 4, "num_threads": 2}),
+        n_implicates=3, n_iterations=4, seed=3, parallel=False,
+        storage=SRMI.Storage(path_model=f"{folder}/couples_{len(answers)}", force_start=True),
+    )  # fmt: skip
+    return srmi.add("covered").add("rent", unit="hh").validate(hide_share=0.3)
+
+
+def partners_answers() -> None:
+    """8) A relationship between partners that's left out of the model is still checked, and found."""
+    pair = (c("variable") == "covered") & (c("by") == "covered (couple)")
+    without, with_it = couples([]), couples(["covered"])
+    print(without.issues, with_it.issues)
+    missing, found = (check.estimates.filter(pair).row(0, named=True) for check in (without, with_it))
+    assert missing["reported"] > 0.6 and missing["imputed"] < 0.2, missing
+    assert without.issues.filter(pair).height == 1, without.issues
+    assert found["imputed"] > missing["imputed"] + 0.3, found
+    #   (the household's own answer is the same for both)
+    assert not without.estimates.filter(c("by").str.starts_with("rent (")).height
+
+
+def differences() -> None:
+    """9) pay depends on a code (without an order) and the partner's, and the models have neither."""
+    set_seed(11)
+    rng = RandomNumberGenerator()
+    n = 8000
+    df = pl.DataFrame({"hh": [i // 2 for i in range(n)], "line": [1 + i % 2 for i in range(n)]}).with_columns(
+        partner=3 - c("line"), age=pl.Series(rng.integers(16, 80, n)), code=pl.Series(rng.integers(0, 40, n)),
+        covered=pl.Series(rng.random(n // 2) < 0.3).repeat_by(2).explode() ^ pl.Series(rng.random(n) < 0.05),
+        **{f"noise{i}": pl.Series(rng.normal(size=n)) for i in range(20)},
+    ).with_columns(theirs=c("code").sum().over("hh") - c("code")).with_columns(
+        pay=(8 + c("age") / 40 + (c("code") % 4 == 1) - 0.8 * (c("theirs") % 4 == 2) + 0.5 * pl.Series(rng.normal(size=n))).exp()
+    )  # fmt: skip
+    #   (in another order, and with the people who aren't in the SRMI too)
+    original = df.with_columns(total=c("pay") * 1.1 + 50, kind=pl.format("k{}", c("code") % 4)).drop("theirs")
+    original = pl.concat([original, original.head(10).with_columns(c("hh") + n)]).reverse()
+    srmi = SRMI(
+        df.drop("code", "theirs", pl.selectors.starts_with("noise")), index=["hh", "line"], predictors=["age"],
+        household=SRMI.Household("hh", line="line", partner="partner", head=c("line") == 1, partner_answers=[], others_answers=[]),
+        parameters=Parameters.LightGBM(parameters={"num_iterations": 40, "num_leaves": 8, "num_threads": 2}),
+        n_implicates=3, n_iterations=2, seed=3, parallel=False,
+        storage=SRMI.Storage(path_model=f"{folder}/differences", force_start=True),
+    )  # fmt: skip
+    check = srmi.add("covered").add("pay").validate(hide_share=0.3)
+    found = check.differences(original.lazy())
+    print(found)
+    assert found["error"].is_not_null().all() and found["error"].abs().is_sorted(descending=True)
+    listed = {(r["variable"], r["whose"], r["by"]): r for r in found.iter_rows(named=True)}
+    assert listed["pay", "", "kind"]["group"] == "k1" and listed["pay", "couple", "kind"]["group"] == "k2", found
+    assert listed["covered", "couple", "covered"]["reported"] > 0.7 > 0.5 > listed["covered", "couple", "covered"]["imputed"]
+    assert listed["pay", "", "total"]["explains"] > 0.9 and not listed["pay", "", "total"]["in_model"]
+    #   What the model has isn't there, and hardly any of the 80 that are noise are
+    assert ("pay", "", "age") not in listed and sum("noise" in by for _, _, by in listed) <= 5, found
+    #   Only some of it, with the same results
+    alone = check.differences(original, columns=["kind"], variables=["pay"], whose=[""])
+    same = found.filter(variable="pay", whose="").filter(c("by").is_in(["kind", "covered", "pay"]))
+    assert_frame_equal(alone, same)
+    assert check.differences().filter(c("by").str.starts_with("noise")).is_empty()
+    for bad, message in [(dict(df=original, columns=["nothing"]), "nothing"), (dict(df=pl.concat([original] * 2)), "more than one row"),
+                         (dict(variables=["x"]), "variables="), (dict(whose=["spouse"]), "whose=")]:  # fmt: skip
+        try:
+            check.differences(**bad)
+        except ValueError as error:
+            assert message in str(error), error
+        else:
+            raise AssertionError(message)
+    #   Nobody whose answer was hidden had one
+    check.df_known = check.df_known.with_columns(pay=pl.lit(False))
+    assert set(check.differences(original)["variable"]) == {"covered"}
+
+
 def other_kinds() -> None:
     """Variables made by hand, hot decks, first_alone=, an ordered text category, pandas and parallel jobs."""
     import narwhals as nw
@@ -160,6 +246,8 @@ def other_kinds() -> None:
 
 
 def main() -> None:
+    partners_answers()
+    differences()
     other_kinds()
 
     #   1) The right model

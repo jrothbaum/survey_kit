@@ -105,6 +105,7 @@
         show_source: false
         members:
             - compare
+            - differences
             - save
             - load
 

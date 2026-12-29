@@ -448,7 +448,7 @@ class Implicate(Serializable):
                     if len(exclude_list) > 0:
                         vari = deepcopy(vari)
                         vari.exclude_variables_from_models(
-                            df=self.parent.df, additional_exclude=exclude_list
+                            df=self.df, additional_exclude=exclude_list
                         )
                 self._impute_variable(
                     variable=vari,
@@ -456,17 +456,6 @@ class Implicate(Serializable):
                     variable_index=variable_index,
                     path_diagnostics=f"{self.path_logs}/{self.status_iteration:03d}.{variable_index:04d}.{vari.impute_var}.log",
                 )
-
-                unit = getattr(vari, "unit", None)
-                if unit is not None:
-                    #   Unit-level: the representative's value, on every member
-                    group = self._groups()[unit]
-                    dtype = nw.from_native(self.df).collect_schema()[vari.impute_var]
-                    self.df = (
-                        nw.from_native(self.df)
-                        .with_columns(group.broadcast_expr(unit, vari.impute_var, dtype))
-                        .to_native()
-                    )
 
                 self._call_pre_post_functions(vari.transforms.post)
 

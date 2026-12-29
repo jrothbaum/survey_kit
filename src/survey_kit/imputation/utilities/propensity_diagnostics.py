@@ -171,7 +171,7 @@ def fit_propensity(
         #       than treating the codes as ordered numbers.
         df_native = df_native.with_columns(
             [
-                pl.col(c).cast(pl.Categorical).to_physical().alias(c)
+                pl.col(c).cast(pl.String).cast(pl.Categorical).to_physical().alias(c)
                 for c in categorical_feature
                 if c in df_native.columns
             ]

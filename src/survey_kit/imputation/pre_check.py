@@ -72,7 +72,9 @@ def find(srmi, predictors_of, threshold: float = THRESHOLD) -> tuple[list[dict],
         if name.startswith("___") or name not in df.columns:
             continue
         predictors, _ = checks.setdefault(name, ([], variable.sample.Where))
-        predictors += [p for p in predictors_of(variable) if p in df.columns and p != name and p not in predictors]
+        #   (someone else's answer to the same question can be close to it, but isn't made from it)
+        skip = {name, *(group.others_name(g, name) for g, group in srmi.groups.items())}
+        predictors += [p for p in predictors_of(variable) if p in df.columns and p not in skip and p not in predictors]
 
     threads = min(Config().cpus, MAX_THREADS)
     if srmi.parallel.enabled and srmi.parallel.call_inputs is not None and srmi.parallel.call_inputs.max_cpus > 0:

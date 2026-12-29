@@ -33,6 +33,7 @@ def unchanged_if_it_fails(srmi):
         srmi.df, list(srmi.variables), list(srmi.added), dict(srmi.universes), dict(srmi.categories),
         dict(srmi.universe_uses), dict(srmi.universe_steps),
     )  # fmt: skip
+    sources = {name: list(group.sources) for name, group in srmi.groups.items()}
     try:
         yield
     except Exception:
@@ -40,11 +41,24 @@ def unchanged_if_it_fails(srmi):
             srmi.df, srmi.variables, srmi.added, srmi.universes, srmi.categories,
             srmi.universe_uses, srmi.universe_steps,
         ) = before  # fmt: skip
+        for name, group in srmi.groups.items():
+            group.sources = sources[name]
         raise
 
 
+def _use_others(srmi, name: str, dtype, unit: str | None) -> None:
+    """SRMI.Household, without a list of answers: the partner's and other members' answers to this one."""
+    if unit is not None or not (dtype.is_numeric() or dtype in (nw.Boolean, pl.Boolean)):
+        return
+    for group_name, group in srmi.groups.items():
+        if group.automatic and name not in group.sources:
+            #   (several people's categories can't be added up)
+            if group_name == "couple" or srmi.categories.get(name, []) is not None:
+                group.sources.append(name)
+
+
 def add(
-    srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings, same_as=None,
+    srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings, same_as=None, others=True,
 ) -> None:  # fmt: skip
     _check(srmi, [name], unit, before)
     asked = universe
@@ -83,7 +97,10 @@ def add(
         .drop(_TEMPORARY)
         .to_native()
     )
-    if _settings(srmi, settings)["modeltype"] in _ALL_AT_ONCE:
+    if others:
+        _use_others(srmi, name, dtype, unit)
+    if _settings(srmi, settings)["modeltype"] == Variable.ModelType.TwoSampleRegression:
+        #   (it can't draw a group's members one at a time)
         settings = {"within_unit": False, **settings}
     variable = Variable(
         name,
@@ -108,13 +125,6 @@ def add(
     srmi.universes[name] = asked
 
 
-#   Models that can't draw a group's members one at a time, as add_category() doesn't either
-_ALL_AT_ONCE = (
-    Variable.ModelType.Multinomial,
-    Variable.ModelType.OrderedCategorical,
-    Variable.ModelType.TwoSampleRegression,
-)
-
 #   The models that impute a category
 _CATEGORY_MODELS = (
     Variable.ModelType.Multinomial,
@@ -126,7 +136,7 @@ _CATEGORY_MODELS = (
 
 def add_category(
     srmi, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value, first_alone,
-    before, group_levels, settings, same_as=None,
+    before, group_levels, settings, same_as=None, others=True,
 ) -> None:
     MT = Variable.ModelType
     _check(srmi, [name], unit, before)
@@ -149,6 +159,9 @@ def add_category(
     ):
         _fail(name, f"it's text, so the others' values can't be added up: take it out of {sources[0]!r}'s sources")
 
+    if others:
+        srmi.categories[name] = [] if ordered else None
+        _use_others(srmi, name, answers.dtype, unit)
     order = None
     if ordered:
         order = categories or (given or {}).get("categories") or defined
@@ -156,6 +169,12 @@ def add_category(
         found = answers.cast(pl.String).to_list() if answers.dtype in _TEXT else answers.to_list()
         if order and (unlisted := set(found) - set(order)):
             _fail(name, f"its values include {sorted(unlisted, key=str)}, which aren't in categories={order}")
+
+    if ordered and _steps_with_lightgbm(srmi, name, answers, steps, settings, same_as):
+        settings = _lightgbm_steps(srmi, name, answers, order, steps, split_within, group_levels, settings)
+        add(srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings, None, others)
+        srmi.categories[name] = order
+        return
 
     default = MT.OrderedCategorical if ordered else MT.Multinomial
     if srmi.defaults.modeltype in (MT.HotDeck, MT.StatMatch) and given is None:
@@ -184,7 +203,7 @@ def add_category(
             parameters.update(Parameters._category_steps(steps, split_within))
         if group_levels:
             settings = with_group_levels(
-                srmi, name, group_levels, {"within_unit": False, **settings, "modeltype": modeltype, "parameters": parameters}
+                srmi, name, group_levels, {**settings, "modeltype": modeltype, "parameters": parameters}
             )
             parameters = settings["parameters"]
         if parameters.get("steps"):
@@ -192,9 +211,6 @@ def add_category(
                 _fail(name, "steps= is for the default hot deck, without error=")
             _check_steps(name, answers, parameters["steps"])
         settings = {**settings, "parameters": parameters}
-        #   (these draw everyone at once, not one member of a group at a time)
-        if any(name in group.sources for group in srmi.groups.values()):
-            settings.setdefault("within_unit", False)
     elif steps is not None or split_within:
         _fail(name, f"steps= is for Multinomial and OrderedCategorical, not {modeltype}")
     elif group_levels:
@@ -202,12 +218,52 @@ def add_category(
 
     add(
         srmi, name, value, missing, universe, unit, no_value, first_alone, before,
-        {**settings, "modeltype": modeltype}, same_as,
+        {**settings, "modeltype": modeltype}, same_as, others,
     )  # fmt: skip
     srmi.categories[name] = order
     if same_as is not None:
         #   (the same categories, unless SRMI() or add_category() says otherwise)
         srmi.categories.setdefault(same_as, order)
+
+
+def _steps_with_lightgbm(srmi, name: str, answers: pl.Series, steps, settings: dict, same_as) -> bool:
+    """An ordered category's steps, if they're all yes/nos, unless another model is asked for."""
+    MT = Variable.ModelType
+    asked = settings.get("modeltype")
+    if asked not in (None, MT.LightGBM):
+        return False
+    if steps is None:
+        return False
+    steps = steps if isinstance(steps, (list, tuple)) else [steps]
+    if asked is None:
+        given = settings.get("parameters")
+        other_default = srmi.defaults.modeltype in (MT.OrderedCategorical, MT.HotDeck, MT.StatMatch)
+        if same_as is not None or (given is None and other_default) or (given is not None and "quantiles" not in given):
+            return False
+    _check_steps(name, answers, steps)
+    if all(codes.max() < 2 for codes in step_codes(answers, steps)):
+        return True
+    if asked is None:
+        return False
+    _fail(name, "LightGBM's steps have to be yes/nos, such as pl.col('education') >= 39. Leave out modeltype=")
+
+
+def _lightgbm_steps(srmi, name, answers, order, steps, split_within, group_levels, settings: dict) -> dict:
+    MT = Variable.ModelType
+    given = settings.get("parameters")
+    if given is None and srmi.defaults.modeltype in (None, MT.LightGBM):
+        given = srmi.defaults.parameters
+    settings = with_group_levels(
+        srmi, name, group_levels, {**settings, "modeltype": MT.LightGBM, "parameters": given or Parameters.LightGBM()}
+    )
+    parameters = {
+        **settings["parameters"],
+        **Parameters._category_steps(steps, split_within),
+        "categories": order or sorted(answers.to_list()),
+    }
+    if not answers.dtype.is_numeric():
+        parameters["match_on"] = None
+    return {**settings, "parameters": parameters}
 
 
 _TEXT = (pl.String, pl.Categorical, pl.Enum)
@@ -275,7 +331,7 @@ def define_categories(srmi, categorical: list[str] | None, ordered: dict | list 
 
 def add_two_part(
     srmi, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared, first_alone, before, transforms,
-    group_levels, settings,
+    group_levels, settings, others=True,
 ) -> None:
     if name in srmi.categories:
         _fail(name, "it's a category in SRMI(categorical=, ordered=), and add_two_part() is for amounts")
@@ -325,6 +381,8 @@ def add_two_part(
         .to_native()
     )
 
+    for column in (yn_var, name) if others else ():
+        _use_others(srmi, column, srmi.df.schema[column], unit)
     srmi.df, pair = Variable.two_part(
         srmi.df,
         name,
@@ -533,8 +591,8 @@ def check_category_model(srmi, variable: Variable) -> None:
 def _imputed_groups(srmi) -> None:
     """
     group_levels=["major_group", "occupation"], when occupation is imputed: which
-    major group each one is in, for Variable.with_larger_groups(). Until it's
-    imputed, someone with a missing occupation has no major group either: the
+    major group each one is in (see add_steps()). Until it's imputed,
+    someone with a missing occupation has no major group either: the
     data's can be the real one of an answer that was hidden, or go with an
     occupation that isn't used.
     """
@@ -560,8 +618,53 @@ def _imputed_groups(srmi) -> None:
                     f"imputed {smallest} isn't known. Make {group} missing where {smallest} is",
                 )
             imputed[smallest].group_lookup[group] = [pairs[smallest].to_list(), pairs[group].to_list()]
-            known = nw.when(~nw.col(smallest).is_null()).then(nw.col(group)).alias(group)
-            srmi.df = nw.from_native(srmi.df).with_columns(known).to_native()
+            srmi.df = srmi.df.with_columns(larger_groups(srmi, smallest, {group: imputed[smallest].group_lookup[group]}))
+
+
+def larger_groups(srmi, name: str, lookup: dict[str, list]) -> list[pl.Expr]:
+    """
+    The larger groups that go with a variable's values: {larger group: [values, groups]}.
+    (None if nobody who reported a larger group has this value.)
+    """
+    schema = srmi.df.schema
+    return [
+        pl.col(name).replace_strict(values, groups, default=None).cast(schema[larger]).alias(larger)
+        for larger, (values, groups) in lookup.items()
+    ]
+
+
+def has_donors(variable: Variable) -> bool:
+    parameters = variable.parameters or {}
+    return "donate_list" in parameters and parameters.get("error") != Parameters.ErrorDraw.Random
+
+
+def add_steps(srmi) -> None:
+    """
+    What goes with an imputed value.
+
+    - An imputed occupation comes with its donor's major group. Without a donor
+      (it's copied from same_as=, or drawn by the user's own model), it's looked up.
+    - A household's answer is copied from the householder to every member.
+    """
+    lookups = {v.impute_var: v.group_lookup for v in srmi.variables if getattr(v, "group_lookup", None)}
+    PrePost = Variable.PrePost
+    for variable in srmi.variables:
+        name, unit = variable.impute_var, getattr(variable, "unit", None)
+        first, last = [], []
+        if unit is not None:
+            dtype = nw.from_native(srmi.df).schema[name]
+            first = [PrePost.NarwhalsExpression(srmi.groups[unit].broadcast_expr(unit, name, dtype))]
+        if name in lookups and has_donors(variable):
+            donated = variable.parameters["donate_list"] or []
+            larger = [group for group in lookups[name] if group not in donated]
+            #   (a copy: the parameters can be shared with other variables)
+            variable.parameters = {**variable.parameters, "donate_list": [*donated, *larger]}
+            variable.exclude_variables_from_models(df=srmi.df)
+        else:
+            name = (getattr(variable, "same_as", None) or [name])[0]
+            if name in lookups:
+                last = [PrePost.PolarsExpression(larger_groups(srmi, name, lookups[name]))]
+        variable.transforms.post = [*first, *variable.transforms.post, *last]
 
 
 def set_in_every_model(srmi, name: str, in_every_model: bool) -> None:
@@ -578,13 +681,17 @@ def _finish_models(srmi) -> None:
         #   Again, from the data as it is now
         unit_groups.validate(srmi.df, srmi.groups)
         srmi.df = unit_groups.with_features(srmi.df, srmi.groups)
+        for name, group in _automatic(srmi).items():
+            if group.alone_value is None and any(v.modeltype in _FEW_PREDICTORS for v in srmi.variables):
+                group.alone_value = 0
+            srmi.df = unit_groups.with_others(srmi.df, group, name, group.sources)
     imputed = [v.impute_var for v in srmi.variables if not v.impute_var.startswith("___")]
     model = list(dict.fromkeys(srmi.defaults.predictors + srmi.added + imputed))
     for name, group in srmi.groups.items():
         if not getattr(group, "in_every_model", True):
             continue
         model.append(group.n_name(name))
-        for source in group.sources:
+        for source in [] if group.automatic else group.sources:
             model.extend(group.feature_names(name, source))
     only_groups = {v.impute_var for v in srmi.variables if not getattr(v, "in_every_model", True)}
     model = [name for name in model if name not in only_groups]
@@ -595,9 +702,56 @@ def _finish_models(srmi) -> None:
             also = getattr(variable, "also_predict_from", [])
             #   (and the group effects are fit unweighted, so the weight is a predictor: see SRMI.AddVariable())
             weight = [variable.weight] if grouped and variable.weight else []
-            variable.model = [name for name in dict.fromkeys([*model, *also, *weight]) if name not in grouped]
+            others = _others_answers(srmi, variable, only_groups)
+            variable.model = [name for name in dict.fromkeys([*model, *others, *also, *weight]) if name not in grouped]
             variable.exclude_variables_from_models(df=srmi.df)
     _check_household(srmi)
+
+
+#   They can't choose among many predictors, or use missing ones
+_FEW_PREDICTORS = (
+    Variable.ModelType.Regression,
+    Variable.ModelType.SklearnModel,
+    Variable.ModelType.TwoSampleRegression,
+)
+
+
+def _automatic(srmi) -> dict:
+    return {name: group for name, group in srmi.groups.items() if group.automatic}
+
+
+def _others_answers(srmi, variable: Variable, only_groups: set[str]) -> list[str]:
+    """Everyone's answers from an automatic group with in_every_model, or only to the same question."""
+    return [
+        group.others_name(name, source)
+        for name, group in _automatic(srmi).items()
+        for source in group.sources
+        if source == variable.impute_var
+        or (group.in_every_model and variable.modeltype not in _FEW_PREDICTORS and source not in only_groups)
+    ]
+
+
+def use_others_as_needed(srmi) -> None:
+    """The automatic groups' columns, in steps: made just before each model that uses them, and dropped after."""
+    srmi.df = unit_groups._drop_columns(srmi.df, unit_groups.automatic_features(srmi.groups))
+    Function = Variable.PrePost.Function
+    for name, group in _automatic(srmi).items():
+        for variable in srmi.variables:
+            model = variable.model if isinstance(variable.model, list) else re.findall(r"\w+", variable.model or "")
+            used = {*model, *group_columns((variable.parameters or {}).get("group_levels"))}
+            sources = [source for source in group.sources if group.others_name(name, source) in used]
+            if not sources:
+                continue
+            made = [group.others_name(name, source) for source in sources]
+            steps = variable.transforms
+            #   (after the user's steps before it, which can change the answers)
+            steps.pre = [*steps.pre, Function(unit_groups.with_others, dict(group=group, name=name, variables=sources))]
+            drop = Function(unit_groups._drop_columns, dict(columns=made))
+            if steps.post_between_draws:
+                #   (post is also run between one member and the next, who needs them)
+                steps.post_finalize = [drop, *steps.post_finalize]
+            else:
+                steps.post = [drop, *steps.post]
 
 
 def _check_household(srmi) -> None:

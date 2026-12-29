@@ -99,6 +99,17 @@ if __name__ == "__main__":
     )  # fmt: skip
     codes = ["occupation", "large", "few_small"]
 
+    #   A partner's answer to the same question isn't made from it, even when they're always the same.
+    #       A total with their own answer in it is
+    pairs = pl.DataFrame({"id": range(2_000)}).with_columns(
+        house=c("id") // 2, line=c("id") % 2 + 1, partner=2 - c("id") % 2, x=c("id") * 7 % 11, plan=c("id") // 2 % 3 == 0
+    )
+    couples = SRMI.Household(unit="house", line="line", partner="partner")
+    assert found(SRMI(pairs, index="id", predictors=["x"], household=couples, parallel=False).add("plan")) == {}
+    total = {"house": SRMI.Group(index="house", sources=["plan"], total=True)}
+    total = found(SRMI(pairs, index="id", predictors=["x"], groups=total, parallel=False).add("plan"))
+    assert total["plan"][0] == ["house_tot_plan"], total
+
     def jobs(categorical=codes, in_every_model=True, auto=False, **y) -> SRMI:
         srmi = SRMI(
             data, index="id", predictors=["x", "large", "few_small"], categorical=categorical, parallel=False,

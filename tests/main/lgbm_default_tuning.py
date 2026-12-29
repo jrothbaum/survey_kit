@@ -9,6 +9,7 @@ the quantile loss for each quantile.
 
 import os
 import pickle
+from pathlib import Path
 
 import lightgbm as lgb
 import numpy as np
@@ -18,7 +19,9 @@ from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
 from survey_kit.imputation.utilities.tuning import FloatRange, HyperparameterSpace, IntRange, Objective, Tuner
+from survey_kit.imputation.utilities import tuning_jobs
 from survey_kit.imputation.utilities.lightgbm_wrapper import size_defaults
+from survey_kit.orchestration.utilities import CallInputs
 from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 from survey_kit import logger, config
 
@@ -97,6 +100,41 @@ assert "TUNING COMPLETE" not in log
 assert f"'num_leaves': {expected['num_leaves']}" in log, expected
 assert f"'min_data_in_leaf': {expected['min_data_in_leaf']}" in log, expected
 logger.info("size defaults in an untuned run: PASSED")
+
+#   Several at a time, in other processes, the settings and the imputed values are the same
+def tuned_with(name: str, parallel) -> tuple[dict, pl.DataFrame, str]:
+    tuner = Tuner(HyperparameterSpace(num_leaves=IntRange(2, 8), num_iterations=IntRange(5, 50)), n_trials=3, seed=1)
+    run = SRMI(
+        df=df, index="idx", parallel=parallel, n_implicates=1, n_iterations=1, seed=3, predictors=["x"],
+        storage=SRMI.Storage(path_model=f"{config.path_temp_files}/py_lgbm_{name}", force_start=True),
+    )  # fmt: skip
+    for v in ["y", "yb"]:
+        run.add(v, parameters=Parameters.LightGBM(tune=True, tuner=tuner))
+    with capture_global_log() as get_log:
+        run.run()
+        log = get_log()
+    folder = Path(run.storage.path_model)
+    assert not (folder / "tuning_jobs").exists()
+    settings = {path.stem: pickle.loads(path.read_bytes()) for path in (folder / "tuning").iterdir()}
+    return settings, run.df_implicates[0].collect(), log
+
+
+budget = CallInputs.budget(max_cpus=6, max_mem_in_mb=4000, mem_per_job_mb=2000)
+settings, imputed, log = tuned_with("one_at_a_time", False)
+assert set(settings) == {"y", "yb"} and "at a time" not in log, log
+several = tuned_with("two_at_a_time", budget)
+assert "(2 at a time)" in several[2] and "Tuning again" not in several[2], several[2]
+assert several[0] == settings and several[1].equals(imputed), (several[0], settings)
+#   ... and if the jobs were stopped, they're tuned here
+run_jobs, tuning_jobs.run_function_list = tuning_jobs.run_function_list, lambda **kwargs: None
+stopped = tuned_with("jobs_stopped", budget)
+tuning_jobs.run_function_list = run_jobs
+assert "Tuning again" in stopped[2] and stopped[2].count("TUNING COMPLETE") == 2 and stopped[0] == settings and stopped[1].equals(imputed)
+#   ... or without the memory or CPUs for two, one at a time
+for small in [dict(max_cpus=6, max_mem_in_mb=700), dict(max_cpus=2, max_mem_in_mb=4000)]:
+    run = SRMI(df=df, index="idx", parallel=CallInputs.budget(mem_per_job_mb=700, **small))
+    assert tuning_jobs._call_input(run, 2) is None, small
+logger.info("tuning several at a time: PASSED")
 
 #   What a trial is scored on, from the calls to LightGBM: the model's own loss, for every model that's fit
 scored = []

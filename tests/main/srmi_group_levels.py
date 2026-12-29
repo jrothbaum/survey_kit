@@ -29,6 +29,7 @@ import polars as pl
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 from survey_kit import logger
+from survey_kit.imputation.add_variables import larger_groups
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.utilities.group_effects import group_effects
@@ -154,7 +155,7 @@ for d in completed(srmi):
 known, majors = srmi.variables[1].group_lookup["major"]
 assert dict(zip(known, majors)) == {o: o // 20 for o in known} and len(known) == 200
 
-filled = srmi.variables[1].with_larger_groups(both.with_columns(c("occupation").fill_null(45)))
+filled = both.with_columns(c("occupation").fill_null(45)).with_columns(larger_groups(srmi, "occupation", srmi.variables[1].group_lookup))
 assert filled.filter(hidden)["major"].unique().to_list() == [2]
 
 # %%

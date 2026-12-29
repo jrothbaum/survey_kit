@@ -157,7 +157,7 @@ OPTIONS = {
     "random_share=": "Fit to a part of the donors",
     "group_shrinkage_k=": "Fixed shrinkage, with groups",
     "categorical_feature=": "A predictor as a category",
-    "steps=": "A category in steps",
+    "steps=": "A category in steps. LightGBM does it too, from add_category(), for an ordered one",
     "tune=": "Tuning, with a folder in Tuner(path_save_dir=)",
     "tune=, no folder": "Tuning, without one",
     "weight=": "A survey weight",

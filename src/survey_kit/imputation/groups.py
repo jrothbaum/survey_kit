@@ -100,6 +100,9 @@ class Group(Serializable):
         self.prefix = prefix
         self.alone_value = alone_value
         self.in_every_model = in_every_model
+        #   SRMI.Household: the sources are all of the answers that add() imputes, and their
+        #       columns are only in the data while a model uses them (see with_others())
+        self.automatic = False
 
     @classmethod
     def pairs(
@@ -238,7 +241,7 @@ def with_features(df, groups: dict[str, Group], variables: list[str] | None = No
     """
     Add (or refresh) the groups' index columns and features. variables:
     only those built from these variables (and no index/count columns), by
-    default everything.
+    default everything. An automatic group's are refreshed if they're there.
     """
     if not groups:
         return df
@@ -252,11 +255,40 @@ def with_features(df, groups: dict[str, Group], variables: list[str] | None = No
         exprs.extend(g.n_expr(name) for name, g in groups.items())
     for name, g in groups.items():
         for var in g.sources:
+            if g.automatic and g.others_name(name, var) not in schema:
+                continue
             if variables is None or var in variables:
                 exprs.extend(g.feature_exprs(name, var, schema[var]))
     if exprs:
         df = df.with_columns(exprs)
     return df.to_native()
+
+
+def automatic_features(groups: dict[str, Group]) -> list[str]:
+    automatic = {name: g for name, g in groups.items() if g.automatic}
+    return [f for name, g in automatic.items() for var in g.sources for f in g.feature_names(name, var)]
+
+
+def with_others(df, group: Group, name: str, variables: list[str]):
+    """
+    df with an automatic group's columns from these variables, as they are now.
+    (With one other member they're that row's values. Finding it once is
+    faster than a sum for each variable.)
+    """
+    df = nw.from_native(df).lazy().collect().to_native()
+    n_others = pl.col(group.n_name(name))
+    if (df[group.n_name(name)].max() or 0) > 1:
+        schema = nw.from_native(df).schema
+        exprs = [e for var in variables for e in group.feature_exprs(name, var, schema[var])]
+        return nw.from_native(df).with_columns(exprs).to_native()
+    other = df.with_row_index("___row___").select(pl.col("___row___").reverse().over(group.index_columns(name)))
+    return df.with_columns(
+        pl.when(n_others > 0)
+        .then(pl.col(var).cast(pl.Float64).fill_null(0).gather(other.to_series()))
+        .otherwise(group.alone_value)
+        .alias(group.others_name(name, var))
+        for var in variables
+    )
 
 
 def validate(df, groups: dict[str, Group]) -> None:

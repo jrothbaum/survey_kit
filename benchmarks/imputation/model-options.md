@@ -132,7 +132,7 @@ One at a time, for the kind of variable each model is meant for, with every `err
 | **`random_share=`**<br>Fit to a part of the donors | ✅ | ✅ | – | – | – |
 | **`group_shrinkage_k=`**<br>Fixed shrinkage, with groups | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`categorical_feature=`**<br>A predictor as a category | – | – | – | – | – |
-| **`steps=`**<br>A category in steps | – | – | – | – | – |
+| **`steps=`**<br>A category in steps. LightGBM does it too, from add_category(), for an ordered one | – | – | – | – | – |
 | **`tune=`**<br>Tuning, with a folder in Tuner(path_save_dir=) | – | – | ✅ | ✅ | ✅ |
 | **tune=, no folder**<br>Tuning, without one | – | – | ✅ | ✅ | ✅ |
 | **`weight=`**<br>A survey weight | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -159,7 +159,7 @@ One at a time, for the kind of variable each model is meant for, with every `err
 | **`random_share=`**<br>Fit to a part of the donors | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`group_shrinkage_k=`**<br>Fixed shrinkage, with groups | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`categorical_feature=`**<br>A predictor as a category | – | ✅ | ✅ | ❌ | ❌ |
-| **`steps=`**<br>A category in steps | – | – | – | – | – |
+| **`steps=`**<br>A category in steps. LightGBM does it too, from add_category(), for an ordered one | – | – | – | – | – |
 | **`tune=`**<br>Tuning, with a folder in Tuner(path_save_dir=) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **tune=, no folder**<br>Tuning, without one | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **`weight=`**<br>A survey weight | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -186,7 +186,7 @@ One at a time, for the kind of variable each model is meant for, with every `err
 | **`random_share=`**<br>Fit to a part of the donors | ✅ | ✅ | – | – | ✅ | ✅ |
 | **`group_shrinkage_k=`**<br>Fixed shrinkage, with groups | – | – | – | – | – | ✅ |
 | **`categorical_feature=`**<br>A predictor as a category | – | ⚪ | – | – | – | – |
-| **`steps=`**<br>A category in steps | ✅ | 🔧<br>default ✅ | – | – | – | – |
+| **`steps=`**<br>A category in steps. LightGBM does it too, from add_category(), for an ordered one | ✅ | 🔧<br>default ✅ | – | – | – | – |
 | **`tune=`**<br>Tuning, with a folder in Tuner(path_save_dir=) | – | – | – | – | – | – |
 | **tune=, no folder**<br>Tuning, without one | – | – | – | – | – | – |
 | **`weight=`**<br>A survey weight | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |

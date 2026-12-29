@@ -272,7 +272,7 @@ class Impute:
                 )
                 df = concat_wrapper(df_by, how="diagonal")
 
-        return self.variable.with_larger_groups(df)
+        return df
 
     def _run_selection(self, df: IntoFrameT | None = None):
         if df is None:
@@ -445,6 +445,9 @@ class Impute:
         if df is None:
             df = self.df
 
+        if self.variable.parameters.get("steps"):
+            return self._lightgbm_in_steps(df)
+
         self.logging.info("     Imputation using LightGBM")
 
         df_impute = self.df_impute(df=df)
@@ -497,6 +500,117 @@ class Impute:
             df = self._lightgbm_simple(
                 lgbm_model=lgbm_model, df=df, df_model=df_model, df_impute=df_impute, df_winsor=df_winsor
             )
+        return df
+
+    def _lightgbm_in_steps(self, df: IntoFrameT) -> IntoFrameT:
+        """
+        An ordered category in steps (add_category(steps=)). Each step is a
+        yes/no for the people it can still make a difference for, imputed
+        like any other, and brings the donor's category, which says who's in
+        the next one. With split_within, a last model for the category itself,
+        with donors who had the same answers to all of the steps.
+        """
+        whole = self.variable
+        name = whole.impute_var
+        parameters = {k: v for k, v in whole.parameters.items() if k not in ("steps", "split_within", "categories")}
+        order = {category: float(i) for i, category in enumerate(whole.parameters["categories"])}
+
+        donors = NarwhalsType(self.df_model(df=df, keep_vars=[name])).to_polars().lazy().collect()[name]
+        if donors.len() == 0 or safe_height(self.df_impute(df=df, keep_vars=[name])) == 0:
+            self.logging.info("No rows to impute")
+            return df
+        categories = donors.unique()
+        is_text = not categories.dtype.is_numeric()
+        ranks = (categories.cast(pl.String) if is_text else categories).replace_strict(order, return_dtype=pl.Float64)
+        categories = categories.gather(ranks.arg_sort())
+        #   Numbers are predicted as they are, and text by its place in the order
+        values = (ranks.sort() if is_text else categories.cast(pl.Float64)).to_numpy()
+
+        def _of_category(new: np.ndarray) -> pl.Expr:
+            current, old = pl.col(name), categories
+            if is_text:
+                current, old = current.cast(pl.String), old.cast(pl.String)
+            return current.replace_strict(old, pl.Series(new), default=None)
+
+        def _impute(df, label: str, target: np.ndarray, inside: np.ndarray) -> IntoFrameT:
+            """The target for the people in these categories now (at first, for everyone)."""
+            asked, cell = "___in_step___", "___cell___"
+            variable = deepcopy(whole)
+            variable.impute_var = f"___{name}_{label}___"
+            donate_by = list(parameters.get("donate_by") or [])
+            #   (each cell by its lowest category)
+            lowest = np.array([values[cells == c].min() for c in cells])
+            if len(np.unique(lowest[inside])) > 1:
+                donate_by.append(cell)
+                variable.model = (
+                    [*variable.model, cell] if isinstance(variable.model, list) else f"{variable.model}+{cell}"
+                )
+            everyone = pl.lit(True) if inside.all() else _of_category(inside).fill_null(False)
+            nw_type = NarwhalsType(df)
+            df = nw_type.from_polars(
+                nw_type.to_polars().lazy().collect().with_columns(
+                    _of_category(target).alias(variable.impute_var),
+                    _of_category(lowest).alias(cell),
+                    everyone.alias(asked),
+                )
+            )
+            base = variable.sample.Where
+            variable.sample = variable.sample._with(Where=nw.col(asked) if base is None else base & nw.col(asked))
+
+            settings = dict(parameters.get("parameters") or {})
+            if path := parameters.get("tune_hyperparameter_path"):
+                settings.update(load_tuned_params(f"{path}/{name}.pickle") or {})
+            variable.parameters = {
+                **parameters,
+                "parameters": settings,
+                "tune_hyperparameter_path": "",
+                "donate_list": [name, *(parameters.get("donate_list") or [])],
+                "donate_by": donate_by,
+            }
+            if target.dtype == bool:
+                variable.parameters["quantiles"] = []
+                settings["objective"] = "binary"
+                if group_sets(parameters.get("group_levels")) and variable.needs_polyagamma():
+                    #   (as for auto_group_categoricals: the predictions are only to find similar people)
+                    settings["objective"] = "regression"
+            variable.group_refresh = [name, *getattr(whole, "group_refresh", [])]
+
+            self.logging.info(f"     {label}: {categories.filter(pl.Series(inside)).to_list()[:20]}")
+            self.variable = variable
+            try:
+                df = self.lightgbm(df)
+            finally:
+                self.variable = whole
+            if getattr(self, "rounds_group", None) is not None:
+                #   The first ones drawn see the others' answers to this step in the next one
+                df = unit_groups.with_features(df, self.parent.groups, variables=variable.group_refresh)
+            return nw.from_native(df).drop([variable.impute_var, cell, asked]).to_native()
+
+        before = (self.df_post_impute_statistics, self.df_category_stats, self._category_stats_pass)
+        cells = np.zeros(len(categories), dtype=np.int64)
+        for i, codes in enumerate(step_codes(categories, whole.parameters["steps"]), 1):
+            after = split(cells, codes)
+            inside = np.array([len(np.unique(after[cells == c])) > 1 for c in cells])
+            if inside.any():
+                df = _impute(df, f"step_{i}", codes == 1, inside)
+            cells = after
+        inside = np.array([(cells == c).sum() > 1 for c in cells])
+        #   (or none of the steps separated the donors' categories)
+        if (whole.parameters.get("split_within") and inside.any()) or not cells.any():
+            df = _impute(df, "within", values, inside if cells.any() else np.ones(len(cells), bool))
+
+        #   What's reported is the category
+        self.df_post_impute_statistics, self.df_category_stats, self._category_stats_pass = before
+        frames = [self.df_model(df=df), self.df_impute(df=df)]
+        if is_text:
+            frames = [
+                NarwhalsType(frame).from_polars(rows.with_columns(self._category_ranks(rows, list(order))))
+                for frame in frames
+                for rows in [NarwhalsType(frame).to_polars().lazy().collect()]
+            ]
+        self._post_impute_statistics(
+            df_model=frames[0], df_impute=frames[1], donate_vars=[name, *(parameters.get("donate_list") or [])]
+        )
         return df
 
     def regression(self, df: IntoFrameT | None = None) -> IntoFrameT:
@@ -973,7 +1087,6 @@ class Impute:
         nw_model_type = NarwhalsType(df_model)
         nw_impute_type = NarwhalsType(df_impute)
         df_model_pl = nw_model_type.to_polars().lazy().collect()
-        df_impute_pl = nw_impute_type.to_polars().lazy().collect()
 
         random_share = self.variable.parameters.get("random_share", 1.0)
         if random_share < 1:
@@ -982,62 +1095,80 @@ class Impute:
                 fraction=random_share, seed=generate_seed()
             )
 
-        df_model_mm, df_impute_mm, vars_rhs = self._build_model_matrix(
-            df_model=df_model_pl,
-            df_impute=df_impute_pl,
-            formula=fb.formula,
-        )
+        n_recipients = safe_height(df_impute)
+        self._start_group_effects(df_impute)
 
-        #   Row position 0..n-1, assigned AFTER any random_share subsample
-        #       above (not before) so it stays aligned with X_model/
-        #       donor_leaves below, which are built from this same,
-        #       possibly-subsampled frame. df_model_mm/df_impute_mm's rows
-        #       stay in the same order as df_model_pl/df_impute_pl's -
-        #       _build_model_matrix only selects/transforms columns.
-        df_model_pl = df_model_pl.with_row_index(name="___row_pos___")
-        df_impute_pl = df_impute_pl.with_row_index(name="___row_pos___")
+        def _draw(rows):
+            """A forest for each round, with its share of the trees: they're too large to keep them all."""
+            rows = NarwhalsType(rows).to_polars().lazy().collect()
+            df_model_mm, df_impute_mm, vars_rhs = self._build_model_matrix(
+                df_model=df_model_pl,
+                df_impute=rows,
+                formula=fb.formula,
+            )
 
-        X_model, X_impute = _matrix_32_bit(df_model_mm), _matrix_32_bit(df_impute_mm)
-        del df_model_mm, df_impute_mm
-        if categories is None:
-            y_model = df_model_pl[self.variable.impute_var].to_numpy()
-        else:
-            self._check_categories(df_model_pl, categories)
-            y_model = _at_least(self._category_ranks(df_model_pl, categories))
+            #   Row position 0..n-1, assigned AFTER any random_share subsample
+            #       above (not before) so it stays aligned with X_model/
+            #       donor_leaves below, which are built from this same,
+            #       possibly-subsampled frame. df_model_mm/df_impute_mm's rows
+            #       stay in the same order as df_model_pl/rows' -
+            #       _build_model_matrix only selects/transforms columns.
+            donors = df_model_pl.with_row_index(name="___row_pos___")
+            rows = rows.with_row_index(name="___row_pos___")
 
-        weight = df_model_pl[self.weight].to_numpy() if self.weight != "" else None
-        hot_deck = self._random_tree_hot_deck
-        if self.variable.parameters.get("steps"):
-            hot_deck = self._hot_deck_in_steps
-        matched_donor_idx = hot_deck(
-            X_model=X_model,
-            y_model=y_model,
-            X_impute=X_impute,
-            weight=weight,
-            df_model_pl=df_model_pl,
-            df_impute_pl=df_impute_pl,
-            donate_by=donate_by,
-        )
+            X_model, X_impute = _matrix_32_bit(df_model_mm), _matrix_32_bit(df_impute_mm)
+            del df_model_mm, df_impute_mm
+            if categories is None:
+                y_model = donors[self.variable.impute_var].to_numpy()
+            else:
+                self._check_categories(donors, categories)
+                y_model = _at_least(self._category_ranks(donors, categories))
 
-        df_donated = self._leaf_gather_donations(
-            df_model_pl=df_model_pl,
-            matched_donor_idx=matched_donor_idx,
-            donate_vars=donate_vars,
-        )
+            weight = donors[self.weight].to_numpy() if self.weight != "" else None
+            hot_deck = self._random_tree_hot_deck
+            if self.variable.parameters.get("steps"):
+                hot_deck = self._hot_deck_in_steps
+            matched_donor_idx = hot_deck(
+                X_model=X_model,
+                y_model=y_model,
+                X_impute=X_impute,
+                weight=weight,
+                df_model_pl=donors,
+                df_impute_pl=rows,
+                donate_by=donate_by,
+                share_of_trees=rows.height / n_recipients,
+            )
 
-        #   _post_impute_statistics (below) weights its donors-vs-imputed
-        #       stats by the SRMI's survey weight (not the bootstrap's
-        #       self.weight), so both frames need it: carry the RECIPIENT's
-        #       own weight through (not the donor's).
-        impute_extra_cols = (
-            [self.original_variable.weight]
-            if self.original_variable.weight != ""
-            else []
+            df_donated = self._leaf_gather_donations(
+                df_model_pl=donors,
+                matched_donor_idx=matched_donor_idx,
+                donate_vars=donate_vars,
+            )
+
+            #   _post_impute_statistics (below) weights its donors-vs-imputed
+            #       stats by the SRMI's survey weight (not the bootstrap's
+            #       self.weight), so both frames need it: carry the RECIPIENT's
+            #       own weight through (not the donor's).
+            impute_extra_cols = (
+                [self.original_variable.weight]
+                if self.original_variable.weight != ""
+                else []
+            )
+            drawn = pl.concat(
+                [rows.select(self.index + impute_extra_cols), df_donated],
+                how="horizontal",
+            )
+            return nw_impute_type.from_polars(drawn)
+
+        df, df_drawn = self._draw_rounds(
+            df=df,
+            df_impute=df_impute,
+            draw=_draw,
+            predict=lambda rows: rows,
+            merge_list=donate_vars,
+            keep_vars=keep_vars,
         )
-        df_impute_matched = pl.concat(
-            [df_impute_pl.select(self.index + impute_extra_cols), df_donated],
-            how="horizontal",
-        )
+        df_impute_matched = NarwhalsType(df_drawn).to_polars().lazy().collect()
 
         stats_model_cols = list(donate_vars) + self.index
         if (
@@ -1057,12 +1188,6 @@ class Impute:
             df_model=nw_model_type.from_polars(df_model_stats),
             df_impute=nw_impute_type.from_polars(df_impute_stats),
             donate_vars=donate_vars,
-        )
-
-        df = self._merge_imputes_to_df(
-            df_imputed=nw_impute_type.from_polars(df_impute_matched),
-            df=df,
-            merge_list=donate_vars,
         )
 
         return df
@@ -1173,7 +1298,6 @@ class Impute:
         nw_model_type = NarwhalsType(df_model)
         nw_impute_type = NarwhalsType(df_impute)
         df_model_pl = nw_model_type.to_polars().lazy().collect()
-        df_impute_pl = nw_impute_type.to_polars().lazy().collect()
 
         self._check_categories(df_model_pl, categories)
 
@@ -1194,22 +1318,28 @@ class Impute:
             self._category_ranks(df_model_pl, categories).alias(rank_col)
         )
 
-        df_model_mm, df_impute_mm, vars_rhs = self._build_model_matrix(
-            df_model=df_model_pl,
-            df_impute=df_impute_pl,
-            formula=fb.formula,
-        )
+        self._start_group_effects(df_impute)
+        columns = None
 
-        prepare_data = self.variable.parameters.get("estimator_prepare_data")
-        if prepare_data is not None:
-            df_model_mm, df_impute_mm = prepare_data(df_model_mm, df_impute_mm)
+        def _matrices(rows: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
+            """The donors' and these recipients' predictors, with the columns the model was fit with."""
+            X_model, X_rows, _ = self._build_model_matrix(df_model=df_model_pl, df_impute=rows, formula=fb.formula)
+            prepare_data = self.variable.parameters.get("estimator_prepare_data")
+            if prepare_data is not None:
+                X_model, X_rows = prepare_data(X_model, X_rows)
+            at_least = _at_least(df_model_pl[rank_col])
+            effects = self._group_effect_predictors(df_model_pl, rows, at_least, RandomNumberGenerator())
+            for i, (effects_model, effects_rows) in enumerate(effects):
+                names = [f"___group_effect_{i}_{j}___" for j in range(effects_model.shape[1])]
+                X_model = X_model.with_columns(pl.from_numpy(effects_model, schema=names))
+                X_rows = X_rows.with_columns(pl.from_numpy(effects_rows, schema=names))
+            if columns is not None:
+                X_rows = X_rows.with_columns(pl.lit(0).alias(c) for c in columns if c not in X_rows.columns).select(columns)
+            return X_model, X_rows
 
-        at_least = _at_least(df_model_pl[rank_col])
-        effects = self._group_effect_predictors(df_model_pl, df_impute_pl, at_least, RandomNumberGenerator())
-        for i, (effects_model, effects_impute) in enumerate(effects):
-            names = [f"___group_effect_{i}_{j}___" for j in range(effects_model.shape[1])]
-            df_model_mm = df_model_mm.with_columns(pl.from_numpy(effects_model, schema=names))
-            df_impute_mm = df_impute_mm.with_columns(pl.from_numpy(effects_impute, schema=names))
+        df_impute_pl = nw_impute_type.to_polars().lazy().collect()
+        df_model_mm, df_impute_mm = _matrices(df_impute_pl)
+        columns = df_model_mm.columns
 
         model_factory = self.variable.parameters["estimator"]
         model = model_factory()
@@ -1232,6 +1362,7 @@ class Impute:
         if errordraw == Parameters.ErrorDraw.leaf:
             #   (only for a group without a donor in the recipient's leaves)
             cv_folds = 0
+        cross_fit = None
         cv_folds = fold_count(cv_folds or 0, df_model, self.variable.impute_var)
         if cv_folds > 1:
             self.logging.info(f"     cv_folds={cv_folds}: predictions from {cv_folds} fold models")
@@ -1255,58 +1386,74 @@ class Impute:
         if cv_folds > 1 or oob is not None:
             predict_rank_model = self._average_over_tied_rows(predict_rank_model, df_model_mm)
 
+        df_model_pl = df_model_pl.with_columns(pl.Series("___prediction", predict_rank_model))
+        df_impute = nw_impute_type.from_polars(df_impute_pl.with_columns(pl.Series("___prediction", predict_rank_impute)))
         if errordraw == Parameters.ErrorDraw.leaf:
-            self.logging.info(
-                "     Extracting leaf indices for leaf-based donor matching"
-            )
+            self.logging.info("     Extracting leaf indices for leaf-based donor matching")
             donor_leaves = extract_leaf_indices(model, df_model_mm)
-            recipient_leaves = extract_leaf_indices(model, df_impute_mm)
+        df_model_mm = df_impute_mm = None
 
-            matched_donor_idx = self._leaf_match_donor_positions(
-                donor_leaves=donor_leaves,
-                recipient_leaves=recipient_leaves,
-                df_model_pl=df_model_pl,
-                df_impute_pl=df_impute_pl,
-                donate_by=donate_by,
-                match_values_model=np.asarray(predict_rank_model, dtype=float),
-                match_values_impute=np.asarray(predict_rank_impute, dtype=float),
-            )
-            df_donated = self._leaf_gather_donations(
-                df_model_pl=df_model_pl,
-                matched_donor_idx=matched_donor_idx,
-                donate_vars=donate_vars,
-            )
-            impute_extra_cols = (
-                [self.original_variable.weight]
-                if self.original_variable.weight != ""
-                else []
-            )
-            df_impute_matched = pl.concat(
-                [df_impute_pl.select(self.index + impute_extra_cols), df_donated],
-                how="horizontal",
-            )
-        else:
-            #   pmm - knearest on the predicted rank, the same mechanism
-            #       plain Regression()/RandomForest() use, just matched
-            #       on the rank proxy instead of impute_var directly.
-            knearest = self.variable.parameters.get("knearest", 10)
-            df_model_pl = df_model_pl.with_columns(
-                pl.Series("___prediction", predict_rank_model)
-            )
-            df_impute_pl = df_impute_pl.with_columns(
-                pl.Series("___prediction", predict_rank_impute)
-            )
-            df_impute_matched = self._find_nearest_neighbor_by(
-                df_model=nw_model_type.from_polars(df_model_pl),
-                df_impute=nw_impute_type.from_polars(df_impute_pl),
-                knearest=knearest,
-                match_on=["___prediction"],
-                donate_vars=donate_vars,
-                donate_by=donate_by,
-            )
-            df_impute_matched = (
-                NarwhalsType(df_impute_matched).to_polars().lazy().collect()
-            )
+        def _predict_rows(rows):
+            """The members of a group who are drawn after the first one, with what was drawn for the others."""
+            rows = NarwhalsType(rows).to_polars().lazy().collect()
+            if cross_fit is not None:
+                prediction = cross_fit.predict_rows(rows, lambda m, some: _predict(m, _matrices(some)[1]))
+            else:
+                prediction = _predict(model, _matrices(rows)[1])
+            return nw_impute_type.from_polars(rows.with_columns(pl.Series("___prediction", prediction)))
+
+        def _draw(rows):
+            rows = NarwhalsType(rows).to_polars().lazy().collect()
+            if errordraw == Parameters.ErrorDraw.leaf:
+                recipient_leaves = extract_leaf_indices(model, _matrices(rows)[1])
+
+                matched_donor_idx = self._leaf_match_donor_positions(
+                    donor_leaves=donor_leaves,
+                    recipient_leaves=recipient_leaves,
+                    df_model_pl=df_model_pl,
+                    df_impute_pl=rows,
+                    donate_by=donate_by,
+                    match_values_model=np.asarray(predict_rank_model, dtype=float),
+                    match_values_impute=rows["___prediction"].to_numpy(),
+                )
+                df_donated = self._leaf_gather_donations(
+                    df_model_pl=df_model_pl,
+                    matched_donor_idx=matched_donor_idx,
+                    donate_vars=donate_vars,
+                )
+                impute_extra_cols = (
+                    [self.original_variable.weight]
+                    if self.original_variable.weight != ""
+                    else []
+                )
+                drawn = pl.concat(
+                    [rows.select(self.index + impute_extra_cols), df_donated],
+                    how="horizontal",
+                )
+            else:
+                #   pmm - knearest on the predicted rank, the same mechanism
+                #       plain Regression()/RandomForest() use, just matched
+                #       on the rank proxy instead of impute_var directly.
+                knearest = self.variable.parameters.get("knearest", 10)
+                return self._find_nearest_neighbor_by(
+                    df_model=nw_model_type.from_polars(df_model_pl),
+                    df_impute=nw_impute_type.from_polars(rows),
+                    knearest=knearest,
+                    match_on=["___prediction"],
+                    donate_vars=donate_vars,
+                    donate_by=donate_by,
+                )
+            return nw_impute_type.from_polars(drawn)
+
+        df, df_drawn = self._draw_rounds(
+            df=df,
+            df_impute=df_impute,
+            draw=_draw,
+            predict=_predict_rows,
+            merge_list=donate_vars,
+            keep_vars=keep_vars,
+        )
+        df_impute_matched = NarwhalsType(df_drawn).to_polars().lazy().collect()
 
         stats_model_cols = list(donate_vars) + self.index
         if (
@@ -1324,12 +1471,6 @@ class Impute:
             df_model=nw_model_type.from_polars(df_model_stats),
             df_impute=nw_impute_type.from_polars(df_impute_stats),
             donate_vars=donate_vars,
-        )
-
-        df = self._merge_imputes_to_df(
-            df_imputed=nw_impute_type.from_polars(df_impute_matched),
-            df=df,
-            merge_list=donate_vars,
         )
 
         return df
@@ -1680,16 +1821,38 @@ class Impute:
         self.warning_records.append(message.strip())
 
     def _group_effect_predictors(
-        self, df_model_pl: pl.DataFrame, df_impute_pl: pl.DataFrame, y_model: np.ndarray, rng: np.random.Generator
-    ) -> list[tuple[np.ndarray, np.ndarray]]:
-        """The donors' and recipients' group effects for a category's model, for each set in group_levels."""
+        self, df_model_pl: pl.DataFrame, df_impute_pl: pl.DataFrame, y_model: np.ndarray, rng: np.random.Generator,
+        which: tuple = (),
+    ) -> list[tuple[np.ndarray, np.ndarray]]:  # fmt: skip
+        """
+        The donors' and recipients' group effects for a category's model, for each set in group_levels. They only
+        depend on the donors, so each model's (which) are estimated once, for the groups of every recipient, and
+        not again in each within-unit round.
+        """
         found = []
         for levels in group_sets(self.variable.parameters.get("group_levels")):
-            found.append(group_effects(df_model_pl, df_impute_pl, levels, y_model, rng))
-            self.logging.info(
-                f"     group_levels, {describe(levels)}: {found[-1][0].shape[1]} effect(s) of each group as predictors"
+            key = (which, *levels)
+            if key not in self._group_effects:
+                groups = self._recipient_groups.select(levels).unique(maintain_order=True)
+                of_donors, of_groups = group_effects(df_model_pl, groups, levels, y_model, rng)
+                self._group_effects[key] = of_donors, groups.with_row_index("___group___"), of_groups
+                self.logging.info(
+                    f"     group_levels, {describe(levels)}: {of_donors.shape[1]} effect(s) of each group as predictors"
+                )
+            of_donors, groups, of_groups = self._group_effects[key]
+            rows = (
+                df_impute_pl.select(levels)
+                .with_row_index("___row___")
+                .join(groups, on=levels, how="left", nulls_equal=True)
+                .sort("___row___")["___group___"]
             )
+            found.append((of_donors, of_groups[rows.to_numpy()]))
         return found
+
+    def _start_group_effects(self, df_impute: IntoFrameT) -> None:
+        self._group_effects = {}
+        levels = group_columns(self.variable.parameters.get("group_levels"))
+        self._recipient_groups = nw.from_native(df_impute).lazy().select(levels).collect().to_polars()
 
     def _random_tree_hot_deck(
         self,
@@ -1700,12 +1863,16 @@ class Impute:
         df_model_pl: pl.DataFrame,
         df_impute_pl: pl.DataFrame,
         donate_by: list[str],
+        share_of_trees: float = 1,
+        which: tuple = (),
     ) -> np.ndarray:
         """
         multinomial()'s donors: the row position in X_model of the donor for
         each row of X_impute (see RandomTreeHotDeck). The forest is fit as
         many trees at a time as there are CPUs, which gives the same trees
-        as fitting it all at once.
+        as fitting it all at once. share_of_trees: when these are only some of
+        the recipients, so that there are as many for each tree. which: the
+        step's model, for _group_effect_predictors().
         """
         from joblib import effective_n_jobs
         from sklearn.utils import check_random_state
@@ -1719,7 +1886,8 @@ class Impute:
             )
 
         rng = RandomNumberGenerator()
-        for effects_model, effects_impute in self._group_effect_predictors(df_model_pl, df_impute_pl, y_model, rng):
+        effects = self._group_effect_predictors(df_model_pl, df_impute_pl, y_model, rng, which)
+        for effects_model, effects_impute in effects:
             X_model = np.column_stack([X_model, effects_model.astype(np.float32)])
             X_impute = np.column_stack([X_impute, effects_impute.astype(np.float32)])
 
@@ -1744,7 +1912,7 @@ class Impute:
                 self.variable.parameters.get("parameters") or {}, n_donors=len(y_model)
             )
         ).get_params()
-        n_trees = settings["n_estimators"]
+        n_trees = max(1, round(settings["n_estimators"] * share_of_trees))
         #   (One source of random numbers for all of the batches: a seed
         #       would give each batch the same trees. Out-of-bag scores
         #       aren't used)
@@ -1817,6 +1985,7 @@ class Impute:
         df_model_pl: pl.DataFrame,
         df_impute_pl: pl.DataFrame,
         donate_by: list[str],
+        share_of_trees: float = 1,
     ) -> np.ndarray:
         """
         _random_tree_hot_deck() for steps= (see Parameters.Multinomial).
@@ -1858,6 +2027,8 @@ class Impute:
                         df_model_pl=df_model_pl[inside],
                         df_impute_pl=df_impute_pl[recipients],
                         donate_by=donate_by,
+                        share_of_trees=share_of_trees,
+                        which=(label, cell),
                     )
                 ]
 
@@ -5967,6 +6138,8 @@ class Impute:
         Variable.ModelType.CatBoost,
         Variable.ModelType.SklearnModel,
         Variable.ModelType.LightGBM,
+        Variable.ModelType.Multinomial,
+        Variable.ModelType.OrderedCategorical,
     )
 
     def _rounds_group(self, df: IntoFrameT) -> str | None:

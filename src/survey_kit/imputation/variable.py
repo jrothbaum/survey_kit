@@ -1469,29 +1469,6 @@ class Variable(Serializable):
         other = {*self.categories_as_ranks(), *self.declared_categories()}
         return [c for c in self.model if c in getattr(self, "categories", {}) and c not in other]
 
-    def with_larger_groups(self, df: IntoFrameT) -> IntoFrameT:
-        """
-        df, just after this variable was imputed, with the larger groups that
-        go with it, such as the major group of an occupation (for another
-        variable's group_levels=["major_group", "occupation"]).
-        """
-        lookup = getattr(self, "group_lookup", None)
-        if not lookup:
-            return df
-        nw_type = NarwhalsType(df)
-        df = nw_type.to_polars()
-        schema = df.lazy().collect_schema()
-        return nw_type.from_polars(
-            df.with_columns(
-                #   (none if nobody who reported a larger group has this one)
-                pl.when(pl.col(self.impute_var).is_null())
-                .then(pl.col(larger))
-                .otherwise(pl.col(self.impute_var).replace_strict(known, groups, default=None).cast(schema[larger]))
-                .alias(larger)
-                for larger, (known, groups) in lookup.items()
-            )
-        )
-
     def with_categories(self, df: IntoFrameT) -> IntoFrameT:
         """
         df with its categories the way the model needs them: categories_as_ranks()
@@ -1827,7 +1804,8 @@ class Variable(Serializable):
             Variable.ModelType.CatBoost,
             Variable.ModelType.SklearnModel,
             Variable.ModelType.TwoSampleRegression,
-        ):
+        ) or (self.parameters or {}).get("steps"):
+            #   (steps= are yes/nos)
             return
         dtype = nw.from_native(df).lazy().collect_schema().get(self.impute_var)
         if dtype not in (nw.String, nw.Categorical, nw.Enum) or self._user_steps_before(added):
