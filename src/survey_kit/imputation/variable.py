@@ -1535,6 +1535,18 @@ class Variable(Serializable):
             model_vars = fb.columns
         return (fb, fb_rhs, model_vars)
 
+    #   (the variable, and the step it is of it: see step_models())
+    step_of: tuple[str, str] | None = None
+
+    def tuned_as(self) -> tuple[str, str]:
+        """The variable and the model that tuned settings are for."""
+        return self.step_of or (self.impute_var, "model")
+
+    def path_tuned(self) -> str:
+        """The file with its tuned settings. "" without tuning."""
+        folder = self.parameters.get("tune_hyperparameter_path") or ""
+        return folder and "{}/{}/{}.json".format(folder, *self.tuned_as())
+
     def match_targets(self, df) -> list:
         """pmm's match_on: [None], y as is, if it's not set or the variable is a yes/no."""
         from .utilities.lightgbm_wrapper import is_binary_objective

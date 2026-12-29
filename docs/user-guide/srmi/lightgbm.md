@@ -144,7 +144,9 @@ tuner = Tuner(
 srmi.add("hours", universe="worked", parameters=Parameters.LightGBM(tune=True, tuner=tuner))
 ```
 
-You can use the same tuner for many variables. To ignore the saved results and search again, add
+You can use the same tuner for many variables. Each one gets a folder with a file for each model that's tuned, such as
+`output/tuning/hours/model.json`. It has the settings, and what they were chosen for. A category that's imputed in steps
+has a file for each step. To ignore the saved results and search again, add
 `overwrite=True`.
 
 Tuning doesn't always help. It looks for the best predictions, which isn't quite the same as the best imputed

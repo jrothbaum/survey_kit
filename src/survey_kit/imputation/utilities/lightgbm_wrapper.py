@@ -12,7 +12,6 @@ from narwhals.typing import IntoFrameT
 import polars as pl
 import polars.selectors as pl_cs
 
-import pickle
 import random
 
 #   lightgbm/optuna/sklearn are all imported lazily at their points of use
@@ -37,7 +36,7 @@ from ...utilities.random import set_seed, generate_seed
 #   Objective isn't used in this file's own code - see the module-level
 #   comment near the bottom of this file for why it's re-exported
 #   anyway ("as Objective" makes that explicit to linters).
-from .tuning import Tuner, Objective as Objective
+from .tuning import Tuner, load_tuned_params, Objective as Objective
 
 from ... import logger
 
@@ -836,10 +835,8 @@ class Survey_kit_Lightgbm:
         if path == "":
             path = self.tuner.path_save
 
-        if os.path.exists(path):
-            with open(path, "rb") as f:
-                tuned_params = pickle.load(f)
-
+        tuned_params = load_tuned_params(path)
+        if tuned_params is not None:
             self.parameters.update(tuned_params)
 
             return True

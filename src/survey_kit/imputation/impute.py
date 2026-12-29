@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Iterator
 
 import os
 import json
@@ -55,7 +55,7 @@ from .utilities.leaf_donor_matching import (
 from .utilities.pmm_matching import group_codes, match_nearest, match_nearest_brute, match_nearest_k
 from .utilities.match_targets import prediction_columns, with_target
 from .utilities import category_effects
-from .utilities.category_steps import split, step_codes
+from .utilities.category_steps import StepModel, split, step_codes, step_models
 from .utilities.group_effects import group_effects
 from .utilities.group_sets import describe, group_columns, group_sets
 from .utilities.joint_draws import JointDraws
@@ -457,160 +457,134 @@ class Impute:
             self.logging.info("No rows to impute")
             return df
 
-        tune_hyperparameter_path = self.variable.parameters["tune_hyperparameter_path"]
-        #   The model for pmm's first match_on entry - y as is, unless it's
-        #       set (_lightgbm_simple fits the others)
-        df_winsor, winsorized = df_model, False
+        models, df_winsor = self._lightgbm_models(df_model)
+        self._lightgbm_start_from(models[0], self._lightgbm_prior_intercepts(df_model))
+        if path := self.variable.path_tuned():
+            for model in models:
+                #   (a By group's donors can need a step that wasn't tuned)
+                model.load_tuned_parameters(path=path, error_on_missing=self.variable.step_of is None)
+
+        #   Run the LightGBM models
+        run = self._lightgbm_quantiles if self.variable.parameters["quantiles"] else self._lightgbm_simple
+        return run(models=models, df=df, df_model=df_model, df_impute=df_impute, df_winsor=df_winsor)
+
+    def _lightgbm_models(self, df_model: IntoFrameT) -> tuple[list[kit_lightgbm], IntoFrameT]:
+        """
+        The models for these donors, not fit yet, which share their settings:
+        one for each quantile, or for each of pmm's match_on. lightgbm() runs
+        them, and models_to_tune() gives them to the tuner. Also the donors as
+        the models see them, with any limits on extreme values (winsor=).
+        """
+        name = self.variable.impute_var
+        df_fit, winsorized = df_model, False
         if self.variable.parameters.get("error") == Parameters.ErrorDraw.pmm:
-            df_winsor, winsorized = self._pmm_winsorize_for_fit(df_model)
+            df_fit, winsorized = self._pmm_winsorize_for_fit(df_model)
         if winsorized:
             #   Only for the models: donors in df_model have their own values
-            df_winsor = nw.from_native(df_winsor).drop(self._PMM_WINSOR_TRUE_VALUE_COL).to_native()
-        match_on = self._match_on(df_model)
-        df_fit = with_target(df_winsor, self.variable.impute_var, match_on, 0)
-        #   Settings scaled to the donors, under anything set or tuned
+            df_fit = nw.from_native(df_fit).drop(self._PMM_WINSOR_TRUE_VALUE_COL).to_native()
+        #   Settings scaled to the donors, under anything set or tuned. And imputation
+        #       fits use every donor
         parameters = {
-            **size_defaults(informative_donors(df_model, self.variable.impute_var)),
+            **size_defaults(informative_donors(df_model, name)),
             **(self.variable.parameters["parameters"] or {}),
+            "test_size": 0,
         }
-
-        lgbm_model = kit_lightgbm(
-            df=df_fit,
-            y=self.variable.impute_var,
-            formula=self.variable.model,
-            weight=self.weight,
-            parameters=parameters,
-            init_score=self._lightgbm_prior_intercepts(df_model),
-        )
-
-        if tune_hyperparameter_path != "":
-            lgbm_model.load_tuned_parameters(
-                path=f"{tune_hyperparameter_path}/{self.variable.impute_var}.pickle"
-            )
-        #   Imputation fits use every donor - a test_size holdout is only for tuning
-        lgbm_model.parameters["test_size"] = 0
-
-        #   Run the LightGBM model
-        if len(self.variable.parameters["quantiles"]) > 0:
-            #   Run len(quantiles) models for each percentile
-            df = self._lightgbm_quantiles(
-                lgbm_model=lgbm_model, df=df, df_model=df_model, df_impute=df_impute, df_winsor=df_winsor
-            )
+        if quantiles := self.variable.parameters.get("quantiles"):
+            fits = [(df_fit, dict(objective="quantile", alpha=q)) for q in quantiles]
         else:
-            df = self._lightgbm_simple(
-                lgbm_model=lgbm_model, df=df, df_model=df_model, df_impute=df_impute, df_winsor=df_winsor
+            match_on = self._match_on(df_model)
+            fits = [(with_target(df_fit, name, match_on, i), {}) for i in range(len(match_on))]
+        models = [
+            kit_lightgbm(
+                df=df, y=name, formula=self.variable.model, weight=self.weight, parameters={**parameters, **settings}
             )
-        return df
+            for df, settings in fits
+        ]
+        return models, df_fit
+
+    def _step_models(self, df: IntoFrameT) -> list[StepModel]:
+        name = self.variable.impute_var
+        donors = NarwhalsType(self.df_model(df=df, keep_vars=[name])).to_polars().lazy().collect()[name]
+        return step_models(self.variable, donors) if donors.len() else []
+
+    def tuned_variables(self) -> list[Variable]:
+        """The variables with tuned settings of their own: this one, or its steps."""
+        if self.variable.parameters.get("steps"):
+            return [step.variable for step in self._step_models(self.df)]
+        return [self.variable]
+
+    def models_to_tune(self) -> Iterator[tuple[Variable, list[kit_lightgbm], int, dict]]:
+        """
+        The LightGBM models that lightgbm() fits, for the tuner, which has no
+        idea of its own of what they are: the variable (or each of its steps),
+        its models, which share their settings (one for each quantile or each
+        match_on), how many folds they're cross-fit with, and a description.
+        lightgbm() reads what's chosen from variable.path_tuned().
+        """
+        if self.variable.parameters.get("steps"):
+            for step in self._step_models(self.df):
+                impute = Impute(
+                    df=step.add_to(self.df), parent=self.parent, variable=step.variable, index=self.index,
+                    variable_number=self.variable_number, implicate_number=self.implicate_number, weight=self.weight,
+                )  # fmt: skip
+                for variable, models, folds, about in impute.models_to_tune():
+                    answers = step.categories.filter(pl.Series(step.asked)).to_list()
+                    if step.target.dtype == bool:
+                        about["yes"] = step.categories.filter(pl.Series(step.asked & step.target)).to_list()
+                    yield variable, models, folds, {**about, "asked_of": answers}
+            return
+
+        name = self.variable.impute_var
+        df_model = self.df_model(df=self.df)
+        models, _ = self._lightgbm_models(df_model)
+        owner, model = self.variable.tuned_as()
+        quantiles = self.variable.parameters.get("quantiles") or []
+        predicts = [f"quantile {q}" for q in quantiles] or [name if t is None else str(t) for t in self._match_on(df_model)]
+        about = dict(variable=owner, model=model, predicts=predicts)
+        #   (5 folds if the imputation doesn't cross-fit)
+        folds = fold_count(self.variable.parameters.get("cv_folds", 0), df_model, name)
+        folds = folds if folds > 1 else 5
+        self._start_from_groups(models, df_model, folds)
+        if groups := self.variable.parameters.get("group_levels"):
+            about["group_levels"] = groups
+        yield self.variable, models, folds, about
 
     def _lightgbm_in_steps(self, df: IntoFrameT) -> IntoFrameT:
-        """
-        An ordered category in steps (add_category(steps=)). Each step is a
-        yes/no for the people it can still make a difference for, imputed
-        like any other, and brings the donor's category, which says who's in
-        the next one. With split_within, a last model for the category itself,
-        with donors who had the same answers to all of the steps.
-        """
+        """An ordered category in steps, each of them a model of its own: see step_models()."""
         whole = self.variable
         name = whole.impute_var
-        parameters = {k: v for k, v in whole.parameters.items() if k not in ("steps", "split_within", "categories")}
-        order = {category: float(i) for i, category in enumerate(whole.parameters["categories"])}
-
-        donors = NarwhalsType(self.df_model(df=df, keep_vars=[name])).to_polars().lazy().collect()[name]
-        if donors.len() == 0 or safe_height(self.df_impute(df=df, keep_vars=[name])) == 0:
+        steps = self._step_models(df)
+        if not steps or safe_height(self.df_impute(df=df, keep_vars=[name])) == 0:
             self.logging.info("No rows to impute")
             return df
-        categories = donors.unique()
-        is_text = not categories.dtype.is_numeric()
-        ranks = (categories.cast(pl.String) if is_text else categories).replace_strict(order, return_dtype=pl.Float64)
-        categories = categories.gather(ranks.arg_sort())
-        #   Numbers are predicted as they are, and text by its place in the order
-        values = (ranks.sort() if is_text else categories.cast(pl.Float64)).to_numpy()
 
-        def _of_category(new: np.ndarray) -> pl.Expr:
-            current, old = pl.col(name), categories
-            if is_text:
-                current, old = current.cast(pl.String), old.cast(pl.String)
-            return current.replace_strict(old, pl.Series(new), default=None)
-
-        def _impute(df, label: str, target: np.ndarray, inside: np.ndarray) -> IntoFrameT:
-            """The target for the people in these categories now (at first, for everyone)."""
-            asked, cell = "___in_step___", "___cell___"
-            variable = deepcopy(whole)
-            variable.impute_var = f"___{name}_{label}___"
-            donate_by = list(parameters.get("donate_by") or [])
-            #   (each cell by its lowest category)
-            lowest = np.array([values[cells == c].min() for c in cells])
-            if len(np.unique(lowest[inside])) > 1:
-                donate_by.append(cell)
-                variable.model = (
-                    [*variable.model, cell] if isinstance(variable.model, list) else f"{variable.model}+{cell}"
-                )
-            everyone = pl.lit(True) if inside.all() else _of_category(inside).fill_null(False)
-            nw_type = NarwhalsType(df)
-            df = nw_type.from_polars(
-                nw_type.to_polars().lazy().collect().with_columns(
-                    _of_category(target).alias(variable.impute_var),
-                    _of_category(lowest).alias(cell),
-                    everyone.alias(asked),
-                )
-            )
-            base = variable.sample.Where
-            variable.sample = variable.sample._with(Where=nw.col(asked) if base is None else base & nw.col(asked))
-
-            settings = dict(parameters.get("parameters") or {})
-            if path := parameters.get("tune_hyperparameter_path"):
-                settings.update(load_tuned_params(f"{path}/{name}.pickle") or {})
-            variable.parameters = {
-                **parameters,
-                "parameters": settings,
-                "tune_hyperparameter_path": "",
-                "donate_list": [name, *(parameters.get("donate_list") or [])],
-                "donate_by": donate_by,
-            }
-            if target.dtype == bool:
-                variable.parameters["quantiles"] = []
-                settings["objective"] = "binary"
-                if group_sets(parameters.get("group_levels")) and variable.needs_polyagamma():
-                    #   (as for auto_group_categoricals: the predictions are only to find similar people)
-                    settings["objective"] = "regression"
-            variable.group_refresh = [name, *getattr(whole, "group_refresh", [])]
-
-            self.logging.info(f"     {label}: {categories.filter(pl.Series(inside)).to_list()[:20]}")
-            self.variable = variable
+        before = (self.df_post_impute_statistics, self.df_category_stats, self._category_stats_pass)
+        for step in steps:
+            asked = step.categories.filter(pl.Series(step.asked)).to_list()
+            self.logging.info(f"     {step.label}: {asked[:20]}")
+            self.variable = step.variable
             try:
-                df = self.lightgbm(df)
+                df = self.lightgbm(step.add_to(df))
             finally:
                 self.variable = whole
             if getattr(self, "rounds_group", None) is not None:
                 #   The first ones drawn see the others' answers to this step in the next one
-                df = unit_groups.with_features(df, self.parent.groups, variables=variable.group_refresh)
-            return nw.from_native(df).drop([variable.impute_var, cell, asked]).to_native()
-
-        before = (self.df_post_impute_statistics, self.df_category_stats, self._category_stats_pass)
-        cells = np.zeros(len(categories), dtype=np.int64)
-        for i, codes in enumerate(step_codes(categories, whole.parameters["steps"]), 1):
-            after = split(cells, codes)
-            inside = np.array([len(np.unique(after[cells == c])) > 1 for c in cells])
-            if inside.any():
-                df = _impute(df, f"step_{i}", codes == 1, inside)
-            cells = after
-        inside = np.array([(cells == c).sum() > 1 for c in cells])
-        #   (or none of the steps separated the donors' categories)
-        if (whole.parameters.get("split_within") and inside.any()) or not cells.any():
-            df = _impute(df, "within", values, inside if cells.any() else np.ones(len(cells), bool))
+                df = unit_groups.with_features(df, self.parent.groups, variables=step.variable.group_refresh)
+            df = step.remove_from(df)
 
         #   What's reported is the category
         self.df_post_impute_statistics, self.df_category_stats, self._category_stats_pass = before
         frames = [self.df_model(df=df), self.df_impute(df=df)]
-        if is_text:
+        if not steps[0].categories.dtype.is_numeric():
             frames = [
-                NarwhalsType(frame).from_polars(rows.with_columns(self._category_ranks(rows, list(order))))
+                NarwhalsType(frame).from_polars(
+                    rows.with_columns(self._category_ranks(rows, list(whole.parameters["categories"])))
+                )
                 for frame in frames
                 for rows in [NarwhalsType(frame).to_polars().lazy().collect()]
             ]
-        self._post_impute_statistics(
-            df_model=frames[0], df_impute=frames[1], donate_vars=[name, *(parameters.get("donate_list") or [])]
-        )
+        donated = [name, *(whole.parameters.get("donate_list") or [])]
+        self._post_impute_statistics(df_model=frames[0], df_impute=frames[1], donate_vars=donated)
         return df
 
     def regression(self, df: IntoFrameT | None = None) -> IntoFrameT:
@@ -2274,41 +2248,29 @@ class Impute:
 
     def _lightgbm_fit_target(
         self,
-        lgbm_model: kit_lightgbm,
-        df_target: IntoFrameT,
+        model: kit_lightgbm,
         df_impute: IntoFrameT,
         predict: Callable,
         cross_fit: CrossFit | None,
-        init_score: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray, Callable]:
         """
-        Another model like lgbm_model (its settings, and cross_fit's folds),
-        fit on df_target: (donor predictions, recipient predictions,
-        predict(rows) for recipients read again). init_score: the donors'
-        fixed offset (group intercepts), if any.
+        Fit another model, with cross_fit's folds: (donor predictions,
+        recipient predictions, predict(rows) for recipients read again).
         """
-        model = kit_lightgbm(
-            df=df_target,
-            y=self.variable.impute_var,
-            formula=self.variable.model,
-            weight=self.weight,
-            parameters=lgbm_model.model_parameters(),
-            init_score=init_score,
-        )
         if cross_fit is not None:
             fit, p_model, p_impute, _ = self._lightgbm_cross_fit(
                 lgbm_model=model,
-                df_model=df_target,
+                df_model=model.df,
                 df_impute=df_impute,
                 cv_folds=cross_fit.cv_folds,
                 predict=predict,
-                init_score=init_score,
+                init_score=model.init_score,
                 same_folds=cross_fit,
             )
             return p_model, p_impute, lambda rows: fit.predict_rows(rows, predict)
         model.parameters["seed"] = generate_seed()
         model.train(show_eval=False)
-        return predict(model, df_target), predict(model, df_impute), lambda rows: predict(model, rows)
+        return predict(model, model.df), predict(model, df_impute), lambda rows: predict(model, rows)
 
     def _log_feature_table(
         self,
@@ -2355,12 +2317,13 @@ class Impute:
 
     def _lightgbm_simple(
         self,
-        lgbm_model: kit_lightgbm,
+        models: list[kit_lightgbm],
         df: IntoFrameT,
         df_model: IntoFrameT,
         df_impute: IntoFrameT,
         df_winsor: IntoFrameT,
     ):
+        lgbm_model = models[0]
         donate_vars = [self.variable.impute_var]
         if "donate_list" in self.variable.parameters:
             if len(self.variable.parameters["donate_list"]) > 0:
@@ -2496,14 +2459,10 @@ class Impute:
         #       recipients, and predict(rows) for later within-unit rounds
         predict_others = {}
         for i, column in enumerate(prediction_columns(match_on)[1:], start=1):
-            df_target = with_target(df_winsor, self.variable.impute_var, match_on, i)
+            df_target = models[i].df
+            self._lightgbm_start_from(models[i], self._lightgbm_prior_intercepts(df_model, i))
             p_model, p_impute, predict_others[column] = self._lightgbm_fit_target(
-                lgbm_model=lgbm_model,
-                df_target=df_target,
-                df_impute=df_impute,
-                predict=_predict_np,
-                cross_fit=cross_fit,
-                init_score=self._lightgbm_prior_intercepts(df_model, i),
+                model=models[i], df_impute=df_impute, predict=_predict_np, cross_fit=cross_fit
             )
             if group_levels:
                 group_fit = self._lightgbm_group_effects(
@@ -2635,8 +2594,8 @@ class Impute:
         """
         With group_levels, each donor row's group intercept from the last
         SRMI iteration (0 in the first) - LightGBM's fixed offset
-        (init_score), so it fits what the group effects don't explain.
-        None without group_levels. entry: which match_on entry's.
+        (see _lightgbm_start_from), so it fits what the group effects don't
+        explain. None without group_levels. entry: which match_on entry's.
         """
         if not self.variable.parameters.get("group_levels"):
             return None
@@ -2645,6 +2604,52 @@ class Impute:
         if col in df_pl.columns:
             return df_pl[col].fill_null(0.0).cast(pl.Float64).to_numpy()
         return np.zeros(df_pl.height)
+
+    def _lightgbm_start_from(self, model: kit_lightgbm, group_effects: np.ndarray | None) -> None:
+        """
+        Fit the model to what the donors' group effects don't explain: its
+        fixed offset (init_score), which isn't in its predictions. With an
+        offset, LightGBM doesn't start from the average, and its trees would
+        be used up on getting there if a yes is rare (far from 0 on the logit
+        scale). So the average is in the offset too. The group effects' own
+        constant adds it back.
+        """
+        if group_effects is None:
+            return
+        y = nw.from_native(model.df).lazy().select(nw.col(model.y).cast(nw.Float64)).collect()[model.y].to_numpy()
+        average = y.mean()
+        if is_binary_objective(model.parameters):
+            average = np.clip(average, 1 / (2 * len(y)), 1 - 1 / (2 * len(y)))
+            average = np.log(average / (1 - average))
+        model.init_score = group_effects + (average - group_effects.mean())
+
+    def _start_from_groups(self, models: list[kit_lightgbm], df_model: IntoFrameT, folds: int) -> None:
+        """
+        For the tuner: models as they are in a run after its first iteration,
+        when there are group effects from the last one. They're from the same
+        models with the settings that aren't tuned.
+        """
+        if not self.variable.parameters.get("group_levels"):
+            return
+        if self.variable.parameters.get("quantiles"):
+            with_groups = self._lightgbm_quantile_groups(models[0], df_model, df_model, models[0].df)["lgbm_model"]
+            for model in models:
+                model.df, model.formula = with_groups.df, with_groups.formula
+            return
+        for i, model in enumerate(models):
+            binary = is_binary_objective(model.parameters)
+
+            def _predict(fitted: kit_lightgbm, rows) -> np.ndarray:
+                pred = fitted.predict(df_predict=rows, name="___prediction", raw_score=binary)
+                return nw.from_native(pred).lazy().collect()["___prediction"].to_numpy()
+
+            self._lightgbm_start_from(model, np.zeros(safe_height(model.df)))
+            _, f, _, _ = self._lightgbm_cross_fit(
+                lgbm_model=model, df_model=model.df, df_impute=model.df, cv_folds=folds, predict=_predict,
+                init_score=model.init_score,
+            )  # fmt: skip
+            effects = self._lightgbm_group_effects(model.df, model.df, f, f, binary=binary, entry=i)
+            self._lightgbm_start_from(model, effects["u_model"])
 
     def _group_effects_by_row(self, df_impute: IntoFrameT, u_impute: np.ndarray) -> Callable:
         """
@@ -2753,6 +2758,7 @@ class Impute:
         return dict(
             pred_model=pred_model,
             pred_impute=pred_impute,
+            u_model=fit.total_model(groups),
             u_impute=u_impute,
             df_group_intercepts=groups.by_group(fit, prior_col),
             sigma2=fit.sigma2.copy(),
@@ -2845,17 +2851,13 @@ class Impute:
             weight=self.weight,
             parameters={**{k: v for k, v in parameters.items() if k != "alpha"}, "objective": "regression"},
         )
+        self._lightgbm_start_from(mean_model, self._lightgbm_prior_intercepts(df_model))
         cv_folds = fold_count(self.variable.parameters.get("cv_folds", 0), df_model, impute_var)
         cross_fit = None
         if cv_folds and cv_folds > 1:
             cross_fit = CrossFit(cv_folds, safe_height(df_model), df_impute, self.index)
         f_model, f_impute, predict_mean = self._lightgbm_fit_target(
-            lgbm_model=mean_model,
-            df_target=df_winsor,
-            df_impute=df_impute,
-            predict=_predict_np,
-            cross_fit=cross_fit,
-            init_score=self._lightgbm_prior_intercepts(df_model),
+            model=mean_model, df_impute=df_impute, predict=_predict_np, cross_fit=cross_fit
         )
         fit = self._lightgbm_group_effects(df_winsor, df_impute, f_model, f_impute, binary=False)
         add_groups = self._group_effects_by_row(df_impute, fit["u_impute"])
@@ -2879,15 +2881,14 @@ class Impute:
 
     def _lightgbm_quantiles(
         self,
-        lgbm_model: kit_lightgbm,
+        models: list[kit_lightgbm],
         df: IntoFrameT,
         df_model: IntoFrameT,
         df_impute: IntoFrameT,
         df_winsor: IntoFrameT,
     ):
-        if lgbm_model.parameters["objective"] != "quantile":
-            self.logging.info("     Setting the LightGBM objective to quantile")
-            lgbm_model.parameters["objective"] = "quantile"
+        #   One set of binned data for all of them (see _fit_quantile_boosters)
+        lgbm_model, quantiles = models[0], [model.parameters["alpha"] for model in models]
 
         predict_impute = None
         predict_model = None
@@ -2906,7 +2907,6 @@ class Impute:
         df_impute_processed = lgbm_model.process_predict_frame(df_impute)
 
         #   Run LightGBM for each quantile
-        quantiles = self.variable.parameters["quantiles"]
         #   Each quantile's booster, for later within-unit rounds' predictions
         boosters = {}
         mean_booster = None
@@ -3858,13 +3858,9 @@ class Impute:
         survive here anyway, and re-reading works identically whether this
         runs in-process or in a parallel worker.
         """
-        tune_hyperparameter_path = self.variable.parameters.get(
-            "tune_hyperparameter_path", ""
-        )
-        if tune_hyperparameter_path == "":
+        path_save = self.variable.path_tuned()
+        if path_save == "":
             return model_factory
-
-        path_save = f"{tune_hyperparameter_path}/{self.variable.impute_var}.pickle"
 
         def _wrapped():
             model = model_factory()

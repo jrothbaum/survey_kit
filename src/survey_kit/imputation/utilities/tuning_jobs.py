@@ -43,7 +43,7 @@ def tune(srmi: SRMI, console: Console) -> None:
     first = {}
     for i, v in enumerate(srmi.variables):
         first.setdefault(v.impute_var, i)
-    needed = [i for i in first.values() if _needed(srmi.variables[i])]
+    needed = [i for i in first.values() if _needed(srmi, srmi.variables[i])]
     if not needed:
         return
 
@@ -65,15 +65,13 @@ def tune(srmi: SRMI, console: Console) -> None:
     set_random_state(state)
 
 
-def _path(variable: Variable) -> Path:
-    return Path(f"{variable.parameters['tune_hyperparameter_path']}/{variable.impute_var}.pickle")
-
-
-def _needed(variable: Variable) -> bool:
+def _needed(srmi: SRMI, variable: Variable) -> bool:
     p = variable.parameters
     if not p.get("tune") or p.get("tuner") is None:
         return False
-    return bool(p.get("tune_overwrite")) or load_tuned_params(_path(variable).as_posix()) is None
+    if p.get("tune_overwrite"):
+        return True
+    return any(load_tuned_params(v.path_tuned()) is None for v in srmi._impute_for_tuning(variable).tuned_variables())
 
 
 def _tune_one(srmi: SRMI, i: int, seed: int) -> None:

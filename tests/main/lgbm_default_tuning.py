@@ -8,7 +8,7 @@ the quantile loss for each quantile.
 """
 
 import os
-import pickle
+import json
 from pathlib import Path
 
 import lightgbm as lgb
@@ -75,10 +75,14 @@ with capture_global_log() as get_log:
     log = get_log()
 assert log.count("TUNING COMPLETE") == 2, log.count("TUNING COMPLETE")
 for v in ["y", "yb"]:
-    path = os.path.join(srmi.storage.path_model, "tuning", f"{v}.pickle")
+    path = os.path.join(srmi.storage.path_model, "tuning", v, "model.json")
     assert os.path.exists(path), path
-with open(os.path.join(srmi.storage.path_model, "tuning", "y.pickle"), "rb") as f:
-    tuned = pickle.load(f)
+with open(os.path.join(srmi.storage.path_model, "tuning", "y", "model.json")) as f:
+    saved = json.load(f)
+tuned = saved["settings"]
+#   It says what the settings are for, and how they were chosen
+assert (saved["variable"], saved["model"], saved["predicts"]) == ("y", "model", ["y"]), saved
+assert saved["rows"] == df["y"].count() and saved["trials"] == 20 and saved["folds"] in (3, 5) and saved["score"] < 1, saved
 assert f"'num_leaves': {tuned['num_leaves']}" in log, tuned
 assert srmi.df_implicates[0].collect()["y"].null_count() == 0
 logger.info("default tuning in a run: PASSED")
@@ -115,7 +119,7 @@ def tuned_with(name: str, parallel) -> tuple[dict, pl.DataFrame, str]:
         log = get_log()
     folder = Path(run.storage.path_model)
     assert not (folder / "tuning_jobs").exists()
-    settings = {path.stem: pickle.loads(path.read_bytes()) for path in (folder / "tuning").iterdir()}
+    settings = {path.name: json.loads((path / "model.json").read_text())["settings"] for path in (folder / "tuning").iterdir()}
     return settings, run.df_implicates[0].collect(), log
 
 
@@ -160,8 +164,8 @@ def settings_for(target: str, **parameters) -> tuple[dict, list]:
         storage=SRMI.Storage(path_model=f"{config.path_temp_files}/py_lgbm_tuned_{target}", force_start=True),
     )  # fmt: skip
     run.add(target, parameters=Parameters.LightGBM(tune=True, tuner=tuner, **parameters)).run()
-    with open(os.path.join(run.storage.path_model, "tuning", f"{target}.pickle"), "rb") as f:
-        return pickle.load(f), list(dict.fromkeys(s[:4] for s in scored if s[4]))
+    with open(os.path.join(run.storage.path_model, "tuning", target, "model.json")) as f:
+        return json.load(f)["settings"], list(dict.fromkeys(s[:4] for s in scored if s[4]))
 
 
 lgb.cv = spy

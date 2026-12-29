@@ -14,7 +14,9 @@ use it as one everywhere else.
     - mistakes are caught as they're made, and leave the SRMI as it was
 """
 
+import json
 import tempfile
+from pathlib import Path
 
 import narwhals as nw
 import numpy as np
@@ -167,6 +169,12 @@ def steps_with_lightgbm() -> None:
             parameters=Parameters.LightGBM(tune=True, tuner=tuner, parameters={"num_iterations": 20, "num_threads": 2}),
         )  # fmt: skip
         assert srmi.variables[0].modeltype == MT.LightGBM
+        #   Each step has its own settings, tuned as it's imputed: a yes/no, for the people it's asked of
+        saved = {p.stem: json.loads(p.read_text()) for p in Path(folder).glob("**/tuning/level/*.json")}
+        donors = people.filter(~c("hidden"))["level"]
+        assert set(saved) == {"step_1", "step_2"} and saved["step_2"]["asked_of"] == ["few", "some"], saved
+        assert [saved[s]["loss"] for s in sorted(saved)] == [["binary"]] * 2 and saved["step_2"]["yes"] == ["some"], saved
+        assert [saved[s]["rows"] for s in sorted(saved)] == [donors.len(), (donors != "all").sum()], saved
         shares = [df["level"].value_counts(normalize=True).sort("level")["proportion"].to_numpy() for df in (out, people)]
         assert np.abs(shares[0] - shares[1]).max() < 0.08, shares
         loaded = SRMI.load(f"{folder}/a")

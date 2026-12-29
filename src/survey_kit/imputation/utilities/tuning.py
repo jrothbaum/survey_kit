@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+import json
 import os
-import pickle
 from dataclasses import dataclass
 from enum import Enum
 from typing import Callable
@@ -15,8 +15,8 @@ from ... import logger
 
 def load_tuned_params(path: str) -> dict | None:
     """
-    Read back a hyperparameter dict previously saved by Tuner.run() (via
-    path_save) - returns None if path is empty or nothing has been saved
+    Read back the settings that Tuner.run() saved (via path_save), without
+    what the file says about how they were chosen - returns None if path is empty or nothing has been saved
     there yet (e.g. the very first run, before any tuning pass has
     completed). Used both by SRMI's own tune-before-run preprocessing (to
     check whether a fresh tuning pass is even needed) and by the actual
@@ -26,8 +26,8 @@ def load_tuned_params(path: str) -> dict | None:
     """
     if path == "" or not os.path.exists(path):
         return None
-    with open(path, "rb") as f:
-        return pickle.load(f)
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["settings"]
 
 
 @dataclass
@@ -203,14 +203,14 @@ class Tuner:
         self.seed = seed if seed != 0 else generate_seed()
         self._sampler = sampler
         #   A directory, not a single file - the same tuner is typically
-        #       reused across several variables. path_save (the actual,
-        #       per-variable file this run's result gets pickled to) is
-        #       computed by the caller (see srmi.py's _preprocess_tune) as
-        #       f"{path_save_dir}/{impute_var}.pickle" right before each
-        #       variable's tuning pass.
+        #       reused across several variables. path_save (the actual file
+        #       for one model's result) and about (what the file says it's
+        #       for) are set by the caller right before each tuning pass:
+        #       see SRMI._preprocess_tune and Variable.path_tuned().
         self.path_save_dir = path_save_dir
         self.overwrite = overwrite
         self.path_save = ""
+        self.about: dict = {}
 
     @classmethod
     def default(cls, fixed: list[str] | None = None) -> Tuner | None:
@@ -248,11 +248,14 @@ class Tuner:
         Runs a FRESH study every call, saves the result to path_save (if
         set) and returns study.best_params.
         """
-        best_params = self._search(score_fn, self.space, direction or self.direction)
-        self._save(best_params)
+        return self._run(score_fn, direction or self.direction)
+
+    def _run(self, score_fn: Callable[[dict], float], direction: str, **how) -> dict:
+        best_params, score = self._search(score_fn, self.space, direction)
+        self._save(best_params, score=score, **how)
         return best_params
 
-    def _search(self, score_fn: Callable[[dict], float], space: HyperparameterSpace, direction: str) -> dict:
+    def _search(self, score_fn: Callable[[dict], float], space: HyperparameterSpace, direction: str) -> tuple[dict, float]:
         study = self._new_study(direction=direction)
 
         def _objective(trial):
@@ -264,13 +267,16 @@ class Tuner:
         logger.info(f"Tuner: best value = {study.best_value:.5f}")
         logger.info(f"Tuner: best params = {study.best_params}")
 
-        return dict(study.best_params)
+        return dict(study.best_params), study.best_value
 
-    def _save(self, best_params: dict) -> None:
+    def _save(self, best_params: dict, **how) -> None:
+        """The settings, and what they're for: about (from the caller) and how they were chosen."""
         if self.path_save != "":
             create_folders_if_needed([os.path.dirname(self.path_save)], quietly=True)
-            with open(self.path_save, "wb") as f:
-                pickle.dump(best_params, f)
+            saved = {**self.about, "settings": best_params, **how, "trials": self.n_trials, "seed": self.seed}
+            with open(self.path_save, "w", encoding="utf-8") as f:
+                #   (numpy's numbers as Python's)
+                json.dump(saved, f, indent=2, default=lambda value: value.item())
 
     def run_lightgbm(
         self,
@@ -359,13 +365,18 @@ class Tuner:
                 best.update(loss=loss, rounds=rounds)
             return loss
 
-        best_params = self._search(_score, space, "minimize") if space.fields else {}
+        best_params, loss = self._search(_score, space, "minimize") if space.fields else ({}, None)
         if choose_rounds:
             if not space.fields:
                 _score({})
             best_params["num_iterations"] = best["rounds"]
             logger.info(f"Tuner: best num_iterations = {best['rounds']}")
-        self._save(best_params)
+            loss = best["loss"]
+        self._save(
+            best_params, score=loss, score_is="cross-validated loss, as a share of a constant's",
+            loss=[objective.name if objective else str(params.get("objective", "regression")) for _, params in models],
+            rows=n, folds=folds if test_data is None else None,
+        )  # fmt: skip
         return best_params
 
     def run_estimator(
@@ -513,4 +524,4 @@ class Tuner:
 
             return float(np.mean(scores))
 
-        return self.run(_score, direction=direction)
+        return self._run(_score, direction, score_is=scoring, rows=n_rows, folds=cv)

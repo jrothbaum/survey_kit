@@ -93,9 +93,9 @@ with capture_global_log() as get_log:
     log_rf = get_log()
 assert "trials finished" in log_rf, "expected the tuning pass to have actually run"
 
-pickle_path_1 = f"{path_save_dir_1}/y.pickle"
-assert os.path.exists(pickle_path_1), f"expected a tuned-params file at {pickle_path_1}"
-tuned_1 = load_tuned_params(pickle_path_1)
+path_1 = f"{path_save_dir_1}/y/model.json"
+assert os.path.exists(path_1), f"expected a tuned-params file at {path_1}"
+tuned_1 = load_tuned_params(path_1)
 assert 5 <= tuned_1["n_estimators"] <= 8, f"tuned n_estimators out of range: {tuned_1}"
 assert 2 <= tuned_1["max_depth"] <= 3, f"tuned max_depth out of range: {tuned_1}"
 
@@ -153,7 +153,7 @@ with capture_global_log() as get_log:
     _build_and_run(df, v_skip, "rf_skip")
     log_skip = get_log()
 assert "trials finished" not in log_skip, (
-    "a pickle already exists and overwrite=False - tuning should have been skipped"
+    "a file already exists and overwrite=False - tuning should have been skipped"
 )
 
 tuner_3 = Tuner(
@@ -175,7 +175,7 @@ with capture_global_log() as get_log:
     _build_and_run(df, v_overwrite, "rf_overwrite")
     log_overwrite = get_log()
 assert "trials finished" in log_overwrite, (
-    "overwrite=True should force a fresh tuning pass even though a pickle "
+    "overwrite=True should force a fresh tuning pass even though a file "
     "already exists"
 )
 logger.info("overwrite=False/True: PASSED")

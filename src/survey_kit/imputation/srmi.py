@@ -36,12 +36,10 @@ from ..orchestration.from_python import FunctionFromPython
 from ..orchestration.callers import run_function_list
 
 from .utilities.progress import Console, Progress, elapsed
-from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm, size_defaults
 from .utilities.group_sets import group_columns
 from .utilities.tuning import load_tuned_params
 from .utilities import tuning_jobs
-from .utilities.match_targets import with_target
-from .utilities.cross_fit import fold_count, informative_donors
+from .utilities.cross_fit import fold_count
 from .utilities.convergence_diagnostics import (
     convergence_table,
     convergence_long_table,
@@ -2189,72 +2187,33 @@ class SRMI(Serializable):
                 f"lambda ({variable.preselection.optimal_lambda_used:.6g})"
             )
 
+    def _impute_for_tuning(self, variable: Variable) -> Impute:
+        """What imputes the variable, which knows the models that it fits."""
+        return Impute(
+            df=self.df,
+            parent=self,
+            variable=variable,
+            index=self.index,
+            variable_number=0,
+            implicate_number=0,
+            weight=self.defaults.weight,
+        )
+
     def _preprocess_tune(self, variable: Variable):
         #   Tunable models
         if variable.modeltype == Variable.ModelType.LightGBM:
-            tune = variable.parameters["tune"]
-            tune_overwrite = variable.parameters["tune_overwrite"]
-            tune_hyperparameter_path = variable.parameters["tune_hyperparameter_path"]
             tuner = variable.parameters["tuner"]
-
-            #   tune_hyperparameter_path is a directory (the same tuner -
-            #       and so the same directory, mirrored into the parameter
-            #       dict by Parameters.LightGBM() - is typically reused
-            #       across several variables, e.g. via SRMI.Defaults) -
-            #       compute THIS variable's own file path from it, into the
-            #       tuner's own (inherited) path_save.
-            if tune_hyperparameter_path != "":
-                tuner.path_save = (
-                    f"{tune_hyperparameter_path}/{variable.impute_var}.pickle"
-                )
-            df_tune = (
-                nw.from_native(self.df)
-                .filter(~nw.col(variable.impute_var).is_null())
-                .to_native()
-            )
-            df_tune = variable.with_categories(variable.df_where(df_tune))
-            dtype = nw.from_native(df_tune).collect_schema()[variable.impute_var]
-            if variable.parameters.get("steps") and not dtype.is_numeric():
-                #   (one choice for all of its steps, from predicting its place in the order)
-                order = {category: float(i) for i, category in enumerate(variable.parameters["categories"])}
-                rank = nw.col(variable.impute_var).cast(nw.String).replace_strict(order, return_dtype=nw.Float64)
-                df_tune = nw.from_native(df_tune).with_columns(rank).to_native()
-
-            parameters = {
-                **size_defaults(informative_donors(df_tune, variable.impute_var)),
-                **(variable.parameters["parameters"] or {}),
-            }
-            parameters["test_size"] = 0
-            #   The models the imputation fits, which share their settings: one
-            #       for each quantile, or for each of pmm's match_on
-            quantiles = variable.parameters.get("quantiles") or []
-            match_on = [None] if quantiles else variable.match_targets(df_tune)
-            models = [
-                kit_lightgbm(
-                    df=with_target(df_tune, variable.impute_var, match_on, entry),
-                    y=variable.impute_var,
-                    formula=variable.model,
-                    weight=self.defaults.weight,
-                    parameters={**parameters, **settings},
-                    tuner=tuner,
-                )
-                for entry, settings in [(0, dict(objective="quantile", alpha=q)) for q in quantiles]
-                or [(i, {}) for i in range(len(match_on))]
-            ]
-            lgbm = models[0]
-
-            if lgbm.tuner is not None:
-                if lgbm.tuner.path_save != "" and not (tune_overwrite and tune):
-                    #   Load the tuned parameters (returns True if loaded, False if not)
-                    if lgbm.load_tuned_parameters(error_on_missing=False):
-                        tune = False
-                if tune:
-                    #   Run the tuning
-                    #       This will save the file (if path set)
-                    #       and update the parameters in the lgbm object
-                    #   (each fit sees as many donors as the imputation's cross-fit models)
-                    lgbm.tune(also=models[1:], folds=self._tuning_folds(variable, df_tune))
-                    logger.info("TUNING COMPLETE")
+            for fitted, models, folds, about in self._impute_for_tuning(variable).models_to_tune():
+                path = fitted.path_tuned()
+                if not variable.parameters["tune_overwrite"] and load_tuned_params(path) is not None:
+                    continue
+                logger.info(f"Tuning {' '.join(fitted.tuned_as())}: {', '.join(about['predicts'])}")
+                tuner.path_save, tuner.about = path, about
+                for model in models:
+                    model.tuner = tuner
+                #   (each fit sees as many donors as the imputation's cross-fit models)
+                models[0].tune(also=models[1:], folds=folds)
+                logger.info("TUNING COMPLETE")
 
         elif variable.modeltype in (
             Variable.ModelType.RandomForest,
@@ -2288,16 +2247,15 @@ class SRMI(Serializable):
         """
         tune = variable.parameters["tune"]
         tune_overwrite = variable.parameters["tune_overwrite"]
-        tune_hyperparameter_path = variable.parameters["tune_hyperparameter_path"]
         tuner = variable.parameters["tuner"]
 
         if tuner is None:
             return
 
-        path_save = ""
-        if tune_hyperparameter_path != "":
-            path_save = f"{tune_hyperparameter_path}/{variable.impute_var}.pickle"
-            tuner.path_save = path_save
+        path_save = variable.path_tuned()
+        if path_save != "":
+            owner, model = variable.tuned_as()
+            tuner.path_save, tuner.about = path_save, dict(variable=owner, model=model, predicts=[owner])
 
         if path_save != "" and not (tune_overwrite and tune):
             if load_tuned_params(path_save) is not None:
