@@ -4,7 +4,6 @@ patterns, households, couples, joint accounts and a household-level variable,
 then estimates with replicate-weight and multiple-imputation variance.
 """
 
-import narwhals as nw
 import polars as pl
 
 from survey_kit import logger
@@ -67,15 +66,16 @@ srmi = SRMI(
     weight="weight",
     #   In every model, along with all of the imputed variables
     predictors=["age", "sex", "education", "region"],
-    #   Other members' values of the sources= variables go in every model
-    groups={
-        #   Household-level variables are imputed on the householder's record
-        "hh": SRMI.Group(index="household_id", sources=["earnings", "interest"], representative=nw.col("person_number") == 1),
-        #   Spouses, matched by line number
-        "couple": SRMI.Group.pairs(
-            unit="household_id", line="person_number", pointer="spouse_number", sources=["worked", "earnings", "has_interest", "interest"]
-        ),
-    },
+    #   The answers of people who live together help to predict each other's. Household ones are imputed on the head's record
+    household=SRMI.Household(
+        unit="household_id",
+        line="person_number",
+        partner="spouse_number",
+        head=c("person_number") == 1,
+        #   Others' answers to the same question are used without asking. These are for every question
+        partner_in_every_model=["earnings"],
+        household_in_every_model=["earnings"],
+    ),
     #   Check for joint accounts: amounts spouses report identically
     shared="couple",
     #   Resample households, not people, in the bootstrap

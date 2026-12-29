@@ -4,16 +4,25 @@ If you know R's `mice`, you already know how SRMI works. It's the same method un
 the variables one at a time, predict each from the others, and repeat. This page shows a small example in both,
 and then where to find each `mice` setting.
 
-There are three main differences:
+The two aim for something slightly different. `mice` gives you a large set of methods to put together for your data.
+survey_kit is built around large household surveys, and tries to make some of their tradeoffs easier:
 
-- **The default model is LightGBM**, where `mice` uses a regression. Both then use predictive mean matching by
-  default for amounts. LightGBM looks for interactions and nonlinearities, so you don't have to write them into a
-  formula.
-- **You say who was asked each question**, and SRMI handles what follows from that. In `mice`, you do it with
-  `predictorMatrix`, `post` and the order of the variables.
-- **Validation is one call.** `srmi.validate()` hides answers that people gave, imputes them, and lists what's clearly
-  off. In `mice`, you'd set the answers to missing, run it, and write the comparison yourself. See
-  [Validation](validation.md).
+- **A model you write out, or one that looks for patterns.** With dozens of variables, it's hard to list every curve and
+  interaction that matters. The default model, LightGBM, looks for them. It's harder to read than a regression, so
+  [validation](validation.md) matters more. Both packages use predictive mean matching by default for amounts.
+- **Rows for people, or rows for couples.** With a row for each person, everyone is in the same model, but nothing says who
+  is married to whom. With a row for each couple, spouses can predict each other, but every question becomes two variables,
+  half of them are missing for people without a spouse, and the rest of the household still has to fit in somewhere.
+  survey_kit keeps a row for each person, and uses the answers of the people they live with. See
+  [Households and Couples](households-and-couples.md).
+- **Detailed categories, or broad ones.** A detailed occupation says more than a major one, but many have only a few people.
+  Each one gets its own effect, and small ones are pulled toward the average. See
+  [Categories](categories.md#issue-4-a-predictor-has-hundreds-of-categories).
+- **Follow-up questions that agree with the first one.** Someone who didn't work shouldn't have any hours. You say who was
+  asked each question, and SRMI works out who gets a value and who can be matched to whom. See
+  [Who Was Asked](who-was-asked.md).
+- **Checking the models, or getting on with the analysis.** Hiding answers you know and imputing them is a good test, but it
+  takes time to set up. `srmi.validate()` does it in one call. See [Validation](validation.md).
 
 ## The same example in both
 
@@ -53,9 +62,6 @@ things:
 | Someone imputed as not working gets 0 | `post` | `universe=` |
 | `worked` comes first | `visitSequence` | Add it first |
 
-If you leave all of that out and run `mice(d)`, about 2% of people get answers that contradict each other,
-such as hours but no work. With either version above, none do.
-
 ??? note "The full example in Python"
     === "Code"
         ```python
@@ -81,6 +87,7 @@ such as hours but no work. With either version above, none do.
 | `visitSequence` | The order you add the variables |
 | `where`, to impute a reported value again | `missing=`, see [Who Was Asked](who-was-asked.md#allocation-flags) |
 | `post` | `transforms=Variable.Transforms(post=...)`, or `universe=` for a skip pattern |
+| Spouses' answers to predict each other's, by reshaping to one row per couple | `household=SRMI.Household(...)`, with one row per person, see [Households and Couples](households-and-couples.md) |
 | Passive imputation, `~ I(weight / height^2)` | `transforms=Variable.Transforms(pre=...)`, see [Your Own Steps](transforms.md) |
 
 `where` and `missing=` aren't quite the same. With `missing=`, the old value is thrown out, so the model
@@ -96,7 +103,7 @@ doesn't learn from it.
 | `polyreg` | `Variable.ModelType.Multinomial`, or `categorical=[...]` in `SRMI()` | `Parameters.Multinomial()` |
 | `polr` | `Variable.ModelType.OrderedCategorical`, or `ordered={...}` in `SRMI()` | `Parameters.OrderedCategorical(categories=[...])` |
 | `rf` | `Variable.ModelType.RandomForest` | `Parameters.RandomForest()` |
-| `2l.*`, for people within groups | Any of the regressions, trees or category models | `add(..., group_levels=["state"])` |
+| `2l.*`, for people within groups | Any of the regressions, trees or category models | `add(..., group_levels=["state"])`. Automatic for a category with many small groups |
 
 These are the closest match, not exact copies, so you won't get identical numbers. To use regressions for
 everything, as `mice` does, set `modeltype=` and `parameters=` in `SRMI()`.
@@ -112,6 +119,7 @@ everything, as `mice` does, set `modeltype=` and `parameters=` in `SRMI()`.
 | `densityplot(imp)` | `srmi.plot_imputation_quality("hours")` |
 | Fit a model of who's missing, and plot against it with `xyplot()` | `srmi.plot_propensity("hours")` |
 | Set answers to missing, impute them, and compare | `srmi.validate()`, see [Validation](validation.md) |
+| Look for relationships that the models miss | `check.differences()`, after `validate()` |
 | `mice.mids(imp, maxit = 10)`, 10 more iterations | `srmi.extend(20)`, up to 20 in total |
 | A loop of `mice.mids()` and `convergence()`, to stop once it has settled | `n_iterations=SRMI.Convergence(...)`, see [Running and Checking](running-and-reviewing.md#issue-4-has-it-settled) |
 | `with()` and `pool()` | `mi_ses_from_function()`, or a [regression adapter](../adapters.md) such as `mi_ses_from_statsmodels()` |
@@ -119,9 +127,17 @@ everything, as `mice` does, set `modeltype=` and `parameters=` in `SRMI()`.
 
 ## What's only in one of them
 
-**survey_kit** also has [households, couples and joint accounts](households-and-couples.md), hot decks,
-[quantile models](lightgbm.md), and runs that save their progress and can be
-[picked up again](running-and-reviewing.md).
+**survey_kit** also has:
+
+- [Joint accounts](households-and-couples.md#issue-3-joint-accounts), and one answer for a whole household
+- Answers that are often [the same as another one](categories.md#issue-5-the-variable-is-often-the-same-as-another-one-ie-occupation-last-year-and-last-week),
+  such as occupation this year and last year
+- Categories imputed [in steps](categories.md#issue-6-you-want-to-decide-whats-imputed-first)
+- Matching on [several versions of a variable](lightgbm.md#issue-2-one-prediction-isnt-enough-to-find-a-similar-person),
+  such as earnings and log earnings, and [quantile models](lightgbm.md#issue-1-the-same-average-but-a-different-range)
+- [Tuning](lightgbm.md#issue-6-finding-better-settings) with `tune=True`
+- Hot decks
+- Runs that save their progress and can be [picked up again](running-and-reviewing.md)
 
 **`mice`** has many more methods, including ones other people have written for it, and can impute several variables
 at once from one joint model. It's also much more widely used and cited, and

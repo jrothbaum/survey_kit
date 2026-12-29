@@ -7,6 +7,7 @@ SRMI.pre_check(): predictors that could cause problems, before the run.
     - the threshold can be changed
     - categories with few people in many of them: named for each variable that
       uses them, until they're in its group_levels=, or in_every_model=False
+    - a household's summary of the variable, or of what's only asked after it, isn't one
     - it leaves the SRMI as it was: fix what it finds and check again, and the
       imputed values are the same with it or without
 """
@@ -158,6 +159,20 @@ if __name__ == "__main__":
         print(simple)
         assert list(simple) == expected
         assert all("exclude=" in message for _, message in simple.values())
+
+    #   A household's summary leaves the person out in the models of what it uses, so it isn't a problem, even
+    #       if everyone lives alone. If the link isn't known, what's missing is the universe
+    alone = df.select("id", "age", "worked", "hours").with_columns(line=1)
+    for universe, expected in (("worked", []), (None, ["worked"])):
+        full_time = SRMI.Household.Summary(c("hours") >= 35, "count", uses=["hours"], in_every_model=True)
+        srmi = SRMI(
+            alone, index="id", predictors=["age"], parallel=False,
+            household=SRMI.Household(unit="id", line="line", summaries={"full_time": full_time}),
+        )  # fmt: skip
+        srmi.add("worked").add("hours", universe=universe)
+        household = found(srmi)
+        assert list(household) == expected, household
+        assert not expected or ("hours" in household["worked"][0] and 'universe="worked"' in household["worked"][1])
 
     unchecked = build()
     unchecked.run()

@@ -3,7 +3,6 @@ A first imputation of an income survey: insurance, earnings, hours, retirement
 income, interest and SNAP, each added the way its question was asked.
 """
 
-import narwhals as nw
 import polars as pl
 
 from survey_kit import logger
@@ -49,19 +48,15 @@ srmi = SRMI(
     index=["household_id", "person_number"],
     weight="weight",
     predictors=["age", "sex", "education", "region"],
-    groups={
-        "hh": SRMI.Group(
-            index="household_id",
-            sources=["earnings"],
-            representative=nw.col("person_number") == 1,
-        ),
-        "couple": SRMI.Group.pairs(
-            unit="household_id",
-            line="person_number",
-            pointer="spouse_number",
-            sources=["earnings", "interest"],
-        ),
-    },
+    household=SRMI.Household(
+        unit="household_id",
+        line="person_number",
+        partner="spouse_number",
+        head=c("person_number") == 1,
+        #   Others' answers to the same question are used without asking. These are for every question
+        partner_in_every_model=["earnings"],
+        household_in_every_model=["earnings"],
+    ),
     #   Look for joint accounts
     shared="couple",
     #   Small, for a test: start with 5 and 10 for real results

@@ -19,7 +19,7 @@ No imputation gets every statistic right. Only the true values would. The aim is
 
 This package was built to handle production-scale multiple imputation for complex survey data. It provides capabilities that go beyond typical imputation packages:
 
-* **Speed and Scale** - Built on [polars](https://pola.rs) to handle large datasets efficiently. Impute datasets with hundreds of thousands or millions of observations on a standard laptop in minutes rather than hours.  You can pass data in any form supported by [Narwhals](https://narwhals-dev.github.io/narwhals/) and you'll get your data back in that form (Pandas, Polars, DuckDB, PyArrow, etc.).  We just use polars under the hood for speed.
+* **Speed and Scale** - Built on [polars](https://pola.rs) to handle large datasets efficiently. How long a run takes depends mostly on how many people and variables you have. On a computer with 16 CPUs, 5 completed files of a few variables for 500,000 people took about a minute, and all of the income, work and insurance variables in the CPS ASEC (more than 80) take several hours.  You can pass data in any form supported by [Narwhals](https://narwhals-dev.github.io/narwhals/) and you'll get your data back in that form (Pandas, Polars, DuckDB, PyArrow, etc.).  We just use polars under the hood for speed.
 
 * **Production-Grade Reliability** - Designed for long-running imputation pipelines with managed state and checkpointing. If your imputation is interrupted (power outage, server maintenance, hitting time limits,  you want to use your laptop to play a game), you can resume exactly where you left off without losing work.
 
@@ -28,12 +28,13 @@ This package was built to handle production-scale multiple imputation for comple
 * **Survey structure built in** - Real survey data has intricate relationships, and the package handles them directly:
 
     * **Follow-up questions** - impute "worked?", then self-employment only for workers, then their earnings, all consistent with each other ([Who Was Asked](who-was-asked.md))
-    * **Households and couples** - use the spouse's and other members' values as predictors, draw spouses one at a time, keep joint accounts shared, and impute household items once per household ([Households and Couples](households-and-couples.md))
+    * **Households and couples** - the answers of the spouse and the rest of the household help to predict each person's. You choose which ones. Draw spouses one at a time, keep joint accounts shared, and impute household items once per household ([Households and Couples](households-and-couples.md))
+    * **Detailed categories** - occupations, industries or counties with only a few people each get their own effects, and small ones are pulled toward the average ([Categories](categories.md))
     * **Point masses at zero** - two-part models for amounts most people don't have ([Setting Up an Imputation Model](first-imputation.md))
 
     No reshaping, and no separate runs that would break SRMI's iteration.
 
-* **Validation in One Call** - `srmi.validate()` hides answers that people gave, imputes them with your models, and lists what's clearly off: bias, coverage, and relationships that are too weak ([Validation](validation.md)).
+* **Validation in One Call** - `srmi.validate()` hides answers that people gave, imputes them with your models, and lists what's clearly off: bias, coverage, and relationships that are too weak. `differences()` then looks for what the models are missing ([Validation](validation.md)).
 
 * **Arbitrary Pre/Post Processing** - Run your own expressions or functions before or after any variable's imputation: recompute derived variables, apply edits, update household totals ([Your Own Steps](transforms.md)).
 
@@ -62,7 +63,7 @@ with a household id (`h_seq`), a line number within the household (`line`) and t
 spouse's line number (`spouse`, 0 for none):
 
 ```python
-import narwhals as nw
+import polars as pl
 from survey_kit.imputation.srmi import SRMI
 
 srmi = SRMI(
@@ -70,10 +71,14 @@ srmi = SRMI(
     index=["h_seq", "line"],
     weight="weight",
     predictors=["age", "sex", "education"],
-    groups={
-        "hh": SRMI.Group(index="h_seq", sources=["earnings"], representative=nw.col("line") == 1),
-        "couple": SRMI.Group.pairs(unit="h_seq", line="line", pointer="spouse", sources=["earnings"]),
-    },
+    household=SRMI.Household(
+        unit="h_seq",
+        line="line",
+        partner="spouse",
+        head=pl.col("line") == 1,
+        partner_in_every_model=["earnings"],
+        household_in_every_model=["earnings"],
+    ),
     n_implicates=5,
     n_iterations=10,
 )
@@ -85,8 +90,8 @@ srmi.run()
 df_imputed = srmi.df_implicates
 ```
 
-Each variable is predicted from `predictors`, all of the other variables, and the spouse's and
-other household members' earnings, by LightGBM with predictive mean matching. Start with
+Each variable is predicted from `predictors`, all of the other variables, and the
+earnings of the spouse and the rest of the household, by LightGBM with predictive mean matching. Start with
 **[Setting Up an Imputation Model](first-imputation.md)**, the first of eight short tutorials that build
 up to a whole survey.
 

@@ -79,7 +79,6 @@ def split(srmi, variable: Variable, other: str, y_n: dict) -> list[Variable]:
             **alone.parameters, "group_levels": as_given([levels for levels in sets if other not in levels])
         }  # fmt: skip
     alone.transforms.pre.insert(0, Variable.PrePost.Function(_with_has_other, parameters={}))
-    alone.transforms.post = []
     alone.transforms.post_finalize = []
 
     copy_it = (
@@ -107,7 +106,6 @@ def split(srmi, variable: Variable, other: str, y_n: dict) -> list[Variable]:
     full.sample = full.sample.with_Where_impute(in_full & ~(has_other & same))
     if needs_other:
         full.sample = full.sample.with_Where(where(compared | in_full))
-    full.transforms.pre = []
     full.also_predict_from = [column["same"], *(c for c in [other] if c not in grouped)]
     if full.modeltype in (Variable.ModelType.Multinomial, Variable.ModelType.OrderedCategorical):
         #   The usual forest, and whether it was the same. The other answer

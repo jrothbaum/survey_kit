@@ -7,33 +7,28 @@ calculate from them, such as household income or poverty.
 
 ## Issue 1: SRMI doesn't know who lives together
 
-Tell it with `groups=`:
+Tell it with `household=`:
 
 ```python
-import narwhals as nw
+import polars as pl
 
-srmi = SRMI(
-    ...,
-    groups={
-        "hh": SRMI.Group(
-            index="household_id",
-            sources=["earnings"],
-            representative=nw.col("person_number") == 1,
-        ),
-        "couple": SRMI.Group.pairs(
-            unit="household_id",
-            line="person_number",
-            pointer="spouse_number",
-            sources=["earnings", "interest"],
-        ),
-    },
+c = pl.col
+
+people = SRMI.Household(
+    unit="household_id",
+    line="person_number",
+    partner="spouse_number",
+    head=c("person_number") == 1,
 )
+
+srmi = SRMI(..., household=people)
 ```
 
-The names `hh` and `couple` are up to you.
-
-`Group` puts everyone with the same `household_id` together. `Group.pairs` matches spouses. Each person has
-the person number of their spouse, or 0 if they don't have one:
+- `unit=` is the household's id. Everyone with the same one lives together.
+- `line=` is each person's number within the household.
+- `partner=` is the number of the person's spouse, or 0 if they don't have one. To include unmarried partners, use a column
+  with their partner's number instead.
+- `head=` picks one person in each household, for [answers about the whole household](#issue-4-one-answer-for-the-whole-household).
 
 | household_id | person_number | spouse_number | |
 |---|---|---|---|
@@ -41,57 +36,84 @@ the person number of their spouse, or 0 if they don't have one:
 | 1 | 2 | 1 | Married to person 1 |
 | 1 | 3 | 0 | No spouse |
 
-To include unmarried partners, use a column with their partner's number instead.
+## Issue 2: The answers of people who live together are related
 
-## Issue 2: Spouses' answers are related
+Once SRMI knows who lives together, it uses the others' answers to the same question. Your hours are predicted with your
+spouse's hours, and with the total for everyone else in the household.
 
-`sources=` lists the answers that are useful to know about the other people in the group. With earnings in
-both groups above, two things are added to every model:
+If two of them skipped the question, SRMI imputes one first and uses that value to predict the other. The two are
+then related, as they are for people who answered.
 
-- the earnings of the person's spouse
-- the total earnings of everyone else in the household
+### Add something else to one model
 
-So a spouse's earnings help to predict someone's insurance and SNAP, as well as their own earnings.
+Other things about the spouse and the household can help, too. Your spouse's hours say something about your earnings.
+Ask for them where you add the variable:
 
-If both spouses skipped the question, SRMI imputes one first and uses that value to predict the other. The two are
-then related, as they are for couples who answered.
+```python
+srmi.add_two_part("earnings", yn_var="worked", partner_variables=["hours"])
+```
 
-??? tip "A shorter way, for all of their answers"
-    With `SRMI.Household`, you don't have to list the answers. It makes both groups, and spouses' answers to everything
-    you impute are in every model:
+`household_variables=` is the same for everyone else in the household: the total of an amount, or how many said yes.
 
-    ```python
-    people = SRMI.Household(
-        unit="household_id",
-        line="person_number",
-        partner="spouse_number",
-        head=pl.col("person_number") == 1,
-        partner_characteristics=["age", "sex", "education"],
-    )
-    srmi = SRMI(df, predictors=["age", "sex", "education", *people.columns()], household=people, shared="couple")
-    ```
+### ... or to every model
 
-    The other household members' answers are used too, to predict the same question. To leave one out, use
-    `srmi.add("hours", others=False)`. These columns are temporary, so they aren't in your completed files.
+Some things matter for nearly every question. What your spouse and the rest of your household earn says something about
+how much you work, and whether you're insured. Say that they're for every model:
 
-    `partner_characteristics` are variables you don't impute, such as a spouse's age. They're only in the models you put
-    them in. `people` gives you their names, for all the variables or the ones you ask for:
+```python
+people = SRMI.Household(
+    ...,
+    partner_in_every_model=["age", "education", "earnings"],
+    household_in_every_model=["earnings"],
+)
+```
 
-    ```python
-    people.columns()       # sp_age, sp_sex, sp_education and no_partner
-    people.columns("age")  # sp_age and no_partner
-    ```
+| | In one model, in `add()` | In every model, in `Household()` |
+|---|---|---|
+| The spouse's value | `partner_variables=` | `partner_in_every_model=` |
+| The total for everyone else in the household | `household_variables=` | `household_in_every_model=` |
 
-    You can also make your own from everyone else in the household, with
-    `others={"children": (pl.col("age") < 18).sum()}`.
+The same question's answers are there without asking. To leave them out, use `same_question=False` in either place.
 
-    To choose the answers yourself, list them in `partner_answers=` and `others_answers=`. Then those columns stay in the
-    data, and they're only in the models you put them in, as above.
+These can be variables you impute, such as earnings, or not, such as age. You don't have to add any of them to
+`predictors=`. The imputed ones are updated as they're imputed, and they aren't in your completed files.
 
-    For people without a partner, the `sp_` columns are missing. LightGBM can use them that way. Regressions can't, so
-    set `missing_value=0` for those: people without a partner get 0, and `no_partner` tells them apart from a real 0.
+### Count children, workers, or anything else
 
-    For other names, set `partner_prefix=` and `unit_prefix=`.
+For something other than a total of the others' answers, use a summary. Give a value for each person, and how to
+combine them:
+
+```python
+Summary = SRMI.Household.Summary
+
+people = SRMI.Household(
+    ...,
+    summaries={
+        "children": Summary(c("age") < 18, "count", uses=["age"], in_every_model=True),
+        "full_time": Summary(c("hours") >= 35, "count", uses=["hours"]),
+        "longest_hours": Summary(c("hours"), "max", uses=["hours"], include_me=False),
+    },
+)
+
+srmi.add("snap", unit="hh", household_variables=["full_time"])
+```
+
+- The first part is a number or a yes/no for each person, as a polars or narwhals expression.
+- The second is `"count"` (how many said yes), `"sum"`, `"mean"`, `"max"` or `"min"`.
+- `uses=` lists the variables in the expression. If you impute one of them, the summary is updated each time.
+- `include_me=False` leaves the person themselves out. Otherwise it's about the whole household.
+- `in_every_model=True` puts it in every model. Without that, it's only in the ones that ask for it by name.
+
+A summary of the whole household never gives away someone's own answer. While SRMI imputes your hours, `full_time` only
+counts the others. Once that's done, it counts you again.
+
+??? tip "More choices"
+    - **Regressions.** For people without a partner, the `sp_` columns are missing. LightGBM can use them that way.
+      Regressions can't, so set `missing_value=0`: people without a partner get 0, and `no_partner` tells them apart from a
+      real 0.
+    - **Other names.** Set `partner_prefix=` and `unit_prefix=`.
+    - **Other kinds of groups**, such as students in a class. Use `groups=` with `SRMI.Group(index="class_id", sources=[...])`
+      instead of `household=`. `sources=` lists the answers to use.
 
 ## Issue 3: Joint accounts
 
@@ -101,14 +123,14 @@ give the same amount, however good the model is.
 Add `shared="couple"`:
 
 ```python
-srmi = SRMI(..., groups=groups, shared="couple")
+srmi = SRMI(..., household=people, shared="couple")
 
 srmi.add_two_part("interest", yn_var="has_interest")
 ```
 
 SRMI looks for amounts that couples report identically more often than chance would explain. For those, it
 imputes the first spouse's amount, then whether the second spouse's is the same, and a separate amount only
-if it isn't. It checks the amounts you list in `sources=` for couples.
+if it isn't.
 
 ## Issue 4: One answer for the whole household
 
@@ -118,8 +140,8 @@ A household gets SNAP or it doesn't. Everyone in it needs the same answer:
 srmi.add("snap", unit="hh")
 ```
 
-SRMI imputes it once, on the row picked by `representative=`, and copies it to everyone else. Here that's
-person 1, who is usually the householder.
+SRMI imputes it once, on the row picked by `head=`, and copies it to everyone else. Here that's person 1, who is usually the
+householder. Everyone else's earnings help to predict it, too.
 
 ## The full example
 

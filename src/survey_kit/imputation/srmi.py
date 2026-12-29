@@ -169,9 +169,9 @@ class SRMI(Serializable):
         unit-level variables (Variable(unit=name)) and member-by-member
         draws possible. See the Households and Couples guide.
     household : SRMI.Household, optional
-        Who lives together. Makes columns about the partner and the other
-        household members, for the models you put household.columns() in, and
-        the groups "hh" and "couple".
+        Who lives together. Their answers help to predict each other's,
+        and you can choose what else about them does. Makes the groups
+        "hh" and "couple".
     auto_group_categoricals : bool, optional
         Use categories with few people in many of them, such as detailed
         occupations, as group_levels= in every model instead of as
@@ -687,6 +687,7 @@ class SRMI(Serializable):
             self.df = df_pl.with_row_index(name="___rownumber")
 
         #   Made by household=, and {partner's column: the variable it's from}
+        self.household_definition = household
         self.household_columns = []
         self.partner_columns = {}
         #   Household columns that can be missing for people who live without a partner or alone
@@ -696,7 +697,7 @@ class SRMI(Serializable):
                 raise ValueError("SRMI: household= needs df=")
             self.df = household.add_to(self.df)
             self.household_columns = household.columns()
-            self.partner_columns = {household.partner_prefix + c: c for c in household.partner_characteristics}
+            self.partner_columns = {household.partner_prefix + c: c for c in household.partner_in_every_model}
             if household.missing_value is None:
                 self.household_can_be_missing = household.columns()
 
@@ -1043,7 +1044,9 @@ class SRMI(Serializable):
         group_levels: list[str] | list[list[str]] | str | None = None,
         same_as: str | None = None,
         in_every_model: bool = True,
-        others: bool = True,
+        partner_variables: list[str] | None = None,
+        household_variables: list[str] | None = None,
+        same_question: bool = True,
         **settings,
     ) -> SRMI:
         """
@@ -1122,10 +1125,15 @@ class SRMI(Serializable):
             Whether this variable helps predict all of the others. False for
             one with many small categories, such as an occupation: then it's
             only used where it's in group_levels=. By default True.
-        others : bool, optional
+        partner_variables, household_variables : list[str], optional
+            With household=, variables to have the partner's value of, or
+            the total over the other household members (or one of its
+            summaries=), in this one's model: partner_variables=["hours"]
+            for earnings. For every model, see SRMI.Household(). By
+            default None.
+        same_question : bool, optional
             With household=, whether the partner's and other household
-            members' answers to it are predictors, as SRMI.Household()
-            describes. By default True.
+            members' answers to it help to predict it. By default True.
         **settings
             model=, modeltype=, parameters= (or anything else Variable()
             takes) for this variable, instead of the SRMI's.
@@ -1153,15 +1161,18 @@ class SRMI(Serializable):
             return self.add_category(
                 name, value=value, missing=missing, universe=universe, unit=unit, no_value=no_value,
                 first_alone=first_alone, before=before, group_levels=group_levels, same_as=same_as,
-                in_every_model=in_every_model, others=others, **settings,
+                in_every_model=in_every_model, partner_variables=partner_variables,
+                household_variables=household_variables, same_question=same_question, **settings,
             )
         with add_variables.unchanged_if_it_fails(self):
             settings = add_variables.with_group_levels(self, name, group_levels, settings)
             add_variables.add(
                 self, name, value, missing, universe, unit, no_value, first_alone, before, settings, same_as,
-                others,
             )
             add_variables.set_in_every_model(self, name, in_every_model)
+            add_variables.set_household(
+                self, [name], partner_variables, household_variables, same_question, settings
+            )
         return self
 
     def add_category(
@@ -1181,7 +1192,9 @@ class SRMI(Serializable):
         group_levels: list[str] | list[list[str]] | str | None = None,
         same_as: str | None = None,
         in_every_model: bool = True,
-        others: bool = True,
+        partner_variables: list[str] | None = None,
+        household_variables: list[str] | None = None,
+        same_question: bool = True,
         **settings,
     ) -> SRMI:
         """
@@ -1220,7 +1233,9 @@ class SRMI(Serializable):
             bachelor's or a doctorate). By default False: it's the category
             of the donor from the last step. True fits another model within
             each group to choose.
-        value, missing, universe, unit, first_alone, before, group_levels, same_as, in_every_model, others
+        value, missing, universe, unit, first_alone, before, group_levels, same_as, in_every_model
+            As for add().
+        partner_variables, household_variables, same_question
             As for add().
         no_value : optional
             What it is for people outside its universe, e.g. "" or -1.
@@ -1247,9 +1262,12 @@ class SRMI(Serializable):
         with add_variables.unchanged_if_it_fails(self):
             add_variables.add_category(
                 self, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value,
-                first_alone, before, group_levels, settings, same_as, others,
+                first_alone, before, group_levels, settings, same_as,
             )
             add_variables.set_in_every_model(self, name, in_every_model)
+            add_variables.set_household(
+                self, [name], partner_variables, household_variables, same_question, settings
+            )
         return self
 
     def add_two_part(
@@ -1267,7 +1285,9 @@ class SRMI(Serializable):
         before: str | None = None,
         transforms: Variable.Transforms | None = None,
         group_levels: list[str] | list[list[str]] | str | None = None,
-        others: bool = True,
+        partner_variables: list[str] | None = None,
+        household_variables: list[str] | None = None,
+        same_question: bool = True,
         **settings,
     ) -> SRMI:
         """
@@ -1306,7 +1326,7 @@ class SRMI(Serializable):
         group_levels : list[str] | list[list[str]], optional
             As for add(), for the amount. For the y/n as well, use
             yn_parameters=Parameters.LightGBM(group_levels=...).
-        others : bool, optional
+        partner_variables, household_variables, same_question
             As for add(), for both.
         **settings
             model=, modeltype=, parameters= (or anything else
@@ -1321,7 +1341,10 @@ class SRMI(Serializable):
         with add_variables.unchanged_if_it_fails(self):
             add_variables.add_two_part(
                 self, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared,
-                first_alone, before, transforms, group_levels, settings, others,
+                first_alone, before, transforms, group_levels, settings,
+            )
+            add_variables.set_household(
+                self, [yn_var, name], partner_variables, household_variables, same_question, settings
             )
         return self
 
@@ -1414,9 +1437,9 @@ class SRMI(Serializable):
 
         for variable in self.variables:
             var = variable.impute_var
-            related = self._universe_ancestors(var, same=True) + [
-                child for child, above in ancestors.items() if var in above
-            ]
+            follow_ups = [child for child, above in ancestors.items() if var in above]
+            variable.asked_after = follow_ups
+            related = self._universe_ancestors(var, same=True) + follow_ups
             if related:
                 if donate:
                     logger.info(f"     {var}: excluding universe relatives {related}")
@@ -1724,8 +1747,8 @@ class SRMI(Serializable):
                 self.df = nw.from_native(self.df).with_columns(missing_cols).to_native()
             add_variables.add_steps(self)
             self._exclude_universe_relatives()
-            self._preprocess(console)
             add_variables.use_others_as_needed(self)
+            self._preprocess(console)
 
             #   Done, save the srmi information
             self.setup_complete = True
@@ -2155,10 +2178,14 @@ class SRMI(Serializable):
 
         logger.info(f"     {variable.impute_var}: {selection_method}")
 
-        [fb, _, _] = variable.process_model(df=self.df, NoConstant=True)
+        if selection_method == Selection.Method.No:
+            return
+
+        df = self._before_model(variable)
+        [fb, _, _] = variable.process_model(df=df, NoConstant=True)
 
         selected_model = variable.preselection.run(
-            df=self.df,
+            df=df,
             y=variable.impute_var,
             formula=fb.formula,
             weight=variable.weight,
@@ -2187,10 +2214,17 @@ class SRMI(Serializable):
                 f"lambda ({variable.preselection.optimal_lambda_used:.6g})"
             )
 
+    def _before_model(self, variable: Variable) -> IntoFrameT:
+        """The data after the variable's pre steps, as its model has it in the run."""
+        df = self.df
+        for step in variable.transforms.pre:
+            df = step.call(df)
+        return df
+
     def _impute_for_tuning(self, variable: Variable) -> Impute:
         """What imputes the variable, which knows the models that it fits."""
         return Impute(
-            df=self.df,
+            df=self._before_model(variable),
             parent=self,
             variable=variable,
             index=self.index,
@@ -2263,7 +2297,7 @@ class SRMI(Serializable):
 
         if tune:
             df_tune = (
-                nw.from_native(self.df)
+                nw.from_native(self._before_model(variable))
                 .filter(~nw.col(variable.impute_var).is_null())
                 .to_native()
             )

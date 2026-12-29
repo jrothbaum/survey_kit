@@ -114,7 +114,23 @@ SRMI uses simpler models when fewer people answered:
 Your own values take priority over these. Set them with
 `Parameters.LightGBM(parameters={"num_leaves": 20})`.
 
-## Issue 5: Finding better settings
+## Issue 5: Many small groups
+
+With `group_levels=`, or a category with [many small groups](categories.md#issue-4-a-predictor-has-hundreds-of-categories),
+each group gets its own effect. For earnings and occupation, each iteration has these steps:
+
+1. **LightGBM predicts earnings** without occupation as a predictor. It starts from the average plus each occupation's
+   effect from the last iteration, so it only has to explain the rest.
+2. **Each occupation's effect is estimated again**, from what LightGBM didn't explain. An occupation with many people keeps
+   most of its difference. One with a few is pulled toward the average, or toward its major occupation if you list both.
+3. **People are matched on the two together.** Those who skipped the question get a random draw of their occupation's
+   effect, so the completed files differ by how uncertain it is.
+
+For amounts, the effects are from a linear mixed model. For yes/no variables, they're from a logit, which needs
+`survey-kit[polyagamma]`. With `quantiles=`, the effect is a predictor in the model for each quantile. With `match_on=`, each
+version of the variable has its own.
+
+## Issue 6: Finding better settings
 
 `tune=True` tries 20 combinations of settings and keeps the one that predicts best for people it hasn't seen:
 
@@ -125,7 +141,7 @@ srmi.add("hours", universe="worked", parameters=Parameters.LightGBM(tune=True))
 It does this once for each variable, before the first iteration, with several variables at a time if there are enough
 CPUs and memory. Settings are compared on what the model is trying to
 predict: the chance of a yes, an average, or each quantile. With `match_on=`, they're chosen for all of its versions
-of the variable together. To control the search, or to save the results
+of the variable together. Groups' effects are included, too. To control the search, or to save the results
 and use them again in later runs, make your own `Tuner`:
 
 ```python

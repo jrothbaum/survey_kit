@@ -101,8 +101,16 @@ class Group(Serializable):
         self.alone_value = alone_value
         self.in_every_model = in_every_model
         #   SRMI.Household: the sources are all of the answers that add() imputes, and their
-        #       columns are only in the data while a model uses them (see with_others())
+        #       columns are only in the data while a model uses them (see with_others()). They're in
+        #       the same question's model (if same_question), and the ones listed in every_model are in
+        #       all of them
         self.automatic = False
+        self.same_question = True
+        self.every_model = []
+        #   ... and its summaries of the household, {column: Household.Summary}: always in the data,
+        #       and kept up to date (see with_summaries()). summary_alone: where there's nobody to have one
+        self.summaries = {}
+        self.summary_alone = None
 
     @classmethod
     def pairs(
@@ -169,6 +177,10 @@ class Group(Serializable):
             + ([self.missing_name(name, var)] if getattr(self, "count_missing", False) else [])
         )
 
+    def summaries_of(self, var: str) -> list[str]:
+        """The summaries' columns that use var."""
+        return [column for column, summary in self.summaries.items() if var in summary.uses]
+
     def _member(self, name: str) -> nw.Expr:
         if self.members is not None:
             return self.members.fill_null(False)
@@ -223,9 +235,28 @@ class Group(Serializable):
         return (shared == 1 if boolean else shared.cast(dtype)).alias(var)
 
 
+def changed_by(variable) -> list[str]:
+    """
+    The variables that change when this one is imputed: itself, what comes with it
+    from its donor, and the ones that follow from it (such as an amount from its y/n).
+    """
+    names = [
+        variable.impute_var,
+        getattr(variable, "question", None),
+        *((variable.parameters or {}).get("donate_list") or []),
+        *getattr(variable, "group_refresh", []),
+        *getattr(variable, "group_lookup", {}),
+        *getattr(variable, "asked_after", []),
+    ]
+    return [name for name in dict.fromkeys(names) if name is not None]
+
+
 def features_of(groups: dict[str, Group], var: str) -> list[str]:
     """Every feature column built from var."""
-    return [f for name, g in groups.items() if var in g.sources for f in g.feature_names(name, var)]
+    return [
+        f for name, g in groups.items()
+        for f in [*(g.feature_names(name, var) if var in g.sources else []), *g.summaries_of(var)]
+    ]  # fmt: skip
 
 
 def own_features(groups: dict[str, Group], var: str, model_vars: list[str]) -> list[str]:
@@ -233,11 +264,11 @@ def own_features(groups: dict[str, Group], var: str, model_vars: list[str]) -> l
     return [
         name
         for name, g in groups.items()
-        if var in g.sources and any(f in model_vars for f in g.feature_names(name, var))
+        if any(f in model_vars for f in features_of({name: g}, var))
     ]
 
 
-def with_features(df, groups: dict[str, Group], variables: list[str] | None = None):
+def with_features(df, groups: dict[str, Group], variables: list[str] | None = None, without_me: bool = False):
     """
     Add (or refresh) the groups' index columns and features. variables:
     only those built from these variables (and no index/count columns), by
@@ -261,7 +292,32 @@ def with_features(df, groups: dict[str, Group], variables: list[str] | None = No
                 exprs.extend(g.feature_exprs(name, var, schema[var]))
     if exprs:
         df = df.with_columns(exprs)
-    return df.to_native()
+    df = df.to_native()
+    for name, g in groups.items():
+        changed = g.summaries if variables is None else {c for var in variables for c in g.summaries_of(var)}
+        df = with_summaries(df, g, name, [column for column in g.summaries if column in changed], without_me)
+    return df
+
+
+def with_summaries(df, group: Group, name: str, columns: list[str], without_me: bool = False):
+    """
+    df with these of the group's summaries. (One that uses a variable that isn't in
+    the data yet, as add() can make it, is left for later: see add_variables.finish().)
+
+    without_me: everyone's is only about the others, for the model of a variable that
+    they use, which can't have the person's own answer. After it's imputed, they're
+    made as they were asked for.
+    """
+    df = nw.from_native(df).lazy().collect().to_native() if columns else df
+    columns = [column for column in columns if set(group.summaries[column].uses) <= set(df.columns)]
+    if not columns:
+        return df
+    index = group.index_columns(name)
+    each = {column: group.summaries[column].each(df, column) for column in columns}
+    values = df.select(index).with_columns(**each)
+    return df.with_columns(
+        values.select(group.summaries[column].over(column, index, group.summary_alone, without_me) for column in columns)
+    )
 
 
 def automatic_features(groups: dict[str, Group]) -> list[str]:

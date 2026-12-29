@@ -3,7 +3,6 @@ Households and couples: predicting with the spouse's and other household
 members' answers, joint accounts, and one SNAP answer per household.
 """
 
-import narwhals as nw
 import polars as pl
 
 from survey_kit import logger
@@ -19,31 +18,35 @@ df = synthetic_survey(n_households=3_000).to_df(compress=False)
 df = df.select(
     household_id="h_seq", person_number="a_lineno", spouse_number="a_spouse",
     age="a_age", sex="a_sex", education="a_hga", region="gereg",
-    worked="ern_yn", earnings="ern_val", has_interest="int_yn", interest="int_val", snap="hfoodsp",
+    worked="ern_yn", earnings="ern_val", hours="hrswk", has_interest="int_yn", interest="int_val", snap="hfoodsp",
 )  # fmt: skip
 logger.info(df.select("household_id", "person_number", "spouse_number", "age", "earnings", "interest", "snap").head(8))
 
 # %%
-logger.info("Who lives together, and which of their answers help to predict each other's")
+logger.info("Who lives together. Their answers help to predict each other's")
+Summary = SRMI.Household.Summary
+people = SRMI.Household(
+    unit="household_id",
+    line="person_number",
+    partner="spouse_number",
+    #   Answers for the household are imputed on this person's row
+    head=c("person_number") == 1,
+    #   Others' answers to the same question are used without asking. These are for every question
+    partner_in_every_model=["age", "education", "earnings"],
+    household_in_every_model=["earnings"],
+    #   About the whole household: a value for each person, and how to combine them
+    summaries={
+        "over_65": Summary(c("age") >= 65, "count", uses=["age"], in_every_model=True),
+        "full_time": Summary(c("hours") >= 35, "count", uses=["hours"]),
+    },
+)
+
 ids = ["household_id", "person_number"]
 srmi = SRMI(
     df,
     index=ids,
     predictors=["age", "sex", "education", "region"],
-    groups={
-        "hh": SRMI.Group(
-            index="household_id",
-            sources=["earnings"],
-            #   Answers for the household are imputed on this person's row
-            representative=nw.col("person_number") == 1,
-        ),
-        "couple": SRMI.Group.pairs(
-            unit="household_id",
-            line="person_number",
-            pointer="spouse_number",
-            sources=["earnings", "interest"],
-        ),
-    },
+    household=people,
     #   Look for joint accounts
     shared="couple",
     n_implicates=2,
@@ -52,15 +55,16 @@ srmi = SRMI(
 )
 
 # %%
-srmi.add_two_part("earnings", yn_var="worked")
+srmi.add_two_part("earnings", yn_var="worked", partner_variables=["hours"])
+srmi.add("hours", universe="worked")
 srmi.add_two_part("interest", yn_var="has_interest")
 #   One answer per household
-srmi.add("snap", unit="hh")
+srmi.add("snap", unit="hh", household_variables=["full_time"])
 srmi.run()
 
 # %%
-logger.info("What predicts SNAP: couple_oth_earnings is the spouse's earnings, and")
-logger.info("hh_oth_earnings is the total for everyone else in the household")
+logger.info("What predicts SNAP: sp_earnings is the spouse's earnings, unit_earnings is the total for everyone")
+logger.info("else in the household, and unit_full_time is how many people in it work full time")
 snap = next(variable for variable in srmi.variables if variable.impute_var == "snap")
 logger.info(snap.model)
 

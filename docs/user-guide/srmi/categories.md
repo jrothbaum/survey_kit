@@ -168,6 +168,23 @@ srmi.add_category(
 Each step has its own model, and only uses people it still matters for. Someone who didn't finish high school isn't in
 the models for college. If education were numbers, you could write the steps as `c("education") >= 2`.
 
+It's also useful for numbers when many people give the same few answers, such as weeks worked last year. Most people work
+all 52, and then the question is how many the others worked:
+
+```python
+srmi.add_category(
+    "weeks",
+    ordered=True,
+    universe="worked",
+    no_value=0,
+    steps=[c("weeks") == 52, c("weeks") >= 40, c("weeks") >= 26],
+    split_within=True,
+)
+```
+
+For hours, you could start with `c("hours") == 40`. `split_within=True` uses another model at the end, to choose the number of
+weeks for everyone who didn't work all 52.
+
 When the category is ordered and every step is a yes/no, as here, the steps use LightGBM, like any other yes/no. To use
 the category model instead, add `modeltype=Variable.ModelType.OrderedCategorical`.
 

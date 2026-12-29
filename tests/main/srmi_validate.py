@@ -85,7 +85,7 @@ def households(n_households: int = 3000) -> SRMI:
     srmi = SRMI(
         df, index=["hh", "line"], predictors=["age", "renter", "job_before"], missing=c("never"),
         categorical=["job", "job_before"], shared="couple",
-        household=SRMI.Household("hh", line="line", partner="partner", head=c("line") == 1, partner_answers=["works", "interest"]),
+        household=SRMI.Household("hh", line="line", partner="partner", head=c("line") == 1, partner_in_every_model=["works", "interest"]),
         parameters=Parameters.LightGBM(parameters={"num_iterations": 10, "num_leaves": 8, "num_threads": 2}),
         n_implicates=2, n_iterations=2, seed=3, parallel=False,
         storage=SRMI.Storage(path_model=f"{folder}/households", force_start=True),
@@ -99,8 +99,8 @@ def households(n_households: int = 3000) -> SRMI:
     return srmi
 
 
-def couples(answers: list[str]) -> Validation:
-    """Partners nearly always have the same coverage. partner_answers= says whether the model knows that."""
+def couples(same_question: bool) -> Validation:
+    """Partners nearly always have the same coverage. same_question= says whether the model knows that."""
     set_seed(11)
     rng = RandomNumberGenerator()
     n = 3000
@@ -109,12 +109,12 @@ def couples(answers: list[str]) -> Validation:
         covered=pl.Series(rng.random(n) < 0.3).repeat_by(2).explode() ^ pl.Series(rng.random(2 * n) < 0.05),
         rent=pl.Series(rng.lognormal(5, 1, n)).repeat_by(2).explode(),
     )  # fmt: skip
-    people = SRMI.Household("hh", line="line", partner="partner", head=c("line") == 1, partner_answers=answers, others_answers=[])
+    people = SRMI.Household("hh", line="line", partner="partner", head=c("line") == 1, same_question=same_question)
     srmi = SRMI(
-        df, index=["hh", "line"], predictors=["age", *people.columns()], household=people,
+        df, index=["hh", "line"], predictors=["age"], household=people,
         parameters=Parameters.LightGBM(parameters={"num_iterations": 20, "num_leaves": 4, "num_threads": 2}),
         n_implicates=3, n_iterations=4, seed=3, parallel=False,
-        storage=SRMI.Storage(path_model=f"{folder}/couples_{len(answers)}", force_start=True),
+        storage=SRMI.Storage(path_model=f"{folder}/couples_{same_question}", force_start=True),
     )  # fmt: skip
     return srmi.add("covered").add("rent", unit="hh").validate(hide_share=0.3)
 
@@ -122,7 +122,7 @@ def couples(answers: list[str]) -> Validation:
 def partners_answers() -> None:
     """8) A relationship between partners that's left out of the model is still checked, and found."""
     pair = (c("variable") == "covered") & (c("by") == "covered (couple)")
-    without, with_it = couples([]), couples(["covered"])
+    without, with_it = couples(False), couples(True)
     print(without.issues, with_it.issues)
     missing, found = (check.estimates.filter(pair).row(0, named=True) for check in (without, with_it))
     assert missing["reported"] > 0.6 and missing["imputed"] < 0.2, missing
@@ -149,7 +149,7 @@ def differences() -> None:
     original = pl.concat([original, original.head(10).with_columns(c("hh") + n)]).reverse()
     srmi = SRMI(
         df.drop("code", "theirs", pl.selectors.starts_with("noise")), index=["hh", "line"], predictors=["age"],
-        household=SRMI.Household("hh", line="line", partner="partner", head=c("line") == 1, partner_answers=[], others_answers=[]),
+        household=SRMI.Household("hh", line="line", partner="partner", head=c("line") == 1, same_question=False),
         parameters=Parameters.LightGBM(parameters={"num_iterations": 40, "num_leaves": 8, "num_threads": 2}),
         n_implicates=3, n_iterations=2, seed=3, parallel=False,
         storage=SRMI.Storage(path_model=f"{folder}/differences", force_start=True),

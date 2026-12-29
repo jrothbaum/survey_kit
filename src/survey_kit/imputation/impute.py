@@ -569,7 +569,7 @@ class Impute:
                 self.variable = whole
             if getattr(self, "rounds_group", None) is not None:
                 #   The first ones drawn see the others' answers to this step in the next one
-                df = unit_groups.with_features(df, self.parent.groups, variables=step.variable.group_refresh)
+                df = unit_groups.with_features(df, self.parent.groups, variables=unit_groups.changed_by(step.variable), without_me=True)
             df = step.remove_from(df)
 
         #   What's reported is the category
@@ -6239,8 +6239,8 @@ class Impute:
                 df = unit_groups.with_features(
                     df,
                     groups,
-                    variables=[self.variable.impute_var]
-                    + list(getattr(self.variable, "group_refresh", [])),
+                    variables=unit_groups.changed_by(self.variable),
+                    without_me=True,
                 )
                 rows = predict(_in_round(self.df_impute(df=df, keep_vars=keep_vars), r))
             df_drawn = draw(rows)

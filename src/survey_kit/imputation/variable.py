@@ -448,7 +448,8 @@ class Variable(Serializable):
             ----------
             pre : list, optional
                 Any operations to run before this imputation at each iteration.
-                The default is None.
+                Also before the run, on the starting data, if its predictors
+                are selected or its settings tuned then. The default is None.
             post : list, optional
                 Any operations to run after this imputation at each iteration.
                 The default is None.

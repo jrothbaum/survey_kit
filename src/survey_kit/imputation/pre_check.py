@@ -19,6 +19,7 @@ from .. import logger
 from ..orchestration.config import Config
 from ..utilities.dataframe import apply_expr
 from .add_variables import _GROUPED_MODELS
+from .groups import changed_by
 from .utilities.small_categories import many_small
 
 THRESHOLD = 0.9
@@ -73,7 +74,10 @@ def find(srmi, predictors_of, threshold: float = THRESHOLD) -> tuple[list[dict],
             continue
         predictors, _ = checks.setdefault(name, ([], variable.sample.Where))
         #   (someone else's answer to the same question can be close to it, but isn't made from it)
-        skip = {name, *(group.others_name(g, name) for g, group in srmi.groups.items())}
+        #   (nor is a household's summary, which leaves the person out in the model of anything that it uses)
+        changed = changed_by(variable)
+        skip = {name, *(c for g in srmi.groups.values() for v in changed for c in g.summaries_of(v))}
+        skip |= {group.others_name(g, name) for g, group in srmi.groups.items()}
         predictors += [p for p in predictors_of(variable) if p in df.columns and p not in skip and p not in predictors]
 
     threads = min(Config().cpus, MAX_THREADS)

@@ -13,6 +13,7 @@ import polars as pl
 
 from .. import logger
 from ..utilities.dataframe import apply_expr
+from ..utilities.inputs import list_input
 from . import groups as unit_groups
 from . import imputer as own_model
 from . import same_as as same_answers
@@ -47,18 +48,21 @@ def unchanged_if_it_fails(srmi):
 
 
 def _use_others(srmi, name: str, dtype, unit: str | None) -> None:
-    """SRMI.Household, without a list of answers: the partner's and other members' answers to this one."""
+    """SRMI.Household: the partner's and other members' answers to this one can be predictors."""
     if unit is not None or not (dtype.is_numeric() or dtype in (nw.Boolean, pl.Boolean)):
         return
     for group_name, group in srmi.groups.items():
-        if group.automatic and name not in group.sources:
-            #   (several people's categories can't be added up)
-            if group_name == "couple" or srmi.categories.get(name, []) is not None:
-                group.sources.append(name)
+        if group.automatic and name not in group.sources and _can_add_up(srmi, group_name, name):
+            group.sources.append(name)
+
+
+def _can_add_up(srmi, group_name: str, name: str) -> bool:
+    """Not several people's categories: only a partner's, who's one person."""
+    return group_name == "couple" or srmi.categories.get(name, []) is not None
 
 
 def add(
-    srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings, same_as=None, others=True,
+    srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings, same_as=None,
 ) -> None:  # fmt: skip
     _check(srmi, [name], unit, before)
     asked = universe
@@ -97,18 +101,19 @@ def add(
         .drop(_TEMPORARY)
         .to_native()
     )
-    if others:
-        _use_others(srmi, name, dtype, unit)
+    _use_others(srmi, name, dtype, unit)
     if _settings(srmi, settings)["modeltype"] == Variable.ModelType.TwoSampleRegression:
         #   (it can't draw a group's members one at a time)
         settings = {"within_unit": False, **settings}
+    #   (added at the end: it can be several variables)
+    transforms = settings.get("transforms")
     variable = Variable(
         name,
         parent=parent,
         unit=unit,
         sample=_sample(name, universe),
         no_value=no_value,
-        **_settings(srmi, settings),
+        **_settings(srmi, {key: value for key, value in settings.items() if key != "transforms"}),
     )
     variable.has_universe = asked is not None
     _drop_after_run(srmi, [variable], name)
@@ -121,6 +126,8 @@ def add(
         variables = same_answers.split(srmi, variable, same_as, yes_no)
     else:
         variables = _split_first(srmi, variable) if first_alone else [variable]
+    if transforms is not None:
+        _add_transforms(variables, transforms)
     _append(srmi, {name: variables}, before, everything="model" not in settings)
     srmi.universes[name] = asked
 
@@ -136,7 +143,7 @@ _CATEGORY_MODELS = (
 
 def add_category(
     srmi, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value, first_alone,
-    before, group_levels, settings, same_as=None, others=True,
+    before, group_levels, settings, same_as=None,
 ) -> None:
     MT = Variable.ModelType
     _check(srmi, [name], unit, before)
@@ -159,9 +166,8 @@ def add_category(
     ):
         _fail(name, f"it's text, so the others' values can't be added up: take it out of {sources[0]!r}'s sources")
 
-    if others:
-        srmi.categories[name] = [] if ordered else None
-        _use_others(srmi, name, answers.dtype, unit)
+    srmi.categories[name] = [] if ordered else None
+    _use_others(srmi, name, answers.dtype, unit)
     order = None
     if ordered:
         order = categories or (given or {}).get("categories") or defined
@@ -172,7 +178,7 @@ def add_category(
 
     if ordered and _steps_with_lightgbm(srmi, name, answers, steps, settings, same_as):
         settings = _lightgbm_steps(srmi, name, answers, order, steps, split_within, group_levels, settings)
-        add(srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings, None, others)
+        add(srmi, name, value, missing, universe, unit, no_value, first_alone, before, settings)
         srmi.categories[name] = order
         return
 
@@ -218,7 +224,7 @@ def add_category(
 
     add(
         srmi, name, value, missing, universe, unit, no_value, first_alone, before,
-        {**settings, "modeltype": modeltype}, same_as, others,
+        {**settings, "modeltype": modeltype}, same_as,
     )  # fmt: skip
     srmi.categories[name] = order
     if same_as is not None:
@@ -331,7 +337,7 @@ def define_categories(srmi, categorical: list[str] | None, ordered: dict | list 
 
 def add_two_part(
     srmi, name, yn_var, value, yn, missing, yn_missing, universe, unit, shared, first_alone, before, transforms,
-    group_levels, settings, others=True,
+    group_levels, settings,
 ) -> None:
     if name in srmi.categories:
         _fail(name, "it's a category in SRMI(categorical=, ordered=), and add_two_part() is for amounts")
@@ -381,7 +387,7 @@ def add_two_part(
         .to_native()
     )
 
-    for column in (yn_var, name) if others else ():
+    for column in (yn_var, name):
         _use_others(srmi, column, srmi.df.schema[column], unit)
     srmi.df, pair = Variable.two_part(
         srmi.df,
@@ -451,6 +457,7 @@ def finish(srmi) -> None:
         _group_small_categories(srmi)
     _use_categories(srmi)
     _imputed_groups(srmi)
+    _household_donated(srmi)
     _check_predictors(srmi)
 
 
@@ -674,24 +681,118 @@ def set_in_every_model(srmi, name: str, in_every_model: bool) -> None:
             variable.in_every_model = in_every_model
 
 
+def set_household(srmi, names: list[str], partner_variables, household_variables, same_question, settings) -> None:
+    """add(partner_variables=, household_variables=, same_question=): for the models of just these variables."""
+    asked = {"couple": list_input(partner_variables), "hh": list_input(household_variables)}
+    for group, variables in asked.items():
+        if not variables:
+            continue
+        option = _HOUSEHOLD_OPTIONS[group]
+        if group not in srmi.groups or not srmi.groups[group].automatic:
+            _fail(names[-1], f"{option} needs SRMI(household=)" + (" with partner=" if group == "couple" else ""))
+        if "model" in settings:
+            columns = [srmi.groups[group].others_name(group, name) for name in variables]
+            _fail(names[-1], f"model= has all of its predictors, so put {columns} there instead of using {option}")
+    for variable in srmi.variables:
+        if getattr(variable, "question", None) in names:
+            variable.household = asked
+            variable.same_question = same_question
+
+
+#   The groups SRMI.Household makes, and add()'s option for the variables to use from each
+_HOUSEHOLD_OPTIONS = {"couple": "partner_variables=", "hh": "household_variables="}
+
+
+def _option(srmi, group: str, name: str) -> str:
+    """Where it was listed."""
+    if name not in srmi.groups[group].every_model:
+        return _HOUSEHOLD_OPTIONS[group]
+    return "partner_in_every_model=" if group == "couple" else "household_in_every_model="
+
+
+def _asked_of(srmi, name: str) -> list[str]:
+    """What's listed of a group's other members, for every model or for one."""
+    for_one = [a for v in srmi.variables for a in getattr(v, "household", {}).get(name, [])]
+    return list(dict.fromkeys([*srmi.groups[name].every_model, *for_one]))
+
+
+def _household_variables(srmi) -> None:
+    """
+    The columns of what's listed of the partner and the others. For an imputed
+    variable they change with it, so use_others_as_needed() makes them for each
+    model. The rest don't change, and are made here, once.
+    """
+    imputed = {v.impute_var for v in srmi.variables}
+    for name, group in _automatic(srmi).items():
+        fixed = []
+        for asked in _asked_of(srmi, name):
+            if group.others_name(name, asked) in group.summaries:
+                if asked in group.sources and asked in imputed:
+                    _fail(asked, "it's imputed, and also a name in summaries=. Use another name there")
+            elif asked in group.sources:
+                continue
+            elif asked not in srmi.df.columns:
+                _fail(asked, f"it's in {_option(srmi, name, asked)}, but it isn't in the data")
+            elif asked in imputed or (name == "hh" and not _is_number(srmi, name, asked)):
+                _not_usable(srmi, asked, name)
+            else:
+                fixed.append(asked)
+        if name == "couple":
+            made = {group.others_name(name, asked): asked for asked in fixed}
+            srmi.partner_columns.update(made)
+            if new := [asked for column, asked in made.items() if column not in srmi.df.columns]:
+                srmi.df = srmi.household_definition.add_partner(srmi.df, new)
+        elif fixed:
+            srmi.df = unit_groups.with_others(srmi.df, group, name, fixed)
+
+
+def _household_donated(srmi) -> None:
+    """Of what's listed, those that come with another variable from its donor change, too."""
+    donated = {name for v in srmi.variables for name in [*unit_groups.changed_by(v), *getattr(v, "group_lookup", {})]}
+    for name, group in _automatic(srmi).items():
+        for asked in _asked_of(srmi, name):
+            if asked in donated and asked not in group.sources and asked in srmi.df.columns:
+                if group.others_name(name, asked) in group.summaries:
+                    continue
+                if not _is_number(srmi, name, asked):
+                    _not_usable(srmi, asked, name)
+                group.sources.append(asked)
+
+
+def _is_number(srmi, group: str, name: str) -> bool:
+    dtype = srmi.df.schema[name]
+    return (dtype.is_numeric() or dtype == pl.Boolean) and _can_add_up(srmi, group, name)
+
+
+def _not_usable(srmi, name: str, group: str) -> None:
+    also = " that you impute for each person, or a variable that isn't imputed" if group == "couple" else ""
+    category = "" if group == "couple" else ", and not a category"
+    _fail(name, f"it's in {_option(srmi, group, name)}, so it has to be a number or a yes/no{also}{category}")
+
+
 def _finish_models(srmi) -> None:
     srmi.universes, srmi.universe_steps = {}, {}
-    _partner_categories(srmi)
     if srmi.groups:
         #   Again, from the data as it is now
         unit_groups.validate(srmi.df, srmi.groups)
         srmi.df = unit_groups.with_features(srmi.df, srmi.groups)
+        for group in srmi.groups.values():
+            for column, summary in group.summaries.items():
+                if missing := [name for name in summary.uses if name not in srmi.df.columns]:
+                    _fail(column, f"summaries= makes it from {missing}, which isn't in the data")
         for name, group in _automatic(srmi).items():
             if group.alone_value is None and any(v.modeltype in _FEW_PREDICTORS for v in srmi.variables):
                 group.alone_value = 0
             srmi.df = unit_groups.with_others(srmi.df, group, name, group.sources)
+        _household_variables(srmi)
+    _partner_categories(srmi)
     imputed = [v.impute_var for v in srmi.variables if not v.impute_var.startswith("___")]
     model = list(dict.fromkeys(srmi.defaults.predictors + srmi.added + imputed))
     for name, group in srmi.groups.items():
         if not getattr(group, "in_every_model", True):
             continue
         model.append(group.n_name(name))
-        for source in [] if group.automatic else group.sources:
+        for source in group.sources:
             model.extend(group.feature_names(name, source))
     only_groups = {v.impute_var for v in srmi.variables if not getattr(v, "in_every_model", True)}
     model = [name for name in model if name not in only_groups]
@@ -702,7 +803,7 @@ def _finish_models(srmi) -> None:
             also = getattr(variable, "also_predict_from", [])
             #   (and the group effects are fit unweighted, so the weight is a predictor: see SRMI.AddVariable())
             weight = [variable.weight] if grouped and variable.weight else []
-            others = _others_answers(srmi, variable, only_groups)
+            others = _others_answers(srmi, variable)
             variable.model = [name for name in dict.fromkeys([*model, *others, *also, *weight]) if name not in grouped]
             variable.exclude_variables_from_models(df=srmi.df)
     _check_household(srmi)
@@ -720,15 +821,16 @@ def _automatic(srmi) -> dict:
     return {name: group for name, group in srmi.groups.items() if group.automatic}
 
 
-def _others_answers(srmi, variable: Variable, only_groups: set[str]) -> list[str]:
-    """Everyone's answers from an automatic group with in_every_model, or only to the same question."""
-    return [
-        group.others_name(name, source)
-        for name, group in _automatic(srmi).items()
-        for source in group.sources
-        if source == variable.impute_var
-        or (group.in_every_model and variable.modeltype not in _FEW_PREDICTORS and source not in only_groups)
-    ]
+def _others_answers(srmi, variable: Variable) -> list[str]:
+    """The partner's and other members' answers to the same question, and what's listed for it or every model."""
+    columns = []
+    for name, group in _automatic(srmi).items():
+        same = variable.question in group.sources and group.same_question and getattr(variable, "same_question", True)
+        listed = [*group.every_model, *getattr(variable, "household", {}).get(name, [])]
+        used = [group.others_name(name, asked) for asked in [*([variable.question] if same else []), *listed]]
+        #   (and whether there's a partner, or how many others: 0 can be their answer, or nobody's)
+        columns += [*used, group.n_name(name)] if used else []
+    return columns
 
 
 def use_others_as_needed(srmi) -> None:
@@ -739,11 +841,16 @@ def use_others_as_needed(srmi) -> None:
         for variable in srmi.variables:
             model = variable.model if isinstance(variable.model, list) else re.findall(r"\w+", variable.model or "")
             used = {*model, *group_columns((variable.parameters or {}).get("group_levels"))}
+            steps = variable.transforms
+            changed = unit_groups.changed_by(variable)
+            if own := [column for column in group.summaries if column in used and set(changed) & set(group.summaries[column].uses)]:
+                #   (they have the person's own value again when they're updated after it)
+                without_me = dict(group=group, name=name, columns=own, without_me=True)
+                steps.pre = [*steps.pre, Function(unit_groups.with_summaries, without_me)]
             sources = [source for source in group.sources if group.others_name(name, source) in used]
             if not sources:
                 continue
             made = [group.others_name(name, source) for source in sources]
-            steps = variable.transforms
             #   (after the user's steps before it, which can change the answers)
             steps.pre = [*steps.pre, Function(unit_groups.with_others, dict(group=group, name=name, variables=sources))]
             drop = Function(unit_groups._drop_columns, dict(columns=made))
@@ -762,7 +869,7 @@ def _check_household(srmi) -> None:
     models = [(v, v.model if isinstance(v.model, list) else re.findall(r"\w+", v.model or "")) for v in srmi.variables]
     in_models = {name for _, model in models for name in model}
     if unused := [c for c in getattr(srmi, "household_columns", []) if c not in in_models and c != "no_partner"]:
-        srmi._warn(f"household= made {unused}, which aren't in any model. Add them to predictors= or a model=")
+        srmi._warn(f"household= made {unused}, which aren't in any model. Ask for them with add(household_variables=), or set in_every_model=True")
     can_be = getattr(srmi, "household_can_be_missing", [])
     schema = srmi.df.schema if can_be else {}
     missing = {
@@ -900,8 +1007,10 @@ def _append(srmi, variables: dict[str, list[Variable]], before: str | None, ever
     at = names.index(before) if before in names else len(names)
     added_at = srmi.added.index(before) if before is not None else len(srmi.added)
     srmi.added[added_at:added_at] = variables
-    for made in variables.values():
+    for name, made in variables.items():
         for variable in made:
+            #   (its own name is another one, if it's a step in imputing this)
+            variable.question = name
             #   Its model is filled in by finish(), once everything's been added
             variable.predict_from_everything = everything
             srmi.AddVariable(variable)
@@ -917,12 +1026,6 @@ def _check(srmi, names: list[str], unit: str | None, before: str | None) -> None
         (name, other) for other, asked in srmi.universes.items() for name in names if _uses(srmi.df, asked, name)
     ]:
         problem = f"{early[0][1]}'s universe uses {early[0][0]}, so {early[0][0]} has to be added before it"
-    elif copied := [p for p, c in getattr(srmi, "partner_columns", {}).items() if c in names]:
-        name = srmi.partner_columns[copied[0]]
-        problem = (
-            f"{name} is in partner_characteristics=, so {copied[0]} wouldn't change as it's imputed. "
-            "Put it in partner_answers= instead"
-        )
     elif before is not None and before not in srmi.added:
         problem = f"before={before!r} hasn't been added"
     elif unit is not None and unit not in srmi.groups:

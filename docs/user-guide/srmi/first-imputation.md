@@ -121,30 +121,24 @@ Someone's earnings say something about their spouse's earnings, and about whethe
 SNAP. If you impute each person as if they lived alone, you'll get couples and households that don't look
 like real ones.
 
-`groups=` in `SRMI()` says who lives together, and which of their answers are useful to know:
+`household=` in `SRMI()` says who lives together:
 
 ```python
-import narwhals as nw
+people = SRMI.Household(
+    unit="household_id",
+    line="person_number",
+    partner="spouse_number",
+    head=c("person_number") == 1,
+    partner_in_every_model=["earnings"],
+    household_in_every_model=["earnings"],
+)
 
-groups = {
-    "hh": SRMI.Group(
-        index="household_id",
-        sources=["earnings"],
-        representative=nw.col("person_number") == 1,
-    ),
-    "couple": SRMI.Group.pairs(
-        unit="household_id",
-        line="person_number",
-        pointer="spouse_number",
-        sources=["earnings", "interest"],
-    ),
-}
-
-srmi = SRMI(..., groups=groups)
+srmi = SRMI(..., household=people)
 ```
 
-The spouse's earnings and interest, and the earnings of the rest of the household, now help to predict
-every variable. `spouse_number` is the person number of someone's spouse, or 0 if they don't have one.
+The earnings of the spouse, and of everyone else in the household, now help to predict every variable. For the other
+questions, their answers help to predict the same question: a spouse's hours, for your hours. `spouse_number` is the
+person number of someone's spouse, or 0 if they don't have one.
 
 ### One answer for the whole household
 
@@ -163,7 +157,7 @@ For those, it imputes whether the second spouse has the same amount as the first
 different amount if not:
 
 ```python
-srmi = SRMI(..., groups=groups, shared="couple")
+srmi = SRMI(..., household=people, shared="couple")
 
 srmi.add_two_part("interest", yn_var="has_interest")
 ```

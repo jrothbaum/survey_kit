@@ -460,9 +460,8 @@ class Implicate(Serializable):
                 self._call_pre_post_functions(vari.transforms.post)
 
                 #   Refresh the group features built from what just changed
-                refresh = [vari.impute_var] + list(getattr(vari, "group_refresh", []))
                 self.df = unit_groups.with_features(
-                    self.df, self._groups(), variables=refresh
+                    self.df, self._groups(), variables=unit_groups.changed_by(vari)
                 )
 
                 self.logging.info(f"     END:      {vari.impute_var}")
@@ -979,9 +978,10 @@ class Implicate(Serializable):
             return []
         done = {vari.impute_var for vari in self.parent.variables[:variable_index]}
         pending = {
-            vari.impute_var
+            name
             for vari in self.parent.variables[variable_index:]
-            if vari.impute_var not in done
+            for name in unit_groups.changed_by(vari)
+            if name not in done
         }
         return [f for var in pending for f in unit_groups.features_of(groups, var)]
 

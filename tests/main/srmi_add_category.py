@@ -132,7 +132,7 @@ def steps_with_lightgbm() -> None:
     def imputed(name="weeks", path=None, **options):
         srmi = SRMI(
             people, index=["hh", "line"], predictors=["x"], categorical=["job"], n_implicates=2, n_iterations=3, seed=2,
-            parallel=False, household=SRMI.Household("hh", line="line", partner="partner", others_answers=[]), path_model=path,
+            parallel=False, household=SRMI.Household("hh", line="line", partner="partner"), path_model=path,
             parameters=Parameters.LightGBM(parameters={"num_iterations": 40, "num_leaves": 8, "num_threads": 2}),
         )  # fmt: skip
         srmi.add_category(name, ordered=True, missing=c("hidden"), **options)
