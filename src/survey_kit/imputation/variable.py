@@ -1558,6 +1558,49 @@ class Variable(Serializable):
             model_vars = fb.columns
         return (fb, fb_rhs, model_vars)
 
+    def match_targets(self, df) -> list:
+        """pmm's match_on: [None], y as is, if it's not set or the variable is a yes/no."""
+        from .utilities.lightgbm_wrapper import is_binary_objective
+
+        parameters = self.parameters
+        yes_no = (
+            nw.from_native(df).lazy().collect_schema()[self.impute_var] == nw.Boolean
+            or parameters.get("model") == Parameters.RegressionModel.Logit
+            or (self.modeltype == Variable.ModelType.LightGBM and is_binary_objective(parameters.get("parameters")))
+        )
+        return [None] if yes_no else parameters.get("match_on") or [None]
+
+    def check_polyagamma(self) -> None:
+        """An error if it needs the optional polyagamma for its group_levels=, and it isn't installed."""
+        if self.parameters and self.parameters.get("group_levels") and self.needs_polyagamma():
+            message = (
+                f"{self.impute_var}: a binary model with group_levels needs the "
+                "optional polyagamma package - install survey-kit"
+                "[polyagamma] (e.g. uv add 'survey-kit[polyagamma]')."
+            )
+            logger.error(message)
+            raise ImportError(message)
+
+    def needs_polyagamma(self) -> bool:
+        """
+        With group_levels, a logit samples its random intercepts with
+        Polya-Gamma augmentation. That's an optional dependency: True if this
+        would need it, and it isn't installed.
+        """
+        from .utilities.lightgbm_wrapper import is_binary_objective
+
+        parameters = self.parameters or {}
+        is_logit = parameters.get("model") == Parameters.RegressionModel.Logit or (
+            self.modeltype == Variable.ModelType.LightGBM and is_binary_objective(parameters.get("parameters"))
+        )
+        if not is_logit:
+            return False
+        try:
+            import polyagamma  # noqa: F401
+        except ImportError:
+            return True
+        return False
+
     def validate_inputs(self, df: IntoFrameT, added: list[Variable] | None = None):
         # """
         # Try to catch some variable specification errors upfront rather than
@@ -1576,32 +1619,7 @@ class Variable(Serializable):
 
         # """
 
-        #   Logit with group_levels samples its random intercepts with
-        #       Polya-Gamma augmentation - an optional dependency, so check
-        #       for it now rather than when the variable comes up
-        from .utilities.lightgbm_wrapper import is_binary_objective
-
-        if (
-            self.parameters is not None
-            and self.parameters.get("group_levels")
-            and (
-                self.parameters.get("model") == Parameters.RegressionModel.Logit
-                or (
-                    self.modeltype == Variable.ModelType.LightGBM
-                    and is_binary_objective(self.parameters.get("parameters"))
-                )
-            )
-        ):
-            try:
-                import polyagamma  # noqa: F401
-            except ImportError as e:
-                message = (
-                    f"{self.impute_var}: a binary model with group_levels needs the "
-                    "optional polyagamma package - install survey-kit"
-                    "[polyagamma] (e.g. uv add 'survey-kit[polyagamma]')."
-                )
-                logger.error(message)
-                raise ImportError(message) from e
+        self.check_polyagamma()
 
         #   Check for reserved variable names that will cause an error
         #       down the line and throw an error now to save time

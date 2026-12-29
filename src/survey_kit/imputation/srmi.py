@@ -39,6 +39,7 @@ from .utilities.progress import Console, Progress, elapsed
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm, size_defaults
 from .utilities.group_sets import group_columns
 from .utilities.tuning import load_tuned_params
+from .utilities.match_targets import with_target
 from .utilities.cross_fit import fold_count, informative_donors
 from .utilities.convergence_diagnostics import (
     convergence_table,
@@ -173,6 +174,14 @@ class SRMI(Serializable):
         Who lives together. Makes columns about the partner and the other
         household members, for the models you put household.columns() in, and
         the groups "hh" and "couple".
+    auto_group_categoricals : bool, optional
+        Use categories with few people in many of them, such as detailed
+        occupations, as group_levels= in every model instead of as
+        predictors. It's decided once, before the first iteration:
+        categories without an order, with at least 20 that have fewer than
+        100 people, and 5% of the people in those. Each one is a separate
+        group: for nested ones, set group_levels= in add(). False leaves
+        them as predictors. By default True.
     verbose : bool, optional
         Print everything the run logs, with summary tables for each variable.
         By default False: print the progress and any warnings, and save the
@@ -584,9 +593,11 @@ class SRMI(Serializable):
         seed: int | None = None,
         path_model: str | None = None,
         household: Household | None = None,
+        auto_group_categoricals: bool = True,
         verbose: bool = False,
     ):
         self.verbose = verbose
+        self.auto_group_categoricals = auto_group_categoricals
         defaults = _options(
             SRMI.Defaults, "defaults", defaults, weight=weight, predictors=predictors,
             modeltype=modeltype, parameters=parameters, missing=missing, shared=shared,
@@ -782,6 +793,7 @@ class SRMI(Serializable):
         parallel: SRMI.Parallel | bool | CallInputs | None = None,
         storage: SRMI.Storage = None,
         bootstrap: SRMI.Bootstrap = None,
+        auto_group_categoricals: bool = True,
         verbose: bool = False,
     ) -> SRMI:
         """
@@ -871,6 +883,8 @@ class SRMI(Serializable):
             Same as passing these directly to SRMI(...) - unrelated to
             the auto-detection above. By default None (each group's own
             defaults).
+        auto_group_categoricals, verbose
+            See SRMI.
 
         Returns
         -------
@@ -906,6 +920,7 @@ class SRMI(Serializable):
             parallel=parallel,
             storage=storage,
             bootstrap=bootstrap,
+            auto_group_categoricals=auto_group_categoricals,
             verbose=verbose,
         )
         srmi.simple_model_records = decisions
@@ -1029,6 +1044,7 @@ class SRMI(Serializable):
         before: str | None = None,
         group_levels: list[str] | list[list[str]] | str | None = None,
         same_as: str | None = None,
+        in_every_model: bool = True,
         **settings,
     ) -> SRMI:
         """
@@ -1094,7 +1110,8 @@ class SRMI(Serializable):
             occupation and another for industry.
 
             If the smallest group is imputed too, the larger ones follow it.
-            By default None.
+            For a y/n, the default model needs the optional polyagamma
+            package (survey-kit[polyagamma]). By default None.
         same_as : str, optional
             A column with an answer that's often the same, such as the one
             from last year's survey. First, a model decides whether it's the
@@ -1102,6 +1119,10 @@ class SRMI(Serializable):
             the usual model imputes it, fit to everyone. A category that
             isn't the same is never given the other answer. If the other one
             is imputed as well, use same_as= for both. By default None.
+        in_every_model : bool, optional
+            Whether this variable helps predict all of the others. False for
+            one with many small categories, such as an occupation: then it's
+            only used where it's in group_levels=. By default True.
         **settings
             model=, modeltype=, parameters= (or anything else Variable()
             takes) for this variable, instead of the SRMI's.
@@ -1128,13 +1149,15 @@ class SRMI(Serializable):
         if name in self.categories and "modeltype" not in settings:
             return self.add_category(
                 name, value=value, missing=missing, universe=universe, unit=unit, no_value=no_value,
-                first_alone=first_alone, before=before, group_levels=group_levels, same_as=same_as, **settings,
+                first_alone=first_alone, before=before, group_levels=group_levels, same_as=same_as,
+                in_every_model=in_every_model, **settings,
             )
         with add_variables.unchanged_if_it_fails(self):
             settings = add_variables.with_group_levels(self, name, group_levels, settings)
             add_variables.add(
                 self, name, value, missing, universe, unit, no_value, first_alone, before, settings, same_as,
             )
+            add_variables.set_in_every_model(self, name, in_every_model)
         return self
 
     def add_category(
@@ -1153,6 +1176,7 @@ class SRMI(Serializable):
         before: str | None = None,
         group_levels: list[str] | list[list[str]] | str | None = None,
         same_as: str | None = None,
+        in_every_model: bool = True,
         **settings,
     ) -> SRMI:
         """
@@ -1189,7 +1213,7 @@ class SRMI(Serializable):
             bachelor's or a doctorate). By default False: it's the category
             of the donor from the last step. True fits another model within
             each group to choose.
-        value, missing, universe, unit, first_alone, before, group_levels, same_as
+        value, missing, universe, unit, first_alone, before, group_levels, same_as, in_every_model
             As for add().
         no_value : optional
             What it is for people outside its universe, e.g. "" or -1.
@@ -1218,6 +1242,7 @@ class SRMI(Serializable):
                 self, name, ordered, categories, steps, split_within, value, missing, universe, unit, no_value,
                 first_alone, before, group_levels, settings, same_as,
             )
+            add_variables.set_in_every_model(self, name, in_every_model)
         return self
 
     def add_two_part(
@@ -1271,8 +1296,8 @@ class SRMI(Serializable):
             pre runs before the y/n is imputed, and post after the amount
             is. By default None.
         group_levels : list[str] | list[list[str]], optional
-            As for add(), for the amount. For the y/n as well, add the two
-            separately.
+            As for add(), for the amount. For the y/n as well, use
+            yn_parameters=Parameters.LightGBM(group_levels=...).
         **settings
             model=, modeltype=, parameters= (or anything else
             Variable.two_part() takes) for this variable, instead of the
@@ -1296,8 +1321,6 @@ class SRMI(Serializable):
         if (
             variable.modeltype != Variable.ModelType.LightGBM
             or parameters.get("quantiles")
-            #   (random intercepts for a y/n need the optional polyagamma)
-            or parameters.get("group_levels")
             or "objective" in (parameters.get("parameters") or {})
             or self.df is None
         ):
@@ -1451,13 +1474,19 @@ class SRMI(Serializable):
 
     def pre_check(self, threshold: float = pre_check.THRESHOLD) -> pl.DataFrame:
         """
-        Look for predictors that (nearly) perfectly predict a variable, before run().
+        Look for predictors that could cause problems, before run().
 
-        They could be a sign of a modeling issue, such as follow-up questions
-        added without a universe= (hours in the model for whether someone
-        worked) or a column calculated from the variable. Call it after adding the variables. It
-        doesn't change the SRMI, so you can fix what it finds and call it
-        again.
+        - Predictors that (nearly) perfectly predict a variable. They could be
+          a sign of a modeling issue, such as follow-up questions added without
+          a universe= (hours in the model for whether someone worked) or a
+          column calculated from the variable.
+        - Categories with few people in many of them, such as detailed
+          occupations. A model can mistake chance differences between them for
+          real ones, which weakens the variable's other relationships. They do
+          better in group_levels=.
+
+        Call it after adding the variables. It doesn't change the SRMI, so you
+        can fix what it finds and call it again.
 
         Parameters
         ----------
@@ -1468,9 +1497,8 @@ class SRMI(Serializable):
         Returns
         -------
         pl.DataFrame
-            One row for each variable with a possible problem: variable,
-            predictors (the ones that may give it away) and message. Empty if
-            nothing was found.
+            One row for each possible problem: variable, predictors (the
+            ones behind it) and message. Empty if nothing was found.
 
         Examples
         --------
@@ -1480,6 +1508,7 @@ class SRMI(Serializable):
         """
         #   The models as run() would set them up, on a copy
         srmi = copy.copy(self)
+        srmi.warning_records = []
         srmi.variables = [copy.copy(v) for v in self.variables]
         for variable in srmi.variables:
             variable.model = copy.copy(variable.model)
@@ -1500,8 +1529,14 @@ class SRMI(Serializable):
                     " (simple_model() has no universe=: use yn_pairs= or exclude=, or build it with SRMI() and add().)"
                 )
             logger.warning(record["message"])
+
+        small = pre_check.small_categories(srmi, predictors_of=lambda variable: _model_predictors(variable)[0])
+        records += small
+        #   (often the same ones for most of the variables, so they're logged together)
+        for message, names in pre_check.by_message(small).items():
+            logger.warning(f"{message} It's in the models for {', '.join(names)}.")
         if not records:
-            logger.info("pre_check: no predictors that give a variable away")
+            logger.info("pre_check: no problems found")
         return pl.DataFrame(
             records, schema={"variable": pl.String, "predictors": pl.List(pl.String), "message": pl.String}
         )
@@ -2173,25 +2208,28 @@ class SRMI(Serializable):
             )
             df_tune = variable.with_categories(variable.df_where(df_tune))
 
-            #   Hold out one fold's share, so tuning fits see as many donors
-            #       as the imputation's cross-fit models
             parameters = {
                 **size_defaults(informative_donors(df_tune, variable.impute_var)),
                 **(variable.parameters["parameters"] or {}),
             }
-            parameters["test_size"] = 1 / self._tuning_folds(variable, df_tune)
-            if variable.parameters.get("quantiles"):
-                #   One set of settings for every quantile: the median's
-                parameters.update(objective="quantile", alpha=0.5)
-
-            lgbm = kit_lightgbm(
-                df=df_tune,
-                y=variable.impute_var,
-                formula=variable.model,
-                weight=self.defaults.weight,
-                parameters=parameters,
-                tuner=tuner,
-            )
+            parameters["test_size"] = 0
+            #   The models the imputation fits, which share their settings: one
+            #       for each quantile, or for each of pmm's match_on
+            quantiles = variable.parameters.get("quantiles") or []
+            match_on = [None] if quantiles else variable.match_targets(df_tune)
+            models = [
+                kit_lightgbm(
+                    df=with_target(df_tune, variable.impute_var, match_on, entry),
+                    y=variable.impute_var,
+                    formula=variable.model,
+                    weight=self.defaults.weight,
+                    parameters={**parameters, **settings},
+                    tuner=tuner,
+                )
+                for entry, settings in [(0, dict(objective="quantile", alpha=q)) for q in quantiles]
+                or [(i, {}) for i in range(len(match_on))]
+            ]
+            lgbm = models[0]
 
             if lgbm.tuner is not None:
                 if lgbm.tuner.path_save != "" and not (tune_overwrite and tune):
@@ -2202,7 +2240,8 @@ class SRMI(Serializable):
                     #   Run the tuning
                     #       This will save the file (if path set)
                     #       and update the parameters in the lgbm object
-                    lgbm.tune()
+                    #   (each fit sees as many donors as the imputation's cross-fit models)
+                    lgbm.tune(also=models[1:], folds=self._tuning_folds(variable, df_tune))
                     logger.info("TUNING COMPLETE")
 
         elif variable.modeltype in (

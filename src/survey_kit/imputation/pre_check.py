@@ -1,8 +1,10 @@
 """
-SRMI.pre_check(): before the run, look for predictors that give a variable
-away. A column that's calculated from it, or only asked of some of its values,
-predicts it almost perfectly where both are known, and is no help where the
-variable is missing.
+SRMI.pre_check(): before the run, look for predictors that could cause problems.
+
+- Those that give a variable away. A column that's calculated from it, or only
+  asked of some of its values, predicts it almost perfectly where both are
+  known, and is no help where the variable is missing: find().
+- Categories with few people in many of them: small_categories().
 """
 
 from __future__ import annotations
@@ -16,6 +18,8 @@ from sklearn.metrics import roc_auc_score
 from .. import logger
 from ..orchestration.config import Config
 from ..utilities.dataframe import apply_expr
+from .add_variables import _GROUPED_MODELS
+from .utilities.small_categories import many_small
 
 THRESHOLD = 0.9
 MAX_ROWS = 5_000
@@ -32,7 +36,6 @@ PARAMETERS = dict(
     verbose=-1, num_leaves=15, min_data_in_leaf=10, learning_rate=0.2, seed=1, deterministic=True,
     min_data_per_group=10, cat_smooth=1, cat_l2=1,
 )
-
 
 def find(srmi, predictors_of, threshold: float = THRESHOLD) -> tuple[list[dict], list[str]]:
     """
@@ -142,6 +145,43 @@ def messages(found: list[dict]) -> list[dict]:
                 f"Then leave it out of the model for {name}."
             )
         out.append(dict(variable=name, predictors=f["follow_ups"] + other, message=message))
+    return out
+
+
+def small_categories(srmi, predictors_of) -> list[dict]:
+    """
+    Predictors with many small categories, in the model of a variable that
+    could have them in group_levels= instead: variable, predictors and
+    message, for each variable with any.
+    """
+    models = [
+        (v, predictors_of(v)) for v in srmi.variables
+        if not v.impute_var.startswith("___") and getattr(v.modeltype, "name", "") in _GROUPED_MODELS
+    ]  # fmt: skip
+    #   (the variables' own include a partner's: see add_variables._use_categories())
+    categories = {**(getattr(srmi, "categories", None) or {})}
+    for variable, _ in models:
+        categories.update(getattr(variable, "categories", None) or {})
+    leave_out = "in_every_model=False if it's imputed, or take it out of predictors=."
+    if getattr(srmi, "simple_model_records", None):
+        leave_out = "exclude_global= in simple_model()."
+    out = {}
+    for variable, found in many_small(srmi, categories, models):
+        message = (
+            f"Many small categories: {'; '.join(f'{name} ({how_many})' for name, how_many in found.items())}. A model "
+            "can mistake chance differences between them for real ones. Where they matter, use group_levels= instead "
+            f"(SRMI(auto_group_categoricals=True) does that for you). Otherwise, leave them out: {leave_out}"
+        )
+        #   (one variable can be imputed in a few steps)
+        out.setdefault(variable.impute_var, dict(variable=variable.impute_var, predictors=list(found), message=message))
+    return list(out.values())
+
+
+def by_message(records: list[dict]) -> dict[str, list[str]]:
+    """The variables that have the same message."""
+    out = {}
+    for record in records:
+        out.setdefault(record["message"], []).append(record["variable"])
     return out
 
 

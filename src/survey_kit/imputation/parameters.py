@@ -331,11 +331,12 @@ class Parameters:
             better than LightGBM's own defaults for small samples. With no
             `tuner`, Tuner.default() searches the settings not given in
             `parameters` (nothing left to search: no tuning). Tuning runs
-            once per variable, before the SRMI run, on the observed rows,
-            holding out one cross-fit fold's share (1/cv_folds; 1/5 without
-            cross-fitting) so each tuning fit sees as many donors as an
-            imputation fit. Imputation fits always use every donor (any
-            test_size here is ignored).
+            once per variable, before the SRMI run, on the observed rows.
+            It's cross-validated on the loss of the models that will be
+            fit (every quantile, or each of match_on's versions), with as
+            many folds as cv_folds (5 without), so each tuning fit sees as
+            many donors as an imputation fit. The effects of group_levels
+            aren't in the tuning fits. Any test_size here is ignored.
             Results are saved in the tuner's path_save_dir, or the run's
             own folder ({path_model}/tuning) if it has none, and reused by
             later runs from that folder.

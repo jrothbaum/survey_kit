@@ -2094,14 +2094,7 @@ class Impute:
 
     def _match_on(self, df_model: IntoFrameT) -> list:
         """pmm's match_on: [None], y as is, if it's not set or the variable is a yes/no."""
-        parameters = self.variable.parameters
-        schema = nw.from_native(df_model).lazy().collect_schema()
-        yes_no = (
-            schema[self.variable.impute_var] == nw.Boolean
-            or parameters.get("model") == Parameters.RegressionModel.Logit
-            or (self.variable.modeltype == Variable.ModelType.LightGBM and is_binary_objective(parameters.get("parameters")))
-        )
-        return [None] if yes_no else parameters.get("match_on") or [None]
+        return self.variable.match_targets(df_model)
 
     def _group_intercept_cols(self, n: int = 1) -> list[str]:
         """Where the group effects are kept for the next iteration, for each match_on entry."""

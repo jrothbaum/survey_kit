@@ -87,8 +87,10 @@ For groups within groups, list them from largest to smallest, such as `["state",
 list for each one, such as `[["state"], ["occupation"]]` (see [Categories](categories.md)). People with a
 missing value are a group of their own. You need at least a few dozen groups for this to work well.
 
-For yes/no variables imputed with a logit, or with a LightGBM model that has a binary objective, install
-`survey-kit[polyagamma]`.
+For yes/no variables, install `survey-kit[polyagamma]`.
+
+Categories with many small groups, such as detailed occupations, are treated this way without asking. To turn that off,
+use `auto_group_categoricals=False`.
 
 ## Check what it chose
 

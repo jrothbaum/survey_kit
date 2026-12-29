@@ -167,13 +167,14 @@ class Survey_kit_Lightgbm:
         self.evals_result = {}
 
     def __del__(self):
-        if self.train_data is not None:
+        #   (not there if __init__ stopped before it)
+        if getattr(self, "train_data", None) is not None:
             self.train_data.data = None
-        if self.test_data is not None:
+        if getattr(self, "test_data", None) is not None:
             self.test_data.data = None
-        if self.train_y is not None:
+        if getattr(self, "train_y", None) is not None:
             self.train_y = None
-        if self.test_y is not None:
+        if getattr(self, "test_y", None) is not None:
             self.test_y = None
 
     @property
@@ -662,29 +663,38 @@ class Survey_kit_Lightgbm:
             **self.extra_eval,
         )
 
-    def tune(self) -> dict:
+    def tune(self, also: list[Survey_kit_Lightgbm] | None = None, folds: int = 5) -> dict:
+        """
+        Search tuner's space, by cross-validation (or on the rows test_size
+        holds out, if it's set).
+
+        also: other models of the same rows that will use the same settings,
+        such as the same variable's log. The search is for all of them.
+        """
         if self.tuner is None:
             message = "Must pass a 'tuner' (Tuner) instance"
             raise Exception(message)
 
-        #   Parse/process the input parameters, if needed
-        if not self._params_prepared:
-            self._prepare_params()
+        also = also or []
+        for model in [self, *also]:
+            #   Parse/process the input parameters, if needed
+            if not model._params_prepared:
+                model._prepare_params()
 
-        #   Load the test/train data
-        if not self._test_train_prepared:
-            self._prepare_test_train()
+            #   Load the test/train data
+            if not model._test_train_prepared:
+                model._prepare_test_train()
 
-        self.parameters["verbose"] = -1
+            model.parameters["verbose"] = -1
 
-        #   Early stopping specified in the tuner, not here
-        if "early_stopping_round" in self.parameters.keys():
-            del self.parameters["early_stopping_round"]
+            #   Early stopping specified in the tuner, not here
+            if "early_stopping_round" in model.parameters.keys():
+                del model.parameters["early_stopping_round"]
 
         best_trial_params = self.tuner.run_lightgbm(
-            train_data=self.train_data,
+            [(m.train_data, {**m.parameters, "num_iterations": m.num_boost_round}) for m in [self, *also]],
+            folds=folds,
             test_data=self.test_data,
-            base_params=self.parameters,
         )
 
         #   The full final list of lightgbm parameters
@@ -905,6 +915,7 @@ class Survey_kit_Lightgbm:
         tunable_floats = [
             "bagging_fraction",
             "feature_fraction",
+            "feature_fraction_bynode",
             "lambda_l1",
             "lambda_l2",
             "min_gain_to_split",

@@ -98,54 +98,27 @@ class HyperparameterSpace:
 
 class Objective(Enum):
     """
-    A scoring function for comparing a model's raw predictions against
-    holdout labels - used by Tuner.run_lightgbm (LightGBM's own .predict()
-    doesn't go through an sklearn Estimator, so it can't use run_estimator's
-    sklearn `scoring=` string instead). Values must NOT be plain functions -
-    Enum silently treats function-valued (or otherwise descriptor-like, e.g.
-    functools.partial on newer Python) class attributes as methods rather
-    than registering them as real members, so string values are used here
-    instead and the actual scoring function is looked up via
-    _objective_scorers() below.
+    What a LightGBM trial is scored on, instead of the model's own loss: see
+    Tuner(objective=).
     """
 
     binary_accuracy = "binary_accuracy"
-    #   Same Sum/Mean squared error
+    #   Same Sum/Mean squared error (for a y/n, the Brier score)
     sse = "sse"
     mse = "mse"
     mae = "mae"
 
-    def __call__(self, *args, **kwargs):
-        return _objective_scorers()[self](*args, **kwargs)
 
+#   LightGBM's name for each, all of them lower for a better model
+_METRICS = {
+    Objective.binary_accuracy: "binary_error",
+    Objective.sse: "l2",
+    Objective.mse: "l2",
+    Objective.mae: "l1",
+}
 
-#   Built lazily (not at module level) so importing this module doesn't
-#   require sklearn just to define the Objective enum.
-_OBJECTIVE_SCORERS = None
-
-
-def _objective_scorers() -> dict:
-    global _OBJECTIVE_SCORERS
-    if _OBJECTIVE_SCORERS is None:
-        from sklearn.metrics import (
-            accuracy_score,
-            mean_squared_error,
-            mean_absolute_error,
-        )
-
-        _OBJECTIVE_SCORERS = {
-            Objective.binary_accuracy: accuracy_score,
-            Objective.sse: mean_squared_error,
-            Objective.mse: mean_squared_error,
-            Objective.mae: mean_absolute_error,
-        }
-    return _OBJECTIVE_SCORERS
-
-
-def objective_for(label) -> Objective:
-    """mse (the Brier score) for a 0/1 label, mae otherwise."""
-    binary = set(np.unique(np.asarray(label)).tolist()) <= {0, 1}
-    return Objective.mse if binary else Objective.mae
+#   Stop a trial once this many more trees haven't helped
+_PATIENCE = 50
 
 
 class Tuner:
@@ -172,8 +145,9 @@ class Tuner:
     the study itself never is.
 
     Three ways to use it, in increasing order of how much you write:
-    - run_lightgbm(train_data, test_data, base_params) - built-in LightGBM
-      routing (CV over lgb.basic.Dataset, scored via `objective`).
+    - run_lightgbm([(train_data, params), ...]) - built-in LightGBM routing
+      (cross-validation of one or more lgb.Dataset, scored on each model's own
+      loss, or `objective`).
     - run_estimator(estimator, X, y, cv=..., scoring=..., fit_params=...) -
       built-in sklearn routing, argument names matching
       sklearn.model_selection's own (GridSearchCV-style: clone(estimator)
@@ -191,12 +165,11 @@ class Tuner:
     n_trials : int, optional
         Trials per variable. By default 50.
     direction : str, optional
-        "minimize" or "maximize". By default "maximize" for
-        Objective.binary_accuracy and "minimize" otherwise.
+        "minimize" or "maximize", for run(). By default "minimize".
     objective : Objective | None, optional
-        What a LightGBM trial is scored on. By default Objective.mae. None
-        picks from the labels: mse for a 0/1 variable (the Brier score),
-        mae otherwise.
+        What a LightGBM trial is scored on. By default None, the loss of the
+        model that's being tuned: log loss for a y/n, squared error for a
+        mean and the quantile loss for a quantile.
     seed : int, optional
         Seed for the sampler. By default 0, a new random seed.
     sampler : optuna.samplers.BaseSampler, optional
@@ -213,7 +186,7 @@ class Tuner:
         space: HyperparameterSpace,
         n_trials: int = 50,
         direction: str | None = None,
-        objective: Objective | None = Objective.mae,
+        objective: Objective | None = None,
         seed: int = 0,
         sampler=None,
         path_save_dir: str = "",
@@ -226,9 +199,7 @@ class Tuner:
         #       path_save_dir/overwrite, only needs setting once even
         #       though the same tuner gets reused across several variables.
         self.objective = objective
-        self.direction = direction or (
-            "maximize" if objective == Objective.binary_accuracy else "minimize"
-        )
+        self.direction = direction or "minimize"
         self.seed = seed if seed != 0 else generate_seed()
         self._sampler = sampler
         #   A directory, not a single file - the same tuner is typically
@@ -246,7 +217,7 @@ class Tuner:
         """
         The tuner Parameters.LightGBM() uses when none is given: 20 trials
         over tree size, leaf size, learning rate and number of trees, scored
-        on held-out mse for a 0/1 variable and mae otherwise. Settings in
+        on the model's own loss for held-out people. Settings in
         `fixed` (the ones the user set) aren't searched; None if that leaves
         nothing to search.
         """
@@ -254,12 +225,12 @@ class Tuner:
             "num_leaves": IntRange(2, 64, log=True),
             "min_data_in_leaf": IntRange(10, 500, log=True),
             "learning_rate": FloatRange(0.02, 0.2, log=True),
-            "num_iterations": IntRange(50, 500, log=True),
+            "num_iterations": IntRange(10, 500, log=True),
         }
         fields = {k: v for k, v in fields.items() if k not in (fixed or [])}
         if not fields:
             return None
-        return cls(space=HyperparameterSpace(**fields), n_trials=20, objective=None)
+        return cls(space=HyperparameterSpace(**fields), n_trials=20)
 
     def _new_study(self, direction: str):
         import optuna
@@ -277,10 +248,15 @@ class Tuner:
         Runs a FRESH study every call, saves the result to path_save (if
         set) and returns study.best_params.
         """
-        study = self._new_study(direction=direction or self.direction)
+        best_params = self._search(score_fn, self.space, direction or self.direction)
+        self._save(best_params)
+        return best_params
+
+    def _search(self, score_fn: Callable[[dict], float], space: HyperparameterSpace, direction: str) -> dict:
+        study = self._new_study(direction=direction)
 
         def _objective(trial):
-            return score_fn(self.space.suggest(trial))
+            return score_fn(space.suggest(trial))
 
         study.optimize(_objective, n_trials=self.n_trials)
 
@@ -288,57 +264,109 @@ class Tuner:
         logger.info(f"Tuner: best value = {study.best_value:.5f}")
         logger.info(f"Tuner: best params = {study.best_params}")
 
-        best_params = dict(study.best_params)
+        return dict(study.best_params)
 
+    def _save(self, best_params: dict) -> None:
         if self.path_save != "":
             create_folders_if_needed([os.path.dirname(self.path_save)], quietly=True)
             with open(self.path_save, "wb") as f:
                 pickle.dump(best_params, f)
 
-        return best_params
-
     def run_lightgbm(
         self,
-        train_data,
-        test_data,
-        base_params: dict,
+        models: list[tuple],
+        folds: int = 5,
+        test_data=None,
         objective: Objective | None = None,
     ) -> dict:
         """
-        LightGBM's own CV: for each trial, train on train_data (an already-
-        built lgb.basic.Dataset) with base_params merged with that trial's
-        suggested hyperparameters, and score the fitted model's predictions
-        on test_data against test_data.label via `objective` (falls back to
-        this tuner's own self.objective, set at construction, if not given
-        here).
+        One set of settings for one or more LightGBM models of the same rows
+        (a variable and its log, or some quantiles).
+
+        Each trial is scored by cross-validation, always with the same folds,
+        on the loss of the model itself. With more than one model, it's the
+        average of their losses, each as a share of the loss of a constant, as
+        they can be in different units.
+
+        If num_iterations is searched (an IntRange), it isn't guessed: each
+        trial grows up to the most trees, and the loss after each one says how
+        many are best.
+
+        Parameters
+        ----------
+        models : list[tuple]
+            (lgb.Dataset, its parameters) for each one.
+        folds : int, optional
+            By default 5.
+        test_data : lgb.Dataset, optional
+            Score one model on these rows instead of cross-validating.
+        objective : Objective, optional
+            Another score than the model's own loss. By default the tuner's.
         """
-        import lightgbm as lgb
+        objective = objective or self.objective
+        #   (not .num_data(), which prepares the data, before _losses() has set how)
+        n = len(models[0][0].get_label())
+        fold_of = RandomNumberGenerator().permutation(n) % folds
+        splits = [(np.flatnonzero(fold_of != i), np.flatnonzero(fold_of == i)) for i in range(folds)]
 
-        if objective is None:
-            objective = self.objective
-        if objective is None:
-            objective = objective_for(train_data.label)
+        def _losses(data, params: dict, rounds: int) -> np.ndarray:
+            """After each tree."""
+            import lightgbm as lgb
 
-        direction = (
-            "maximize" if objective == Objective.binary_accuracy else "minimize"
-        )
+            params = {k: v for k, v in params.items() if k not in ("metric", "num_iterations")}
+            #   (min_data_in_leaf changes between trials, so the data can't be prepared for one value of it)
+            params["feature_pre_filter"] = False
+            if objective is not None:
+                params["metric"] = _METRICS[objective]
+            losses = []
+
+            def _record(env):
+                _, _, loss, higher_is_better = env.evaluation_result_list[0][:4]
+                losses.append(-loss if higher_is_better else loss)
+
+            _record.order = 0
+            stop = [_record, lgb.early_stopping(_PATIENCE, verbose=False)]
+            if test_data is not None:
+                lgb.train(params, data, num_boost_round=rounds, valid_sets=[test_data], callbacks=stop)
+            else:
+                lgb.cv(params, data, num_boost_round=rounds, folds=splits, callbacks=stop)
+            return np.asarray(losses)
+
+        #   A model that hasn't learned anything
+        constant = [_losses(data, {**params, "learning_rate": 1e-12}, 1)[0] for data, params in models]
+
+        space, choose_rounds = self.space, isinstance(self.space.fields.get("num_iterations"), IntRange)
+        if choose_rounds:
+            trees = space.fields["num_iterations"]
+            space = HyperparameterSpace(**{k: v for k, v in space.fields.items() if k != "num_iterations"})
+        best = dict(loss=np.inf, rounds=None)
 
         def _score(trial_params: dict) -> float:
-            params = {**base_params, **trial_params}
+            total = 0
+            for (data, params), nothing in zip(models, constant):
+                params = {**params, **trial_params}
+                rounds = trees.high if choose_rounds else params.get("num_iterations", 100)
+                losses = _losses(data, params, rounds)
+                #   (one that stopped early: as it was at the end)
+                losses = np.append(losses, np.repeat(losses[-1], rounds - len(losses)))
+                total = total + losses / max(abs(nothing), 1e-12)
+            total = total / len(models)
+            if not choose_rounds:
+                return float(total[-1])
+            rounds = trees.low + int(np.argmin(total[trees.low - 1 :]))
+            loss = float(total[rounds - 1])
+            if loss < best["loss"]:
+                best.update(loss=loss, rounds=rounds)
+            return loss
 
-            if "num_iterations" in params:
-                num_boost_round = params.pop("num_iterations")
-            else:
-                num_boost_round = 100
-
-            gbm_model = lgb.train(
-                params=params, train_set=train_data, num_boost_round=num_boost_round
-            )
-            preds = gbm_model.predict(test_data.data)
-
-            return objective(test_data.label, preds)
-
-        return self.run(_score, direction=direction)
+        best_params = self._search(_score, space, "minimize") if space.fields else {}
+        if choose_rounds:
+            if not space.fields:
+                _score({})
+            best_params["num_iterations"] = best["rounds"]
+            logger.info(f"Tuner: best num_iterations = {best['rounds']}")
+        self._save(best_params)
+        return best_params
 
     def run_estimator(
         self,

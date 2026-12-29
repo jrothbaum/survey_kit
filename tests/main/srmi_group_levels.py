@@ -9,15 +9,24 @@ each group, such as an occupation, pulled toward its major group's.
     - matching on the average rank, or on leaves, uses the groups too
     - an imputed occupation brings its major group with it
     - it's for the amount, not the y/n, of add_two_part()
+    - a y/n gets the logit version without asking for it, also in add_two_part()
+    - in_every_model=False: it's in group_levels=, and nobody's predictors
+    - auto_group_categoricals=: small categories are groups in every model that
+      can have them, on top of its own group_levels=. Without polyagamma, a y/n's
+      is linear, and a logit is left as it was
+    - the survey weight is a predictor with group_levels=, as the group effects are unweighted
     - mistakes are errors, and leave the SRMI as it was
 """
 
 from __future__ import annotations
 
+import importlib.util
 import logging
+import sys
 
 import numpy as np
 import polars as pl
+from sklearn.ensemble import HistGradientBoostingRegressor
 
 from survey_kit import logger
 from survey_kit.imputation.parameters import Parameters
@@ -49,7 +58,7 @@ df, truth = rd.to_df(compress=False), rd.to_df(compress=False, missing=False)
 def new(data=df, **settings) -> SRMI:
     given = dict(
         index=["id"], predictors=["age", "x1", "x2", "x3", "x4", "occupation"], categorical=["occupation"], ordered=["education"],
-        n_implicates=2, n_iterations=2, seed=5,
+        n_implicates=2, n_iterations=2, seed=5, auto_group_categoricals=False,
     )  # fmt: skip
     return SRMI(data, **{**given, **settings})
 
@@ -205,6 +214,120 @@ srmi.add("education", group_levels="occupation")
 assert srmi.variables[0].modeltype == MT.Multinomial
 completed(srmi)
 
+
+# %%
+#   A y/n, with the default model (needs the optional polyagamma)
+if importlib.util.find_spec("polyagamma"):
+    rd_yn = RandomData(6_000, seed=21).index("id").integer("occupation", 0, 199).normal("x1").normal("x2")
+    rd_yn.with_columns(major=c("occupation") // 20)
+    rd_yn.normal("major_effect", sd=0.8, by="major").normal("occupation_effect", sd=0.6, by="occupation").float("u", 0, 1)
+    chance = 1 / (1 + (-(0.8 * c("x1") + c("major_effect") + c("occupation_effect"))).exp())
+    yn_truth = rd_yn.to_df(compress=False).with_columns(yes=c("u") < chance)
+    yn_truth = yn_truth.with_columns(amount=pl.when("yes").then(10 + c("x2")).otherwise(0.0))
+    hidden = c("id") % 10 < 3
+    yn_data = yn_truth.with_columns(pl.when(~hidden).then(c(name)).alias(name) for name in ("yes", "amount"))
+    yn_data = yn_data.drop("u", "major_effect", "occupation_effect")
+
+    def yn_srmi(**settings) -> SRMI:
+        return SRMI(yn_data, **{**dict(
+            index=["id"], predictors=["x1", "x2"], categorical=["occupation"], n_implicates=1, n_iterations=3,
+            seed=5, bootstrap=SRMI.Bootstrap(enabled=False), parallel=False,
+        ), **settings})  # fmt: skip
+
+    def by_group(data: pl.DataFrame, group: str) -> float:
+        return data.filter(hidden).group_by(group).agg(c("yes").mean()).join(
+            yn_truth.group_by(group).agg(p=chance.mean()), on=group
+        ).select(pl.corr("yes", "p", method="pearson")).item()  # fmt: skip
+
+    srmi = yn_srmi().add("yes", group_levels=OCCUPATION)
+    assert srmi.variables[0].parameters["parameters"]["objective"] == "binary"
+    (d,) = completed(srmi)
+    share = d.filter(hidden)["yes"].mean() / yn_truth.filter(hidden)["yes"].mean()
+    assert not {"occupation", "major"} & set(srmi.variables[0].model)
+    print(f"y/n by major group: r {by_group(d, 'major'):.2f}, share {share:.2f}")
+    assert by_group(d, "major") > 0.9 and 0.85 < share < 1.15
+
+    #   An objective of your own is kept, and quantiles aren't for a y/n
+    linear = yn_srmi().add("yes", group_levels=OCCUPATION, parameters=Parameters.LightGBM(parameters={"objective": "regression"}))
+    assert linear.variables[0].parameters["parameters"]["objective"] == "regression"
+
+    #   The y/n and the amount of add_two_part()
+    two_part = yn_srmi().add_two_part(
+        "amount", yn_var="yes", group_levels=OCCUPATION, yn_parameters=Parameters.LightGBM(group_levels=OCCUPATION)
+    )
+    yn, amount = two_part.variables
+    assert yn.parameters["group_levels"] == amount.parameters["group_levels"] == OCCUPATION
+    assert yn.parameters["parameters"]["objective"] == "binary" and not (amount.parameters["parameters"] or {}).get("objective")
+    (d,) = completed(two_part)
+    assert d.filter(c("yes") != (c("amount") > 0)).height == 0 and by_group(d, "major") > 0.9
+
+# %%
+#   Imputed, and only a group
+some = df.with_columns(occupation=pl.when(c("id") % 7 > 0).then("occupation"))
+for in_every_model in (True, False):
+    srmi = new(some, predictors=["age", "x1", "occupation"], n_implicates=1)
+    srmi.add("education", group_levels=OCCUPATION).add("earnings")
+    srmi.add("occupation", in_every_model=in_every_model)
+    completed(srmi)
+    models = {v.impute_var: v.model for v in srmi.variables}
+    assert ("occupation" in models["earnings"]) == in_every_model, models
+    assert "occupation" not in models["education"] and "education" in models["occupation"], models
+
+# %%
+#   Occupations are small (20 people each). x5 has 5 categories
+some = some.with_columns(x5=c("id") % 5, w=1.0 + c("id") % 3)
+srmi = new(
+    some, predictors=["age", "x1", "x5", "occupation"], categorical=["occupation", "x5"], weight="w",
+    auto_group_categoricals=True, n_implicates=1,
+)  # fmt: skip
+srmi.add("education", group_levels=["major"]).add("earnings").add("occupation")
+#   It's the models that change, not what was added
+assert srmi.pre_check().filter(c("message").str.contains("small categories")).height == 0
+assert srmi.variables[1].parameters.get("group_levels") in (None, [])
+completed(srmi)
+found = {v.impute_var: (v.model, v.parameters.get("group_levels") or []) for v in srmi.variables}
+print("auto_group_categoricals:", {name: levels for name, (_, levels) in found.items()})
+assert found["education"][1] == [["major"], ["occupation"]] and found["earnings"][1] == ["occupation"]
+assert not found["occupation"][1] and "w" not in found["occupation"][0]
+for name in ("education", "earnings"):
+    assert "occupation" not in found[name][0] and {"w", "x5"} <= set(found[name][0]), found
+
+#   Every model that can have groups, if it's installed
+every = {
+    "LightGBM": Parameters.LightGBM(), "Regression": Parameters.Regression(), "RandomForest": Parameters.RandomForest(),
+    "XGBoost": Parameters.XGBoost(), "CatBoost": Parameters.CatBoost(categorical_feature=["x5", "occupation"]),
+    "SklearnModel": Parameters.SklearnModel(HistGradientBoostingRegressor),
+}  # fmt: skip
+for kind, parameters in every.items():
+    if kind in ("XGBoost", "CatBoost") and not importlib.util.find_spec(kind.lower()):
+        continue
+    srmi = new(
+        some.drop("education"), predictors=["age", "x1", "x5", "occupation"], categorical=["occupation", "x5"],
+        ordered=None, auto_group_categoricals=True, n_implicates=1, n_iterations=1, parallel=False,
+    )  # fmt: skip
+    srmi.add("occupation").add("earnings", modeltype=MT[kind], parameters=parameters)
+    (d,) = completed(srmi)
+    earnings = srmi.variables[1]
+    assert earnings.parameters["group_levels"] == ["occupation"] and "occupation" not in earnings.model, kind
+    assert d["earnings"].null_count() == 0, kind
+
+#   Without polyagamma
+installed = sys.modules.get("polyagamma")
+sys.modules["polyagamma"] = None
+yn = some.with_columns(high=c("earnings") > 25_000, rich=c("earnings") > 35_000)
+srmi = new(yn, auto_group_categoricals=True, n_implicates=1, n_iterations=1, parallel=False)
+srmi.add("high").add(
+    "rich", modeltype=MT.Regression, model=["age", "x1", "occupation"],
+    parameters=Parameters.Regression(model=Parameters.RegressionModel.Logit),
+)  # fmt: skip
+completed(srmi)
+high, rich = srmi.variables
+assert high.parameters["parameters"]["objective"] == "regression" and high.parameters["group_levels"] == ["occupation"]
+assert "occupation" in rich.model and "polyagamma" in " ".join(srmi.warnings()["message"])
+if installed is None:
+    del sys.modules["polyagamma"]
+else:
+    sys.modules["polyagamma"] = installed
 
 # %%
 def fails(message: str, data=df, settings: dict | None = None, **arguments):

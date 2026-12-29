@@ -81,11 +81,11 @@ with tempfile.TemporaryDirectory() as path:
     lightgbm = srmi_module.kit_lightgbm
 
     def spy(**kwargs):
-        seen[kwargs["y"]] = (kwargs["parameters"].get("objective"), kwargs["parameters"].get("alpha"))
+        seen.setdefault(kwargs["y"], []).append((kwargs["parameters"].get("objective"), kwargs["parameters"].get("alpha")))
         return lightgbm(**kwargs)
 
     srmi_module.kit_lightgbm = spy
-    tuner = Tuner(space=HyperparameterSpace(num_leaves=IntRange(4, 8)), n_trials=2, objective=None, seed=1)
+    tuner = Tuner(space=HyperparameterSpace(num_leaves=IntRange(4, 8)), n_trials=2, seed=1)
     tuned = dict(modeltype=LightGBM, model=["x", "age"])
     build(
         [
@@ -94,7 +94,7 @@ with tempfile.TemporaryDirectory() as path:
         ],
         df, path,
     ).run()
-    assert seen == {"worked": ("binary", None), "hours": ("quantile", 0.5)}, seen
+    assert seen == {"worked": [("binary", None)], "hours": [("quantile", q) for q in (0.25, 0.5, 0.75)]}, seen
 
     #   A question for people 60 and over
     data, variables = Variable.two_part(

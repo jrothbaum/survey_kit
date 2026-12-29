@@ -75,8 +75,8 @@ results.append(compare("quantiles + pmm", impute("quantiles", quantiles)))
 
 # %%
 logger.info("Tuning: search the hyperparameters once per variable, before the run (optuna).")
-logger.info("Each trial holds out one fold's share of the donors, so it trains on as many as a")
-logger.info("cross-fit model will. Results are saved by variable and reused on later runs")
+logger.info("Each trial is cross-validated on the loss of the models that will be fit (here, every quantile).")
+logger.info("Results are saved by variable and reused on later runs")
 tuner = Tuner(
     space=HyperparameterSpace(
         num_leaves=IntRange(4, 64, log=True),

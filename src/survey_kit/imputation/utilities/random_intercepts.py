@@ -357,6 +357,16 @@ def _snap_near_zero(
     return np.where(at_zero, floor, sigma2_new)
 
 
+def _barely_moving(sigma2_new: np.ndarray, sigma2: np.ndarray, s2e_new: float, s2e: float) -> bool:
+    """
+    After the last step: it moved so little, as a share of the total variance,
+    that more steps wouldn't change the estimates that matter. A variance just
+    over _NEAR_ZERO_SHARE can creep for tens of thousands of them.
+    """
+    step = max(float(np.max(np.abs(sigma2_new - sigma2))), abs(s2e_new - s2e))
+    return step < _NEAR_ZERO_STEP * (s2e_new + float(np.sum(sigma2_new)))
+
+
 def fit_random_intercepts(
     groups: NestedGroups,
     resid: np.ndarray,
@@ -452,10 +462,13 @@ def fit_random_intercepts(
             np.max(np.abs(sigma2_new - sigma2) / np.maximum(sigma2, floor)),
             abs(s2e_new - s2e) / max(s2e, floor),
         )
+        barely = max_iter > 1 and _barely_moving(sigma2_new, sigma2, s2e_new, s2e)
         sigma2, s2e = sigma2_new, s2e_new
         if change < tol:
             converged = True
             break
+    else:
+        converged = barely
 
     #   Final posterior at the converged variance components
     P, h = _upward(groups, resid, weight / s2e, sigma2)
@@ -563,12 +576,13 @@ def fit_linear_mixed(
             ),
             abs(fit_new.sigma2_e - fit.sigma2_e) / max(fit.sigma2_e, 1e-300),
         )
+        barely = _barely_moving(fit_new.sigma2, fit.sigma2, fit_new.sigma2_e, fit.sigma2_e)
         fit = fit_new
         if change < tol:
             fit.converged = True
             break
     else:
-        fit.converged = False
+        fit.converged = barely
 
     #   Final GLS beta and posterior at the converged variance components
     s2e = fit.sigma2_e

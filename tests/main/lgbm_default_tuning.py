@@ -1,19 +1,23 @@
 """
 LightGBM defaults: untuned, settings not given are scaled to the informative
 donors (size_defaults). With tune=True and no tuner, Tuner.default() searches
-the settings the user didn't set, scores 0/1 variables on mse and the rest on
-mae, and saves in the run's folder, where the imputation fits read them.
+the settings the user didn't set, and saves in the run's folder, where the
+imputation fits read them. Each trial is scored on the loss of the models that
+will be fit: log loss for a y/n, squared error for each of pmm's match_on, and
+the quantile loss for each quantile.
 """
 
 import os
 import pickle
 
+import lightgbm as lgb
+import numpy as np
 import polars as pl
 
 from survey_kit.imputation.parameters import Parameters
 from survey_kit.imputation.srmi import SRMI
 from survey_kit.imputation.variable import Variable
-from survey_kit.imputation.utilities.tuning import Objective, objective_for
+from survey_kit.imputation.utilities.tuning import FloatRange, HyperparameterSpace, IntRange, Objective, Tuner
 from survey_kit.imputation.utilities.lightgbm_wrapper import size_defaults
 from survey_kit.utilities.random import RandomNumberGenerator, set_seed
 from survey_kit import logger, config
@@ -37,8 +41,7 @@ all_set = Parameters.LightGBM(
     parameters={"num_leaves": 4, "min_data_in_leaf": 50, "learning_rate": 0.05, "num_iterations": 100}
 )
 assert all_set["tuner"] is None and not all_set["tune"]
-assert objective_for([0, 1, 1, 0]) == Objective.mse
-assert objective_for([0.0, 2.5, 7.0]) == Objective.mae
+assert Parameters.LightGBM(tune=True)["tuner"].objective is None
 logger.info("default tuner settings: PASSED")
 
 #   A run with tune=True tunes each variable once, saves in the run's folder,
@@ -94,5 +97,53 @@ assert "TUNING COMPLETE" not in log
 assert f"'num_leaves': {expected['num_leaves']}" in log, expected
 assert f"'min_data_in_leaf': {expected['min_data_in_leaf']}" in log, expected
 logger.info("size defaults in an untuned run: PASSED")
+
+#   What a trial is scored on, from the calls to LightGBM: the model's own loss, for every model that's fit
+scored = []
+cv = lgb.cv
+
+
+def spy(params, data, num_boost_round, **kwargs):
+    out = cv(params, data, num_boost_round=num_boost_round, **kwargs)
+    (metric,) = {name.split(" ")[-1].rsplit("-", 1)[0] for name in out}
+    label = data.get_label()
+    scored.append((metric, params.get("alpha"), round(float(np.mean(label)), 3), len(kwargs["folds"]), params["learning_rate"] > 1e-9))
+    return out
+
+
+def settings_for(target: str, **parameters) -> tuple[dict, list]:
+    scored.clear()
+    tuner = Tuner(
+        HyperparameterSpace(num_leaves=IntRange(2, 8), learning_rate=FloatRange(0.05, 0.2), num_iterations=IntRange(5, 300)),
+        n_trials=3, seed=1, objective=parameters.pop("objective", None),
+    )  # fmt: skip
+    run = SRMI(
+        df=skewed, index="idx", parallel=False, n_implicates=1, n_iterations=1, seed=3, predictors=["x"],
+        storage=SRMI.Storage(path_model=f"{config.path_temp_files}/py_lgbm_tuned_{target}", force_start=True),
+    )  # fmt: skip
+    run.add(target, parameters=Parameters.LightGBM(tune=True, tuner=tuner, **parameters)).run()
+    with open(os.path.join(run.storage.path_model, "tuning", f"{target}.pickle"), "rb") as f:
+        return pickle.load(f), list(dict.fromkeys(s[:4] for s in scored if s[4]))
+
+
+lgb.cv = spy
+skewed = df.select("idx", "x", "yb", y=(1 + pl.col("y")).exp())
+known = skewed["y"].drop_nulls()
+mean, mean_log = round(known.mean(), 3), round(known.log1p().mean(), 3)
+found, losses = settings_for("yb")
+assert [s[0] for s in losses] == ["binary_logloss"] and losses[0][3] == 5, losses
+assert 5 <= found["num_iterations"] < 300, found
+found, losses = settings_for("y")
+assert [s[0] for s in losses] == ["l2"] and abs(losses[0][2] - mean) < 0.01, losses
+found, losses = settings_for("y", parameters_pmm=Parameters.pmm(match_on=[None, "log1p(y)"]))
+assert [s[0] for s in losses] == ["l2", "l2"], losses
+assert abs(losses[0][2] - mean) < 0.01 and abs(losses[1][2] - mean_log) < 0.01, losses
+found, losses = settings_for("y", quantiles=[0.1, 0.5, 0.9])
+assert [s[:2] for s in losses] == [("quantile", 0.1), ("quantile", 0.5), ("quantile", 0.9)], losses
+#   Or another score
+found, losses = settings_for("y", objective=Objective.mae)
+assert [s[0] for s in losses] == ["l1"], losses
+lgb.cv = cv
+logger.info("scored on the models that are fit: PASSED")
 
 logger.info("lgbm_default_tuning.py: all checks passed")

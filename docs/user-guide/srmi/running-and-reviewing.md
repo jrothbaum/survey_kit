@@ -20,6 +20,9 @@ behind it, and what to do. If the table is empty, it didn't find any. There are 
   [Who Was Asked](who-was-asked.md)
 - **A column calculated from the variable**, such as the log of earnings. Leave it out of that variable's model.
 
+If you set `auto_group_categoricals=False`, it also lists predictors with many small categories, such as detailed
+occupations. See [Categories](categories.md#issue-4-a-predictor-has-hundreds-of-categories).
+
 It doesn't change anything, so if a predictor belongs there, you can ignore it. `run()` doesn't do this check for you.
 
 To see how well your models do before a long run, hide some answers you know and impute them. That's one call,

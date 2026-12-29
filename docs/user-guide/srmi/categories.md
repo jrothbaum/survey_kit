@@ -63,7 +63,14 @@ srmi.add("hours", universe="worked", model="~age + C(education) + C(occupation)"
 ## Issue 4: A predictor has hundreds of categories
 
 Education depends on occupation, but with hundreds of occupations, many have only a few people in them. Three nurse
-midwives can't tell you much about the education of nurse midwives, but other healthcare workers can help. That's what
+midwives can't tell you much about the education of nurse midwives, but other healthcare workers can help.
+
+SRMI handles this for you. If a category in `categorical=` has many small groups, it isn't used like the other
+predictors. Instead, each group gets its own effect in every model, and the fewer people it has, the more it's pulled
+toward the average. You don't have to know which groups are big enough. To turn it off, use
+`SRMI(auto_group_categoricals=False)`.
+
+You can do better if you know more about the groups, such as which major occupation each one is in. That's what
 `group_levels=` is for.
 
 ### Groups within groups: one list
@@ -76,12 +83,15 @@ occupation_groups = ["major_occupation", "occupation"]
 srmi.add("education", group_levels=occupation_groups)
 srmi.add_two_part("earnings", yn_var="worked", group_levels=occupation_groups)
 srmi.add_two_part("social_security", yn_var="has_social_security")
-srmi.add("occupation", universe="worked", no_value=0)
+srmi.add("occupation", universe="worked", no_value=0, in_every_model=False)
 ```
 
 Each occupation gets its own effect on education and earnings. An occupation with many people mostly speaks for itself, and
 one with only a few is pulled toward its major occupation. You choose the groups for each variable. Here, Social Security
-doesn't use them.
+doesn't use occupation at all: `in_every_model=False` means it's only in the models that list it in `group_levels=`.
+
+In `add_two_part()`, `group_levels=` is for the amount. For the yes/no as well, add
+`yn_parameters=Parameters.LightGBM(group_levels=occupation_groups)`. Groups for a yes/no need `survey-kit[polyagamma]`.
 
 `major_occupation` is a column in your data. You don't have to impute it: when an occupation is imputed, its major
 occupation is filled in.

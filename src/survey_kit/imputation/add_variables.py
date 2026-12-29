@@ -20,6 +20,7 @@ from .parameters import Parameters, uses_missing_values
 from .utilities.auto_detect import _apply_categorical_feature
 from .utilities.category_steps import step_codes
 from .utilities.group_sets import as_given, group_columns, group_sets
+from .utilities.small_categories import many_small
 from .variable import Variable, default_parameters, missing_predictors_message
 
 _TEMPORARY = ["___value___", "___missing___", "___universe___", "___all_missing___"]
@@ -388,6 +389,8 @@ def finish(srmi) -> None:
     if srmi.added:
         same_answers.prepare(srmi)
         _finish_models(srmi)
+    if getattr(srmi, "auto_group_categoricals", False):
+        _group_small_categories(srmi)
     _use_categories(srmi)
     _imputed_groups(srmi)
     _check_predictors(srmi)
@@ -427,6 +430,49 @@ def with_group_levels(
     if parameters.get("group_levels"):
         _fail(name, "group_levels= is in parameters= too. Use only one of them")
     return {**settings, "parameters": {**parameters, "group_levels": group_levels}}
+
+
+def _group_small_categories(srmi) -> None:
+    """
+    SRMI(auto_group_categoricals=): predictors with many small categories
+    (see utilities/small_categories.py) are in group_levels= instead, each a set
+    of its own, in every model with a list of predictors that can have groups.
+    Once, before the run: the models are the same in every iteration.
+
+    Without the optional polyagamma, a y/n's LightGBM model is linear: its
+    predictions are only used to find similar people, so they don't have to be
+    between 0 and 1. Other logits are left as they were.
+    """
+    models = [
+        (v, v.model) for v in srmi.variables
+        if isinstance(v.model, list) and getattr(v.modeltype, "name", "") in _GROUPED_MODELS
+    ]  # fmt: skip
+    if not models:
+        return
+    moved = {}
+    for variable, found in many_small(srmi, {**srmi.categories, **_others_categories(srmi)}, models):
+        parameters = variable.parameters or default_parameters(variable.modeltype, variable.impute_var)
+        if variable.needs_polyagamma():
+            how = "install survey-kit[polyagamma]"
+            if (
+                variable.modeltype != Variable.ModelType.LightGBM
+                or parameters.get("error") != Parameters.ErrorDraw.pmm
+            ):
+                srmi._warn(f"{variable.impute_var}: {', '.join(found)} would be better as group_levels=. To use it, {how}")
+                continue
+            logger.info(f"{variable.impute_var}: linear, as it has groups. For a logit, {how}")
+            parameters = {**parameters, "parameters": {**parameters["parameters"], "objective": "regression"}}
+        levels = [*group_sets(parameters.get("group_levels")), *([name] for name in found)]
+        weight = [variable.weight] if variable.weight else []
+        variable.model = list(dict.fromkeys([*variable.model, *weight]))
+        variable.parameters = parameters
+        #   (nor in categorical_feature=)
+        variable.exclude_variables_from_models(df=srmi.df, additional_exclude=list(found))
+        variable.parameters = {**variable.parameters, "group_levels": as_given(levels)}
+        for name, how_many in found.items():
+            moved.setdefault(f"{name} ({how_many})", []).append(variable.impute_var)
+    for name, variables in moved.items():
+        logger.info(f"auto_group_categoricals: {name} is a group, not a predictor, for {', '.join(dict.fromkeys(variables))}")
 
 
 def _has_user_steps(variable: Variable) -> bool:
@@ -518,6 +564,13 @@ def _imputed_groups(srmi) -> None:
             srmi.df = nw.from_native(srmi.df).with_columns(known).to_native()
 
 
+def set_in_every_model(srmi, name: str, in_every_model: bool) -> None:
+    """add(in_every_model=False): it's only used where it's in group_levels= (see _finish_models())."""
+    for variable in srmi.variables:
+        if variable.impute_var == name:
+            variable.in_every_model = in_every_model
+
+
 def _finish_models(srmi) -> None:
     srmi.universes, srmi.universe_steps = {}, {}
     _partner_categories(srmi)
@@ -533,12 +586,16 @@ def _finish_models(srmi) -> None:
         model.append(group.n_name(name))
         for source in group.sources:
             model.extend(group.feature_names(name, source))
+    only_groups = {v.impute_var for v in srmi.variables if not getattr(v, "in_every_model", True)}
+    model = [name for name in model if name not in only_groups]
     for variable in srmi.variables:
         if getattr(variable, "predict_from_everything", False):
             #   (its group_levels= are predictors in their own way)
             grouped = group_columns((variable.parameters or {}).get("group_levels"))
             also = getattr(variable, "also_predict_from", [])
-            variable.model = [name for name in dict.fromkeys([*model, *also]) if name not in grouped]
+            #   (and the group effects are fit unweighted, so the weight is a predictor: see SRMI.AddVariable())
+            weight = [variable.weight] if grouped and variable.weight else []
+            variable.model = [name for name in dict.fromkeys([*model, *also, *weight]) if name not in grouped]
             variable.exclude_variables_from_models(df=srmi.df)
     _check_household(srmi)
 

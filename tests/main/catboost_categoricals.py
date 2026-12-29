@@ -68,7 +68,8 @@ def run(model, data=df, categorical=("region", "state"), parallel=False, **kwarg
         data, index="id", yn_pairs={"earnings": "worked"}, model={Variable.Class.continuous: model},
         categorical_predictors=list(categorical), exclude={"worked": ["hours", "state", "region"]},
         parallel=parallel, replication=SRMI.Replication(n_implicates=1, n_iterations=1, seed=1),
-        **kwargs,
+        #   (20 small states: they'd be groups, not categories)
+        **{"auto_group_categoricals": False, **kwargs},
     )  # fmt: skip
     srmi.run()
     out = pl.DataFrame(srmi.df_implicates[0].lazy().collect())
@@ -131,7 +132,7 @@ if __name__ == "__main__":
     srmi = SRMI(
         df.select("id", "age", "region", "state", "hours"), index="id", parallel=False,
         replication=SRMI.Replication(n_implicates=1, n_iterations=1, seed=1),
-        predictors=["age", "region", "state"],
+        predictors=["age", "region", "state"], auto_group_categoricals=False,
     )  # fmt: skip
     srmi.add(
         "hours", modeltype=MT.CatBoost,
@@ -139,6 +140,13 @@ if __name__ == "__main__":
     )  # fmt: skip
     srmi.run()
     assert srmi.variables[0].declared_categories() == ["region", "state"]
+
+    #   As groups, they aren't declared any more
+    for given in [("region", "state"), ()]:
+        srmi = run((MT.CatBoost, own), categorical=given, auto_group_categoricals=True)
+        hours = [v for v in srmi.variables if v.impute_var == "hours"][0]
+        assert hours.parameters["group_levels"] == ["state"] and "state" not in hours.model
+        assert hours.declared_categories() == ["region"], hours.declared_categories()
 
     #   The model itself won't take one that isn't named
     try:
