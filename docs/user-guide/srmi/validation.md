@@ -22,17 +22,20 @@ percentiles, and how each variable goes with the others.
 What's clearly off is printed first, with the worst at the top:
 
 ```
-POTENTIAL ISSUES: 13 of the 127 estimates are clearly off, where up to about 6 would be by chance
-┌──────────┬────────────────────────────┬─────┬──────────┬─────────┬────────┬───────────┬────────┬────────┐
-│ variable ┆ statistic                  ┆   n ┆ reported ┆ imputed ┆   bias ┆ bias / se ┆    low ┆   high │
-╞══════════╪════════════════════════════╪═════╪══════════╪═════════╪════════╪═══════════╪════════╪════════╡
-│ earnings ┆ correlation with insured   ┆ 120 ┆    0.377 ┆   0.221 ┆ -0.156 ┆    -4.190 ┆  0.120 ┆  0.322 │
-│ worked   ┆ correlation with interest  ┆ 160 ┆    0.291 ┆   0.121 ┆ -0.170 ┆    -4.102 ┆ -0.019 ┆  0.260 │
-│ interest ┆ correlation with insured   ┆ 127 ┆    0.263 ┆   0.133 ┆ -0.131 ┆    -3.392 ┆  0.028 ┆  0.238 │
-│ interest ┆ correlation with education ┆ 716 ┆    0.171 ┆   0.038 ┆ -0.133 ┆    -3.386 ┆ -0.114 ┆  0.191 │
-│ insured  ┆ correlation with education ┆ 388 ┆    0.171 ┆   0.077 ┆ -0.094 ┆    -3.375 ┆ -0.012 ┆  0.165 │
-│ snap     ┆ share                      ┆ 630 ┆    0.106 ┆   0.147 ┆  0.041 ┆     3.138 ┆  0.088 ┆  0.206 │
-  ...
+POTENTIAL ISSUES: 9 of the 133 estimates are clearly off, where up to about 7 would be by chance
+┌──────────┬─────────────────────────────┬─────┬──────────┬─────────┬────────┬───────────┬────────┬────────┐
+│ variable ┆ statistic                   ┆   n ┆ reported ┆ imputed ┆   bias ┆ bias / se ┆    low ┆   high │
+╞══════════╪═════════════════════════════╪═════╪══════════╪═════════╪════════╪═══════════╪════════╪════════╡
+│ earnings ┆ correlation with insured    ┆ 120 ┆    0.377 ┆   0.230 ┆ -0.146 ┆    -3.936 ┆  0.152 ┆  0.309 │
+│ interest ┆ correlation with insured    ┆ 127 ┆    0.263 ┆   0.119 ┆ -0.144 ┆    -3.740 ┆  0.023 ┆  0.216 │
+│ worked   ┆ correlation with interest   ┆ 160 ┆    0.291 ┆   0.148 ┆ -0.143 ┆    -3.439 ┆ -0.053 ┆  0.349 │
+│ hours    ┆ p50                         ┆ 701 ┆   43.000 ┆  42.200 ┆ -0.800 ┆    -3.136 ┆ 40.840 ┆ 43.560 │
+│ hours    ┆ correlation with age        ┆ 701 ┆    0.084 ┆  -0.037 ┆ -0.121 ┆    -3.044 ┆ -0.157 ┆  0.083 │
+│ snap     ┆ correlation with unit_n_oth ┆  63 ┆    0.019 ┆  -0.112 ┆ -0.131 ┆    -2.961 ┆ -0.230 ┆  0.007 │
+│ hours    ┆ correlation with insured    ┆ 121 ┆    0.177 ┆   0.046 ┆ -0.130 ┆    -2.939 ┆ -0.048 ┆  0.141 │
+│ earnings ┆ correlation with hours      ┆ 627 ┆    0.415 ┆   0.315 ┆ -0.099 ┆    -2.691 ┆  0.262 ┆  0.369 │
+│ snap     ┆ share                       ┆ 630 ┆    0.106 ┆   0.134 ┆  0.028 ┆     2.110 ┆  0.108 ┆  0.160 │
+└──────────┴─────────────────────────────┴─────┴──────────┴─────────┴────────┴───────────┴────────┴────────┘
 ```
 
 Each row is an estimate that's more than 3 standard errors from the reported one (a large bias), or more than 2 and
@@ -40,7 +43,7 @@ outside of its 95% interval, `low` to `high` (a coverage miss). `check.issues` h
 
 Here, most of them are correlations that are too close to 0. People with high earnings are more likely to be insured, and
 the imputed answers show only part of that. You'd want to know this before you study who's insured. The share of
-households with SNAP is also too high: 15%, and 11% reported it.
+households with SNAP is also too high: 13%, and 11% reported it.
 
 ## Then each variable
 

@@ -7510,7 +7510,7 @@ a.anchor-link {
 </style>
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
-<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3514df9d">
+<main><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=beaf0f48">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7523,7 +7523,6 @@ a.anchor-link {
 <span class="sd">impute them with the same models, and compare the two.</span>
 <span class="sd">"""</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
@@ -7552,7 +7551,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=1b456658">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=e81c11f7">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7585,7 +7584,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0a1fbe84">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=969a146b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7599,12 +7598,15 @@ a.anchor-link {
     <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">"household_id"</span><span class="p">,</span> <span class="s2">"person_number"</span><span class="p">],</span>
     <span class="n">weight</span><span class="o">=</span><span class="s2">"weight"</span><span class="p">,</span>
     <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"sex"</span><span class="p">,</span> <span class="s2">"education"</span><span class="p">,</span> <span class="s2">"region"</span><span class="p">],</span>
-    <span class="n">groups</span><span class="o">=</span><span class="p">{</span>
-        <span class="s2">"hh"</span><span class="p">:</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Group</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s2">"household_id"</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">"earnings"</span><span class="p">,</span> <span class="s2">"interest"</span><span class="p">],</span> <span class="n">representative</span><span class="o">=</span><span class="n">nw</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">"person_number"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="s2">"couple"</span><span class="p">:</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Group</span><span class="o">.</span><span class="n">pairs</span><span class="p">(</span>
-            <span class="n">unit</span><span class="o">=</span><span class="s2">"household_id"</span><span class="p">,</span> <span class="n">line</span><span class="o">=</span><span class="s2">"person_number"</span><span class="p">,</span> <span class="n">pointer</span><span class="o">=</span><span class="s2">"spouse_number"</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">"worked"</span><span class="p">,</span> <span class="s2">"earnings"</span><span class="p">,</span> <span class="s2">"has_interest"</span><span class="p">,</span> <span class="s2">"interest"</span><span class="p">]</span>
-        <span class="p">),</span>
-    <span class="p">},</span>
+    <span class="n">household</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Household</span><span class="p">(</span>
+        <span class="n">unit</span><span class="o">=</span><span class="s2">"household_id"</span><span class="p">,</span>
+        <span class="n">line</span><span class="o">=</span><span class="s2">"person_number"</span><span class="p">,</span>
+        <span class="n">partner</span><span class="o">=</span><span class="s2">"spouse_number"</span><span class="p">,</span>
+        <span class="n">head</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">"person_number"</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="c1">#   Others' answers to the same question are used without asking. These are for every question</span>
+        <span class="n">partner_in_every_model</span><span class="o">=</span><span class="p">[</span><span class="s2">"earnings"</span><span class="p">],</span>
+        <span class="n">household_in_every_model</span><span class="o">=</span><span class="p">[</span><span class="s2">"earnings"</span><span class="p">],</span>
+    <span class="p">),</span>
     <span class="n">shared</span><span class="o">=</span><span class="s2">"couple"</span><span class="p">,</span>
     <span class="n">bootstrap</span><span class="o">=</span><span class="n">SRMI</span><span class="o">.</span><span class="n">Bootstrap</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">"household_id"</span><span class="p">]),</span>
     <span class="n">n_implicates</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
@@ -7664,15 +7666,30 @@ shape: (1, 6)
 </pre>
 </div>
 </div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
+<pre>Shared values within 'couple':
+shape: (1, 6)
+┌────────────┬───────┬────────────┬──────────┬───────────┬────────┐
+│ variable   ┆ pairs ┆ share_same ┆ chance   ┆ excess    ┆ shared │
+│ ---        ┆ ---   ┆ ---        ┆ ---      ┆ ---       ┆ ---    │
+│ str        ┆ i64   ┆ f64        ┆ f64      ┆ f64       ┆ bool   │
+╞════════════╪═══════╪════════════╪══════════╪═══════════╪════════╡
+│ retirement ┆ 67    ┆ 0.0        ┆ 0.000842 ┆ -0.000842 ┆ false  │
+└────────────┴───────┴────────────┴──────────┴───────────┴────────┘
+</pre>
+</div>
+</div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[3]:</div>
 <div class="jp-RenderedText jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/plain" tabindex="0">
-<pre>&lt;survey_kit.imputation.srmi.SRMI at 0x788dea9bdd30&gt;</pre>
+<pre>&lt;survey_kit.imputation.srmi.SRMI at 0x79e803581fd0&gt;</pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=124c7ed1">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=bbb49631">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7709,49 +7726,49 @@ shape: (1, 6)
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Imputing 12 variable(s): 5 implicates, 5 iterations. The logs are in /tmp/survey_kit_1000/mbted1uy.validation.srmi/logs
+<pre>Imputing 12 variable(s): 5 implicates, 5 iterations. The logs are in survey_kit/.scratch/temp_files/tdraqlbe.validation.srmi/logs
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  5 of 25 iterations done (0:02)
+<pre>  5 of 25 iterations done (0:09)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  10 of 25 iterations done (0:04)
+<pre>  10 of 25 iterations done (0:19)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  15 of 25 iterations done (0:06)
+<pre>  15 of 25 iterations done (0:32)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  20 of 25 iterations done (0:08)
+<pre>  20 of 25 iterations done (0:47)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  25 of 25 iterations done (0:11)
+<pre>  25 of 25 iterations done (1:02)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Finished in 0:11
+<pre>Finished in 1:03
 </pre>
 </div>
 </div>
@@ -7765,71 +7782,67 @@ shape: (1, 6)
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  worked                0.6158   (0.6107 to 0.6208)
-  earnings              67,841   (66,767 to 69,721)
-  self_employed         0.1326   (0.1264 to 0.1402)
-  hours                  42.73   (42.41 to 42.88)
-  has_interest          0.5235   (0.5177 to 0.5279)
-  interest               823.1   (771 to 889)
-  has_retirement        0.5847   (0.5677 to 0.5989)
-  retirement            21,556   (20,170 to 22,615)
-  insured               0.7225   (0.7017 to 0.7318)
-  snap                  0.1436   (0.1348 to 0.1534)
+<pre>  worked                0.6131   (0.589 to 0.6284)
+  earnings              67,072   (65,719 to 68,058)
+  self_employed         0.1263   (0.122 to 0.1307)
+  hours                   42.7   (42.42 to 42.97)
+  has_interest          0.5215   (0.5126 to 0.533)
+  interest                 863   (782.9 to 970)
+  has_retirement        0.5882   (0.5763 to 0.6043)
+  retirement            20,767   (20,371 to 21,242)
+  insured               0.7265   (0.7154 to 0.7396)
+  snap                  0.1392   (0.1327 to 0.1458)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>127 estimates for the 1,606 people whose answers were hidden. On average, the imputed ones are 1.06 standard errors from the reported ones, and the 95% intervals cover 90% of them. 13 are clearly off
+<pre>133 estimates for the 1,606 people whose answers were hidden. On average, the imputed ones are 0.98 standard errors from the reported ones, and the 95% intervals cover 94% of them. 9 are clearly off
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>127 estimates for the 1,606 people whose answers were hidden. On average, the imputed ones are 1.06 standard errors from the reported ones, and the 95% intervals cover 90% of them. 13 are clearly off
+<pre>133 estimates for the 1,606 people whose answers were hidden. On average, the imputed ones are 0.98 standard errors from the reported ones, and the 95% intervals cover 94% of them. 9 are clearly off
 
-POTENTIAL ISSUES: 13 of the 127 estimates are clearly off, where up to about 6 would be by chance
-┌──────────┬────────────────────────────┬─────┬──────────┬─────────┬────────┬───────────┬────────┬────────┐
-│ variable ┆ statistic                  ┆   n ┆ reported ┆ imputed ┆   bias ┆ bias / se ┆    low ┆   high │
-╞══════════╪════════════════════════════╪═════╪══════════╪═════════╪════════╪═══════════╪════════╪════════╡
-│ earnings ┆ correlation with insured   ┆ 120 ┆    0.377 ┆   0.221 ┆ -0.156 ┆    -4.190 ┆  0.120 ┆  0.322 │
-│ worked   ┆ correlation with interest  ┆ 160 ┆    0.291 ┆   0.121 ┆ -0.170 ┆    -4.102 ┆ -0.019 ┆  0.260 │
-│ interest ┆ correlation with insured   ┆ 127 ┆    0.263 ┆   0.133 ┆ -0.131 ┆    -3.392 ┆  0.028 ┆  0.238 │
-│ interest ┆ correlation with education ┆ 716 ┆    0.171 ┆   0.038 ┆ -0.133 ┆    -3.386 ┆ -0.114 ┆  0.191 │
-│ insured  ┆ correlation with education ┆ 388 ┆    0.171 ┆   0.077 ┆ -0.094 ┆    -3.375 ┆ -0.012 ┆  0.165 │
-│ snap     ┆ share                      ┆ 630 ┆    0.106 ┆   0.147 ┆  0.041 ┆     3.138 ┆  0.088 ┆  0.206 │
-│ hours    ┆ p50                        ┆ 701 ┆   43.000 ┆  42.200 ┆ -0.800 ┆    -3.136 ┆ 40.840 ┆ 43.560 │
-│ hours    ┆ correlation with age       ┆ 701 ┆    0.084 ┆  -0.040 ┆ -0.124 ┆    -3.122 ┆ -0.139 ┆  0.058 │
-│ earnings ┆ correlation with education ┆ 699 ┆    0.284 ┆   0.167 ┆ -0.117 ┆    -3.113 ┆ -0.000 ┆  0.335 │
-│ hours    ┆ correlation with education ┆ 701 ┆    0.172 ┆   0.053 ┆ -0.119 ┆    -3.041 ┆ -0.044 ┆  0.150 │
-│ snap     ┆ correlation with hh_n_oth  ┆  63 ┆    0.019 ┆  -0.098 ┆ -0.117 ┆    -2.646 ┆ -0.159 ┆ -0.037 │
-│ earnings ┆ correlation with interest  ┆ 341 ┆    0.252 ┆   0.115 ┆ -0.137 ┆    -2.483 ┆ -0.011 ┆  0.241 │
-│ hours    ┆ correlation with insured   ┆ 121 ┆    0.177 ┆   0.075 ┆ -0.102 ┆    -2.294 ┆  0.001 ┆  0.149 │
-└──────────┴────────────────────────────┴─────┴──────────┴─────────┴────────┴───────────┴────────┴────────┘
+POTENTIAL ISSUES: 9 of the 133 estimates are clearly off, where up to about 7 would be by chance
+┌──────────┬─────────────────────────────┬─────┬──────────┬─────────┬────────┬───────────┬────────┬────────┐
+│ variable ┆ statistic                   ┆   n ┆ reported ┆ imputed ┆   bias ┆ bias / se ┆    low ┆   high │
+╞══════════╪═════════════════════════════╪═════╪══════════╪═════════╪════════╪═══════════╪════════╪════════╡
+│ earnings ┆ correlation with insured    ┆ 120 ┆    0.377 ┆   0.230 ┆ -0.146 ┆    -3.936 ┆  0.152 ┆  0.309 │
+│ interest ┆ correlation with insured    ┆ 127 ┆    0.263 ┆   0.119 ┆ -0.144 ┆    -3.740 ┆  0.023 ┆  0.216 │
+│ worked   ┆ correlation with interest   ┆ 160 ┆    0.291 ┆   0.148 ┆ -0.143 ┆    -3.439 ┆ -0.053 ┆  0.349 │
+│ hours    ┆ p50                         ┆ 701 ┆   43.000 ┆  42.200 ┆ -0.800 ┆    -3.136 ┆ 40.840 ┆ 43.560 │
+│ hours    ┆ correlation with age        ┆ 701 ┆    0.084 ┆  -0.037 ┆ -0.121 ┆    -3.044 ┆ -0.157 ┆  0.083 │
+│ snap     ┆ correlation with unit_n_oth ┆  63 ┆    0.019 ┆  -0.112 ┆ -0.131 ┆    -2.961 ┆ -0.230 ┆  0.007 │
+│ hours    ┆ correlation with insured    ┆ 121 ┆    0.177 ┆   0.046 ┆ -0.130 ┆    -2.939 ┆ -0.048 ┆  0.141 │
+│ earnings ┆ correlation with hours      ┆ 627 ┆    0.415 ┆   0.315 ┆ -0.099 ┆    -2.691 ┆  0.262 ┆  0.369 │
+│ snap     ┆ share                       ┆ 630 ┆    0.106 ┆   0.134 ┆  0.028 ┆     2.110 ┆  0.108 ┆  0.160 │
+└──────────┴─────────────────────────────┴─────┴──────────┴─────────┴────────┴───────────┴────────┴────────┘
 
 Each variable
-┌────────────────┬───────┬────────────┬────────────┬─────────┬───────────┬─────────────┬────────────┬──────────┬───────┬───────────┬──────────────────┐
-│ variable       ┆     n ┆   reported ┆    imputed ┆    bias ┆        se ┆ n_estimates ┆ mean_error ┆ coverage ┆  same ┆ by_chance ┆ rank_correlation │
-╞════════════════╪═══════╪════════════╪════════════╪═════════╪═══════════╪═════════════╪════════════╪══════════╪═══════╪═══════════╪══════════════════╡
-│ worked         ┆ 1,198 ┆      0.648 ┆      0.624 ┆  -0.024 ┆     0.016 ┆          14 ┆      1.038 ┆    0.929 ┆ 0.574 ┆     0.537 ┆             null │
-│ earnings       ┆ 1,121 ┆ 67,441.773 ┆ 68,341.465 ┆ 899.692 ┆ 2,320.631 ┆          21 ┆      1.156 ┆    0.905 ┆  null ┆      null ┆            0.132 │
-│ self_employed  ┆ 1,198 ┆      0.078 ┆      0.081 ┆   0.003 ┆     0.009 ┆          12 ┆      0.679 ┆    0.917 ┆ 0.852 ┆     0.854 ┆             null │
-│ hours          ┆ 1,123 ┆     42.810 ┆     42.745 ┆  -0.065 ┆     0.344 ┆          19 ┆      1.326 ┆    0.842 ┆  null ┆      null ┆            0.016 │
-│ has_interest   ┆ 1,290 ┆      0.560 ┆      0.531 ┆  -0.029 ┆     0.015 ┆          16 ┆      1.019 ┆    0.938 ┆ 0.532 ┆     0.504 ┆             null │
-│ interest       ┆ 1,290 ┆    901.299 ┆    922.475 ┆  21.176 ┆    47.431 ┆          20 ┆      1.324 ┆    0.800 ┆  null ┆      null ┆           -0.021 │
-│ has_retirement ┆   425 ┆      0.598 ┆      0.609 ┆   0.011 ┆     0.025 ┆          13 ┆      0.573 ┆    1.000 ┆ 0.519 ┆     0.521 ┆             null │
-│ retirement     ┆   425 ┆ 20,668.163 ┆ 21,532.482 ┆ 864.319 ┆   841.572 ┆          18 ┆      0.766 ┆    0.944 ┆  null ┆      null ┆            0.041 │
-│ insured        ┆ 1,456 ┆      0.736 ┆      0.721 ┆  -0.015 ┆     0.014 ┆          16 ┆      1.525 ┆    0.750 ┆ 0.605 ┆     0.604 ┆             null │
-│ snap           ┆   630 ┆      0.106 ┆      0.147 ┆   0.041 ┆     0.013 ┆           9 ┆      1.388 ┆    0.889 ┆ 0.783 ┆     0.778 ┆             null │
-└────────────────┴───────┴────────────┴────────────┴─────────┴───────────┴─────────────┴────────────┴──────────┴───────┴───────────┴──────────────────┘
+┌────────────────┬───────┬────────────┬────────────┬──────────┬───────────┬─────────────┬────────────┬──────────┬───────┬───────────┬──────────────────┐
+│ variable       ┆     n ┆   reported ┆    imputed ┆     bias ┆        se ┆ n_estimates ┆ mean_error ┆ coverage ┆  same ┆ by_chance ┆ rank_correlation │
+╞════════════════╪═══════╪════════════╪════════════╪══════════╪═══════════╪═════════════╪════════════╪══════════╪═══════╪═══════════╪══════════════════╡
+│ worked         ┆ 1,198 ┆      0.648 ┆      0.620 ┆   -0.028 ┆     0.016 ┆          15 ┆      1.038 ┆    1.000 ┆ 0.567 ┆     0.535 ┆             null │
+│ earnings       ┆ 1,121 ┆ 67,441.773 ┆ 68,199.066 ┆  757.293 ┆ 2,320.631 ┆          21 ┆      1.184 ┆    0.857 ┆  null ┆      null ┆            0.106 │
+│ self_employed  ┆ 1,198 ┆      0.078 ┆      0.076 ┆   -0.002 ┆     0.009 ┆          12 ┆      0.564 ┆    1.000 ┆ 0.861 ┆     0.858 ┆             null │
+│ hours          ┆ 1,123 ┆     42.810 ┆     42.829 ┆    0.019 ┆     0.344 ┆          21 ┆      1.196 ┆    0.857 ┆  null ┆      null ┆           -0.010 │
+│ has_interest   ┆ 1,290 ┆      0.560 ┆      0.523 ┆   -0.037 ┆     0.015 ┆          17 ┆      0.759 ┆    1.000 ┆ 0.530 ┆     0.503 ┆             null │
+│ interest       ┆ 1,290 ┆    901.299 ┆    968.434 ┆   67.135 ┆    47.431 ┆          20 ┆      1.172 ┆    0.950 ┆  null ┆      null ┆            0.001 │
+│ has_retirement ┆   425 ┆      0.598 ┆      0.577 ┆   -0.021 ┆     0.025 ┆          13 ┆      0.730 ┆    1.000 ┆ 0.512 ┆     0.515 ┆             null │
+│ retirement     ┆   425 ┆ 20,668.163 ┆ 20,365.886 ┆ -302.277 ┆   841.572 ┆          18 ┆      0.630 ┆    1.000 ┆  null ┆      null ┆           -0.023 │
+│ insured        ┆ 1,456 ┆      0.736 ┆      0.734 ┆   -0.002 ┆     0.014 ┆          18 ┆      1.342 ┆    0.833 ┆ 0.619 ┆     0.610 ┆             null │
+│ snap           ┆   630 ┆      0.106 ┆      0.134 ┆    0.028 ┆     0.013 ┆           9 ┆      1.550 ┆    0.778 ┆ 0.793 ┆     0.789 ┆             null │
+└────────────────┴───────┴────────────┴────────────┴──────────┴───────────┴─────────────┴────────────┴──────────┴───────┴───────────┴──────────────────┘
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=9fd424ab">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=92e226a7">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7865,34 +7878,34 @@ Each variable
 │ ---         ┆ ---               ┆ ---          ┆ ---          ┆ ---       ┆ ---     │
 │ str         ┆ str               ┆ f64          ┆ f64          ┆ f64       ┆ bool    │
 ╞═════════════╪═══════════════════╪══════════════╪══════════════╪═══════════╪═════════╡
-│ mean        ┆                   ┆ 67441.772578 ┆ 68341.464676 ┆ 0.387693  ┆ true    │
-│ p10         ┆                   ┆ 17895.0      ┆ 17780.0      ┆ -0.096593 ┆ true    │
-│ p25         ┆                   ┆ 29403.0      ┆ 28335.6      ┆ -0.612801 ┆ true    │
-│ p50         ┆                   ┆ 51423.0      ┆ 48310.8      ┆ -1.610538 ┆ true    │
-│ p75         ┆                   ┆ 92246.0      ┆ 85207.8      ┆ -1.719952 ┆ true    │
-│ p90         ┆                   ┆ 130928.0     ┆ 140026.8     ┆ 1.704367  ┆ true    │
-│ correlation ┆ self_employed     ┆ 0.029529     ┆ 0.012        ┆ -0.413845 ┆ true    │
-│ correlation ┆ hours             ┆ 0.414688     ┆ 0.328521     ┆ -2.332114 ┆ true    │
-│ correlation ┆ has_interest      ┆ 0.290422     ┆ 0.1887       ┆ -2.335421 ┆ true    │
-│ correlation ┆ interest          ┆ 0.252185     ┆ 0.114938     ┆ -2.483029 ┆ false   │
-│ correlation ┆ has_retirement    ┆ 0.072656     ┆ 0.0265       ┆ -0.515135 ┆ true    │
-│ correlation ┆ retirement        ┆ 0.06661      ┆ -0.004595    ┆ -0.619874 ┆ true    │
-│ correlation ┆ insured           ┆ 0.376635     ┆ 0.220815     ┆ -4.190379 ┆ false   │
-│ correlation ┆ age               ┆ 0.27813      ┆ 0.281307     ┆ 0.086487  ┆ true    │
-│ correlation ┆ sex               ┆ -0.000838    ┆ -0.005666    ┆ -0.121297 ┆ true    │
-│ correlation ┆ education         ┆ 0.284314     ┆ 0.167304     ┆ -3.112694 ┆ true    │
-│ correlation ┆ region            ┆ 0.001816     ┆ -0.024816    ┆ -0.602288 ┆ true    │
-│ correlation ┆ hh_n_oth          ┆ -0.096575    ┆ -0.091818    ┆ 0.110329  ┆ true    │
-│ correlation ┆ couple_n_oth      ┆ 0.133514     ┆ 0.138053     ┆ 0.112414  ┆ true    │
-│ correlation ┆ earnings (hh)     ┆ 0.249296     ┆ 0.170283     ┆ -0.987953 ┆ true    │
-│ correlation ┆ earnings (couple) ┆ 0.281924     ┆ 0.269286     ┆ -0.117291 ┆ true    │
+│ mean        ┆                   ┆ 67441.772578 ┆ 68199.066069 ┆ 0.326331  ┆ true    │
+│ p10         ┆                   ┆ 17895.0      ┆ 18319.8      ┆ 0.356807  ┆ true    │
+│ p25         ┆                   ┆ 29403.0      ┆ 28294.8      ┆ -0.636225 ┆ true    │
+│ p50         ┆                   ┆ 51423.0      ┆ 47562.4      ┆ -1.997829 ┆ true    │
+│ p75         ┆                   ┆ 92246.0      ┆ 84082.2      ┆ -1.995019 ┆ true    │
+│ p90         ┆                   ┆ 130928.0     ┆ 140827.0     ┆ 1.854259  ┆ true    │
+│ correlation ┆ self_employed     ┆ 0.029529     ┆ 0.020102     ┆ -0.222569 ┆ true    │
+│ correlation ┆ hours             ┆ 0.414688     ┆ 0.315247     ┆ -2.691382 ┆ false   │
+│ correlation ┆ has_interest      ┆ 0.290422     ┆ 0.195905     ┆ -2.169998 ┆ true    │
+│ correlation ┆ interest          ┆ 0.252185     ┆ 0.164474     ┆ -1.586829 ┆ true    │
+│ correlation ┆ has_retirement    ┆ 0.072656     ┆ 0.012885     ┆ -0.667092 ┆ true    │
+│ correlation ┆ retirement        ┆ 0.06661      ┆ -0.017832    ┆ -0.735108 ┆ true    │
+│ correlation ┆ insured           ┆ 0.376635     ┆ 0.230284     ┆ -3.935725 ┆ false   │
+│ correlation ┆ age               ┆ 0.27813      ┆ 0.27279      ┆ -0.145396 ┆ true    │
+│ correlation ┆ sex               ┆ -0.000838    ┆ 0.004765     ┆ 0.140735  ┆ true    │
+│ correlation ┆ education         ┆ 0.284314     ┆ 0.204244     ┆ -2.130009 ┆ true    │
+│ correlation ┆ region            ┆ 0.001816     ┆ -0.02853     ┆ -0.686276 ┆ true    │
+│ correlation ┆ unit_n_oth        ┆ -0.096575    ┆ -0.08506     ┆ 0.267076  ┆ true    │
+│ correlation ┆ sp_n_oth          ┆ 0.133514     ┆ 0.105608     ┆ -0.691166 ┆ true    │
+│ correlation ┆ earnings (hh)     ┆ 0.249296     ┆ 0.181556     ┆ -0.846995 ┆ false   │
+│ correlation ┆ earnings (couple) ┆ 0.281924     ┆ 0.197436     ┆ -0.784072 ┆ true    │
 └─────────────┴───────────────────┴──────────────┴──────────────┴───────────┴─────────┘
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0ced80dd">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=fb62ff43">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7934,17 +7947,17 @@ Each variable
 │ ---    ┆ ---          ┆ ---          ┆ ---          ┆ ---          ┆ ---     │
 │ str    ┆ f64          ┆ f64          ┆ f64          ┆ f64          ┆ bool    │
 ╞════════╪══════════════╪══════════════╪══════════════╪══════════════╪═════════╡
-│ 1      ┆ 63583.702655 ┆ 69211.749818 ┆ 63382.227812 ┆ 75041.271824 ┆ true    │
-│ 2      ┆ 73489.384242 ┆ 68825.397476 ┆ 58893.612421 ┆ 78757.182531 ┆ true    │
-│ 3      ┆ 68123.447487 ┆ 68401.514178 ┆ 52391.925267 ┆ 84411.10309  ┆ true    │
-│ 4      ┆ 64218.484454 ┆ 66641.34771  ┆ 50182.090079 ┆ 83100.605342 ┆ true    │
+│ 1      ┆ 63583.702655 ┆ 68373.660737 ┆ 46240.649657 ┆ 90506.671816 ┆ true    │
+│ 2      ┆ 73489.384242 ┆ 71046.955724 ┆ 60939.857724 ┆ 81154.053724 ┆ true    │
+│ 3      ┆ 68123.447487 ┆ 65470.472963 ┆ 48235.68097  ┆ 82705.264955 ┆ true    │
+│ 4      ┆ 64218.484454 ┆ 67271.234798 ┆ 40605.007004 ┆ 93937.462591 ┆ true    │
 └────────┴──────────────┴──────────────┴──────────────┴──────────────┴─────────┘
 </pre>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=6bb48904">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=7f25f358">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7981,49 +7994,49 @@ Each variable
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Imputing 12 variable(s): 5 implicates, 5 iterations. The logs are in /tmp/survey_kit_1000/mbted1uy.validation.srmi/logs
+<pre>Imputing 12 variable(s): 5 implicates, 5 iterations. The logs are in survey_kit/.scratch/temp_files/tdraqlbe.validation.srmi/logs
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  5 of 25 iterations done (0:02)
+<pre>  5 of 25 iterations done (0:15)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  10 of 25 iterations done (0:04)
+<pre>  10 of 25 iterations done (0:32)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  15 of 25 iterations done (0:06)
+<pre>  15 of 25 iterations done (0:50)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  20 of 25 iterations done (0:08)
+<pre>  20 of 25 iterations done (1:06)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  25 of 25 iterations done (0:10)
+<pre>  25 of 25 iterations done (1:09)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>Finished in 0:10
+<pre>Finished in 1:10
 </pre>
 </div>
 </div>
@@ -8037,67 +8050,64 @@ Each variable
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>  worked                0.6263   (0.6183 to 0.6333)
-  earnings              67,183   (66,210 to 67,632)
-  self_employed          0.123   (0.1119 to 0.1341)
-  hours                  42.74   (42.56 to 42.95)
-  has_interest          0.5377   (0.5192 to 0.5686)
-  interest               842.2   (812.4 to 884.4)
-  has_retirement        0.6036   (0.5826 to 0.6281)
-  retirement            20,710   (20,423 to 21,552)
-  insured               0.7173   (0.7064 to 0.7376)
-  snap                  0.1335   (0.1282 to 0.1427)
+<pre>  worked                0.6266   (0.6161 to 0.6471)
+  earnings              67,704   (66,212 to 69,390)
+  self_employed          0.129   (0.1216 to 0.1328)
+  hours                  42.86   (42.5 to 43.09)
+  has_interest          0.5332   (0.5179 to 0.5557)
+  interest               852.5   (803.7 to 878.9)
+  has_retirement         0.598   (0.5786 to 0.6182)
+  retirement            21,258   (20,273 to 22,325)
+  insured               0.7158   (0.7076 to 0.7244)
+  snap                  0.1385   (0.1295 to 0.1452)
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>119 estimates for the 1,956 people whose answers were hidden. On average, the imputed ones are 1.35 standard errors from the reported ones, and the 95% intervals cover 88% of them. 17 are clearly off
+<pre>127 estimates for the 1,956 people whose answers were hidden. On average, the imputed ones are 1.19 standard errors from the reported ones, and the 95% intervals cover 89% of them. 12 are clearly off
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="application/vnd.jupyter.stderr" tabindex="0">
-<pre>119 estimates for the 1,956 people whose answers were hidden. On average, the imputed ones are 1.35 standard errors from the reported ones, and the 95% intervals cover 88% of them. 17 are clearly off
+<pre>127 estimates for the 1,956 people whose answers were hidden. On average, the imputed ones are 1.19 standard errors from the reported ones, and the 95% intervals cover 89% of them. 12 are clearly off
 
-POTENTIAL ISSUES: 17 of the 119 estimates are clearly off, where up to about 6 would be by chance. The 15 worst (.issues has them all):
+POTENTIAL ISSUES: 12 of the 127 estimates are clearly off, where up to about 6 would be by chance
 ┌────────────────┬────────────────────────────────┬─────┬──────────┬─────────┬────────┬───────────┬────────┬────────┐
 │ variable       ┆ statistic                      ┆   n ┆ reported ┆ imputed ┆   bias ┆ bias / se ┆    low ┆   high │
 ╞════════════════╪════════════════════════════════╪═════╪══════════╪═════════╪════════╪═══════════╪════════╪════════╡
-│ earnings       ┆ correlation with hours         ┆ 729 ┆    0.447 ┆   0.311 ┆ -0.137 ┆    -4.391 ┆  0.222 ┆  0.399 │
-│ has_retirement ┆ correlation with insured       ┆ 112 ┆   -0.173 ┆   0.016 ┆  0.189 ┆     3.981 ┆ -0.236 ┆  0.267 │
-│ insured        ┆ correlation with age           ┆ 494 ┆    0.066 ┆  -0.033 ┆ -0.099 ┆    -3.818 ┆ -0.096 ┆  0.030 │
-│ snap           ┆ correlation with hh_n_oth      ┆ 116 ┆    0.037 ┆  -0.109 ┆ -0.147 ┆    -3.769 ┆ -0.200 ┆ -0.019 │
-│ earnings       ┆ correlation with interest      ┆ 398 ┆    0.302 ┆   0.122 ┆ -0.180 ┆    -3.755 ┆ -0.045 ┆  0.290 │
-│ worked         ┆ correlation with hh_n_oth      ┆ 562 ┆    0.013 ┆   0.121 ┆  0.108 ┆     3.576 ┆  0.063 ┆  0.179 │
-│ earnings       ┆ correlation with hh_n_oth      ┆ 810 ┆   -0.176 ┆  -0.050 ┆  0.127 ┆     3.337 ┆ -0.206 ┆  0.107 │
-│ interest       ┆ correlation with education     ┆ 826 ┆    0.149 ┆   0.029 ┆ -0.121 ┆    -3.312 ┆ -0.192 ┆  0.249 │
-│ has_interest   ┆ correlation with hh_n_oth      ┆ 758 ┆   -0.088 ┆  -0.001 ┆  0.088 ┆     3.298 ┆ -0.077 ┆  0.076 │
-│ hours          ┆ correlation with interest      ┆ 398 ┆    0.196 ┆   0.032 ┆ -0.164 ┆    -3.240 ┆ -0.143 ┆  0.207 │
-│ earnings       ┆ correlation with earnings (hh) ┆ 294 ┆    0.349 ┆   0.106 ┆ -0.243 ┆    -3.185 ┆ -0.323 ┆  0.536 │
-│ interest       ┆ correlation with insured       ┆ 144 ┆    0.234 ┆   0.127 ┆ -0.107 ┆    -2.939 ┆  0.063 ┆  0.190 │
-│ has_interest   ┆ correlation with age           ┆ 758 ┆    0.264 ┆   0.197 ┆ -0.068 ┆    -2.749 ┆  0.152 ┆  0.241 │
-│ insured        ┆ correlation with education     ┆ 494 ┆    0.162 ┆   0.096 ┆ -0.066 ┆    -2.673 ┆  0.042 ┆  0.150 │
-│ interest       ┆ correlation with sex           ┆ 403 ┆    0.067 ┆  -0.022 ┆ -0.090 ┆    -2.464 ┆ -0.104 ┆  0.060 │
+│ earnings       ┆ correlation with hours         ┆ 729 ┆    0.447 ┆   0.322 ┆ -0.125 ┆    -4.023 ┆  0.225 ┆  0.419 │
+│ hours          ┆ correlation with interest      ┆ 398 ┆    0.196 ┆  -0.003 ┆ -0.199 ┆    -3.927 ┆ -0.165 ┆  0.159 │
+│ snap           ┆ correlation with unit_n_oth    ┆ 116 ┆    0.037 ┆  -0.109 ┆ -0.146 ┆    -3.755 ┆ -0.219 ┆  0.001 │
+│ has_retirement ┆ correlation with insured       ┆ 112 ┆   -0.173 ┆   0.004 ┆  0.177 ┆     3.737 ┆ -0.323 ┆  0.331 │
+│ insured        ┆ correlation with age           ┆ 494 ┆    0.066 ┆  -0.021 ┆ -0.087 ┆    -3.359 ┆ -0.105 ┆  0.063 │
+│ has_interest   ┆ correlation with age           ┆ 758 ┆    0.264 ┆   0.183 ┆ -0.082 ┆    -3.320 ┆  0.115 ┆  0.251 │
+│ earnings       ┆ correlation with interest      ┆ 398 ┆    0.302 ┆   0.146 ┆ -0.156 ┆    -3.262 ┆ -0.058 ┆  0.350 │
+│ earnings       ┆ correlation with unit_n_oth    ┆ 810 ┆   -0.176 ┆  -0.071 ┆  0.105 ┆     2.775 ┆ -0.143 ┆  0.001 │
+│ earnings       ┆ correlation with earnings (hh) ┆ 294 ┆    0.349 ┆   0.159 ┆ -0.190 ┆    -2.492 ┆ -0.030 ┆  0.349 │
+│ insured        ┆ correlation with snap          ┆ 105 ┆   -0.221 ┆  -0.115 ┆  0.105 ┆     2.406 ┆ -0.218 ┆ -0.013 │
+│ insured        ┆ correlation with unit_n_oth    ┆ 494 ┆   -0.022 ┆   0.046 ┆  0.068 ┆     2.327 ┆ -0.009 ┆  0.101 │
+│ interest       ┆ correlation with education     ┆ 826 ┆    0.149 ┆   0.067 ┆ -0.083 ┆    -2.265 ┆  0.014 ┆  0.120 │
 └────────────────┴────────────────────────────────┴─────┴──────────┴─────────┴────────┴───────────┴────────┴────────┘
 
 Each variable
-┌────────────────┬───────┬────────────┬────────────┬───────────┬───────────┬─────────────┬────────────┬──────────┬───────┬───────────┬──────────────────┐
-│ variable       ┆     n ┆   reported ┆    imputed ┆      bias ┆        se ┆ n_estimates ┆ mean_error ┆ coverage ┆  same ┆ by_chance ┆ rank_correlation │
-╞════════════════╪═══════╪════════════╪════════════╪═══════════╪═══════════╪═════════════╪════════════╪══════════╪═══════╪═══════════╪══════════════════╡
-│ worked         ┆ 1,473 ┆      0.620 ┆      0.624 ┆     0.004 ┆     0.015 ┆          14 ┆      1.057 ┆    0.929 ┆ 0.579 ┆     0.530 ┆             null │
-│ earnings       ┆ 1,372 ┆ 66,283.741 ┆ 68,827.214 ┆ 2,543.472 ┆ 2,359.424 ┆          20 ┆      1.764 ┆    0.850 ┆  null ┆      null ┆            0.148 │
-│ self_employed  ┆ 1,473 ┆      0.087 ┆      0.073 ┆    -0.013 ┆     0.008 ┆          12 ┆      1.241 ┆    1.000 ┆ 0.852 ┆     0.853 ┆             null │
-│ hours          ┆ 1,383 ┆     42.650 ┆     42.728 ┆     0.078 ┆     0.300 ┆          18 ┆      1.237 ┆    0.944 ┆  null ┆      null ┆            0.007 │
-│ has_interest   ┆ 1,584 ┆      0.526 ┆      0.541 ┆     0.015 ┆     0.014 ┆          15 ┆      1.292 ┆    0.867 ┆ 0.543 ┆     0.502 ┆             null │
-│ interest       ┆ 1,584 ┆    992.609 ┆    907.751 ┆   -84.858 ┆    56.304 ┆          20 ┆      1.598 ┆    0.850 ┆  null ┆      null ┆           -0.017 │
-│ has_retirement ┆   506 ┆      0.570 ┆      0.594 ┆     0.024 ┆     0.023 ┆          12 ┆      1.299 ┆    1.000 ┆ 0.508 ┆     0.513 ┆             null │
-│ retirement     ┆   506 ┆ 21,282.169 ┆ 21,129.846 ┆  -152.324 ┆   861.506 ┆          17 ┆      0.633 ┆    0.941 ┆  null ┆      null ┆           -0.027 │
-│ insured        ┆ 1,767 ┆      0.724 ┆      0.720 ┆    -0.004 ┆     0.012 ┆          15 ┆      2.163 ┆    0.600 ┆ 0.606 ┆     0.599 ┆             null │
-│ snap           ┆   767 ┆      0.155 ┆      0.135 ┆    -0.020 ┆     0.014 ┆           9 ┆      1.384 ┆    0.889 ┆ 0.755 ┆     0.752 ┆             null │
-└────────────────┴───────┴────────────┴────────────┴───────────┴───────────┴─────────────┴────────────┴──────────┴───────┴───────────┴──────────────────┘
+┌────────────────┬───────┬────────────┬────────────┬──────────┬───────────┬─────────────┬────────────┬──────────┬───────┬───────────┬──────────────────┐
+│ variable       ┆     n ┆   reported ┆    imputed ┆     bias ┆        se ┆ n_estimates ┆ mean_error ┆ coverage ┆  same ┆ by_chance ┆ rank_correlation │
+╞════════════════╪═══════╪════════════╪════════════╪══════════╪═══════════╪═════════════╪════════════╪══════════╪═══════╪═══════════╪══════════════════╡
+│ worked         ┆ 1,473 ┆      0.620 ┆      0.622 ┆    0.002 ┆     0.015 ┆          15 ┆      1.468 ┆    0.933 ┆ 0.566 ┆     0.529 ┆             null │
+│ earnings       ┆ 1,372 ┆ 66,283.741 ┆ 66,080.060 ┆ -203.681 ┆ 2,359.424 ┆          20 ┆      1.440 ┆    0.750 ┆  null ┆      null ┆            0.161 │
+│ self_employed  ┆ 1,473 ┆      0.087 ┆      0.081 ┆   -0.006 ┆     0.008 ┆          14 ┆      1.138 ┆    1.000 ┆ 0.845 ┆     0.847 ┆             null │
+│ hours          ┆ 1,383 ┆     42.650 ┆     42.831 ┆    0.181 ┆     0.300 ┆          20 ┆      1.070 ┆    0.900 ┆  null ┆      null ┆           -0.016 │
+│ has_interest   ┆ 1,584 ┆      0.526 ┆      0.527 ┆    0.001 ┆     0.014 ┆          16 ┆      1.172 ┆    0.875 ┆ 0.532 ┆     0.501 ┆             null │
+│ interest       ┆ 1,584 ┆    992.609 ┆    956.501 ┆  -36.108 ┆    56.304 ┆          20 ┆      1.412 ┆    0.850 ┆  null ┆      null ┆            0.015 │
+│ has_retirement ┆   506 ┆      0.570 ┆      0.599 ┆    0.029 ┆     0.023 ┆          12 ┆      1.184 ┆    0.917 ┆ 0.500 ┆     0.514 ┆             null │
+│ retirement     ┆   506 ┆ 21,282.169 ┆ 21,079.096 ┆ -203.074 ┆   861.506 ┆          17 ┆      0.473 ┆    1.000 ┆  null ┆      null ┆           -0.064 │
+│ insured        ┆ 1,767 ┆      0.724 ┆      0.713 ┆   -0.011 ┆     0.012 ┆          17 ┆      1.816 ┆    0.824 ┆ 0.603 ┆     0.596 ┆             null │
+│ snap           ┆   767 ┆      0.155 ┆      0.135 ┆   -0.020 ┆     0.014 ┆           9 ┆      1.442 ┆    0.778 ┆ 0.750 ┆     0.752 ┆             null │
+└────────────────┴───────┴────────────┴────────────┴──────────┴───────────┴─────────────┴────────────┴──────────┴───────┴───────────┴──────────────────┘
 </pre>
 </div>
 </div>
