@@ -7,6 +7,8 @@ SRMI.pre_check(): predictors that could cause problems, before the run.
     - the threshold can be changed
     - categories with few people in many of them: named for each variable that
       uses them, until they're in its group_levels=, or in_every_model=False
+    - a partner who wasn't asked, and looks like one who said no: it suggests what to add, but only if it matters
+      and the model doesn't already have it
     - a household's summary of the variable, or of what's only asked after it, isn't one
     - it leaves the SRMI as it was: fix what it finds and check again, and the
       imputed values are the same with it or without
@@ -173,6 +175,60 @@ if __name__ == "__main__":
         household = found(srmi)
         assert list(household) == expected, household
         assert not expected or ("hours" in household["worked"][0] and 'universe="worked"' in household["worked"][1])
+
+    #   Only the insured are asked about a subsidy, and couples have the same answer. If a partner was asked and said
+    #       no, so does everyone. If they weren't, 40% say yes
+    n = 6_000
+    rng = RandomData(n, seed=11).index("id").float("x", 0, 1).float("u", 0, 1).float("v", 0, 1).float("w", 0, 1)
+    couples = rng.to_df(compress=False).with_row_index("row").select(
+        "id", "x", house=c("row") // 2, line=(c("row") % 2 + 1).cast(pl.Int64), partner=(2 - c("row") % 2).cast(pl.Int64),
+        insured=c("u") < 0.5, same=c("v").first().over(c("row") // 2) < 0.4, own=c("v") < 0.4, missing=c("w") < 0.1,
+        works=c("u") < 0.5, age=pl.when(c("u") < 0.5).then(65 + c("x")).otherwise(30 + c("x")),
+    )  # fmt: skip
+
+    def subsidy(answer="same", household=None, universe="insured", impute=True, **options) -> SRMI:
+        data = couples.with_columns(
+            insured=pl.when(~c("missing") | (not impute)).then("insured"),
+            subsidy=pl.when(~c("missing")).then(c(answer) & c("insured")),
+        )
+        people = SRMI.Household(unit="house", line="line", partner="partner", **(household or {}))
+        srmi = SRMI(data, index="id", predictors=["x"], household=people, parallel=False, seed=1)
+        if impute:
+            srmi.add("insured")
+        return srmi.add("subsidy", universe=universe, **options)
+
+    #   By hand: the insured who answered, with a partner who answered that they aren't insured
+    pair = couples.join(couples.select("house", "insured", "missing", partner="line"), on=["house", "partner"], suffix="_sp")
+    alone = pair.filter(c("insured") & ~c("missing") & ~c("insured_sp") & ~c("missing_sp"))["same"].mean()
+    both = dict(partner_variables=["insured"], household_variables=["insured"])
+    for impute in (True, False):
+        asked = found(subsidy(impute=impute))
+        print(asked)
+        assert list(asked) == ["subsidy"] and asked["subsidy"][0] == ["sp_subsidy", "unit_subsidy"], asked
+        assert all(f'{option}=["insured"]' in asked["subsidy"][1] for option in both)
+        assert f"0% if the partner is a no, and {alone:.0%} if outside the universe" in asked["subsidy"][1]
+        #   Fixed as suggested. (Two people in every household, so one of them is enough here)
+        for options in (both, dict(partner_variables=["insured"]), dict(household_variables=["insured"])):
+            assert found(subsidy(impute=impute, **options)) == {}
+    #   It's already in every model, or something else there says the same
+    assert found(subsidy(household=dict(partner_in_every_model=["insured"]))) == {}
+    assert found(subsidy(impute=False, partner_variables=["works"])) == {}
+    #   A universe that's an expression, with or without the partner's age
+    by_age = dict(impute=False, universe=c("age") >= 65)
+    assert "a yes/no for being in the universe" in found(subsidy(**by_age))["subsidy"][1]
+    assert found(subsidy(**by_age, partner_variables=["age"])) == {}
+    #   With another condition as well: it names the y/n, and is quiet once that's there
+    two = dict(universe=c("insured") & (c("x") < 0.8))
+    assert 'partner_variables=["insured"]' in found(subsidy(**two))["subsidy"][1]
+    assert found(subsidy(**two, **both)) == {}
+    #   It doesn't matter: the partner's answer has nothing to do with it, or isn't in the model
+    assert found(subsidy(answer="own")) == {}
+    assert found(subsidy(same_question=False)) == {}
+    #   A suggestion, and only that
+    suggested = subsidy()
+    models = [list(v.model) for v in suggested.variables]
+    suggested.pre_check()
+    assert [list(v.model) for v in suggested.variables] == models
 
     unchecked = build()
     unchecked.run()

@@ -145,6 +145,7 @@ srmi.validate(sample_share=0.25, n_implicates=2, n_iterations=5)
 
 ## What next?
 
+- [A Real Survey: the CPS](cps-asec.md): the same steps on the CPS ASEC
 - [Multiple imputation standard errors](../statistics.md#exampletutorial): in the "MI SEs" tab, more on calculating
   estimates from the completed files, including your own statistics
 - [Regression Adapters](../adapters.md): regressions on the completed files, with Python, R or Stata

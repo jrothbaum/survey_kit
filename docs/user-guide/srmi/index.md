@@ -109,7 +109,7 @@ and the two can be mixed: `srmi.variables` is the list of them.
 ## Learn More
 
 Each page takes the issues you run into in a survey one at a time, and shows the code that handles each one.
-The examples all use the same made-up income survey, which comes with the package
+All but the last use the same made-up income survey, which comes with the package
 (`survey_kit.tutorials.data.synthetic_survey()`), so you can run them as they are.
 
 **Step-by-step walkthrough**:
@@ -125,6 +125,7 @@ The examples all use the same made-up income survey, which comes with the packag
 6. [Running and Checking](running-and-reviewing.md): saving a long run, and whether to trust the results
 7. [A Whole Survey](impute-a-survey.md): from start to finish, with standard errors
 8. [Validation](validation.md): hide answers you know, impute them, and see what the models get wrong
+9. [A Real Survey: the CPS](cps-asec.md): the same steps on the CPS ASEC
 
 **In a hurry?** [`simple_model()`](getting-started.md) imputes every column with missing values, if your file has
 no skip patterns or households.

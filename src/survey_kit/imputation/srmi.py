@@ -1517,6 +1517,9 @@ class SRMI(Serializable):
           occupations. A model can mistake chance differences between them for
           real ones, which weakens the variable's other relationships. They do
           better in group_levels=.
+        - With SRMI.Household, a partner who wasn't asked a yes/no looks like
+          one who said no. If people's own answers differ between the two, it
+          suggests what to add to that variable's model.
 
         Call it after adding the variables. It doesn't change the SRMI, so you
         can fix what it finds and call it again.
@@ -1556,6 +1559,9 @@ class SRMI(Serializable):
             dict(variable=name, predictors=[], message=f"The check of {name} didn't finish - see the log")
             for name in failed
         ]
+        records += pre_check.others_not_asked(
+            srmi, predictors_of=lambda variable: _model_predictors(variable)[0], universes=self.universes
+        )
         for record in records:
             if self.simple_model_records and record["predictors"]:
                 record["message"] += (
