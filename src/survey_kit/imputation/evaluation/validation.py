@@ -21,6 +21,7 @@ from __future__ import annotations
 import copy
 import os
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING
 
 import narwhals as nw
@@ -31,6 +32,7 @@ from scipy.stats import t as t_dist
 from ... import logger
 from ...serializable import Serializable
 from ...utilities.dataframe import apply_expr
+from ...utilities.logging import fail
 from ...utilities.random import RandomNumberGenerator
 from .. import groups as unit_groups
 from ..utilities.group_sets import group_sets
@@ -57,14 +59,8 @@ _ISSUES_SHOWN = 15
 # ---------------------------------------------------------------------------
 #   Hiding answers
 # ---------------------------------------------------------------------------
-def _fail(problem: str) -> None:
-    logger.error(f"validate(): {problem}")
-    raise ValueError(f"validate(): {problem}")
-
-
-def _fail_differences(problem: str) -> None:
-    logger.error(f"differences(): {problem}")
-    raise ValueError(f"differences(): {problem}")
+_fail = partial(fail, about="validate()")
+_fail_differences = partial(fail, about="differences()")
 
 
 def _units(srmi: SRMI) -> list[str]:
@@ -115,7 +111,7 @@ def hide_answers(srmi: SRMI, hidden: pl.Series) -> dict[str, pl.Series]:
         names = [n for n in names if n not in known and not n.startswith("___") and n in df.columns]
         if not names or not variable.sample.bimpute_if_missing:
             continue
-        parent = getattr(variable, "parent", None)
+        parent = variable.parent
         if parent in srmi.universe_steps:
             #   Who's asked depends on answers that may be blank now
             uses = [pl.col(v).is_null() for v in srmi.universe_uses[parent]["all"]]
@@ -143,7 +139,7 @@ def hide_answers(srmi: SRMI, hidden: pl.Series) -> dict[str, pl.Series]:
 
     #   Columns made from who's missing: which of a couple comes first, and whether their amounts are the same
     for variable in srmi.variables:
-        roles, name = getattr(variable, "roles", None), variable.impute_var
+        roles, name = variable.roles, variable.impute_var
         if roles is None:
             continue
         df, group = _with_index(df, srmi.groups), roles["group"]
@@ -256,7 +252,7 @@ def _skips(srmi: SRMI) -> dict:
     """What a number is for people who weren't asked, or had none: not part of its percentiles."""
     found = {}
     for v in srmi.variables:
-        value = getattr(v, "no_value", None)
+        value = v.no_value
         if v.impute_var not in found and (v.parent is not None or v.sample.Where is not None):
             found[v.impute_var] = 0 if value is None else value
     return found
@@ -284,7 +280,7 @@ def _related(srmi: SRMI, kinds: dict[str, str]) -> tuple[list[str], dict[str, li
             if v.impute_var in kinds and levels[0] not in by.setdefault(v.impute_var, []):
                 by[v.impute_var].append(levels[0])
         #   ... and an imputed group's larger ones
-        for larger in getattr(v, "group_lookup", None) or {}:
+        for larger in v.group_lookup:
             by.setdefault("", []).append(f"{larger}|{v.impute_var}")
     #   Every member's own answers (not the household's), whether or not the models use the others': a
     #       model that should and doesn't is what this is for. The others' are added up, so not for categories

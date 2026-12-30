@@ -103,6 +103,8 @@ def step_models(whole: Variable, donors: pl.Series) -> list[StepModel]:
     #   Numbers are predicted as they are, and text by its place in the order
     values = (ranks.sort() if is_text else categories.cast(pl.Float64)).to_numpy()
 
+    from ..variable import yes_no_parameters
+
     def _model(label: str, target: np.ndarray, asked: np.ndarray) -> StepModel:
         variable = deepcopy(whole)
         variable.impute_var = f"___{name}_{label}___"
@@ -116,20 +118,18 @@ def step_models(whole: Variable, donors: pl.Series) -> list[StepModel]:
             variable.model = [*variable.model, CELL] if isinstance(variable.model, list) else f"{variable.model}+{CELL}"
         base = variable.sample.Where
         variable.sample = variable.sample._with(Where=nw.col(ASKED) if base is None else base & nw.col(ASKED))
-        variable.group_refresh = [name, *getattr(whole, "group_refresh", [])]
-        settings = dict(parameters.get("parameters") or {})
+        variable.group_refresh = [name, *whole.group_refresh]
         variable.parameters = {
             **parameters,
-            "parameters": settings,
+            "parameters": dict(parameters.get("parameters") or {}),
             "donate_list": [name, *(parameters.get("donate_list") or [])],
             "donate_by": donate_by,
         }
         if target.dtype == bool:
-            variable.parameters["quantiles"] = []
-            settings["objective"] = "binary"
+            variable.parameters = yes_no_parameters(variable.modeltype, variable.parameters)
             if group_sets(parameters.get("group_levels")) and variable.needs_polyagamma():
                 #   (as for auto_group_categoricals: the predictions are only to find similar people)
-                settings["objective"] = "regression"
+                variable.parameters["parameters"]["objective"] = "regression"
         return StepModel(label, variable, categories, target, asked, lowest)
 
     models = []

@@ -28,6 +28,7 @@ from ..utilities.dataframe import (
 from ..statistics.bootstrap import bayes_bootstrap_weights
 from ..utilities.random import set_seed, generate_seed
 from ..utilities.rounding import drb_round_table
+from ..utilities.logging import fail
 from ..statistics.statistics import Statistics
 from ..statistics.calculator import StatCalculator
 
@@ -161,7 +162,7 @@ class Implicate(Serializable):
         return (
             self.status_iteration_complete
             and self.status_iteration == replication.n_iterations
-            and getattr(replication, "iterations_final", True)
+            and replication.iterations_final
         )
 
     def __del__(self):
@@ -236,7 +237,7 @@ class Implicate(Serializable):
         self.logging = set_logging(
             path_log=os.path.normpath(f"{self.path_logs}/000.parent.log"),
             #   (a parallel job's console is captured by the process that runs it)
-            to_console=getattr(self.parent, "verbose", True) or self.parent.parallel.enabled,
+            to_console=self.parent.verbose or self.parent.parallel.enabled,
             name="SRMI_Implicate",
             #   Explicit level, as Impute's per-variable logger already sets -
             #       a named logger left at NOTSET inherits the root logger's
@@ -640,15 +641,14 @@ class Implicate(Serializable):
         #       silently, iteration after iteration, until it exhausts
         #       memory - fail fast, naming the variable, instead.
         if n_rows_after != n_rows_before:
-            message = (
+            fail(
                 f"Imputing {variable.impute_var} (variable #{variable_index}, "
                 f"iteration {iteration}, implicate {self.number}) changed the "
                 f"number of rows from {n_rows_before:,} to {n_rows_after:,} - "
                 f"this is a bug in the imputation code (usually a join on "
-                f"duplicated keys), not in the data."
+                f"duplicated keys), not in the data.",
+                error=RuntimeError, log=self.logging,
             )
-            self.logging.error(message)
-            raise RuntimeError(message)
 
         if variable.impute_var not in self.chain_mean:
             self.chain_mean[variable.impute_var] = {}
@@ -767,13 +767,12 @@ class Implicate(Serializable):
                     #       failure mode - PolarsExpression added to
                     #       Variable.PrePost without a matching branch here
                     #       - already happened once: no error, no effect).
-                    message = (
+                    fail(
                         f"Variable.PrePost list contains an unrecognized type "
                         f"{type(fi)} - expected Variable.PrePost.Function, "
-                        f"NarwhalsExpression, or PolarsExpression."
+                        f"NarwhalsExpression, or PolarsExpression.",
+                        error=TypeError,
                     )
-                    logger.error(message)
-                    raise TypeError(message)
 
     def df_full(
         self, drop_flags: bool = False, with_appended_cols: bool = False
@@ -827,7 +826,7 @@ class Implicate(Serializable):
             [
                 drop_if_exists(
                     df=self.parent.df,
-                    columns=replace_list + getattr(self, "dropped_columns", []),
+                    columns=replace_list + self.dropped_columns,
                 ),
                 df,
             ]
@@ -944,28 +943,25 @@ class Implicate(Serializable):
 
         on = [c for c in index if c != "___rownumber"]
         if not on:
-            message = (
+            fail(
                 "save_appended_cols_to_implicate: df has no ___rownumber and "
                 "SRMI(index=...) names no columns to find it from - pass "
                 "SRMI(index=...) or a df that still has ___rownumber"
             )
-            logger.error(message)
-            raise ValueError(message)
 
         df_pl = nw.from_native(df).lazy().collect().to_polars()
         row_map = nw.from_native(self.parent.df).lazy().select(index).collect().to_polars()
         try:
             return df_pl.join(row_map, on=on, how="left", validate="1:1", maintain_order="left")
         except pl.exceptions.ComputeError as e:
-            message = (
+            fail(
                 f"save_appended_cols_to_implicate: {on} must identify each "
-                f"row once to match df back to the implicate ({e})"
+                f"row once to match df back to the implicate ({e})",
+                cause=e,
             )
-            logger.error(message)
-            raise ValueError(message) from e
 
     def _groups(self) -> dict:
-        return getattr(self.parent, "groups", None) or {}
+        return self.parent.groups
 
     def _pending_group_features(self, variable_index: int = 0) -> list[str]:
         """

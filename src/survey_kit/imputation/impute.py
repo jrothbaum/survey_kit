@@ -39,6 +39,7 @@ from ..statistics.calculator import StatCalculator
 from ..utilities.random import RandomNumberGenerator, generate_seed
 
 from ..utilities.rounding import drb_round_table
+from ..utilities.logging import fail
 
 from .utilities.draw_from_quantiles import DrawFromQuantileVectors
 from .utilities.lightgbm_wrapper import Survey_kit_Lightgbm as kit_lightgbm
@@ -152,7 +153,7 @@ class Impute:
 
         #   Summary tables for each variable, or only for each iteration
         #       (Implicate._iteration_summary_stats)
-        self.verbose = getattr(parent, "verbose", True)
+        self.verbose = parent.verbose
 
         if path_diagnostics != "":
             #   set_logging closes any handlers SRMI_Impute_Variable still has
@@ -322,44 +323,10 @@ class Impute:
             df = self.df
 
         self.logging.info("     Imputation using statistical matching")
-        #   Vars to keep
-        keep_vars = []
-        #   Vars to donate
-        donate_vars = [self.variable.impute_var]
-
-        #   Keep the merge keys
-        keep_vars.extend(self.index)
-
-        #   Keep the variable to be imputed
-        keep_vars.append(self.variable.impute_var)
-
-        #   Keep any additional variables to be imputed
-        if len(self.variable.parameters["donate_list"]) > 0:
-            keep_vars.extend(self.variable.parameters["donate_list"])
-            donate_vars.extend(self.variable.parameters["donate_list"])
-
-        #   Model variables
-        for modeli in self.variable.parameters["model_list"]:
-            keep_vars.extend(modeli)
-
-        if len(self.variable.By) > 0:
-            keep_vars.extend(self.variable.By)
-
-        #   Donor selection weight (see _statmatch_merge), and the SRMI's
-        #       survey weight for _post_impute_statistics - a different
-        #       column whenever bootstrap is enabled
-        if self.weight != "":
-            keep_vars.append(self.weight)
-        if self.original_variable.weight != "":
-            keep_vars.append(self.original_variable.weight)
-
-        #   Dedupe preserving order - list(set(...)) would reorder based
-        #   on Python's per-process string hash randomization, silently
-        #   breaking determinism/replicability across runs even with a
-        #   fixed seed (this feeds the model's own predictor column
-        #   order).
-        donate_vars = list(dict.fromkeys(donate_vars))
-        keep_vars = list(dict.fromkeys(keep_vars))
+        donate_vars = self._donate_vars()
+        keep_vars = self._keep_vars(
+            donate_vars, *self.variable.parameters["model_list"], self.variable.By
+        )
 
         df_donors = self.df_model(df=df, keep_vars=keep_vars, drop_imputed=True)
         df_recipients = self.df_impute(df=df, keep_vars=keep_vars)
@@ -567,7 +534,7 @@ class Impute:
                 df = self.lightgbm(step.add_to(df))
             finally:
                 self.variable = whole
-            if getattr(self, "rounds_group", None) is not None:
+            if self.rounds_group is not None:
                 #   The first ones drawn see the others' answers to this step in the next one
                 df = unit_groups.with_features(df, self.parent.groups, variables=unit_groups.changed_by(step.variable), without_me=True)
             df = step.remove_from(df)
@@ -617,44 +584,19 @@ class Impute:
         # fb = FormulaBuilder(df=df)
         # fb.formula = f"{self.variable.impute_var}{self.variable.model}"
         # model_vars = fb.columns
-        keep_vars = model_vars + self.index
 
         #   categorical_feature columns are deliberately left out of a
         #       formula-string model= (see
         #       Variable._validate_estimator_available /
         #       _run_regression's raw-column concat), so process_model's
-        #       model_vars won't include them - add them here or they'd
-        #       get dropped by the df_model/df_impute select below before
-        #       _run_regression ever sees them. No-op for the list-model
+        #       model_vars won't include them. No-op for the list-model
         #       branch, where they're already part of model_vars.
-        categorical_feature = self.variable.parameters.get("categorical_feature")
-        if categorical_feature:
-            for vari in categorical_feature:
-                if vari not in keep_vars:
-                    keep_vars.append(vari)
+        more = list(self.variable.parameters.get("categorical_feature") or [])
 
-        if self.weight != "":
-            #   Already there when the weight is also a predictor (e.g. as
-            #       SRMI adds it with group_levels)
-            if self.weight not in keep_vars:
-                keep_vars.append(self.weight)
-            if self.weight not in model_vars:
-                model_vars.append(self.weight)
-
-        #   self.weight (used for sample_weight, above) and
-        #       self.original_variable.weight (the SRMI's survey
-        #       weight, read only by _post_impute_statistics's descriptive
-        #       display below) are DIFFERENT columns whenever bootstrap is
-        #       enabled - self.weight becomes the bootstrap replicate
-        #       weight then (a perturbation of the survey weight).
-        #       Both need to already be present in df_model/df_impute, or
-        #       _post_impute_statistics fails looking for a column that
-        #       was never fetched.
-        if (
-            self.original_variable.weight != ""
-            and self.original_variable.weight not in keep_vars
-        ):
-            keep_vars.append(self.original_variable.weight)
+        #   Already there when the weight is also a predictor (e.g. as SRMI adds
+        #       it with group_levels)
+        if self.weight != "" and self.weight not in model_vars:
+            model_vars.append(self.weight)
 
         #   group_levels (Parameters.Regression()/RandomForest()/etc.) -
         #       the nested random-intercept columns (e.g. state, county,
@@ -664,14 +606,10 @@ class Impute:
         #       its backfitting - see _fit_group_intercepts.
         group_levels = self.variable.parameters.get("group_levels", [])
         if group_levels:
-            for vari in group_columns(group_levels):
-                if vari not in keep_vars:
-                    keep_vars.append(vari)
             in_df = nw.from_native(df).lazy().collect_schema().names()
             n_targets = len(self.variable.parameters.get("match_on") or [None])
-            keep_vars.extend(
-                c for c in self._group_intercept_cols(n_targets) if c in in_df and c not in keep_vars
-            )
+            more.extend(group_columns(group_levels))
+            more.extend(c for c in self._group_intercept_cols(n_targets) if c in in_df)
 
         #   .get() with a pmm default, not a bare key lookup - a parameters
         #       dict built by hand may have no "error" key, and pmm is
@@ -685,17 +623,13 @@ class Impute:
         #   SklearnModel() only) both donate; Random computes the imputed
         #   value directly and never donates.
         if errordraw in (Parameters.ErrorDraw.pmm, Parameters.ErrorDraw.leaf):
-            if len(self.variable.parameters["donate_list"]) > 0:
-                keep_vars.extend(self.variable.parameters["donate_list"])
-
+            more.extend(self._donate_vars())
             #   donate_by groups are partitioned out of both df_model and
             #   df_impute in _find_nearest_neighbor_by/
-            #   _leaf_match_donor_positions, so both need it kept. Only
-            #   add names not already present - keep_vars isn't
-            #   deduplicated here and .select() errors on a repeated name.
-            for vari in self.variable.parameters["donate_by"]:
-                if vari not in keep_vars:
-                    keep_vars.append(vari)
+            #   _leaf_match_donor_positions, so both need it kept.
+            more.extend(self.variable.parameters["donate_by"])
+
+        keep_vars = self._keep_vars(model_vars, more)
 
         df_model = self.df_model(df=df, keep_vars=keep_vars)
 
@@ -728,10 +662,7 @@ class Impute:
 
         donate_vars = None
         if errordraw in (Parameters.ErrorDraw.pmm, Parameters.ErrorDraw.leaf):
-            donate_vars = [self.variable.impute_var]
-            if "donate_list" in self.variable.parameters:
-                if len(self.variable.parameters["donate_list"]) > 0:
-                    donate_vars.extend(self.variable.parameters["donate_list"])
+            donate_vars = self._donate_vars()
 
         def _draw(rows):
             return self._regression_draw_errors(
@@ -768,9 +699,7 @@ class Impute:
             ]  # fmt: skip
             if not missing:
                 raise
-            message = missing_predictors_message(self.variable, list(dict.fromkeys(missing)))
-            self.logging.error(message)
-            raise ValueError(message) from e
+            fail(missing_predictors_message(self.variable, list(dict.fromkeys(missing))), log=self.logging, cause=e)
 
     def own_model(self, df: IntoFrameT) -> IntoFrameT:
         """
@@ -797,8 +726,7 @@ class Impute:
 
         self.logging.info(f"     Imputation using {imputer.name}, which makes its own draws")
         [fb, _, model_vars] = self.variable.process_model(df)
-        weights = [w for w in (self.weight, self.original_variable.weight) if w != ""]
-        keep_vars = list(dict.fromkeys(model_vars + self.index + weights))
+        keep_vars = self._keep_vars(model_vars)
         df_model = self.df_model(df=df, keep_vars=keep_vars)
         df_impute = self.df_impute(df=df, keep_vars=keep_vars)
         if safe_height(df_impute) == 0:
@@ -867,49 +795,10 @@ class Impute:
             df = self.df
 
         self.logging.info("     Imputation using hot deck")
-        #   Vars to keep
-        keep_vars = []
-        #   Vars to donate
-        donate_vars = [self.variable.impute_var]
-
-        #   Keep the merge keys
-        keep_vars.extend(self.index)
-
-        #   Keep the variable to be imputed
-        keep_vars.append(self.variable.impute_var)
-
-        #   Keep any additional variables to be imputed
-
-        if len(self.variable.parameters["donate_list"]) > 0:
-            keep_vars.extend(self.variable.parameters["donate_list"])
-            donate_vars.extend(self.variable.parameters["donate_list"])
-
-        #   Model variables
-        for modeli in self.variable.parameters["model_list"]:
-            keep_vars.extend(modeli)
-
-        if len(self.variable.By) > 0:
-            keep_vars.extend(self.variable.By)
-
-        #   Donor selection weight (see _hotdeck_donor_keys), and the
-        #       SRMI's survey weight for _post_impute_statistics - a
-        #       different column whenever bootstrap is enabled (see
-        #       regression()'s identical distinction)
-        if self.weight != "":
-            keep_vars.append(self.weight)
-        if (
-            self.original_variable.weight != ""
-            and self.original_variable.weight not in keep_vars
-        ):
-            keep_vars.append(self.original_variable.weight)
-
-        #   Dedupe preserving order - list(set(...)) would reorder based
-        #   on Python's per-process string hash randomization, silently
-        #   breaking determinism/replicability across runs even with a
-        #   fixed seed (this feeds the model's own predictor column
-        #   order).
-        donate_vars = list(dict.fromkeys(donate_vars))
-        keep_vars = list(dict.fromkeys(keep_vars))
+        donate_vars = self._donate_vars()
+        keep_vars = self._keep_vars(
+            donate_vars, *self.variable.parameters["model_list"], self.variable.By
+        )
 
         df_donors = self.df_model(df=df, keep_vars=keep_vars, drop_imputed=True)
         df_recipients = self.df_impute(df=df, keep_vars=keep_vars)
@@ -1018,38 +907,11 @@ class Impute:
         #       specifically - it just needs a numeric matrix, exactly
         #       like RandomForestRegressor already gets via either form.
         [fb, _, model_vars] = self.variable.process_model(df)
-        keep_vars = list(model_vars) + self.index
-
-        donate_vars = [self.variable.impute_var]
-        donate_list = self.variable.parameters.get("donate_list", [])
-        if len(donate_list) > 0:
-            donate_vars.extend(donate_list)
-
+        donate_vars = self._donate_vars()
         donate_by = self.variable.parameters.get("donate_by", [])
         group_levels = group_columns(self.variable.parameters.get("group_levels"))
-
         avoid = [self.variable.parameters[AVOID]] if self.variable.parameters.get(AVOID) else []
-
-        for vari in donate_vars + donate_by + group_levels + avoid:
-            if vari not in keep_vars:
-                keep_vars.append(vari)
-
-        if self.weight != "" and self.weight not in keep_vars:
-            keep_vars.append(self.weight)
-
-        #   self.weight (used for sample_weight, above) and
-        #       self.original_variable.weight (the SRMI's survey
-        #       weight, read only by _post_impute_statistics's
-        #       descriptive display below) are DIFFERENT columns whenever
-        #       bootstrap is enabled - see regression()'s identical
-        #       distinction. Both need to already be present, or
-        #       _post_impute_statistics fails looking for a column that
-        #       was never fetched.
-        if (
-            self.original_variable.weight != ""
-            and self.original_variable.weight not in keep_vars
-        ):
-            keep_vars.append(self.original_variable.weight)
+        keep_vars = self._keep_vars(model_vars, donate_vars, donate_by, group_levels, avoid)
 
         df_model = self.df_model(df=df, keep_vars=keep_vars)
         df_impute = self.df_impute(df=df, keep_vars=keep_vars)
@@ -1123,13 +985,8 @@ class Impute:
             #       stats by the SRMI's survey weight (not the bootstrap's
             #       self.weight), so both frames need it: carry the RECIPIENT's
             #       own weight through (not the donor's).
-            impute_extra_cols = (
-                [self.original_variable.weight]
-                if self.original_variable.weight != ""
-                else []
-            )
             drawn = pl.concat(
-                [rows.select(self.index + impute_extra_cols), df_donated],
+                [rows.select(self.index + self._survey_weight()), df_donated],
                 how="horizontal",
             )
             return nw_impute_type.from_polars(drawn)
@@ -1144,12 +1001,7 @@ class Impute:
         )
         df_impute_matched = NarwhalsType(df_drawn).to_polars().lazy().collect()
 
-        stats_model_cols = list(donate_vars) + self.index
-        if (
-            self.original_variable.weight != ""
-            and self.original_variable.weight not in stats_model_cols
-        ):
-            stats_model_cols.append(self.original_variable.weight)
+        stats_model_cols = list(dict.fromkeys(donate_vars + self.index + self._survey_weight()))
 
         #   (the ranks of an ordered one can be averaged)
         df_model_stats, df_impute_stats = df_model_pl.select(stats_model_cols), df_impute_matched
@@ -1202,15 +1054,14 @@ class Impute:
         observed = set(df_model[self.variable.impute_var].drop_nulls().unique().to_list())
         unknown = observed - set(categories)
         if unknown:
-            message = (
+            fail(
                 f"{self.variable.impute_var}: OrderedCategorical's "
                 f"categories={categories} doesn't cover observed "
                 f"value(s) {sorted(unknown, key=str)} - every observed "
                 f"category must appear in categories (lowest/coarsest to "
-                f"highest/finest)."
+                f"highest/finest).",
+                log=self.logging,
             )
-            self.logging.error(message)
-            raise ValueError(message)
 
     def _match_on_average_rank(self, df: IntoFrameT) -> IntoFrameT:
         """
@@ -1228,39 +1079,15 @@ class Impute:
         categories = self.variable.parameters["categories"]
 
         [fb, _, model_vars] = self.variable.process_model(df)
-        keep_vars = list(model_vars) + self.index
-
-        donate_vars = [self.variable.impute_var]
-        donate_list = self.variable.parameters.get("donate_list", [])
-        if len(donate_list) > 0:
-            donate_vars.extend(donate_list)
-
+        donate_vars = self._donate_vars()
         donate_by = self.variable.parameters.get("donate_by", [])
-
-        for vari in donate_vars + donate_by + group_columns(self.variable.parameters.get("group_levels")):
-            if vari not in keep_vars:
-                keep_vars.append(vari)
-
-        categorical_feature = self.variable.parameters.get("categorical_feature")
-        if categorical_feature:
-            for vari in categorical_feature:
-                if vari not in keep_vars:
-                    keep_vars.append(vari)
-
-        if self.weight != "" and self.weight not in keep_vars:
-            keep_vars.append(self.weight)
-
-        #   self.weight (used for sample_weight, below) and
-        #       self.original_variable.weight (the SRMI's survey
-        #       weight, read only by _post_impute_statistics's
-        #       descriptive display) are DIFFERENT columns whenever
-        #       bootstrap is enabled - see regression()'s identical
-        #       distinction.
-        if (
-            self.original_variable.weight != ""
-            and self.original_variable.weight not in keep_vars
-        ):
-            keep_vars.append(self.original_variable.weight)
+        keep_vars = self._keep_vars(
+            model_vars,
+            donate_vars,
+            donate_by,
+            group_columns(self.variable.parameters.get("group_levels")),
+            self.variable.parameters.get("categorical_feature") or [],
+        )
 
         df_model = self.df_model(df=df, keep_vars=keep_vars)
         df_impute = self.df_impute(df=df, keep_vars=keep_vars)
@@ -1395,13 +1222,8 @@ class Impute:
                     matched_donor_idx=matched_donor_idx,
                     donate_vars=donate_vars,
                 )
-                impute_extra_cols = (
-                    [self.original_variable.weight]
-                    if self.original_variable.weight != ""
-                    else []
-                )
                 drawn = pl.concat(
-                    [rows.select(self.index + impute_extra_cols), df_donated],
+                    [rows.select(self.index + self._survey_weight()), df_donated],
                     how="horizontal",
                 )
             else:
@@ -1429,12 +1251,7 @@ class Impute:
         )
         df_impute_matched = NarwhalsType(df_drawn).to_polars().lazy().collect()
 
-        stats_model_cols = list(donate_vars) + self.index
-        if (
-            self.original_variable.weight != ""
-            and self.original_variable.weight not in stats_model_cols
-        ):
-            stats_model_cols.append(self.original_variable.weight)
+        stats_model_cols = list(dict.fromkeys(donate_vars + self.index + self._survey_weight()))
 
         #   The statistics are of the ranks: categories can't be averaged
         df_model_stats = df_model_pl.select(stats_model_cols)
@@ -1523,14 +1340,7 @@ class Impute:
             bin_by = params["bin_by"]
             keep_vars = list(model_vars)
 
-        keep_vars = list(dict.fromkeys(keep_vars + self.index + bin_by))
-        if self.weight != "" and self.weight not in keep_vars:
-            keep_vars.append(self.weight)
-        if (
-            self.original_variable.weight != ""
-            and self.original_variable.weight not in keep_vars
-        ):
-            keep_vars.append(self.original_variable.weight)
+        keep_vars = self._keep_vars(keep_vars, bin_by)
 
         df_impute = self.df_impute(df=df, keep_vars=keep_vars)
         nw_impute_type = NarwhalsType(df_impute)
@@ -1577,13 +1387,12 @@ class Impute:
             nw_model_type = NarwhalsType(df_model)
 
             if safe_height(df_model) == 0:
-                message = (
+                fail(
                     f"{self.variable.impute_var}: TwoSampleRegression has "
                     f"no model-sample rows to fit on (and load_from_save "
-                    f"is False) - nothing to fit."
+                    f"is False) - nothing to fit.",
+                    log=self.logging,
                 )
-                self.logging.error(message)
-                raise ValueError(message)
 
             df_model_pl = nw_model_type.to_polars().lazy().collect()
 
@@ -2035,16 +1844,15 @@ class Impute:
             .rows()
         )
         if missing_groups:
-            message = (
+            fail(
                 f"leaf matching for {self.variable.impute_var}: "
                 f"{len(missing_groups)} donate_by={donate_by} group(s) "
                 f"have recipients but no donors, so they can't be "
                 f"matched within their group: {missing_groups[:20]}. "
                 "Coarsen donate_by, or check why those groups have no "
-                "observed values (Where/Where_predict)."
+                "observed values (Where/Where_predict).",
+                log=self.logging,
             )
-            self.logging.error(message)
-            raise ValueError(message)
 
     def _match_nearest_where_no_leaf(
         self,
@@ -2324,10 +2132,7 @@ class Impute:
         df_winsor: IntoFrameT,
     ):
         lgbm_model = models[0]
-        donate_vars = [self.variable.impute_var]
-        if "donate_list" in self.variable.parameters:
-            if len(self.variable.parameters["donate_list"]) > 0:
-                donate_vars.extend(self.variable.parameters["donate_list"])
+        donate_vars = self._donate_vars()
 
         #   With group_levels, LightGBM's own part (on the logit scale for a
         #       binary objective); the group intercepts are added below
@@ -3041,10 +2846,7 @@ class Impute:
             lgbm_model_pmm.parameters["seed"] = generate_seed()
             lgbm_model_pmm.parameters["objective"] = "regression"
 
-            donate_vars = [self.variable.impute_var]
-            if "donate_list" in self.variable.parameters:
-                if len(self.variable.parameters["donate_list"]) > 0:
-                    donate_vars.extend(self.variable.parameters["donate_list"])
+            donate_vars = self._donate_vars()
 
             #   cv_folds: donors and recipients predicted by fold models (see
             #       CrossFit and Parameters._tabular_ml_params's cv_folds),
@@ -3554,10 +3356,7 @@ class Impute:
         elif errordraw == Parameters.ErrorDraw.pmm:
             knearest = self.variable.parameters["knearest"]
 
-            donate_vars = [self.variable.impute_var]
-            if "donate_list" in self.variable.parameters:
-                if len(self.variable.parameters["donate_list"]) > 0:
-                    donate_vars.extend(self.variable.parameters["donate_list"])
+            donate_vars = self._donate_vars()
 
             self.logging.info(
                 f"     error=pmm: donating observed value(s) {donate_vars} from "
@@ -3586,10 +3385,7 @@ class Impute:
             #       persisted by _run_regression right after fitting -
             #       see its comment there for why it has to happen
             #       there, not here.
-            donate_vars = [self.variable.impute_var]
-            if "donate_list" in self.variable.parameters:
-                if len(self.variable.parameters["donate_list"]) > 0:
-                    donate_vars.extend(self.variable.parameters["donate_list"])
+            donate_vars = self._donate_vars()
 
             leaf_col = "___leaf_ids___"
             nw_model_type = NarwhalsType(df_model)
@@ -3601,14 +3397,13 @@ class Impute:
                 leaf_col not in df_model_pl.columns
                 or leaf_col not in df_impute_pl.columns
             ):
-                message = (
+                fail(
                     f"error=ErrorDraw.leaf needs _run_regression to have "
                     f"persisted '{leaf_col}', but it's missing here - the "
                     f"fitted estimator likely doesn't expose leaf indices "
-                    f"(see utilities/leaf_donor_matching.extract_leaf_indices)."
+                    f"(see utilities/leaf_donor_matching.extract_leaf_indices).",
+                    error=RuntimeError, log=self.logging,
                 )
-                self.logging.error(message)
-                raise RuntimeError(message)
 
             donor_leaves = df_model_pl[leaf_col].to_numpy()
             recipient_leaves = df_impute_pl[leaf_col].to_numpy()
@@ -3807,16 +3602,7 @@ class Impute:
             df = self.df
 
         [fb, _, model_vars] = self.variable.process_model(df)
-        keep_vars = list(model_vars) + self.index
-
-        if self.weight != "" and self.weight not in keep_vars:
-            keep_vars.append(self.weight)
-
-        categorical_feature = self.variable.parameters.get("categorical_feature")
-        if categorical_feature:
-            for vari in categorical_feature:
-                if vari not in keep_vars:
-                    keep_vars.append(vari)
+        keep_vars = self._keep_vars(model_vars, self.variable.parameters.get("categorical_feature") or [])
 
         df_model = self.df_model(df=df, keep_vars=keep_vars)
         df_model_pl = NarwhalsType(df_model).to_polars().lazy().collect()
@@ -4403,12 +4189,11 @@ class Impute:
         elif regmodel == Parameters.RegressionModel.Logit:
             model = _logit()
         else:
-            message = (
+            fail(
                 f"TwoSampleRegression: unsupported model {regmodel} - "
-                f"only OLS/Logit are supported."
+                f"only OLS/Logit are supported.",
+                log=self.logging,
             )
-            self.logging.error(message)
-            raise ValueError(message)
 
         fit_kwargs = {}
         if self.weight != "":
@@ -4461,25 +4246,23 @@ class Impute:
             column = df_impute_pl[vari]
             if vari not in categories:
                 if in_other_file and column.dtype in (pl.String, pl.Categorical, pl.Enum):
-                    message = (
+                    fail(
                         f"{self.variable.impute_var}: {vari} is text, and it was a number in the file that "
-                        "TwoSampleRegression's model was saved from"
+                        "TwoSampleRegression's model was saved from",
+                        log=self.logging,
                     )
-                    self.logging.error(message)
-                    raise ValueError(message)
                 continue
             found = category_effects.as_text(column).unique().to_list()
             if not (unknown := sorted(set(found) - set(categories[vari]))):
                 continue
             some = f"{unknown[:10]}{' and others' if len(unknown) > 10 else ''}"
             if in_other_file and vari not in left_out:
-                message = (
+                fail(
                     f"{self.variable.impute_var}: {vari} has {some}, which nobody had in the file that "
                     f"TwoSampleRegression's model was saved from. Its categories there: {categories[vari][:50]}. "
-                    "Change them to one of those"
+                    "Change them to one of those",
+                    log=self.logging,
                 )
-                self.logging.error(message)
-                raise ValueError(message)
             why = "too few people have (min_n_x_var)" if vari in left_out else "nobody with an answer has"
             self._warn(
                 f"{self.variable.impute_var}: {vari} has {some}, which {why}. They're imputed as the average "
@@ -4692,13 +4475,11 @@ class Impute:
             n_smallest = (
                 df_model_pl.group_by(bin_by + ["___prediction_cat"]).len()["len"].min()
             )
-            message = (
+            fail(
                 f"{self.variable.impute_var}: too few observations per bin for "
                 f"TwoSampleRegression's quantiles (the smallest has {n_smallest}) - "
                 f"use fewer bins=, bin_by= or continuous_qtiles_y_cuts="
             )
-            logger.error(message)
-            raise ValueError(message)
         if any_missing:
             self.logging.info(
                 f"     two_sample_regression: a quantile came back null - "
@@ -4845,13 +4626,12 @@ class Impute:
         """
         var_path = os.path.normpath(f"{path_load}/{self.variable.impute_var}")
         if not os.path.isdir(var_path):
-            message = (
+            fail(
                 f"{self.variable.impute_var}: TwoSampleRegression's "
                 f"load_from_save is True, but no saved model found at "
-                f"{var_path}."
+                f"{var_path}.",
+                error=FileNotFoundError, log=self.logging,
             )
-            self.logging.error(message)
-            raise FileNotFoundError(message)
 
         with open(f"{var_path}/meta.json", "r", encoding="utf-8") as f:
             meta = json.load(f)
@@ -6042,16 +5822,15 @@ class Impute:
                 df_empty = df_group_keys.with_columns(
                     pl.Series("recipients", n_recipients)
                 ).filter(pl.Series(no_donors))
-                message = (
+                fail(
                     f"pmm for {self.variable.impute_var}: {df_empty.height} "
                     f"donate_by={donate_by} group(s) have recipients but no "
                     f"donors, so they can't be matched within their group:\n"
                     f"{df_empty.head(20)}\n"
                     "Coarsen donate_by, or check why those groups have no "
-                    "observed values (Where/Where_predict)."
+                    "observed values (Where/Where_predict).",
+                    log=self.logging,
                 )
-                self.logging.error(message)
-                raise ValueError(message)
 
             capped = (n_recipients > 0) & (n_donors < knearest)
             if capped.any():
@@ -6066,12 +5845,11 @@ class Impute:
         else:
             donor_groups = recipient_groups = None
             if len(donor_values) == 0 and len(recipient_values) > 0:
-                message = (
+                fail(
                     f"pmm for {self.variable.impute_var}: no donors to match "
-                    f"{len(recipient_values)} recipient(s) to"
+                    f"{len(recipient_values)} recipient(s) to",
+                    log=self.logging,
                 )
-                self.logging.error(message)
-                raise ValueError(message)
             if 0 < len(donor_values) < knearest:
                 self._warn(
                     f"     Only {len(donor_values)} donors, fewer than "
@@ -6145,8 +5923,8 @@ class Impute:
         the variable's own group features are in its model; within_unit=False
         turns it off, a group name forces that group.
         """
-        groups = getattr(self.parent, "groups", None) or {}
-        within = getattr(self.variable, "within_unit", None)
+        groups = self.parent.groups
+        within = self.variable.within_unit
         if not groups or within is False:
             return None
         if within is None and self.variable.modeltype in (Variable.ModelType.HotDeck, Variable.ModelType.StatMatch):
@@ -6198,7 +5976,7 @@ class Impute:
         from the updated data and given predictions by predict(rows), from
         the model already fit - it isn't refit.
         """
-        name = getattr(self, "rounds_group", None)
+        name = self.rounds_group
         if name is None:
             df_drawn = draw(df_impute)
             df = self._merge_imputes_to_df(df_imputed=df_drawn, df=df, merge_list=merge_list)
@@ -6233,7 +6011,7 @@ class Impute:
             if r == 1:
                 rows = _in_round(df_impute, r)
             else:
-                if getattr(self.variable.transforms, "post_between_draws", False):
+                if self.variable.transforms.post_between_draws:
                     for transform in self.variable.transforms.post:
                         df = transform.call(df)
                 df = unit_groups.with_features(
@@ -6257,9 +6035,9 @@ class Impute:
         replace_list = []
         #   A y/n's follow-ups (see SRMI._donate_follow_ups): only where they're
         #       imputed, and not for someone whose y/n hasn't changed
-        follow_ups = getattr(self.variable, "follow_ups", {})
+        follow_ups = self.variable.follow_ups
         #   ... and the major group of an occupation, just where the occupation is
-        donated_groups = getattr(self.variable, "donated_groups", {})
+        donated_groups = self.variable.donated_groups
         replaced = {}
         yn = self.variable.impute_var
         for vari in merge_list:
@@ -6345,7 +6123,7 @@ class Impute:
         self.chain_mean = None
         self.chain_std = None
         #   (a category's codes are numbers without a meaningful mean)
-        codes = [c for c, order in getattr(self.variable, "categories", {}).items() if order is None]
+        codes = [c for c, order in self.variable.categories.items() if order is None]
         numeric_impute_cols = (
             nw.from_native(df_impute)
             .lazy()
@@ -6557,6 +6335,31 @@ class Impute:
                     [self.df_category_stats, df_long], how="diagonal"
                 )
 
+    def _donate_vars(self) -> list[str]:
+        """What a donor gives: the variable itself, and its donate_list."""
+        donated = self.variable.parameters.get("donate_list") or []
+        return list(dict.fromkeys([self.variable.impute_var, *donated]))
+
+    def _survey_weight(self) -> list[str]:
+        """
+        The SRMI's survey weight, as a list ([] without one), for
+        _post_impute_statistics. With the bootstrap, self.weight is the
+        replicate weight that models are fit with, so it's another column.
+        """
+        weight = self.original_variable.weight
+        return [weight] if weight != "" else []
+
+    def _keep_vars(self, *columns: list[str]) -> list[str]:
+        """
+        The columns a model needs from the data, once each: these lists', the
+        index and both weights. (In order, not from a set(), whose order
+        changes from run to run: it can be the order of the predictors.)
+        """
+        first, *more = columns
+        weight = [self.weight] if self.weight != "" else []
+        needed = [first, self.index, *more, weight, self._survey_weight()]
+        return list(dict.fromkeys(c for some in needed for c in some))
+
     def df_impute(self, df: IntoFrameT, keep_vars: list | None = None) -> IntoFrameT:
         if keep_vars is None:
             keep_vars = safe_columns(df)
@@ -6619,7 +6422,8 @@ def _values_to_avoid(donors: pl.Series, avoid: pl.Series) -> tuple[np.ndarray, n
     """The donors' categories, and the one each recipient can't be given, as numbers. -1: no donor has it."""
     dtype = donors.dtype if donors.dtype.is_numeric() else pl.String
     donors, avoid = donors.cast(dtype), avoid.cast(dtype)
-    values = donors.unique()
+    #   (sorted: polars gives unique text in another order each time)
+    values = donors.unique().sort()
     codes = pl.arange(0, len(values), eager=True)
     return (
         donors.replace_strict(values, codes, return_dtype=pl.Int64).to_numpy(),

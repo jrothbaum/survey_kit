@@ -7,6 +7,7 @@ from typing import Callable
 from .. import logger
 from .utilities.group_sets import as_given, group_sets
 from .utilities.match_targets import check_match_on
+from ..utilities.logging import fail
 
 
 def _sklearn_forest_kwargs(parameters: dict) -> dict:
@@ -164,15 +165,14 @@ class Parameters:
         import importlib.util
 
         if importlib.util.find_spec(package) is None:
-            message = (
+            fail(
                 f"{why} needs the '{package}' package, which isn't "
                 f"installed - it's a dev-only dependency of survey_kit "
                 f"(not required for everyone, since most usage doesn't "
                 f"need it). Install it with `uv add --dev {package}` (or "
-                f"`pip install {package}`) first."
+                f"`pip install {package}`) first.",
+                error=ImportError,
             )
-            logger.error(message)
-            raise ImportError(message)
 
     @staticmethod
     def _warn_dropped_parameters_pmm_keys(
@@ -221,9 +221,7 @@ class Parameters:
                 "or a SklearnModel() with a forest (one that has .apply()). Use error=ErrorDraw.pmm"
             )
         if problem:
-            message = f"Parameters.{method_name}(): error=ErrorDraw.leaf {problem}"
-            logger.error(message)
-            raise ValueError(message)
+            fail(f"Parameters.{method_name}(): error=ErrorDraw.leaf {problem}")
 
     @staticmethod
     def _check_match_on(method_name: str, parameters_pmm: dict | None, error, quantiles: list | None = None) -> None:
@@ -236,9 +234,7 @@ class Parameters:
         elif quantiles:
             problem = "quantiles, which have their own way to match donors"
         if problem:
-            message = f"Parameters.{method_name}(): pmm's match_on isn't available with {problem}"
-            logger.error(message)
-            raise ValueError(message)
+            fail(f"Parameters.{method_name}(): pmm's match_on isn't available with {problem}")
 
     @staticmethod
     def pmm(
@@ -392,9 +388,7 @@ class Parameters:
             quantiles = []
 
         if any([qi >= 1 for qi in quantiles]):
-            message = f"LightGBM quantiles must be between 0 and 1 (passed {quantiles})"
-            logger.error(message)
-            raise Exception(message)
+            fail(f"LightGBM quantiles must be between 0 and 1 (passed {quantiles})", error=Exception)
 
         if error == Parameters.ErrorDraw.leaf:
             from lightgbm import LGBMRegressor
@@ -1332,13 +1326,11 @@ class Parameters:
             Custom sklearn-model parameter dictionary
         """
         if categorical_feature and prepare_data is None and not uses_categories(factory()):
-            message = (
+            fail(
                 f"Parameters.SklearnModel(): {type(factory()).__name__} doesn't use categories itself, so it can't use "
                 "categorical_feature=. Leave it out. Text, and categories in SRMI(categorical=, ordered=), become numbers "
                 "in its model"
             )
-            logger.error(message)
-            raise ValueError(message)
         if categorical_feature:
             cat_list = (
                 [categorical_feature]
@@ -1662,12 +1654,10 @@ class Parameters:
         if error is None and (estimator is not None or knearest is not None):
             error = Parameters.ErrorDraw.pmm
         if error == Parameters.ErrorDraw.Random:
-            message = (
+            fail(
                 "Parameters.OrderedCategorical(): error=ErrorDraw.Random isn't available, because a category plus a "
                 "random error isn't a category. Leave out error=, or use ErrorDraw.pmm or ErrorDraw.leaf"
             )
-            logger.error(message)
-            raise ValueError(message)
         if estimator is not None:
             Parameters._needs_leaves("OrderedCategorical", error, estimator)
         if cv_folds is not None and error != Parameters.ErrorDraw.pmm:
@@ -1860,14 +1850,12 @@ class Parameters:
             Parameters.RegressionModel.OLS,
             Parameters.RegressionModel.Logit,
         ):
-            message = (
+            fail(
                 "Parameters.TwoSampleRegression(): only OLS/Logit are "
                 "supported - a portable plain-text persisted model needs "
                 "linear coefficients, which tree/ensemble estimators "
                 "don't have."
             )
-            logger.error(message)
-            raise ValueError(message)
 
         if percentile_cuts is None:
             percentile_cuts = []
@@ -1916,13 +1904,11 @@ class _CategoricalEstimator:
             and coli not in self.categorical_feature
         ]
         if undeclared:
-            message = (
+            fail(
                 f"{self.name}: text predictor(s) {undeclared} aren't declared "
                 f"categorical - name them in "
                 f"Parameters.{self.name}(categorical_feature=...)."
             )
-            logger.error(message)
-            raise ValueError(message)
 
         to_enum = Parameters._categorical_enum_prepare_data(self.categorical_feature)
         return to_enum(df_model, df_impute)

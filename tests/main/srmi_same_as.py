@@ -13,6 +13,10 @@ occupation in two surveys.
     - mistakes are errors, and leave the SRMI as it was
 """
 
+import subprocess
+import sys
+import tempfile
+
 import logging
 
 import numpy as np
@@ -178,6 +182,31 @@ for model, settings in {"LightGBM": {}, "regression": ols}.items():
     assert abs(share_same(data, None, same) - share_same([truth], None, same)) < 0.02
     assert abs(found - truth.select(change).item()) < 0.12
     assert all(d["wage_now"].null_count() == 0 for d in data)
+
+
+# %%
+#   The same seed gives the same answers, in another process too: polars' order of unique text changes from one to the next
+again = """
+import sys
+import polars as pl
+from survey_kit.imputation.srmi import SRMI
+from survey_kit.utilities.random import RandomData
+if __name__ == "__main__":
+    df = RandomData(600, seed=8).index("id").integer("now", 0, 5).integer("before", 0, 5).integer("hide", 0, 2).integer("age", 20, 59).to_df()
+    before = pl.when(pl.col("id") % 2 == 0).then("now").otherwise("before")
+    df = df.with_columns(before=before).with_columns(pl.format("job {}", c).alias(c) for c in ["now", "before"])
+    df = df.with_columns(now=pl.when(pl.col("hide") > 0).then("now"))
+    srmi = SRMI(df, index=["id"], predictors=["age"], categorical=["now"], n_implicates=1, n_iterations=1, seed=5)
+    srmi.add("now", same_as="before").run()
+    print("ANSWERS", ",".join(srmi.df_implicates[0].lazy().collect().sort("id")["now"]))
+"""
+with tempfile.TemporaryDirectory() as folder:
+    script = f"{folder}/again.py"
+    with open(script, "w") as f:
+        f.write(again)
+    runs = [subprocess.run([sys.executable, script], capture_output=True, text=True) for _ in range(3)]
+answers = {line for run in runs for line in run.stdout.splitlines() if line.startswith("ANSWERS")}
+assert all(run.returncode == 0 for run in runs) and len(answers) == 1, (len(answers), runs[0].stderr[-1000:])
 
 
 # %%

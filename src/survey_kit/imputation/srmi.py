@@ -29,6 +29,7 @@ from ..utilities.dataframe import (
 
 from ..utilities.random import get_random_state, set_random_state, set_seed, RandomNumberGenerator
 from ..utilities.dataframe_list import DataFrameList
+from ..utilities.logging import fail
 
 from ..orchestration.utilities import CallInputs
 from ..orchestration.config import Config
@@ -58,7 +59,7 @@ from .utilities.propensity_diagnostics import (
 )
 
 #   SRMI modules
-from .variable import Variable, default_parameters
+from .variable import Variable, default_parameters, yes_no_parameters
 from . import groups as unit_groups
 from .groups import Group
 from .household import Household
@@ -629,18 +630,16 @@ class SRMI(Serializable):
 
         #   Error checking
         if self.replication.n_implicates < 1:
-            message = (
-                f"Must pass at least 1 implicate (passed {self.replication.n_implicates})"
+            fail(
+                f"Must pass at least 1 implicate (passed {self.replication.n_implicates})",
+                error=Exception,
             )
-            logger.error(message)
-            raise Exception(message)
 
         if self.replication.n_iterations < 1:
-            message = (
-                f"Must pass at least 1 iteration (passed {self.replication.n_iterations})"
+            fail(
+                f"Must pass at least 1 iteration (passed {self.replication.n_iterations})",
+                error=Exception,
             )
-            logger.error(message)
-            raise Exception(message)
 
         if index is None:
             index = []
@@ -726,12 +725,10 @@ class SRMI(Serializable):
             logger.info(f"Removing existing directory {self.storage.path_model}")
             shutil.rmtree(self.storage.path_model)
         elif not loading and os.path.isdir(f"{self.storage.path_model}/SRMI.{self._save_suffix}"):
-            message = (
+            fail(
                 f"{self.storage.path_model} already has a saved run. To replace it, use "
                 "storage=SRMI.Storage(path_model=..., force_start=True)"
             )
-            logger.error(message)
-            raise ValueError(message)
 
         #   Columns add() and add_two_part() made, in imputation order
         self.added = []
@@ -1003,8 +1000,8 @@ class SRMI(Serializable):
 
         #   Groups named by the variable must exist; a unit-level variable is
         #       fit and drawn on its group's representatives only
-        unit = getattr(variable, "unit", None)
-        within_unit = getattr(variable, "within_unit", None)
+        unit = variable.unit
+        within_unit = variable.within_unit
         for name in [unit] + ([within_unit] if isinstance(within_unit, str) else []):
             if name is not None and name not in self.groups:
                 raise ValueError(
@@ -1361,21 +1358,18 @@ class SRMI(Serializable):
         schema = nw.from_native(self.df).lazy().collect_schema()
         if schema.get(variable.impute_var) == nw.Boolean:
             #   A copy: SRMI.Defaults' parameters are every variable's
-            variable.parameters = {
-                **parameters,
-                "parameters": {**(parameters.get("parameters") or {}), "objective": "binary"},
-            }
+            variable.parameters = yes_no_parameters(variable.modeltype, parameters)
 
     def _set_universe(self, variable: Variable) -> None:
         """Variable(parent=...): restrict to the parent's "yes", force no_value elsewhere."""
         var = variable.impute_var
         for added in self.variables:
-            if getattr(added, "parent", None) == var:
+            if added.parent == var:
                 raise ValueError(
                     f"{added.impute_var} is imputed before its parent {var} - "
                     "add the parent first"
                 )
-        parent = getattr(variable, "parent", None)
+        parent = variable.parent
         if parent is None or variable._universe_set:
             return
         dtype = nw.from_native(self.df).lazy().collect_schema()[var]
@@ -1413,8 +1407,8 @@ class SRMI(Serializable):
         The imputed variables that decide whether name is asked. same: only the
         ones that are the same for everyone it's asked of.
         """
-        parents = {v.impute_var: getattr(v, "parent", None) for v in self.variables}
-        uses = getattr(self, "universe_uses", {})
+        parents = {v.impute_var: v.parent for v in self.variables}
+        uses = self.universe_uses
         out, to_do = [], [name]
         while to_do:
             parent = parents.get(to_do.pop())
@@ -1456,7 +1450,7 @@ class SRMI(Serializable):
                     for v in self.variables
                     if variable.impute_var in ancestors[v.impute_var]
                     and v.sample.bimpute_if_missing
-                    and getattr(v, "unit", None) == getattr(variable, "unit", None)
+                    and v.unit == variable.unit
                     and not v.impute_var.startswith("___")
                 },
             )
@@ -1497,13 +1491,13 @@ class SRMI(Serializable):
             group: v.impute_var
             for v in self.variables
             if v.impute_var in follow_ups
-            for group in getattr(v, "group_lookup", {})
+            for group in v.group_lookup
             if group not in donated and group not in follow_ups
         }
         variable.parameters = {**parameters, "donate_list": [*donated, *follow_ups, *larger]}
         variable.follow_ups = follow_ups
         variable.donated_groups = larger
-        variable.group_refresh = [*getattr(variable, "group_refresh", []), *follow_ups]
+        variable.group_refresh = [*variable.group_refresh, *follow_ups]
 
     def pre_check(self, threshold: float = pre_check.THRESHOLD) -> pl.DataFrame:
         """
@@ -1656,9 +1650,7 @@ class SRMI(Serializable):
         if not os.path.isdir(path):
             return
         if os.path.isdir(f"{path}/SRMI.{self._save_suffix}") and not os.path.isfile(f"{path}/{_IS_VALIDATION}"):
-            message = f"validate(): {path} has a saved run that isn't a validation. Use another path_model="
-            logger.error(message)
-            raise ValueError(message)
+            fail(f"validate(): {path} has a saved run that isn't a validation. Use another path_model=")
         shutil.rmtree(path)
 
     def run(self) -> None:
@@ -1799,11 +1791,11 @@ class SRMI(Serializable):
 
     def _console(self) -> Console:
         #   (getattr: runs saved before verbose)
-        return Console(getattr(self, "verbose", False), path_log=f"{self.path_logs}/run.log")
+        return Console(self.verbose, path_log=f"{self.path_logs}/run.log")
 
     def _finished(self, start: float) -> None:
         """The end of a run: what was imputed (unless verbose), and any warnings."""
-        if not getattr(self, "verbose", False) and not self.parallel.testing:
+        if not self.verbose and not self.parallel.testing:
             logger.info(f"Finished in {elapsed(time.time() - start)}")
             table = self._imputed_means()
             if table is not None:
@@ -1860,7 +1852,7 @@ class SRMI(Serializable):
 
             #   Set up jobs to run the implicates in parallel
             variables_per_job = self.parallel.variables_per_job
-            iterations_per_job = getattr(self.parallel, "iterations_per_job", 0) or n_iterations
+            iterations_per_job = self.parallel.iterations_per_job or n_iterations
             if variables_per_job > 0:
                 iterations_per_job = 1
             n_jobs_per_loop = (
@@ -1947,13 +1939,12 @@ class SRMI(Serializable):
                     )
                     lines[-1] = f"  Implicate {number} ({where}): {error[-1]}"
                     break
-        message = (
+        fail(
             f"The imputation failed for {len(unfinished)} of {self.replication.n_implicates} implicates:\n"
             + "\n".join(lines)
-            + f"\nThe logs are in {self.path_logs}"
+            + f"\nThe logs are in {self.path_logs}",
+            error=RuntimeError,
         )
-        logger.error(message)
-        raise RuntimeError(message)
 
     def _run_until_converged(self) -> None:
         """
@@ -2074,7 +2065,7 @@ class SRMI(Serializable):
             logging=logger,
         )
 
-        previous = getattr(self, "df_convergence_checks", None)
+        previous = self.df_convergence_checks
         self.df_convergence_checks = (
             df_check
             if previous is None or safe_height(previous) == 0
@@ -2402,11 +2393,10 @@ class SRMI(Serializable):
         #       and "run.srmi" are the same directory
         path_prior = path if path.endswith(".srmi") else path + ".srmi"
         if os.path.normpath(path_prior) == os.path.normpath(path_model_new):
-            message = (
-                "To avoid overwriting the prior SRMI, path cannot equal path_model_new"
+            fail(
+                "To avoid overwriting the prior SRMI, path cannot equal path_model_new",
+                error=Exception,
             )
-            logger.error(message)
-            raise Exception(message)
         srmi_prior = SRMI.load(path)
 
         srmi_prior.replication.seed = seed
@@ -2742,7 +2732,7 @@ class SRMI(Serializable):
         """
         choices = {
             record["variable"]: record
-            for record in getattr(self, "simple_model_records", [])
+            for record in self.simple_model_records
         }
         rows = []
         for variable in self.variables:
@@ -2786,7 +2776,7 @@ class SRMI(Serializable):
         """
         records = list(self.warning_records)
         for impi in self.implicates or []:
-            records.extend(getattr(impi, "warning_records", []))
+            records.extend(impi.warning_records)
         schema = {
             "implicate": pl.Int64,
             "iteration": pl.Int64,
@@ -2894,12 +2884,10 @@ class SRMI(Serializable):
         """
         m = len(self.implicates)
         if m < 2:
-            message = (
+            fail(
                 f"SRMI.convergence()/plot_convergence(): the number of "
                 f"implicates should be at least two (m > 1), got {m}."
             )
-            logger.error(message)
-            raise ValueError(message)
 
         #   Implicate.chain_mean/chain_std are {impute_var: {iteration:
         #       value}} - the inner "iteration" keys are plain Python
@@ -2915,13 +2903,11 @@ class SRMI(Serializable):
                 if chain_mean_var:
                     max_it = max(max_it, max(int(it) for it in chain_mean_var.keys()))
         if max_it < 3:
-            message = (
+            fail(
                 f"SRMI.convergence()/plot_convergence(): the number of "
                 f"iterations should be at least three (maxit > 2), got "
                 f"{max_it}."
             )
-            logger.error(message)
-            raise ValueError(message)
 
         vrbs = []
         for vari in self.variables:
@@ -2992,7 +2978,7 @@ class SRMI(Serializable):
         try:
             import plotly.express as px
         except ImportError as e:
-            message = (
+            fail(
                 "SRMI.plot_convergence() needs the 'plotly' package, "
                 "which isn't installed - it's optional (nothing about "
                 "running SRMI itself needs it, only this diagnostic "
@@ -3002,18 +2988,15 @@ class SRMI(Serializable):
                 "with the SRMI, so this works just as well on an "
                 "SRMI.load()ed object in a totally separate "
                 "process/environment from the one that ran the "
-                "imputation, any time after."
+                "imputation, any time after.",
+                error=ImportError, cause=e,
             )
-            logger.error(message)
-            raise ImportError(message) from e
 
         if parameter not in ("both", "mean", "sd"):
-            message = (
+            fail(
                 f"SRMI.plot_convergence(): parameter={parameter!r} not "
                 f"recognized - use 'both', 'mean', or 'sd'."
             )
-            logger.error(message)
-            raise ValueError(message)
 
         chain_mean, chain_std = self._collect_chain_arrays()
         df_long = convergence_long_table(chain_mean=chain_mean, chain_std=chain_std)
@@ -3071,12 +3054,10 @@ class SRMI(Serializable):
             elif isinstance(vi, str):
                 match = next((v for v in self.variables if v.impute_var == vi), None)
                 if match is None:
-                    message = (
+                    fail(
                         f"No variable named {vi!r} in self.variables - have: "
                         f"{[v.impute_var for v in self.variables]}."
                     )
-                    logger.error(message)
-                    raise ValueError(message)
                 resolved.append(match)
             else:
                 raise TypeError(
@@ -3193,24 +3174,21 @@ class SRMI(Serializable):
         try:
             import plotly.express as px
         except ImportError as e:
-            message = (
+            fail(
                 "SRMI.plot_imputation_quality() needs the 'plotly' "
                 "package, which isn't installed - it's optional (nothing "
                 "about running SRMI itself needs it, only this diagnostic "
                 "plot). Install it with `uv add --dev plotly` (or `pip "
                 "install plotly`), then call this again - it works just "
-                "as well on an SRMI.load()ed object as on one you just ran."
+                "as well on an SRMI.load()ed object as on one you just ran.",
+                error=ImportError, cause=e,
             )
-            logger.error(message)
-            raise ImportError(message) from e
 
         if kind not in ("density", "strip", "box"):
-            message = (
+            fail(
                 f"SRMI.plot_imputation_quality(): kind={kind!r} not "
                 f"recognized - use 'density', 'strip', or 'box'."
             )
-            logger.error(message)
-            raise ValueError(message)
 
         variables = self._resolve_variables(variable)
         data = self._observed_vs_imputed_data(variables)
@@ -3271,7 +3249,7 @@ class SRMI(Serializable):
         as categorical rather than mis-coding them as numeric.
         """
         declared = vari.declared_categories()
-        codes = [c for c, order in getattr(vari, "categories", {}).items() if order is None]
+        codes = [c for c, order in vari.categories.items() if order is None]
         model = vari.model if isinstance(vari.model, list) else []
         return declared + [c for c in model if c in codes and c not in declared]
 
@@ -3485,34 +3463,27 @@ class SRMI(Serializable):
         try:
             import plotly.express as px
         except ImportError as e:
-            message = (
+            fail(
                 "SRMI.plot_propensity() needs the 'plotly' package, "
                 "which isn't installed - it's optional (nothing about "
                 "running SRMI itself needs it, only this diagnostic "
                 "plot). Install it with `uv add --dev plotly` (or `pip "
                 "install plotly`), then call this again - it works just "
-                "as well on an SRMI.load()ed object as on one you just ran."
+                "as well on an SRMI.load()ed object as on one you just ran.",
+                error=ImportError, cause=e,
             )
-            logger.error(message)
-            raise ImportError(message) from e
 
         if kind not in ("density", "binned_mean"):
-            message = (
+            fail(
                 f"SRMI.plot_propensity(): kind={kind!r} not recognized - "
                 f"use 'density' or 'binned_mean'."
             )
-            logger.error(message)
-            raise ValueError(message)
 
         if kind == "binned_mean" and n_bins < 2:
-            message = f"SRMI.plot_propensity(): n_bins={n_bins} must be >= 2."
-            logger.error(message)
-            raise ValueError(message)
+            fail(f"SRMI.plot_propensity(): n_bins={n_bins} must be >= 2.")
 
         if kind == "density" and cv_folds < 2:
-            message = f"SRMI.plot_propensity(): cv_folds={cv_folds} must be >= 2."
-            logger.error(message)
-            raise ValueError(message)
+            fail(f"SRMI.plot_propensity(): cv_folds={cv_folds} must be >= 2.")
 
         variables = self._resolve_variables(variable)
         data = self._propensity_data(variables, parameters=lightgbm_parameters)
@@ -3583,11 +3554,19 @@ class SRMI(Serializable):
             )
 
     def pipe(self, pipe, pipe_args=None):
+        """
+        Change the data and each implicate: df = pipe(df, **pipe_args).
+
+        The data has every column, and the implicates only the index and what
+        changes from one to another, so pipe has to work on both, e.g. rounding
+        or filtering on the index. To add what's worked out from the completed data, see
+        save_appended_cols_to_implicates().
+        """
         if pipe_args is None:
             pipe_args = {}
 
         for obji in self.df_containers:
-            obji = obji.df.pipe(pipe, **pipe_args)
+            obji.df = obji.df.pipe(pipe, **pipe_args)
 
     @property
     def paths_full(self) -> list[str]:

@@ -45,7 +45,7 @@ def many_small(srmi, categories: dict, models: list[tuple]) -> list[tuple]:
     df = nw.from_native(srmi.df).lazy().collect().to_polars()
     text = {c for c, dtype in df.schema.items() if dtype in _TEXT}
     #   (the value of the people it wasn't asked of isn't one of its categories)
-    no_values = {v.impute_var: getattr(v, "no_value", None) for v in srmi.variables}
+    no_values = {v.impute_var: v.no_value for v in srmi.variables}
     checked, out = {}, []
     for variable, predictors in models:
         declared = {*text, *variable.declared_categories()}

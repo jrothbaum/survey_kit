@@ -7,7 +7,7 @@ are added together ([["major_occupation", "occupation"], ["major_industry",
 
 from __future__ import annotations
 
-from ... import logger
+from ...utilities.logging import fail
 
 
 def group_sets(group_levels) -> list[list[str]]:
@@ -33,9 +33,7 @@ def group_sets(group_levels) -> list[list[str]]:
         elif len({tuple(levels) for levels in sets}) < len(sets):
             problem = "it has the same list twice"
     if problem:
-        message = f"group_levels={group_levels}: {problem}"
-        logger.error(message)
-        raise ValueError(message)
+        fail(f"group_levels={group_levels}: {problem}")
     return sets
 
 

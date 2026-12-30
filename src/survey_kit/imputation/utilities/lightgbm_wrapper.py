@@ -33,6 +33,7 @@ from ...utilities.dataframe import (
     lazy_backend,
 )
 from ...utilities.random import set_seed, generate_seed
+from ...utilities.logging import fail
 #   Objective isn't used in this file's own code - see the module-level
 #   comment near the bottom of this file for why it's re-exported
 #   anyway ("as Objective" makes that explicit to linters).
@@ -758,12 +759,11 @@ class Survey_kit_Lightgbm:
     ) -> IntoFrameT:
         if df_predict is not None or df_predict_processed is not None:
             if df_predict_processed is not None and merged_to_input and df_predict is None:
-                message = (
+                fail(
                     "predict(): merged_to_input=True needs the original df_predict "
-                    "(to merge onto) - passing only df_predict_processed isn't enough."
+                    "(to merge onto) - passing only df_predict_processed isn't enough.",
+                    error=Exception,
                 )
-                logger.error(message)
-                raise Exception(message)
 
             #   Predict on new data
             nw_type = NarwhalsType(

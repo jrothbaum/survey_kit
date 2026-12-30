@@ -26,7 +26,7 @@ from copy import deepcopy
 
 import narwhals as nw
 
-from .. import logger
+from ..utilities.logging import fail
 from .groups import _drop_columns
 from .utilities.group_sets import as_given, group_columns, group_sets
 from .utilities.leaf_donor_matching import AVOID
@@ -140,7 +140,7 @@ def prepare(srmi) -> None:
     imputed = [v.impute_var for v in srmi.variables]
     no_values = {v.impute_var: v.no_value for v in srmi.variables if _has_universe(v)}
     for i, variable in enumerate(srmi.variables):
-        if not getattr(variable, "same_as", None):
+        if not variable.same_as:
             continue
         name, other = variable.same_as
         column = _columns(name)
@@ -164,14 +164,12 @@ def prepare(srmi) -> None:
         share = df.lazy().select(nw.col(column["same"]).mean()).collect().item()
         if share is None or share in (0, 1):
             problem = {None: "nobody reported both", 0: "nobody's are the same", 1: "everyone's are the same"}[share]
-            message = f"{name}: same_as={other!r} needs people who reported both, some the same and some not, and {problem}"
-            logger.error(message)
-            raise ValueError(message)
+            fail(f"{name}: same_as={other!r} needs people who reported both, some the same and some not, and {problem}")
         srmi.df = df.to_native()
 
 
 def _has_universe(variable: Variable) -> bool:
-    return getattr(variable, "has_universe", variable.parent is not None)
+    return variable.parent is not None if variable.has_universe is None else variable.has_universe
 
 
 def _is_has_other(function) -> bool:

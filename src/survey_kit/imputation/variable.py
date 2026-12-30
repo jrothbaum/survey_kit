@@ -15,6 +15,7 @@ from ..utilities.dataframe import (
     apply_expr,
 )
 from ..utilities.compress import compress_df
+from ..utilities.logging import fail
 
 #   SRMI modules
 from .selection import Selection
@@ -43,13 +44,37 @@ def default_parameters(modeltype: Variable.ModelType, impute_var: str) -> dict:
         "OrderedCategorical": "categories=[...]",
     }.get(modeltype.name)
     if required is not None:
-        message = (
+        fail(
             f"{impute_var}: ModelType.{modeltype.name} needs "
             f"parameters=Parameters.{modeltype.name}({required})"
         )
-        logger.error(message)
-        raise ValueError(message)
     return getattr(Parameters, modeltype.name)()
+
+
+def yes_no_parameters(modeltype, parameters: dict, donate_list: list[str] | None = None) -> dict | None:
+    """
+    The same model's parameters for a yes/no, instead of the amount or category
+    that they were for. donate_list: what its donors give, instead of what
+    they gave for that. None if this model can't be used for a yes/no.
+    """
+    parameters = dict(parameters)
+    if isinstance(modeltype, own_model.Imputer):
+        #   The same model, fit to a True/False variable
+        if own_model.draws(modeltype):
+            return parameters
+        #   (an amount with error=Random has none of pmm's settings)
+        parameters = {**Parameters.pmm(), **parameters, "error": Parameters.ErrorDraw.pmm}
+    elif modeltype == Variable.ModelType.LightGBM:
+        parameters["parameters"] = {**(parameters.get("parameters") or {}), "objective": "binary"}
+        #   (with any quantiles, it would be a quantile regression)
+        parameters["quantiles"] = []
+    elif modeltype == Variable.ModelType.Regression:
+        parameters["model"] = Parameters.RegressionModel.Logit
+    else:
+        return None
+    if donate_list is not None:
+        parameters["donate_list"] = donate_list
+    return parameters
 
 
 class Variable(Serializable):
@@ -97,12 +122,11 @@ class Variable(Serializable):
 
     def __setattr__(self, name, value):
         if name in Variable._moved_settings:
-            message = (
+            fail(
                 f"Variable.{name} was removed - set "
-                f"Variable.{Variable._moved_settings[name]} instead"
+                f"Variable.{Variable._moved_settings[name]} instead",
+                error=AttributeError,
             )
-            logger.error(message)
-            raise AttributeError(message)
         super().__setattr__(name, value)
 
     class ModelType(Enum):
@@ -654,6 +678,36 @@ class Variable(Serializable):
         #       [] for numbers in their own order, or None if there's no order}
         self.categories = {}
 
+        #   What SRMI fills in, from add()'s options and the other variables:
+        #   - the question it was made for (a step in imputing it has another name)
+        self.question = None
+        #   - whether its model gets every predictor, what to add to that, and whether
+        #       it goes in the other variables' models (if not, only in group_levels=)
+        self.predict_from_everything = False
+        self.also_predict_from = []
+        self.in_every_model = True
+        #   - whose answers are in its model: {group: variables}, and whether the
+        #       others' answers to the same question are
+        self.household = {}
+        self.same_question = True
+        #   - same_as=: [this variable, the other one]
+        self.same_as = None
+        #   - whether add() gave it a universe (None: only if it has a parent)
+        self.has_universe = None
+        #   - what else changes when it's imputed (see groups.changed_by()): larger
+        #       groups, {group: [values, groups]}; variables only asked after it; and others
+        self.group_lookup = {}
+        self.asked_after = []
+        self.group_refresh = []
+        #   - what its donors also give: {variable: its y/n}, and {larger group: the
+        #       variable it goes with}
+        self.follow_ups = {}
+        self.donated_groups = {}
+        #   - which member it's for, when a group's members are drawn separately
+        self.roles = None
+        #   - (the category, the step), for a step of an ordered category
+        self.step_of = None
+
         #   No selection/pre-selection on hot deck, stat match, or a
         #       two-sample regression that's just reloading a previously
         #       persisted model (load_from_save) - there's no model
@@ -933,23 +987,19 @@ class Variable(Serializable):
         is_own_model = isinstance(modeltype, own_model.Imputer)
 
         if modeltype not in supported and not is_own_model:
-            message = (
+            fail(
                 f"Variable.two_part(): modeltype={modeltype} isn't a "
                 f"semicontinuous-shaped mean-regression/donation "
                 f"modeltype - supported: {[m.name for m in supported]}."
             )
-            logger.error(message)
-            raise ValueError(message)
 
         if not parameters:
             parameters = default_parameters(modeltype, impute_var)
         if two_sample and parameters.get("is_boolean"):
-            message = (
+            fail(
                 f"{impute_var}: two_part() with TwoSampleRegression(is_boolean=True) - parameters= is for the "
                 "amount, which isn't a y/n. Leave out is_boolean (yn_parameters= is for the y/n)"
             )
-            logger.error(message)
-            raise ValueError(message)
 
         no_yn_signal = (
             yn_var is None
@@ -1008,14 +1058,12 @@ class Variable(Serializable):
         yn_predictors = yn_model if yn_model is not None else model
 
         if creating and value_if_no is None:
-            message = (
+            fail(
                 f"{impute_var}: two_part(value_if_no=None) needs yn_var - "
                 f"with 'no' stored as missing, a null {impute_var} can't "
                 f"tell 'no' from a missing value, so y/n can't be derived "
                 f"from it"
             )
-            logger.error(message)
-            raise ValueError(message)
 
         #   How an observed value reads as y/n: anything but value_if_no,
         #       or, when "no" is stored as missing, anything at all
@@ -1122,23 +1170,15 @@ class Variable(Serializable):
         elif isinstance(yn_modeltype, own_model.Imputer):
             yn_parameters = default_parameters(yn_modeltype, yn_var or impute_var)
         elif yn_modeltype is not None:
-            message = (
+            fail(
                 f"{impute_var}: two_part() got yn_modeltype without "
                 f"yn_parameters - can't auto-derive parameters for a "
                 f"modeltype different from value's own; pass "
                 f"yn_parameters too."
             )
-            logger.error(message)
-            raise ValueError(message)
         elif is_own_model:
-            #   The same model, fit to a True/False variable
             yn_modeltype = modeltype
-            #   (an amount with error=Random has none of pmm's settings)
-            yn_parameters = deepcopy(parameters)
-            if not own_model.draws(modeltype):
-                yn_parameters = {**Parameters.pmm(), **yn_parameters}
-                yn_parameters["donate_list"] = [impute_var]
-                yn_parameters["error"] = Parameters.ErrorDraw.pmm
+            yn_parameters = yes_no_parameters(modeltype, deepcopy(parameters), donate_list=[impute_var])
         elif two_sample:
             #   Its own version for a y/n, with the same settings. It's saved
             #       and loaded under its own name in the same folder
@@ -1151,7 +1191,6 @@ class Variable(Serializable):
             }
         elif modeltype in direct_swap:
             yn_modeltype = modeltype
-            yn_parameters = deepcopy(parameters)
             #   donate_list means "when you find a donor for THIS
             #       target, also carry these other variables from that
             #       same donor" - copied verbatim from value's own
@@ -1172,21 +1211,7 @@ class Variable(Serializable):
             #       own separate match; a no-op, harmlessly ignored, if
             #       yn ends up drawing via error=Random instead (which
             #       never donates anything at all).
-            yn_parameters["donate_list"] = [impute_var]
-            if modeltype == Variable.ModelType.LightGBM:
-                yn_parameters["parameters"] = deepcopy(
-                    yn_parameters.get("parameters") or {}
-                )
-                yn_parameters["parameters"]["objective"] = "binary"
-                #   Quantile regression is for value: a non-empty
-                #       quantiles list sends the fit down the quantile
-                #       path, which resets the objective to "quantile"
-                yn_parameters["quantiles"] = []
-            else:
-                #   Regression/pmm both carry a plain "model" key
-                #       (RegressionModel enum) regardless of which of
-                #       the two built the dict.
-                yn_parameters["model"] = Parameters.RegressionModel.Logit
+            yn_parameters = yes_no_parameters(modeltype, deepcopy(parameters), donate_list=[impute_var])
         elif modeltype in ordered_categorical_reuse:
             yn_modeltype = Variable.ModelType.OrderedCategorical
             #   Same estimator factory, unmodified - no regressor/
@@ -1451,7 +1476,7 @@ class Variable(Serializable):
         if not isinstance(self.model, list) or not self._splits_on_order():
             return []
         other = {*self._used_as_they_are(), *self.declared_categories()}
-        categories = getattr(self, "categories", {})
+        categories = self.categories
         return [c for c in self.model if categories.get(c) is not None and c not in other]
 
     def _used_as_they_are(self) -> set[str]:
@@ -1468,7 +1493,7 @@ class Variable(Serializable):
         if not isinstance(self.model, list) or not self.needs_indicators():
             return []
         other = {*self.categories_as_ranks(), *self.declared_categories()}
-        return [c for c in self.model if c in getattr(self, "categories", {}) and c not in other]
+        return [c for c in self.model if c in self.categories and c not in other]
 
     def with_categories(self, df: IntoFrameT) -> IntoFrameT:
         """
@@ -1484,7 +1509,7 @@ class Variable(Serializable):
             as_they_are = self._used_as_they_are()
             changed = [
                 pl.col(c).cast(pl.String)
-                for c, order in getattr(self, "categories", {}).items()
+                for c, order in self.categories.items()
                 if order is None and c in self.model and c in names and schema[c].is_numeric() and c not in as_they_are
             ]
         for c in self.categories_as_ranks():
@@ -1536,9 +1561,6 @@ class Variable(Serializable):
             model_vars = fb.columns
         return (fb, fb_rhs, model_vars)
 
-    #   (the variable, and the step it is of it: see step_models())
-    step_of: tuple[str, str] | None = None
-
     def tuned_as(self) -> tuple[str, str]:
         """The variable and the model that tuned settings are for."""
         return self.step_of or (self.impute_var, "model")
@@ -1563,13 +1585,12 @@ class Variable(Serializable):
     def check_polyagamma(self) -> None:
         """An error if it needs the optional polyagamma for its group_levels=, and it isn't installed."""
         if self.parameters and self.parameters.get("group_levels") and self.needs_polyagamma():
-            message = (
+            fail(
                 f"{self.impute_var}: a binary model with group_levels needs the "
                 "optional polyagamma package - install survey-kit"
-                "[polyagamma] (e.g. uv add 'survey-kit[polyagamma]')."
+                "[polyagamma] (e.g. uv add 'survey-kit[polyagamma]').",
+                error=ImportError,
             )
-            logger.error(message)
-            raise ImportError(message)
 
     def needs_polyagamma(self) -> bool:
         """
@@ -1630,9 +1651,7 @@ class Variable(Serializable):
         #   Text can't be imputed by a model that predicts a number
         self._validate_text_needs_category_model(df=df, added=added or [])
         if self.modeltype == Variable.ModelType.OrderedCategorical and not (self.parameters or {}).get("categories"):
-            message = f"{self.impute_var}: Parameters.OrderedCategorical() needs categories=[...], from lowest to highest"
-            logger.error(message)
-            raise ValueError(message)
+            fail(f"{self.impute_var}: Parameters.OrderedCategorical() needs categories=[...], from lowest to highest")
 
         if self.modeltype == Variable.ModelType.LightGBM:
             #   If impute_var is a dummy variable, can't run quantile gbm
@@ -1695,9 +1714,7 @@ class Variable(Serializable):
             model = "RegressionModel.Logit" if logit else f"LightGBM's objective={parameters['parameters']['objective']!r}"
             other = "RegressionModel.OLS" if logit else "objective='regression'"
             problem = f"{model} is for a yes/no. Use {other} for an amount, or add_category() for a category"
-        message = f"{self.impute_var}: it has values such as {found.item(0, 0)}, and {problem}"
-        logger.error(message)
-        raise ValueError(message)
+        fail(f"{self.impute_var}: it has values such as {found.item(0, 0)}, and {problem}")
 
     def _validate_require_exclude_overlap(self):
         """
@@ -1720,13 +1737,12 @@ class Variable(Serializable):
 
         overlap = set(self.predictors.require).intersection(self.predictors.exclude)
         if len(overlap):
-            message = (
+            fail(
                 f"{self.impute_var}: predictors_require and predictors_exclude "
                 f"overlap on {sorted(overlap)} - a variable can't be both "
-                f"required and excluded."
+                f"required and excluded.",
+                error=Exception,
             )
-            logger.error(message)
-            raise Exception(message)
 
     def _validate_estimator_available(self, df: IntoFrameT):
         """
@@ -1773,7 +1789,7 @@ class Variable(Serializable):
                 c for c in referenced if schema[c] in non_numeric_dtypes
             ]
             if not_continuous:
-                message = (
+                fail(
                     f"{self.impute_var}: categorical_feature columns "
                     f"{not_continuous} are referenced in model= (a formula) "
                     f"with a non-numeric dtype - a bare reference there "
@@ -1782,17 +1798,16 @@ class Variable(Serializable):
                     f"casting to apply to. Either leave these columns out of "
                     f"the formula entirely, or pass a numeric-coded version "
                     f"of the column if it needs to appear there as a plain "
-                    f"continuous term too."
+                    f"continuous term too.",
+                    error=Exception,
                 )
-                logger.error(message)
-                raise Exception(message)
 
     def _user_steps_before(self, added: list[Variable]) -> bool:
         """
         Do the user's own steps, for this variable or its y/n, run before
         it's imputed? They can change it.
         """
-        names = (self.impute_var, getattr(self, "parent", None))
+        names = (self.impute_var, self.parent)
         steps = [
             step
             for v in [self, *(v for v in added if v.impute_var in names)]
@@ -1823,14 +1838,12 @@ class Variable(Serializable):
         dtype = nw.from_native(df).lazy().collect_schema().get(self.impute_var)
         if dtype not in (nw.String, nw.Categorical, nw.Enum) or self._user_steps_before(added):
             return
-        message = (
+        fail(
             f"{self.impute_var} is text ({dtype}), and {self.modeltype.name} only imputes "
             f"numbers and True/False variables. Use srmi.add_category({self.impute_var!r}), or if the "
             f"categories have an order, srmi.add_category({self.impute_var!r}, ordered=True, categories=[...]). "
             "In a Variable, use modeltype=Variable.ModelType.Multinomial or OrderedCategorical."
         )
-        logger.error(message)
-        raise ValueError(message)
 
     def _validate_match_on(self, df: IntoFrameT, added: list[Variable]):
         """
@@ -1865,14 +1878,12 @@ class Variable(Serializable):
             return
 
         if "C(" in self.model:
-            message = (
+            fail(
                 f"{self.impute_var}: TwoSampleRegression's model= can't "
                 f"contain C(...)/factor terms ({self.model!r}). Use a list "
                 f"of predictors instead: text and the columns in "
                 f"SRMI(categorical=, ordered=) are categories."
             )
-            logger.error(message)
-            raise ValueError(message)
 
     def union_required_predictors(self, formula: str) -> str:
         """
@@ -1929,9 +1940,7 @@ class Variable(Serializable):
                 full_donate.extend(self.parameters["donate_list"])
 
         if len(set(full_donate).intersection(reserved_names)):
-            message = f"One of the variables to impute {full_donate} is a reserved variable in the SRMI implementation ({reserved_names})"
-            logger.error(message)
-            raise Exception(message)
+            fail(f"One of the variables to impute {full_donate} is a reserved variable in the SRMI implementation ({reserved_names})", error=Exception)
 
     def _validate_lightgbm_boolean_quantile(self, df: IntoFrameT):
         """
@@ -1962,9 +1971,7 @@ class Variable(Serializable):
         if type(params_lgbm) is dict:
             if "objective" in params_lgbm.keys():
                 if impute_type == nw.Boolean and params_lgbm["objective"] == "quantile":
-                    message = f"{self.impute_var} is boolean.  Cannot run quantile regression (objective=quantile) in LightGBM with a boolean dependent variable."
-                    logger.error(message)
-                    raise Exception(message)
+                    fail(f"{self.impute_var} is boolean.  Cannot run quantile regression (objective=quantile) in LightGBM with a boolean dependent variable.", error=Exception)
 
     def _validate_hot_deck_remove_donates(self):
         """
@@ -2063,9 +2070,7 @@ class Variable(Serializable):
                         nw.any_horizontal(df_bad.columns, ignore_nulls=True)
                     )
                 ):
-                    message = f"Cannot have missing values in donate_vars ({additional_donates} with non-missing value in '{self.impute_var}').  It will result in missings at the end of the imputation"
-                    logger.error(message)
-                    raise Exception(message)
+                    fail(f"Cannot have missing values in donate_vars ({additional_donates} with non-missing value in '{self.impute_var}').  It will result in missings at the end of the imputation", error=Exception)
 
         #   Donate vars shouldn't be in model
         #       Remove them and note it

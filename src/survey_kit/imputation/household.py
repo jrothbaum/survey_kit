@@ -6,12 +6,14 @@ gives their names, to put in the models you want them in.
 
 from __future__ import annotations
 
+from functools import partial
+
 import narwhals as nw
 import polars as pl
 
-from .. import logger
 from ..utilities.dataframe import apply_expr, expression_kind
 from ..utilities.inputs import list_input
+from ..utilities.logging import fail
 from .groups import Group
 
 
@@ -334,6 +336,4 @@ def _from(columns: dict[str, list[str]], variables: tuple[str, ...]) -> list[str
     return [name for name, used in columns.items() if not variables or set(used) & set(variables)]
 
 
-def _fail(message: str) -> None:
-    logger.error(f"Household: {message}")
-    raise ValueError(f"Household: {message}")
+_fail = partial(fail, about="Household")

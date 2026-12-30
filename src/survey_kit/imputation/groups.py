@@ -33,6 +33,7 @@ import polars as pl
 
 from .. import logger
 from ..serializable import Serializable
+from ..utilities.logging import fail
 
 
 class Group(Serializable):
@@ -152,13 +153,12 @@ class Group(Serializable):
             for i, ci in enumerate(self.index)
         ]
 
-    #   (groups saved before count_missing and prefix existed load without them)
     def _start(self, name: str) -> str:
-        return getattr(self, "prefix", None) or f"{name}_"
+        return self.prefix or f"{name}_"
 
     def others_name(self, name: str, var: str) -> str:
         """The sum over the other members."""
-        prefix = getattr(self, "prefix", None)
+        prefix = self.prefix
         return f"{prefix}{var}" if prefix else f"{name}_oth_{var}"
 
     def total_name(self, name: str, var: str) -> str:
@@ -174,7 +174,7 @@ class Group(Serializable):
         return (
             [self.others_name(name, var)]
             + ([self.total_name(name, var)] if self.total else [])
-            + ([self.missing_name(name, var)] if getattr(self, "count_missing", False) else [])
+            + ([self.missing_name(name, var)] if self.count_missing else [])
         )
 
     def summaries_of(self, var: str) -> list[str]:
@@ -207,7 +207,7 @@ class Group(Serializable):
         own = nw.when(self._member(name)).then(value).otherwise(0)
         total = own.sum().over(*self.index_columns(name))
         others = total - own
-        alone_value = getattr(self, "alone_value", 0)
+        alone_value = self.alone_value
         if alone_value != 0:
             member = self._member(name).cast(nw.Int64)
             n_others = member.sum().over(*self.index_columns(name)) - member
@@ -215,7 +215,7 @@ class Group(Serializable):
         exprs = [others.alias(self.others_name(name, var))]
         if self.total:
             exprs.append(total.alias(self.total_name(name, var)))
-        if getattr(self, "count_missing", False):
+        if self.count_missing:
             missing = (self._member(name) & nw.col(var).is_null()).cast(nw.Int64)
             exprs.append(
                 (missing.sum().over(*self.index_columns(name)) - missing).alias(self.missing_name(name, var))
@@ -242,11 +242,11 @@ def changed_by(variable) -> list[str]:
     """
     names = [
         variable.impute_var,
-        getattr(variable, "question", None),
+        variable.question,
         *((variable.parameters or {}).get("donate_list") or []),
-        *getattr(variable, "group_refresh", []),
-        *getattr(variable, "group_lookup", {}),
-        *getattr(variable, "asked_after", []),
+        *variable.group_refresh,
+        *variable.group_lookup,
+        *variable.asked_after,
     ]
     return [name for name in dict.fromkeys(names) if name is not None]
 
@@ -510,9 +510,7 @@ def shared_value(
     """
     from copy import deepcopy
 
-    from .imputer import Imputer, draws
-    from .parameters import Parameters
-    from .variable import Variable, default_parameters
+    from .variable import Variable, default_parameters, yes_no_parameters
 
     g = groups[group]
     v = variable.impute_var
@@ -556,26 +554,9 @@ def shared_value(
     #   B: same as the partner?
     if eq_modeltype is None:
         eq_modeltype = variable.modeltype
-        eq_parameters = deepcopy(variable.parameters)
-        own = isinstance(eq_modeltype, Imputer)
-        if not draws(eq_modeltype):
-            eq_parameters["donate_list"] = []
-        if own:
-            #   The same model, fit to a True/False variable
-            if not draws(eq_modeltype):
-                eq_parameters["error"] = Parameters.ErrorDraw.pmm
-        elif eq_modeltype == Variable.ModelType.Regression:
-            eq_parameters["model"] = Parameters.RegressionModel.Logit
-        elif eq_modeltype == Variable.ModelType.LightGBM:
-            eq_parameters["parameters"] = {
-                **(eq_parameters.get("parameters") or {}),
-                "objective": "binary",
-            }
-            eq_parameters["quantiles"] = []
-        else:
-            raise ValueError(
-                f"shared_value: pass eq_modeltype and eq_parameters for {eq_modeltype}"
-            )
+        eq_parameters = yes_no_parameters(eq_modeltype, deepcopy(variable.parameters), donate_list=[])
+        if eq_parameters is None:
+            fail(f"shared_value: pass eq_modeltype and eq_parameters for {eq_modeltype}")
     copy_partner = (
         nw.when((r == 2) & nw.col(pbase) & eq & own_base)
         .then(_partner_value(g, group, v))

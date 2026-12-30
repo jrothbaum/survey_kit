@@ -16,7 +16,7 @@ from numba import jit, prange
 
 from ...utilities.dataframe import NarwhalsType, lazy_backend
 from ...utilities.random import set_seed, RandomNumberGenerator
-from ... import logger
+from ...utilities.logging import fail
 
 TAIL_TYPES = {
     "gaussian": 0,
@@ -634,16 +634,12 @@ class DrawFromQuantileVectors:
         try:
             self.tail_lower = TAIL_TYPES[tail_lower]
         except KeyError:
-            message = f"{tail_lower} is not an acceptable tail value.  Acceptable tails are {list(TAIL_TYPES.keys())}"
-            logger.error(message)
-            raise Exception(message)
+            fail(f"{tail_lower} is not an acceptable tail value.  Acceptable tails are {list(TAIL_TYPES.keys())}", error=Exception)
 
         try:
             self.tail_upper = TAIL_TYPES[tail_upper]
         except KeyError:
-            message = f"{tail_upper} is not an acceptable tail value.  Acceptable tails are {list(TAIL_TYPES.keys())}"
-            logger.error(message)
-            raise Exception(message)
+            fail(f"{tail_upper} is not an acceptable tail value.  Acceptable tails are {list(TAIL_TYPES.keys())}", error=Exception)
 
         self.n_obs = self.quantiles.shape[0]
         self.n_quantiles = self.quantiles.shape[1]

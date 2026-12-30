@@ -1,9 +1,12 @@
 #   Default Logging setup and basic logging function to call
+from __future__ import annotations
+
 import sys
 import os
 import logging
 from copy import deepcopy
 from contextlib import contextmanager
+from typing import NoReturn
 
 
 def set_logging(
@@ -60,6 +63,27 @@ def set_logging(
             handlers=handlers,
             level=level,
         )
+
+
+def fail(
+    message: str,
+    error: type[Exception] = ValueError,
+    about: str = "",
+    log: logging.Logger | None = None,
+    cause: Exception | None = None,
+) -> NoReturn:
+    """
+    Log an error, then raise it.
+
+    about: what the message is about, put before it as "about: message".
+    log: by default survey_kit's logger. cause: raise it "from" this one.
+    """
+    if about:
+        message = f"{about}: {message}"
+    (logging.getLogger("survey_kit") if log is None else log).error(message)
+    if cause is None:
+        raise error(message)
+    raise error(message) from cause
 
 
 def close_logger(log: logging.Logger) -> None:

@@ -11,7 +11,10 @@ from .utilities.lasso import Lasso as rep_lasso
 from ..utilities.dataframe import winsorize_by_percentiles
 from ..serializable import Serializable
 
+from ..utilities.logging import fail
 from .. import logger
+
+NO_LIGHTGBM = "Selecting predictors with LightGBM isn't implemented yet. Use Selection.Method.LASSO, Stepwise or Custom"
 
 
 class Selection(Serializable):
@@ -89,7 +92,8 @@ class Selection(Serializable):
             return deepcopy(locals())
 
         def lightgbm():
-            return {}
+            """Not implemented yet."""
+            fail(NO_LIGHTGBM, error=NotImplementedError)
 
         def stepwise(
             nfolds: int = 5,
@@ -338,8 +342,9 @@ class Selection(Serializable):
         sub_log.info(f"         Selected model: ~{fb.rhs()}")
         return f"~{fb.rhs()}"
 
-    def lightgbm(self, df: IntoFrameT, y: str, formula: str, weight: str = ""):
-        pass
+    def lightgbm(self, df: IntoFrameT, y: str, formula: str, weight: str = "", sub_log: logging | None = None):
+        """Not implemented yet."""
+        fail(NO_LIGHTGBM, error=NotImplementedError)
 
     def stepwise(
         self,

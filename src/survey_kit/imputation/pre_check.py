@@ -88,7 +88,7 @@ def find(srmi, predictors_of, threshold: float = THRESHOLD) -> tuple[list[dict],
         threads = min(threads, srmi.parallel.call_inputs.max_cpus)
 
     #   Codes (see SRMI.add_category) aren't amounts
-    codes = [c for c, order in getattr(srmi, "categories", {}).items() if order is None]
+    codes = [c for c, order in srmi.categories.items() if order is None]
     found, failed = [], []
     for name, (predictors, where) in checks.items():
         #   It's only a check: a problem in it shouldn't stop the others
@@ -168,11 +168,11 @@ def small_categories(srmi, predictors_of) -> list[dict]:
         if not v.impute_var.startswith("___") and getattr(v.modeltype, "name", "") in _GROUPED_MODELS
     ]  # fmt: skip
     #   (the variables' own include a partner's: see add_variables._use_categories())
-    categories = {**(getattr(srmi, "categories", None) or {})}
+    categories = dict(srmi.categories)
     for variable, _ in models:
-        categories.update(getattr(variable, "categories", None) or {})
+        categories.update(variable.categories)
     leave_out = "in_every_model=False if it's imputed, or take it out of predictors=."
-    if getattr(srmi, "simple_model_records", None):
+    if srmi.simple_model_records:
         leave_out = "exclude_global= in simple_model()."
     out = {}
     for variable, found in many_small(srmi, categories, models):

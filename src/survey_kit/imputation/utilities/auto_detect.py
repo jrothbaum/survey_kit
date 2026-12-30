@@ -29,6 +29,7 @@ from ..variable import Variable
 from ..parameters import Parameters
 from .group_sets import as_given, group_columns, group_sets
 from ... import logger
+from ...utilities.logging import fail
 
 #   Everything here works through plain narwhals (nw.Expr/nw.col/
 #       schema dtype checks) rather than assuming a polars-native df -
@@ -129,26 +130,22 @@ def _default_parameters(
         parameters = Parameters.Multinomial(group_levels=group_levels or None)
     elif modeltype == Variable.ModelType.OrderedCategorical:
         if not ordered_categories_for_var:
-            message = (
+            fail(
                 f"auto_detect: {var!r} is ordered_categorical but has no "
                 f"entry in ordered_categories - the category order can't "
                 f"be inferred from the data, it must be given explicitly "
                 f"(ordered_categories={{{var!r}: [...]}})."
             )
-            logger.error(message)
-            raise ValueError(message)
         parameters = Parameters.OrderedCategorical(
             categories=ordered_categories_for_var, group_levels=group_levels or None
         )
     else:
-        message = (
+        fail(
             f"auto_detect: no built-in default Parameters for "
             f"modeltype={modeltype!r} - pass an explicit "
             f"(modeltype, parameters) tuple in `model=` for {var!r} instead "
             f"of a bare ModelType."
         )
-        logger.error(message)
-        raise ValueError(message)
 
     if group_levels and modeltype not in _GROUP_LEVELS_SUPPORTED_MODELTYPES:
         logger.info(
@@ -329,12 +326,10 @@ def build_simple_model_variables(
         variables_to_impute = list(variables_to_impute)
         missing = [c for c in variables_to_impute if c not in columns]
         if missing:
-            message = (
+            fail(
                 f"auto_detect: variables_to_impute contains column(s) not "
                 f"present in df: {missing} - have: {columns}."
             )
-            logger.error(message)
-            raise ValueError(message)
 
     value_var_names = set(yn_pairs.keys())
     yn_var_names = set(yn_pairs.values())

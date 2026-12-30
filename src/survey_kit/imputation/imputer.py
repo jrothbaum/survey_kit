@@ -15,6 +15,7 @@ import polars as pl
 
 from .. import logger
 from ..utilities.random import RandomNumberGenerator, generate_seed
+from ..utilities.logging import fail
 
 
 @dataclass
@@ -136,31 +137,26 @@ def draws(modeltype) -> bool:
     return isinstance(modeltype, Imputer) and modeltype.returns is Draws
 
 
-def _fail(message: str, error=ValueError) -> None:
-    logger.error(message)
-    raise error(message)
-
-
 def check(modeltype, impute_var: str) -> None:
     """When a variable is made: is this Imputer (if it is one) complete, and can it be saved?"""
     if isinstance(modeltype, type) and issubclass(modeltype, Imputer):
         name = modeltype.__name__
-        _fail(f"{impute_var}: modeltype= needs {name}(), with parentheses, not {name}")
+        fail(f"{impute_var}: modeltype= needs {name}(), with parentheses, not {name}")
     if not isinstance(modeltype, Imputer):
         return
     name = modeltype.name
     for method in ("fit", "predict"):
         if getattr(type(modeltype), method) is getattr(Imputer, method):
-            _fail(f"{impute_var}: {name} needs a {method}() method")
+            fail(f"{impute_var}: {name} needs a {method}() method")
     if modeltype.returns not in (Predictions, Draws):
-        _fail(
+        fail(
             f"{impute_var}: {name} needs returns = SRMI.Imputer.Predictions or "
             "SRMI.Imputer.Draws, to say what predict() returns"
         )
     try:
         dill.dumps(modeltype, recurse=True)
     except Exception as e:
-        _fail(
+        fail(
             f"{impute_var}: {name} can't be saved, which SRMI needs for running in parallel "
             f"and resuming ({e}). Create what can't be saved in fit() instead of __init__()"
         )
@@ -173,21 +169,21 @@ def check_settings(modeltype, impute_var: str, parameters: dict, dtype) -> None:
     name = modeltype.name
     if draws(modeltype):
         if parameters:
-            _fail(
+            fail(
                 f"{impute_var}: {name} makes its own draws, so parameters= (error=, the matching "
                 "settings, donate_list=) doesn't apply. Remove it"
             )
         return
     if "estimator" not in parameters:
-        _fail(f"{impute_var}: with {name}, parameters= has to be Parameters.Imputer(...)")
+        fail(f"{impute_var}: with {name}, parameters= has to be Parameters.Imputer(...)")
     if dtype is not None and dtype != nw.Boolean and not dtype.is_numeric():
-        _fail(
+        fail(
             f"{impute_var} is {dtype}: predictions are for numbers and True/False variables. "
             "This one needs a model that returns Draws"
         )
     error = parameters["error"]
     if error == Parameters.ErrorDraw.leaf:
-        _fail(f"{impute_var}: error=leaf isn't available for {name}")
+        fail(f"{impute_var}: error=leaf isn't available for {name}")
 
 
 def fitted(imputer: Imputer, X: pl.DataFrame, y: pl.Series, weight: pl.Series | None) -> Imputer:
@@ -221,33 +217,33 @@ def predicted(model: Imputer, X: pl.DataFrame, impute_var: str, dtype=None) -> p
     where = f"{impute_var}: {model.name}.predict()"
     returned = model.predict(X, generate_seed(31))
     if not isinstance(returned, model.returns):
-        _fail(f"{where} has to return {model.returns.__name__}(values), not {type(returned).__name__}")
+        fail(f"{where} has to return {model.returns.__name__}(values), not {type(returned).__name__}")
     returned = returned.values
     if isinstance(returned, np.ndarray) and returned.ndim == 1:
         returned = pl.Series(returned.tolist() if returned.dtype == object else returned)
     if not isinstance(returned, pl.Series):
         got = f"shape {returned.shape}" if isinstance(returned, np.ndarray) else type(returned).__name__
-        _fail(f"{where} needs values that are a polars Series or a one-dimensional numpy array, not {got}")
+        fail(f"{where} needs values that are a polars Series or a one-dimensional numpy array, not {got}")
     if len(returned) != X.height:
-        _fail(f"{where} returned {len(returned):,} values for {X.height:,} rows")
+        fail(f"{where} returned {len(returned):,} values for {X.height:,} rows")
     bad = returned.null_count()
     if returned.dtype.is_float():
         bad += int((~returned.is_finite()).sum())
     if bad:
-        _fail(f"{where} returned {bad:,} missing or infinite values")
+        fail(f"{where} returned {bad:,} missing or infinite values")
     returned = returned.alias(impute_var)
 
     number = returned.dtype.is_numeric() or returned.dtype == pl.Boolean
     if not draws(model) or dtype.is_numeric():
         if not number:
-            _fail(f"{where} has to return numbers, not {returned.dtype}")
+            fail(f"{where} has to return numbers, not {returned.dtype}")
         return returned.cast(pl.Float64) if returned.dtype == pl.Boolean else returned
     if dtype == pl.Boolean:
         if not number or not returned.cast(pl.Float64).is_in([0.0, 1.0]).all():
-            _fail(f"{where} has to return True or False (or 1 and 0)")
+            fail(f"{where} has to return True or False (or 1 and 0)")
         return returned.cast(pl.Float64) == 1
     if number:
-        _fail(f"{where} has to return values of the variable, which is {dtype}, not {returned.dtype}")
+        fail(f"{where} has to return values of the variable, which is {dtype}, not {returned.dtype}")
     return returned.cast(pl.String)
 
 

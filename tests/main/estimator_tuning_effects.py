@@ -104,7 +104,7 @@ assert 2 <= tuned_1["max_depth"] <= 3, f"tuned max_depth out of range: {tuned_1}
 
 
 class _FakeSRMI:
-    pass
+    verbose = True
 
 
 v_check = Variable(
