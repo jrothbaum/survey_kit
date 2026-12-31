@@ -440,6 +440,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -622,6 +626,52 @@
   
   <span class="md-ellipsis">
     7. A Whole Survey
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    8. Validation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cps-asec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    9. A Real Survey: the CPS
     
   </span>
   
@@ -852,6 +902,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#common-pitfalls-are-handled-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      Common pitfalls are handled for you
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#imputed-values-are-ones-that-people-reported" class="md-nav__link">
     <span class="md-ellipsis">
       Imputed values are ones that people reported
@@ -900,6 +959,15 @@
   <a href="#problems-should-be-easy-to-see" class="md-nav__link">
     <span class="md-ellipsis">
       Problems should be easy to see
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#validation-should-be-easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      Validation should be easy
     </span>
   </a>
   
@@ -1279,6 +1347,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#common-pitfalls-are-handled-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      Common pitfalls are handled for you
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#imputed-values-are-ones-that-people-reported" class="md-nav__link">
     <span class="md-ellipsis">
       Imputed values are ones that people reported
@@ -1332,6 +1409,15 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#validation-should-be-easy" class="md-nav__link">
+    <span class="md-ellipsis">
+      Validation should be easy
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1362,6 +1448,40 @@ pays off more in some jobs. You also don't have to choose a short list of predic
 of work when there are dozens of them.</p>
 <p>If you do know the model you want, you can use a regression, a hot deck or another method, and a different one for each
 variable. See <a href="../choosing-models/">Choosing Models</a>.</p>
+<h2 id="common-pitfalls-are-handled-for-you">Common pitfalls are handled for you<a class="headerlink" href="#common-pitfalls-are-handled-for-you" title="Permanent link">&para;</a></h2>
+<p>Some problems are easy to miss until you look closely at the results, so the defaults handle them:</p>
+<table>
+<thead>
+<tr>
+<th>The pitfall</th>
+<th>What SRMI does</th>
+<th>To turn it off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A category has many small groups, such as detailed occupations, and the model learns their noise</td>
+<td>Each group gets its own effect, and small ones are pulled toward the average</td>
+<td><code>SRMI(auto_group_categoricals=False)</code></td>
+</tr>
+<tr>
+<td>People who live together are imputed as if they were strangers</td>
+<td>With <code>household=</code>, others' answers help to predict the same question, and you choose what else about them does</td>
+<td><code>add(..., same_question=False)</code> for one variable, or <code>Household(..., same_question=False)</code> for all of them</td>
+</tr>
+<tr>
+<td>A flexible model fits the people it's seen too well</td>
+<td>Predictions come from models that haven't seen them</td>
+<td><code>Parameters.LightGBM(cv_folds=0)</code></td>
+</tr>
+<tr>
+<td>A small sample has too little information for a detailed model</td>
+<td>Simpler models when fewer people answered</td>
+<td>Your own settings, in <code>Parameters.LightGBM(parameters=...)</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>How it helps:</strong> you don't have to know about each one ahead of time, or how many people in a group are enough.</p>
 <h2 id="imputed-values-are-ones-that-people-reported">Imputed values are ones that people reported<a class="headerlink" href="#imputed-values-are-ones-that-people-reported" title="Permanent link">&para;</a></h2>
 <p>By default, someone who skipped a question gets the answer of a person with a similar prediction, not the prediction
 itself.</p>
@@ -1373,11 +1493,13 @@ matched to whom, and which variables can't be used to predict each other.</p>
 <p><strong>How it helps:</strong> the answers agree with each other, so nobody has hours but no job. This matters more as the number of
 follow-up questions grows. See <a href="../who-was-asked/">Who Was Asked</a>.</p>
 <h2 id="households-and-couples-are-part-of-the-setup">Households and couples are part of the setup<a class="headerlink" href="#households-and-couples-are-part-of-the-setup" title="Permanent link">&para;</a></h2>
-<p>You describe who belongs together, and which answers are useful to know about the others. SRMI then uses spouses'
-answers to predict each other, imputes one spouse before the other, and gives everyone in a household the same answer to
-a household question. If you ask it to, it also looks for amounts that couples share, such as interest on a joint
-account.</p>
-<p><strong>How it helps:</strong> imputed couples and households look more like real ones, and so does anything you calculate from them,
+<p>You describe who belongs together. SRMI then uses people's answers to a question to predict those of the others in their
+household, imputes one person before the next, and gives everyone in a household the same answer to a household question.
+If you ask it to, it also looks for amounts that couples share, such as interest on a joint account.</p>
+<p>You choose what else goes in the models: the spouse's earnings, or the number of children. Something is only in every
+model if you say so, as each one is another predictor for every variable.</p>
+<p><strong>How it helps:</strong> correlations within couples and households are easier to handle, without reshaping your data. Imputed
+couples and households look more like real ones, and so does anything you calculate from them,
 such as household income. If your data has no groups, leave this out. See
 <a href="../households-and-couples/">Households and Couples</a>.</p>
 <h2 id="common-needs-are-settings-and-the-rest-is-open">Common needs are settings, and the rest is open<a class="headerlink" href="#common-needs-are-settings-and-the-rest-is-open" title="Permanent link">&para;</a></h2>
@@ -1396,6 +1518,16 @@ interrupted. See <a href="../running-and-reviewing/">Running and Checking</a>.</
 and whether the values look reasonable.</p>
 <p><strong>How it helps:</strong> you find out about a mistake before you use the results. See
 <a href="../running-and-reviewing/#before-you-run">Running and Checking</a>.</p>
+<h2 id="validation-should-be-easy">Validation should be easy<a class="headerlink" href="#validation-should-be-easy" title="Permanent link">&para;</a></h2>
+<p>The best test of an imputation is to hide answers you know, impute them, and compare. It's also a lot of work to set up, so
+it's easy to skip. <code>srmi.validate()</code> does it in one call, with the models you've already set up, and lists the estimates
+that are clearly off first.</p>
+<p><strong>How it helps:</strong> you see what your models get wrong, such as a relationship that's too weak, before you rely on it. You can
+also ask how they'd do if a whole group hadn't answered. See <a href="../validation/">Validation</a>.</p>
+<p>It shows how well your models do for people like the ones who answered. It can't tell you whether the people who didn't
+answer are different in ways that the predictors miss. A few estimates will be off by chance, and with only 2 or 3
+completed files, the intervals are rough. A predictor you calculated from an answer before <code>add()</code>, such as a total, still
+has the hidden answer in it, so the results would look better than they are.</p>
 
 
 

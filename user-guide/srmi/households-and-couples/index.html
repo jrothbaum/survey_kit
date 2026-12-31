@@ -442,6 +442,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -608,11 +612,44 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#issue-2-spouses-answers-are-related" class="md-nav__link">
+  <a href="#issue-2-the-answers-of-people-who-live-together-are-related" class="md-nav__link">
     <span class="md-ellipsis">
-      Issue 2: Spouses' answers are related
+      Issue 2: The answers of people who live together are related
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Issue 2: The answers of people who live together are related">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#add-something-else-to-one-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      Add something else to one model
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#or-to-every-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      ... or to every model
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#count-children-workers-or-anything-else" class="md-nav__link">
+    <span class="md-ellipsis">
+      Count children, workers, or anything else
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -711,6 +748,52 @@
   
   <span class="md-ellipsis">
     7. A Whole Survey
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    8. Validation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cps-asec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    9. A Real Survey: the CPS
     
   </span>
   
@@ -1263,11 +1346,44 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#issue-2-spouses-answers-are-related" class="md-nav__link">
+  <a href="#issue-2-the-answers-of-people-who-live-together-are-related" class="md-nav__link">
     <span class="md-ellipsis">
-      Issue 2: Spouses' answers are related
+      Issue 2: The answers of people who live together are related
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Issue 2: The answers of people who live together are related">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#add-something-else-to-one-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      Add something else to one model
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#or-to-every-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      ... or to every model
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#count-children-workers-or-anything-else" class="md-nav__link">
+    <span class="md-ellipsis">
+      Count children, workers, or anything else
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1323,29 +1439,27 @@ accounts, and some answers are about the whole household. If you impute each per
 the couples and households in your completed file won't look like real ones, and neither will anything you
 calculate from them, such as household income or poverty.</p>
 <h2 id="issue-1-srmi-doesnt-know-who-lives-together">Issue 1: SRMI doesn't know who lives together<a class="headerlink" href="#issue-1-srmi-doesnt-know-who-lives-together" title="Permanent link">&para;</a></h2>
-<p>Tell it with <code>groups=</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
+<p>Tell it with <code>household=</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="o">...</span><span class="p">,</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">groups</span><span class="o">=</span><span class="p">{</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>        <span class="s2">&quot;hh&quot;</span><span class="p">:</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Group</span><span class="p">(</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>            <span class="n">index</span><span class="o">=</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>            <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;earnings&quot;</span><span class="p">],</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>            <span class="n">representative</span><span class="o">=</span><span class="n">nw</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;person_number&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>        <span class="p">),</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>        <span class="s2">&quot;couple&quot;</span><span class="p">:</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Group</span><span class="o">.</span><span class="n">pairs</span><span class="p">(</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>            <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>            <span class="n">line</span><span class="o">=</span><span class="s2">&quot;person_number&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>            <span class="n">pointer</span><span class="o">=</span><span class="s2">&quot;spouse_number&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>            <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;interest&quot;</span><span class="p">],</span>
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>        <span class="p">),</span>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    <span class="p">},</span>
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="p">)</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">people</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Household</span><span class="p">(</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">line</span><span class="o">=</span><span class="s2">&quot;person_number&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">partner</span><span class="o">=</span><span class="s2">&quot;spouse_number&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">head</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;person_number&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">)</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">household</span><span class="o">=</span><span class="n">people</span><span class="p">)</span>
 </code></pre></div>
-<p>The names <code>hh</code> and <code>couple</code> are up to you.</p>
-<p><code>Group</code> puts everyone with the same <code>household_id</code> together. <code>Group.pairs</code> matches spouses. Each person has
-the person number of their spouse, or 0 if they don't have one:</p>
+<ul>
+<li><code>unit=</code> is the household's id. Everyone with the same one lives together.</li>
+<li><code>line=</code> is each person's number within the household.</li>
+<li><code>partner=</code> is the number of the person's spouse, or 0 if they don't have one. To include unmarried partners, use a column
+  with their partner's number instead.</li>
+<li><code>head=</code> picks one person in each household, for <a href="#issue-4-one-answer-for-the-whole-household">answers about the whole household</a>.</li>
+</ul>
 <table>
 <thead>
 <tr>
@@ -1376,67 +1490,103 @@ the person number of their spouse, or 0 if they don't have one:</p>
 </tr>
 </tbody>
 </table>
-<p>To include unmarried partners, use a column with their partner's number instead.</p>
-<h2 id="issue-2-spouses-answers-are-related">Issue 2: Spouses' answers are related<a class="headerlink" href="#issue-2-spouses-answers-are-related" title="Permanent link">&para;</a></h2>
-<p><code>sources=</code> lists the answers that are useful to know about the other people in the group. With earnings in
-both groups above, two things are added to every model:</p>
+<h2 id="issue-2-the-answers-of-people-who-live-together-are-related">Issue 2: The answers of people who live together are related<a class="headerlink" href="#issue-2-the-answers-of-people-who-live-together-are-related" title="Permanent link">&para;</a></h2>
+<p>Once SRMI knows who lives together, it uses the others' answers to the same question. Your hours are predicted with your
+spouse's hours, and with the total for everyone else in the household.</p>
+<p>If two of them skipped the question, SRMI imputes one first and uses that value to predict the other. The two are
+then related, as they are for people who answered.</p>
+<h3 id="add-something-else-to-one-model">Add something else to one model<a class="headerlink" href="#add-something-else-to-one-model" title="Permanent link">&para;</a></h3>
+<p>Other things about the spouse and the household can help, too. Your spouse's hours say something about your earnings.
+Ask for them where you add the variable:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="n">partner_variables</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;hours&quot;</span><span class="p">])</span>
+</code></pre></div>
+<p><code>household_variables=</code> is the same for everyone else in the household: the total of an amount, or how many said yes.</p>
+<h3 id="or-to-every-model">... or to every model<a class="headerlink" href="#or-to-every-model" title="Permanent link">&para;</a></h3>
+<p>Some things matter for nearly every question. What your spouse and the rest of your household earn says something about
+how much you work, and whether you're insured. Say that they're for every model:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">people</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Household</span><span class="p">(</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="o">...</span><span class="p">,</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="n">partner_in_every_model</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;education&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">],</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">household_in_every_model</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;earnings&quot;</span><span class="p">],</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">)</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>In one model, in <code>add()</code></th>
+<th>In every model, in <code>Household()</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The spouse's value</td>
+<td><code>partner_variables=</code></td>
+<td><code>partner_in_every_model=</code></td>
+</tr>
+<tr>
+<td>The total for everyone else in the household</td>
+<td><code>household_variables=</code></td>
+<td><code>household_in_every_model=</code></td>
+</tr>
+</tbody>
+</table>
+<p>The same question's answers are there without asking. To leave them out, use <code>same_question=False</code> in either place.</p>
+<p>These can be variables you impute, such as earnings, or not, such as age. You don't have to add any of them to
+<code>predictors=</code>. The imputed ones are updated as they're imputed, and they aren't in your completed files.</p>
+<h3 id="count-children-workers-or-anything-else">Count children, workers, or anything else<a class="headerlink" href="#count-children-workers-or-anything-else" title="Permanent link">&para;</a></h3>
+<p>For something other than a total of the others' answers, use a summary. Give a value for each person, and how to
+combine them:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">Summary</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Household</span><span class="o">.</span><span class="n">Summary</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">people</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Household</span><span class="p">(</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="o">...</span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">summaries</span><span class="o">=</span><span class="p">{</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>        <span class="s2">&quot;children&quot;</span><span class="p">:</span> <span class="n">Summary</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;age&quot;</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">18</span><span class="p">,</span> <span class="s2">&quot;count&quot;</span><span class="p">,</span> <span class="n">uses</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">],</span> <span class="n">in_every_model</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>        <span class="s2">&quot;full_time&quot;</span><span class="p">:</span> <span class="n">Summary</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">35</span><span class="p">,</span> <span class="s2">&quot;count&quot;</span><span class="p">,</span> <span class="n">uses</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;hours&quot;</span><span class="p">]),</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>        <span class="s2">&quot;longest_hours&quot;</span><span class="p">:</span> <span class="n">Summary</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">),</span> <span class="s2">&quot;max&quot;</span><span class="p">,</span> <span class="n">uses</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;hours&quot;</span><span class="p">],</span> <span class="n">include_me</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="p">},</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">)</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;hh&quot;</span><span class="p">,</span> <span class="n">household_variables</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;full_time&quot;</span><span class="p">])</span>
+</code></pre></div>
 <ul>
-<li>the earnings of the person's spouse</li>
-<li>the total earnings of everyone else in the household</li>
+<li>The first part is a number or a yes/no for each person, as a polars or narwhals expression.</li>
+<li>The second is <code>"count"</code> (how many said yes), <code>"sum"</code>, <code>"mean"</code>, <code>"max"</code> or <code>"min"</code>.</li>
+<li><code>uses=</code> lists the variables in the expression. If you impute one of them, the summary is updated each time.</li>
+<li><code>include_me=False</code> leaves the person themselves out. Otherwise it's about the whole household.</li>
+<li><code>in_every_model=True</code> puts it in every model. Without that, it's only in the ones that ask for it by name.</li>
 </ul>
-<p>So a spouse's earnings help to predict someone's insurance and SNAP, as well as their own earnings.</p>
-<p>If both spouses skipped the question, SRMI imputes one first and uses that value to predict the other. The two are
-then related, as they are for couples who answered.</p>
+<p>A summary of the whole household never gives away someone's own answer. While SRMI imputes your hours, <code>full_time</code> only
+counts the others. Once that's done, it counts you again.</p>
 <details class="tip">
-<summary>A shorter way, with their characteristics too</summary>
-<p>Spouses' ages and education help as well as their answers. <code>SRMI.Household</code> makes both groups and all of the new
-columns from one description:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">people</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Household</span><span class="p">(</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">line</span><span class="o">=</span><span class="s2">&quot;person_number&quot;</span><span class="p">,</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="n">partner</span><span class="o">=</span><span class="s2">&quot;spouse_number&quot;</span><span class="p">,</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    <span class="n">head</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;person_number&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    <span class="n">partner_characteristics</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;education&quot;</span><span class="p">],</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="n">partner_answers</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;interest&quot;</span><span class="p">],</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="n">others</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;children&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;age&quot;</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">18</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()},</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">others_answers</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;earnings&quot;</span><span class="p">],</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="p">)</span>
-</code></pre></div>
-<p><code>_characteristics</code> are variables you don't impute, and <code>_answers</code> are ones you do, updated as they're imputed. The
-new columns are only in the models you put them in. <code>people</code> gives you their names, for all the variables or
-the ones you ask for:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">people</span><span class="o">.</span><span class="n">partner_columns</span><span class="p">()</span>  <span class="c1"># sp_age, sp_sex, sp_education, sp_earnings, sp_interest and no_partner</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">people</span><span class="o">.</span><span class="n">unit_columns</span><span class="p">()</span>     <span class="c1"># unit_children and unit_earnings</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">people</span><span class="o">.</span><span class="n">columns</span><span class="p">()</span>          <span class="c1"># both</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">people</span><span class="o">.</span><span class="n">columns</span><span class="p">(</span><span class="s2">&quot;age&quot;</span><span class="p">)</span>     <span class="c1"># sp_age, no_partner and unit_children</span>
-</code></pre></div>
-<p>To have them in every model, or only in one:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">predictors</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;education&quot;</span><span class="p">]</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="n">predictors</span><span class="p">,</span> <span class="o">*</span><span class="n">people</span><span class="o">.</span><span class="n">columns</span><span class="p">()],</span> <span class="n">household</span><span class="o">=</span><span class="n">people</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="s2">&quot;couple&quot;</span><span class="p">)</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="n">predictors</span><span class="p">,</span> <span class="o">*</span><span class="n">people</span><span class="o">.</span><span class="n">columns</span><span class="p">(</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">)])</span>
-</code></pre></div>
-<p>For people without a partner, the <code>sp_</code> columns are missing. LightGBM can use them that way. Regressions can't, so
-set <code>missing_value=0</code> for those: people without a partner get 0, and <code>no_partner</code> tells them apart from a real 0.</p>
-<p>For other names, set <code>partner_prefix=</code> and <code>unit_prefix=</code>.</p>
+<summary>More choices</summary>
+<ul>
+<li><strong>Regressions.</strong> For people without a partner, the <code>sp_</code> columns are missing. LightGBM can use them that way.
+  Regressions can't, so set <code>missing_value=0</code>: people without a partner get 0, and <code>no_partner</code> tells them apart from a
+  real 0.</li>
+<li><strong>Other names.</strong> Set <code>partner_prefix=</code> and <code>unit_prefix=</code>.</li>
+<li><strong>Other kinds of groups</strong>, such as students in a class. Use <code>groups=</code> with <code>SRMI.Group(index="class_id", sources=[...])</code>
+  instead of <code>household=</code>. <code>sources=</code> lists the answers to use.</li>
+</ul>
 </details>
 <h2 id="issue-3-joint-accounts">Issue 3: Joint accounts<a class="headerlink" href="#issue-3-joint-accounts" title="Permanent link">&para;</a></h2>
 <p>Couples with a joint account often report exactly the same interest. Two separate imputations almost never
 give the same amount, however good the model is.</p>
 <p>Add <code>shared="couple"</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="n">groups</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="s2">&quot;couple&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">household</span><span class="o">=</span><span class="n">people</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="s2">&quot;couple&quot;</span><span class="p">)</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;has_interest&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p>SRMI looks for amounts that couples report identically more often than chance would explain. For those, it
 imputes the first spouse's amount, then whether the second spouse's is the same, and a separate amount only
-if it isn't. It checks the amounts you list in <code>sources=</code> for couples.</p>
+if it isn't.</p>
 <h2 id="issue-4-one-answer-for-the-whole-household">Issue 4: One answer for the whole household<a class="headerlink" href="#issue-4-one-answer-for-the-whole-household" title="Permanent link">&para;</a></h2>
 <p>A household gets SNAP or it doesn't. Everyone in it needs the same answer:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;hh&quot;</span><span class="p">)</span>
 </code></pre></div>
-<p>SRMI imputes it once, on the row picked by <code>representative=</code>, and copies it to everyone else. Here that's
-person 1, who is usually the householder.</p>
+<p>SRMI imputes it once, on the row picked by <code>head=</code>, and copies it to everyone else. Here that's person 1, who is usually the
+householder. Everyone else's earnings help to predict it, too.</p>
 <h2 id="the-full-example">The full example<a class="headerlink" href="#the-full-example" title="Permanent link">&para;</a></h2>
 <p>At the end, it checks that everyone in a household has the same SNAP answer, and that imputed couples have
 joint accounts about as often as couples who reported.</p>
@@ -1448,83 +1598,87 @@ joint accounts about as often as couples who reported.</p>
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="sd">members&#39; answers, joint accounts, and one SNAP answer per household.</span>
 <a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="sd">&quot;&quot;&quot;</span>
 <a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">narwhals</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">nw</span>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
-<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
-<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
-<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>
-<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
-<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="n">pl</span><span class="o">.</span><span class="n">Config</span><span class="o">.</span><span class="n">set_tbl_cols</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a>
-<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="c1"># %%</span>
-<a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;One row per adult. spouse_number is the spouse&#39;s person_number, or 0 for none&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">3_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
-<a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a>    <span class="n">household_id</span><span class="o">=</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="n">person_number</span><span class="o">=</span><span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="n">spouse_number</span><span class="o">=</span><span class="s2">&quot;a_spouse&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a>    <span class="n">age</span><span class="o">=</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="n">sex</span><span class="o">=</span><span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="n">education</span><span class="o">=</span><span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="s2">&quot;gereg&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a>    <span class="n">worked</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">,</span> <span class="n">earnings</span><span class="o">=</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="n">has_interest</span><span class="o">=</span><span class="s2">&quot;int_yn&quot;</span><span class="p">,</span> <span class="n">interest</span><span class="o">=</span><span class="s2">&quot;int_val&quot;</span><span class="p">,</span> <span class="n">snap</span><span class="o">=</span><span class="s2">&quot;hfoodsp&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a><span class="p">)</span>  <span class="c1"># fmt: skip</span>
-<a id="__codelineno-6-24" name="__codelineno-6-24" href="#__codelineno-6-24"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span> <span class="s2">&quot;person_number&quot;</span><span class="p">,</span> <span class="s2">&quot;spouse_number&quot;</span><span class="p">,</span> <span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;interest&quot;</span><span class="p">,</span> <span class="s2">&quot;snap&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">8</span><span class="p">))</span>
-<a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a>
-<a id="__codelineno-6-26" name="__codelineno-6-26" href="#__codelineno-6-26"></a><span class="c1"># %%</span>
-<a id="__codelineno-6-27" name="__codelineno-6-27" href="#__codelineno-6-27"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Who lives together, and which of their answers help to predict each other&#39;s&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-28" name="__codelineno-6-28" href="#__codelineno-6-28"></a><span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span> <span class="s2">&quot;person_number&quot;</span><span class="p">]</span>
-<a id="__codelineno-6-29" name="__codelineno-6-29" href="#__codelineno-6-29"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
-<a id="__codelineno-6-30" name="__codelineno-6-30" href="#__codelineno-6-30"></a>    <span class="n">df</span><span class="p">,</span>
-<a id="__codelineno-6-31" name="__codelineno-6-31" href="#__codelineno-6-31"></a>    <span class="n">index</span><span class="o">=</span><span class="n">ids</span><span class="p">,</span>
-<a id="__codelineno-6-32" name="__codelineno-6-32" href="#__codelineno-6-32"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;education&quot;</span><span class="p">,</span> <span class="s2">&quot;region&quot;</span><span class="p">],</span>
-<a id="__codelineno-6-33" name="__codelineno-6-33" href="#__codelineno-6-33"></a>    <span class="n">groups</span><span class="o">=</span><span class="p">{</span>
-<a id="__codelineno-6-34" name="__codelineno-6-34" href="#__codelineno-6-34"></a>        <span class="s2">&quot;hh&quot;</span><span class="p">:</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Group</span><span class="p">(</span>
-<a id="__codelineno-6-35" name="__codelineno-6-35" href="#__codelineno-6-35"></a>            <span class="n">index</span><span class="o">=</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-36" name="__codelineno-6-36" href="#__codelineno-6-36"></a>            <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;earnings&quot;</span><span class="p">],</span>
-<a id="__codelineno-6-37" name="__codelineno-6-37" href="#__codelineno-6-37"></a>            <span class="c1">#   Answers for the household are imputed on this person&#39;s row</span>
-<a id="__codelineno-6-38" name="__codelineno-6-38" href="#__codelineno-6-38"></a>            <span class="n">representative</span><span class="o">=</span><span class="n">nw</span><span class="o">.</span><span class="n">col</span><span class="p">(</span><span class="s2">&quot;person_number&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-6-39" name="__codelineno-6-39" href="#__codelineno-6-39"></a>        <span class="p">),</span>
-<a id="__codelineno-6-40" name="__codelineno-6-40" href="#__codelineno-6-40"></a>        <span class="s2">&quot;couple&quot;</span><span class="p">:</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Group</span><span class="o">.</span><span class="n">pairs</span><span class="p">(</span>
-<a id="__codelineno-6-41" name="__codelineno-6-41" href="#__codelineno-6-41"></a>            <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-42" name="__codelineno-6-42" href="#__codelineno-6-42"></a>            <span class="n">line</span><span class="o">=</span><span class="s2">&quot;person_number&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-43" name="__codelineno-6-43" href="#__codelineno-6-43"></a>            <span class="n">pointer</span><span class="o">=</span><span class="s2">&quot;spouse_number&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-44" name="__codelineno-6-44" href="#__codelineno-6-44"></a>            <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;interest&quot;</span><span class="p">],</span>
-<a id="__codelineno-6-45" name="__codelineno-6-45" href="#__codelineno-6-45"></a>        <span class="p">),</span>
-<a id="__codelineno-6-46" name="__codelineno-6-46" href="#__codelineno-6-46"></a>    <span class="p">},</span>
-<a id="__codelineno-6-47" name="__codelineno-6-47" href="#__codelineno-6-47"></a>    <span class="c1">#   Look for joint accounts</span>
-<a id="__codelineno-6-48" name="__codelineno-6-48" href="#__codelineno-6-48"></a>    <span class="n">shared</span><span class="o">=</span><span class="s2">&quot;couple&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-49" name="__codelineno-6-49" href="#__codelineno-6-49"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-<a id="__codelineno-6-50" name="__codelineno-6-50" href="#__codelineno-6-50"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-6-51" name="__codelineno-6-51" href="#__codelineno-6-51"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
-<a id="__codelineno-6-52" name="__codelineno-6-52" href="#__codelineno-6-52"></a><span class="p">)</span>
-<a id="__codelineno-6-53" name="__codelineno-6-53" href="#__codelineno-6-53"></a>
-<a id="__codelineno-6-54" name="__codelineno-6-54" href="#__codelineno-6-54"></a><span class="c1"># %%</span>
-<a id="__codelineno-6-55" name="__codelineno-6-55" href="#__codelineno-6-55"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-56" name="__codelineno-6-56" href="#__codelineno-6-56"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;has_interest&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-57" name="__codelineno-6-57" href="#__codelineno-6-57"></a><span class="c1">#   One answer per household</span>
-<a id="__codelineno-6-58" name="__codelineno-6-58" href="#__codelineno-6-58"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;hh&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-59" name="__codelineno-6-59" href="#__codelineno-6-59"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<a id="__codelineno-6-60" name="__codelineno-6-60" href="#__codelineno-6-60"></a>
-<a id="__codelineno-6-61" name="__codelineno-6-61" href="#__codelineno-6-61"></a><span class="c1"># %%</span>
-<a id="__codelineno-6-62" name="__codelineno-6-62" href="#__codelineno-6-62"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;What predicts SNAP: couple_oth_earnings is the spouse&#39;s earnings, and&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-63" name="__codelineno-6-63" href="#__codelineno-6-63"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;hh_oth_earnings is the total for everyone else in the household&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-64" name="__codelineno-6-64" href="#__codelineno-6-64"></a><span class="n">snap</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">variable</span> <span class="k">for</span> <span class="n">variable</span> <span class="ow">in</span> <span class="n">srmi</span><span class="o">.</span><span class="n">variables</span> <span class="k">if</span> <span class="n">variable</span><span class="o">.</span><span class="n">impute_var</span> <span class="o">==</span> <span class="s2">&quot;snap&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-65" name="__codelineno-6-65" href="#__codelineno-6-65"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">snap</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
-<a id="__codelineno-6-66" name="__codelineno-6-66" href="#__codelineno-6-66"></a>
-<a id="__codelineno-6-67" name="__codelineno-6-67" href="#__codelineno-6-67"></a><span class="c1"># %%</span>
-<a id="__codelineno-6-68" name="__codelineno-6-68" href="#__codelineno-6-68"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
-<a id="__codelineno-6-69" name="__codelineno-6-69" href="#__codelineno-6-69"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Households whose members have different SNAP answers (should be 0):&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-70" name="__codelineno-6-70" href="#__codelineno-6-70"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">&quot;household_id&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">n_unique</span><span class="p">())</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">height</span><span class="p">)</span>
-<a id="__codelineno-6-71" name="__codelineno-6-71" href="#__codelineno-6-71"></a>
-<a id="__codelineno-6-72" name="__codelineno-6-72" href="#__codelineno-6-72"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Couples who both have interest: the share with the same amount, when both reported&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-73" name="__codelineno-6-73" href="#__codelineno-6-73"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;it and when at least one was imputed. The shares should be similar&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-74" name="__codelineno-6-74" href="#__codelineno-6-74"></a><span class="n">reported</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="o">*</span><span class="n">ids</span><span class="p">,</span> <span class="n">reported</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_not_null</span><span class="p">())</span>
-<a id="__codelineno-6-75" name="__codelineno-6-75" href="#__codelineno-6-75"></a><span class="n">couples</span> <span class="o">=</span> <span class="p">(</span>
-<a id="__codelineno-6-76" name="__codelineno-6-76" href="#__codelineno-6-76"></a>    <span class="n">first</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reported</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="n">ids</span><span class="p">)</span>
-<a id="__codelineno-6-77" name="__codelineno-6-77" href="#__codelineno-6-77"></a>    <span class="o">.</span><span class="n">filter</span><span class="p">((</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;spouse_number&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">c</span><span class="p">(</span><span class="s2">&quot;has_interest&quot;</span><span class="p">))</span>
-<a id="__codelineno-6-78" name="__codelineno-6-78" href="#__codelineno-6-78"></a>    <span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">&quot;household_id&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-79" name="__codelineno-6-79" href="#__codelineno-6-79"></a>    <span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">people</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">len</span><span class="p">(),</span> <span class="n">same</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">n_unique</span><span class="p">()</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">both_reported</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;reported&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
-<a id="__codelineno-6-80" name="__codelineno-6-80" href="#__codelineno-6-80"></a>    <span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;people&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">)</span>
-<a id="__codelineno-6-81" name="__codelineno-6-81" href="#__codelineno-6-81"></a><span class="p">)</span>
-<a id="__codelineno-6-82" name="__codelineno-6-82" href="#__codelineno-6-82"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">couples</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">&quot;both_reported&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">couples</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">len</span><span class="p">(),</span> <span class="n">share_same</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;same&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()))</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.srmi</span><span class="w"> </span><span class="kn">import</span> <span class="n">SRMI</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.tutorials.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">synthetic_survey</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="n">c</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">col</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="n">pl</span><span class="o">.</span><span class="n">Config</span><span class="o">.</span><span class="n">set_tbl_cols</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a>
+<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;One row per adult. spouse_number is the spouse&#39;s person_number, or 0 for none&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="n">df</span> <span class="o">=</span> <span class="n">synthetic_survey</span><span class="p">(</span><span class="n">n_households</span><span class="o">=</span><span class="mi">3_000</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">(</span><span class="n">compress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span>
+<a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a>    <span class="n">household_id</span><span class="o">=</span><span class="s2">&quot;h_seq&quot;</span><span class="p">,</span> <span class="n">person_number</span><span class="o">=</span><span class="s2">&quot;a_lineno&quot;</span><span class="p">,</span> <span class="n">spouse_number</span><span class="o">=</span><span class="s2">&quot;a_spouse&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a>    <span class="n">age</span><span class="o">=</span><span class="s2">&quot;a_age&quot;</span><span class="p">,</span> <span class="n">sex</span><span class="o">=</span><span class="s2">&quot;a_sex&quot;</span><span class="p">,</span> <span class="n">education</span><span class="o">=</span><span class="s2">&quot;a_hga&quot;</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="s2">&quot;gereg&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a>    <span class="n">worked</span><span class="o">=</span><span class="s2">&quot;ern_yn&quot;</span><span class="p">,</span> <span class="n">earnings</span><span class="o">=</span><span class="s2">&quot;ern_val&quot;</span><span class="p">,</span> <span class="n">hours</span><span class="o">=</span><span class="s2">&quot;hrswk&quot;</span><span class="p">,</span> <span class="n">has_interest</span><span class="o">=</span><span class="s2">&quot;int_yn&quot;</span><span class="p">,</span> <span class="n">interest</span><span class="o">=</span><span class="s2">&quot;int_val&quot;</span><span class="p">,</span> <span class="n">snap</span><span class="o">=</span><span class="s2">&quot;hfoodsp&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="p">)</span>  <span class="c1"># fmt: skip</span>
+<a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span> <span class="s2">&quot;person_number&quot;</span><span class="p">,</span> <span class="s2">&quot;spouse_number&quot;</span><span class="p">,</span> <span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="s2">&quot;interest&quot;</span><span class="p">,</span> <span class="s2">&quot;snap&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">8</span><span class="p">))</span>
+<a id="__codelineno-6-24" name="__codelineno-6-24" href="#__codelineno-6-24"></a>
+<a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-26" name="__codelineno-6-26" href="#__codelineno-6-26"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Who lives together. Their answers help to predict each other&#39;s&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-27" name="__codelineno-6-27" href="#__codelineno-6-27"></a><span class="n">Summary</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Household</span><span class="o">.</span><span class="n">Summary</span>
+<a id="__codelineno-6-28" name="__codelineno-6-28" href="#__codelineno-6-28"></a><span class="n">people</span> <span class="o">=</span> <span class="n">SRMI</span><span class="o">.</span><span class="n">Household</span><span class="p">(</span>
+<a id="__codelineno-6-29" name="__codelineno-6-29" href="#__codelineno-6-29"></a>    <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-30" name="__codelineno-6-30" href="#__codelineno-6-30"></a>    <span class="n">line</span><span class="o">=</span><span class="s2">&quot;person_number&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-31" name="__codelineno-6-31" href="#__codelineno-6-31"></a>    <span class="n">partner</span><span class="o">=</span><span class="s2">&quot;spouse_number&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-32" name="__codelineno-6-32" href="#__codelineno-6-32"></a>    <span class="c1">#   Answers for the household are imputed on this person&#39;s row</span>
+<a id="__codelineno-6-33" name="__codelineno-6-33" href="#__codelineno-6-33"></a>    <span class="n">head</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;person_number&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-6-34" name="__codelineno-6-34" href="#__codelineno-6-34"></a>    <span class="c1">#   Others&#39; answers to the same question are used without asking. These are for every question</span>
+<a id="__codelineno-6-35" name="__codelineno-6-35" href="#__codelineno-6-35"></a>    <span class="n">partner_in_every_model</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;education&quot;</span><span class="p">,</span> <span class="s2">&quot;earnings&quot;</span><span class="p">],</span>
+<a id="__codelineno-6-36" name="__codelineno-6-36" href="#__codelineno-6-36"></a>    <span class="n">household_in_every_model</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;earnings&quot;</span><span class="p">],</span>
+<a id="__codelineno-6-37" name="__codelineno-6-37" href="#__codelineno-6-37"></a>    <span class="c1">#   About the whole household: a value for each person, and how to combine them</span>
+<a id="__codelineno-6-38" name="__codelineno-6-38" href="#__codelineno-6-38"></a>    <span class="n">summaries</span><span class="o">=</span><span class="p">{</span>
+<a id="__codelineno-6-39" name="__codelineno-6-39" href="#__codelineno-6-39"></a>        <span class="s2">&quot;over_65&quot;</span><span class="p">:</span> <span class="n">Summary</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;age&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">65</span><span class="p">,</span> <span class="s2">&quot;count&quot;</span><span class="p">,</span> <span class="n">uses</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">],</span> <span class="n">in_every_model</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+<a id="__codelineno-6-40" name="__codelineno-6-40" href="#__codelineno-6-40"></a>        <span class="s2">&quot;full_time&quot;</span><span class="p">:</span> <span class="n">Summary</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">35</span><span class="p">,</span> <span class="s2">&quot;count&quot;</span><span class="p">,</span> <span class="n">uses</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;hours&quot;</span><span class="p">]),</span>
+<a id="__codelineno-6-41" name="__codelineno-6-41" href="#__codelineno-6-41"></a>    <span class="p">},</span>
+<a id="__codelineno-6-42" name="__codelineno-6-42" href="#__codelineno-6-42"></a><span class="p">)</span>
+<a id="__codelineno-6-43" name="__codelineno-6-43" href="#__codelineno-6-43"></a>
+<a id="__codelineno-6-44" name="__codelineno-6-44" href="#__codelineno-6-44"></a><span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;household_id&quot;</span><span class="p">,</span> <span class="s2">&quot;person_number&quot;</span><span class="p">]</span>
+<a id="__codelineno-6-45" name="__codelineno-6-45" href="#__codelineno-6-45"></a><span class="n">srmi</span> <span class="o">=</span> <span class="n">SRMI</span><span class="p">(</span>
+<a id="__codelineno-6-46" name="__codelineno-6-46" href="#__codelineno-6-46"></a>    <span class="n">df</span><span class="p">,</span>
+<a id="__codelineno-6-47" name="__codelineno-6-47" href="#__codelineno-6-47"></a>    <span class="n">index</span><span class="o">=</span><span class="n">ids</span><span class="p">,</span>
+<a id="__codelineno-6-48" name="__codelineno-6-48" href="#__codelineno-6-48"></a>    <span class="n">predictors</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;age&quot;</span><span class="p">,</span> <span class="s2">&quot;sex&quot;</span><span class="p">,</span> <span class="s2">&quot;education&quot;</span><span class="p">,</span> <span class="s2">&quot;region&quot;</span><span class="p">],</span>
+<a id="__codelineno-6-49" name="__codelineno-6-49" href="#__codelineno-6-49"></a>    <span class="n">household</span><span class="o">=</span><span class="n">people</span><span class="p">,</span>
+<a id="__codelineno-6-50" name="__codelineno-6-50" href="#__codelineno-6-50"></a>    <span class="c1">#   Look for joint accounts</span>
+<a id="__codelineno-6-51" name="__codelineno-6-51" href="#__codelineno-6-51"></a>    <span class="n">shared</span><span class="o">=</span><span class="s2">&quot;couple&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-52" name="__codelineno-6-52" href="#__codelineno-6-52"></a>    <span class="n">n_implicates</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-6-53" name="__codelineno-6-53" href="#__codelineno-6-53"></a>    <span class="n">n_iterations</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-6-54" name="__codelineno-6-54" href="#__codelineno-6-54"></a>    <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span>
+<a id="__codelineno-6-55" name="__codelineno-6-55" href="#__codelineno-6-55"></a><span class="p">)</span>
+<a id="__codelineno-6-56" name="__codelineno-6-56" href="#__codelineno-6-56"></a>
+<a id="__codelineno-6-57" name="__codelineno-6-57" href="#__codelineno-6-57"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-58" name="__codelineno-6-58" href="#__codelineno-6-58"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;earnings&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="n">partner_variables</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;hours&quot;</span><span class="p">])</span>
+<a id="__codelineno-6-59" name="__codelineno-6-59" href="#__codelineno-6-59"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-60" name="__codelineno-6-60" href="#__codelineno-6-60"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add_two_part</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">,</span> <span class="n">yn_var</span><span class="o">=</span><span class="s2">&quot;has_interest&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-61" name="__codelineno-6-61" href="#__codelineno-6-61"></a><span class="c1">#   One answer per household</span>
+<a id="__codelineno-6-62" name="__codelineno-6-62" href="#__codelineno-6-62"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">&quot;hh&quot;</span><span class="p">,</span> <span class="n">household_variables</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;full_time&quot;</span><span class="p">])</span>
+<a id="__codelineno-6-63" name="__codelineno-6-63" href="#__codelineno-6-63"></a><span class="n">srmi</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<a id="__codelineno-6-64" name="__codelineno-6-64" href="#__codelineno-6-64"></a>
+<a id="__codelineno-6-65" name="__codelineno-6-65" href="#__codelineno-6-65"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-66" name="__codelineno-6-66" href="#__codelineno-6-66"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;What predicts SNAP: sp_earnings is the spouse&#39;s earnings, unit_earnings is the total for everyone&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-67" name="__codelineno-6-67" href="#__codelineno-6-67"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;else in the household, and unit_full_time is how many people in it work full time&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-68" name="__codelineno-6-68" href="#__codelineno-6-68"></a><span class="n">snap</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">variable</span> <span class="k">for</span> <span class="n">variable</span> <span class="ow">in</span> <span class="n">srmi</span><span class="o">.</span><span class="n">variables</span> <span class="k">if</span> <span class="n">variable</span><span class="o">.</span><span class="n">impute_var</span> <span class="o">==</span> <span class="s2">&quot;snap&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-69" name="__codelineno-6-69" href="#__codelineno-6-69"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">snap</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
+<a id="__codelineno-6-70" name="__codelineno-6-70" href="#__codelineno-6-70"></a>
+<a id="__codelineno-6-71" name="__codelineno-6-71" href="#__codelineno-6-71"></a><span class="c1"># %%</span>
+<a id="__codelineno-6-72" name="__codelineno-6-72" href="#__codelineno-6-72"></a><span class="n">first</span> <span class="o">=</span> <span class="n">srmi</span><span class="o">.</span><span class="n">df_implicates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lazy</span><span class="p">()</span><span class="o">.</span><span class="n">collect</span><span class="p">()</span>
+<a id="__codelineno-6-73" name="__codelineno-6-73" href="#__codelineno-6-73"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Households whose members have different SNAP answers (should be 0):&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-74" name="__codelineno-6-74" href="#__codelineno-6-74"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">&quot;household_id&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">n_unique</span><span class="p">())</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;snap&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">height</span><span class="p">)</span>
+<a id="__codelineno-6-75" name="__codelineno-6-75" href="#__codelineno-6-75"></a>
+<a id="__codelineno-6-76" name="__codelineno-6-76" href="#__codelineno-6-76"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Couples who both have interest: the share with the same amount, when both reported&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-77" name="__codelineno-6-77" href="#__codelineno-6-77"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;it and when at least one was imputed. The shares should be similar&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-78" name="__codelineno-6-78" href="#__codelineno-6-78"></a><span class="n">reported</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="o">*</span><span class="n">ids</span><span class="p">,</span> <span class="n">reported</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_not_null</span><span class="p">())</span>
+<a id="__codelineno-6-79" name="__codelineno-6-79" href="#__codelineno-6-79"></a><span class="n">couples</span> <span class="o">=</span> <span class="p">(</span>
+<a id="__codelineno-6-80" name="__codelineno-6-80" href="#__codelineno-6-80"></a>    <span class="n">first</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reported</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="n">ids</span><span class="p">)</span>
+<a id="__codelineno-6-81" name="__codelineno-6-81" href="#__codelineno-6-81"></a>    <span class="o">.</span><span class="n">filter</span><span class="p">((</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;spouse_number&quot;</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">c</span><span class="p">(</span><span class="s2">&quot;has_interest&quot;</span><span class="p">))</span>
+<a id="__codelineno-6-82" name="__codelineno-6-82" href="#__codelineno-6-82"></a>    <span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">&quot;household_id&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-83" name="__codelineno-6-83" href="#__codelineno-6-83"></a>    <span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">people</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">len</span><span class="p">(),</span> <span class="n">same</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;interest&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">n_unique</span><span class="p">()</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">both_reported</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;reported&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
+<a id="__codelineno-6-84" name="__codelineno-6-84" href="#__codelineno-6-84"></a>    <span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;people&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-6-85" name="__codelineno-6-85" href="#__codelineno-6-85"></a><span class="p">)</span>
+<a id="__codelineno-6-86" name="__codelineno-6-86" href="#__codelineno-6-86"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">couples</span><span class="o">.</span><span class="n">group_by</span><span class="p">(</span><span class="s2">&quot;both_reported&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">couples</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">len</span><span class="p">(),</span> <span class="n">share_same</span><span class="o">=</span><span class="n">c</span><span class="p">(</span><span class="s2">&quot;same&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()))</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">

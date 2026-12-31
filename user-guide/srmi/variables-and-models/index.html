@@ -440,6 +440,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -622,6 +626,52 @@
   
   <span class="md-ellipsis">
     7. A Whole Survey
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    8. Validation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cps-asec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    9. A Real Survey: the CPS
     
   </span>
   
@@ -1515,7 +1565,7 @@ imputes one spouse and then uses that value for the other.</p>
 <li><code>Parameters.ErrorDraw.Random</code> uses the prediction plus a random error. For a yes/no variable, it draws a yes with the
   predicted probability.</li>
 <li><code>Parameters.ErrorDraw.leaf</code> uses the answer of someone in the same leaves of the trees. It's for <code>RandomForest</code>,
-  <code>XGBoost</code>, <code>CatBoost</code>, <code>OrderedCategorical</code>, and a <code>SklearnModel</code> with trees.</li>
+  <code>OrderedCategorical</code>, and a <code>SklearnModel</code> with a random forest.</li>
 </ul>
 <p>The first two work differently with LightGBM's <code>quantiles=</code>. See
 <a href="../lightgbm/#issue-1-the-same-average-but-a-different-range">LightGBM Settings</a>.</p>
@@ -1595,7 +1645,7 @@ people who answered. <code>predict()</code> gets the people to predict for.</p>
 </table>
 <p><code>Predictions()</code> and <code>Draws()</code> take a polars Series or a one-dimensional numpy array, with a value for each row of <code>X</code>, in
 the same order. SRMI checks them.</p>
-<p>Three things to know:</p>
+<p>Four things to know:</p>
 <ul>
 <li><strong>Uncertainty.</strong> SRMI reweights people at random before each fit, so that the completed files differ by how uncertain
   the model is. Use <code>weight</code>, or that's lost. If your model can't, set <code>uses_weight = False</code>, and SRMI repeats rows
@@ -1606,6 +1656,9 @@ the same order. SRMI checks them.</p>
 <li><strong>Draws have no donor.</strong> For a yes/no variable with follow-up questions, SRMI uses the donor's answers to them until
   each one is imputed. Without one, someone who changes to a yes starts with 0 for all of them, which can bias them. SRMI
   warns you, and names the variables.</li>
+<li><strong>Groups.</strong> With predictions, <code>group_levels=["state", "county"]</code> adds each group's effect to them, as for SRMI's own
+  models. <code>y</code> is then each answer less its group's effect, so it's a number that can be negative, for a yes/no variable
+  too. A model that makes draws can use the groups as predictors instead.</li>
 </ul>
 <h2 id="example-every-variable-by-hand">Example: every variable by hand<a class="headerlink" href="#example-every-variable-by-hand" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Code</label><label for="__tabbed_1_2">Log</label></div>

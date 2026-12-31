@@ -440,6 +440,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -622,6 +626,52 @@
   
   <span class="md-ellipsis">
     7. A Whole Survey
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    8. Validation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cps-asec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    9. A Real Survey: the CPS
     
   </span>
   
@@ -836,9 +886,18 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#issue-5-finding-better-settings" class="md-nav__link">
+  <a href="#issue-5-many-small-groups" class="md-nav__link">
     <span class="md-ellipsis">
-      Issue 5: Finding better settings
+      Issue 5: Many small groups
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#issue-6-finding-better-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      Issue 6: Finding better settings
     </span>
   </a>
   
@@ -1317,9 +1376,18 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#issue-5-finding-better-settings" class="md-nav__link">
+  <a href="#issue-5-many-small-groups" class="md-nav__link">
     <span class="md-ellipsis">
-      Issue 5: Finding better settings
+      Issue 5: Many small groups
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#issue-6-finding-better-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      Issue 6: Finding better settings
     </span>
   </a>
   
@@ -1462,11 +1530,28 @@ SRMI uses simpler models when fewer people answered:</p>
 </table>
 <p>Your own values take priority over these. Set them with
 <code>Parameters.LightGBM(parameters={"num_leaves": 20})</code>.</p>
-<h2 id="issue-5-finding-better-settings">Issue 5: Finding better settings<a class="headerlink" href="#issue-5-finding-better-settings" title="Permanent link">&para;</a></h2>
+<h2 id="issue-5-many-small-groups">Issue 5: Many small groups<a class="headerlink" href="#issue-5-many-small-groups" title="Permanent link">&para;</a></h2>
+<p>With <code>group_levels=</code>, or a category with <a href="../categories/#issue-4-a-predictor-has-hundreds-of-categories">many small groups</a>,
+each group gets its own effect. For earnings and occupation, each iteration has these steps:</p>
+<ol>
+<li><strong>LightGBM predicts earnings</strong> without occupation as a predictor. It starts from the average plus each occupation's
+   effect from the last iteration, so it only has to explain the rest.</li>
+<li><strong>Each occupation's effect is estimated again</strong>, from what LightGBM didn't explain. An occupation with many people keeps
+   most of its difference. One with a few is pulled toward the average, or toward its major occupation if you list both.</li>
+<li><strong>People are matched on the two together.</strong> Those who skipped the question get a random draw of their occupation's
+   effect, so the completed files differ by how uncertain it is.</li>
+</ol>
+<p>For amounts, the effects are from a linear mixed model. For yes/no variables, they're from a logit, which needs
+<code>survey-kit[polyagamma]</code>. With <code>quantiles=</code>, the effect is a predictor in the model for each quantile. With <code>match_on=</code>, each
+version of the variable has its own.</p>
+<h2 id="issue-6-finding-better-settings">Issue 6: Finding better settings<a class="headerlink" href="#issue-6-finding-better-settings" title="Permanent link">&para;</a></h2>
 <p><code>tune=True</code> tries 20 combinations of settings and keeps the one that predicts best for people it hasn't seen:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="n">Parameters</span><span class="o">.</span><span class="n">LightGBM</span><span class="p">(</span><span class="n">tune</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
 </code></pre></div>
-<p>It does this once for each variable, before the first iteration. To control the search, or to save the results
+<p>It does this once for each variable, before the first iteration, with several variables at a time if there are enough
+CPUs and memory. Settings are compared on what the model is trying to
+predict: the chance of a yes, an average, or each quantile. With <code>match_on=</code>, they're chosen for all of its versions
+of the variable together. Groups' effects are included, too. To control the search, or to save the results
 and use them again in later runs, make your own <code>Tuner</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">survey_kit.imputation.utilities.tuning</span><span class="w"> </span><span class="kn">import</span> <span class="n">FloatRange</span><span class="p">,</span> <span class="n">HyperparameterSpace</span><span class="p">,</span> <span class="n">IntRange</span><span class="p">,</span> <span class="n">Tuner</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
@@ -1482,7 +1567,9 @@ and use them again in later runs, make your own <code>Tuner</code>:</p>
 <a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="p">)</span>
 <a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="n">srmi</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">&quot;hours&quot;</span><span class="p">,</span> <span class="n">universe</span><span class="o">=</span><span class="s2">&quot;worked&quot;</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="n">Parameters</span><span class="o">.</span><span class="n">LightGBM</span><span class="p">(</span><span class="n">tune</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">tuner</span><span class="o">=</span><span class="n">tuner</span><span class="p">))</span>
 </code></pre></div>
-<p>You can use the same tuner for many variables. To ignore the saved results and search again, add
+<p>You can use the same tuner for many variables. Each one gets a folder with a file for each model that's tuned, such as
+<code>output/tuning/hours/model.json</code>. It has the settings, and what they were chosen for. A category that's imputed in steps
+has a file for each step. To ignore the saved results and search again, add
 <code>overwrite=True</code>.</p>
 <p>Tuning doesn't always help. It looks for the best predictions, which isn't quite the same as the best imputed
 values.</p>
@@ -1568,8 +1655,8 @@ values.</p>
 <a id="__codelineno-6-75" name="__codelineno-6-75" href="#__codelineno-6-75"></a>
 <a id="__codelineno-6-76" name="__codelineno-6-76" href="#__codelineno-6-76"></a><span class="c1"># %%</span>
 <a id="__codelineno-6-77" name="__codelineno-6-77" href="#__codelineno-6-77"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Tuning: search the hyperparameters once per variable, before the run (optuna).&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-78" name="__codelineno-6-78" href="#__codelineno-6-78"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Each trial holds out one fold&#39;s share of the donors, so it trains on as many as a&quot;</span><span class="p">)</span>
-<a id="__codelineno-6-79" name="__codelineno-6-79" href="#__codelineno-6-79"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;cross-fit model will. Results are saved by variable and reused on later runs&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-78" name="__codelineno-6-78" href="#__codelineno-6-78"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Each trial is cross-validated on the loss of the models that will be fit (here, every quantile).&quot;</span><span class="p">)</span>
+<a id="__codelineno-6-79" name="__codelineno-6-79" href="#__codelineno-6-79"></a><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Results are saved by variable and reused on later runs&quot;</span><span class="p">)</span>
 <a id="__codelineno-6-80" name="__codelineno-6-80" href="#__codelineno-6-80"></a><span class="n">tuner</span> <span class="o">=</span> <span class="n">Tuner</span><span class="p">(</span>
 <a id="__codelineno-6-81" name="__codelineno-6-81" href="#__codelineno-6-81"></a>    <span class="n">space</span><span class="o">=</span><span class="n">HyperparameterSpace</span><span class="p">(</span>
 <a id="__codelineno-6-82" name="__codelineno-6-82" href="#__codelineno-6-82"></a>        <span class="n">num_leaves</span><span class="o">=</span><span class="n">IntRange</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">64</span><span class="p">,</span> <span class="n">log</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
