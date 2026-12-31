@@ -10,17 +10,17 @@ from narwhals.typing import IntoFrameT
 import shutil
 import random
 import math
-import inspect
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..utilities.inputs import create_folders_if_needed
+from ..utilities.inputs import create_folders_if_needed, list_input
 
 from ..utilities.dataframe import (
     print_longer_table,
     safe_height,
     drop_if_exists,
     join_list,
+    safe_columns,
     concat_wrapper,
     NarwhalsType,
     apply_expr,
@@ -37,7 +37,7 @@ from ..orchestration.from_python import FunctionFromPython
 from ..orchestration.callers import run_function_list
 
 from .utilities.progress import Console, Progress, elapsed
-from .utilities.group_sets import group_columns
+from .utilities.group_sets import group_columns, group_sets
 from .utilities.tuning import load_tuned_params
 from .utilities import tuning_jobs
 from .utilities.cross_fit import fold_count
@@ -769,6 +769,9 @@ class SRMI(Serializable):
         #   Defaults to false
         self.is_continuing_srmi = False
         self.continuing_cols = []
+        #   load_to_continue_prior(append_to_original=): the prior run's
+        #       path, the variables and their prefix
+        self.append_to_original = None
 
     @classmethod
     def simple_model(
@@ -1802,6 +1805,23 @@ class SRMI(Serializable):
                 logger.info("Average of the imputed values, and its range across the completed files:")
                 logger.info(table)
         self._replay_warnings()
+        if self.append_to_original and self.complete:
+            self._append_to_original()
+
+    def _append_to_original(self) -> None:
+        """Save a continued run's variables with the implicates of the run that it continued."""
+        path, columns, prefix = (self.append_to_original[k] for k in ["path", "columns", "prefix"])
+        original = SRMI.load(path)
+        data = [impi.df_full(drop_flags=True) for impi in self.implicates]
+        if missing := [c for c in columns if c not in safe_columns(data[0])]:
+            fail(
+                f"append_to_original={columns}: {missing} isn't in the continued run, which is finished and saved in "
+                f"{self.storage.path_model}. Nothing was added to {path}"
+            )
+        for impi, df in zip(original.implicates, data):
+            impi.save_appended_cols_to_implicate(df=df, columns=columns, name=prefix)
+        names = ", ".join(f"{prefix}_{c.removeprefix(f'{prefix}_')}" for c in columns)
+        logger.info(f"Saved with the implicates in {path}: {names}")
 
     def _imputed_means(self, max_variables: int = 25) -> str | None:
         """The mean of each numeric variable's imputed values, over implicates (None if there are too many)."""
@@ -2076,10 +2096,9 @@ class SRMI(Serializable):
     def _initialize_implicates(self) -> None:
         if self.is_continuing_srmi:
             #   Less processing for continuing srmi
-            keep_vars = list(dict.fromkeys(self.vars_implicate + self.continuing_cols))
-
             for impi in self.implicates:
-                impi.df = nw.from_native(impi.df).select(keep_vars).to_native()
+                if not self.setup_complete:
+                    impi.df = self._continuing_data(impi)
                 impi.seed = random.randint(1, 2**32 - 1)
 
                 #   Reset progress
@@ -2135,6 +2154,32 @@ class SRMI(Serializable):
                     this_implicate.save()
 
                 self.implicates.append(this_implicate)
+
+    def _continuing_data(self, implicate: Implicate) -> IntoFrameT:
+        """
+        What a continued run starts an implicate with. Its version of a column
+        is used, not self.df's: it can come from what the prior run imputed,
+        e.g. a total. Only what self.df has been prepared with is from there:
+        the variables that are new in add(), and the package's own columns.
+        """
+        keep = list(dict.fromkeys(self.vars_implicate + self.continuing_cols))
+        columns = safe_columns(implicate.df)
+        new = {v for v in self.vars_imputed if v in self.added and v not in self.continuing_cols}
+        from_main = [c for c in keep if c in new or c not in columns]
+
+        #   (the larger groups of an imputed category are filled in from it)
+        prepared = {*new, *unit_groups.automatic_features(self.groups)}
+        for variable in self.variables:
+            for levels in group_sets((variable.parameters or {}).get("group_levels")):
+                if levels[-1] in self.vars_imputed:
+                    prepared.update(levels[:-1])
+        others = [c for c in columns if c not in keep and c not in prepared and not c.startswith("___")]
+
+        df = nw.from_native(implicate.df).select([c for c in keep if c not in from_main] + others).to_native()
+        if from_main:
+            main = nw.from_native(self.df).select(self.index + from_main).to_native()
+            df = join_list([df, main], on=self.index, how="left")
+        return df
 
     def _preprocess(self, console: Console) -> None:
         #   Check for two-sample variables
@@ -2214,6 +2259,10 @@ class SRMI(Serializable):
     def _before_model(self, variable: Variable) -> IntoFrameT:
         """The data after the variable's pre steps, as its model has it in the run."""
         df = self.df
+        if self.is_continuing_srmi:
+            #   The prior run's variables are filled in there, but not in self.df
+            df = unit_groups.with_features(self.implicates[0].df_full(), self.groups)
+            df = nw.from_native(df).lazy().collect().to_native()
         for step in variable.transforms.pre:
             df = step.call(df)
         return df
@@ -2332,13 +2381,13 @@ class SRMI(Serializable):
     def load_to_continue_prior(
         cls,
         path: str,
-        path_model_new: str,
-        path_append: list[str] | None,
-        append_condition: nw.Expr | pl.Expr | None,
-        append_to_index: list[str] | str | None,
+        path_model_new: str | None = None,
+        path_append: list[str] | None = None,
+        append_condition: nw.Expr | pl.Expr | None = None,
+        append_to_index: list[str] | str | None = None,
         seed: int = 0,
-        pipe=None,
-        pipe_kwargs=None,
+        append_to_original: list[str] | str | None = None,
+        append_prefix: str = "",
     ) -> SRMI:
         """
         Load a previous SRMI run and prepare it for continuation with new data.
@@ -2347,12 +2396,27 @@ class SRMI(Serializable):
             another set of variables.  This will load the model so you can
             do so.
 
+        To change the data first, e.g. to merge on a file with a new variable
+            to impute, use pipe(), which changes the main data and every
+            implicate. If a column is in both, the implicate's is used.
+
+        >>> srmi = SRMI.load_to_continue_prior(
+        ...     path, append_to_original=["z"], append_prefix="new"
+        ... )
+        >>> srmi.pipe(lambda df: join_list([df, new_file], on="id", how="left"))
+        >>> srmi.add("z")
+        >>> srmi.run()
+        >>> SRMI.load(path).df_implicates_with_appended_cols  # has new_z
+
         Parameters
         ----------
         path : str
             Path to the existing SRMI model to load
-        path_model_new : str
-            Path for the new continued model (must differ from path)
+        path_model_new : str, optional
+            Path for the new continued model and its logs (must differ from
+                path). By default, a new folder next to the original:
+                "{path}_continued", then "{path}_continued_2", ...
+                (it's in the returned SRMI's storage.path_model)
                 This will save the new imputation model separately from the
                 old and there is a function to load them both together
         path_append : list[str] | None
@@ -2370,10 +2434,15 @@ class SRMI(Serializable):
             Additional index columns to add
         seed : int, optional
             Random seed for the continued run, by default 0
-        pipe : callable, optional
-            Function to apply to data during loading, by default None
-        pipe_kwargs : dict, optional
-            Keyword arguments for pipe function, by default None
+        append_to_original : list[str] | str | None, optional
+            Variables to save with the original run's implicates when this
+                run finishes, as save_appended_cols_to_implicate() does.
+                Nothing that's already in the original's folder changes,
+                except an earlier file with the same prefix, which is
+                replaced. Not available with path_append.
+        append_prefix : str, optional
+            The prefix they're read back with (z is new_z with "new"), and
+                the name of their file. Needed with append_to_original.
 
         Returns
         -------
@@ -2386,12 +2455,30 @@ class SRMI(Serializable):
             If path equals path_model_new (would overwrite original)
         """
 
-        if not path_model_new.endswith(".srmi"):
-            path_model_new = path_model_new + ".srmi"
+        if append_to_original:
+            if not append_prefix:
+                fail("append_to_original= needs append_prefix=, e.g. \"new\" to read z back as new_z")
+            if path_append:
+                fail(
+                    "append_to_original= isn't available with path_append=, as the rows are from several runs. "
+                    "Use save_appended_cols_to_implicate() for each"
+                )
+        elif append_prefix:
+            fail("append_prefix= is for append_to_original=, the variables to save with the original run")
 
         #   Compare with ".srmi" on both, as SRMI.Storage adds it: "run"
         #       and "run.srmi" are the same directory
         path_prior = path if path.endswith(".srmi") else path + ".srmi"
+        new_folder = path_model_new is None
+        if new_folder:
+            base = f"{path_prior.removesuffix('.srmi')}_continued"
+            path_model_new, n = base, 1
+            while os.path.exists(f"{path_model_new}.srmi"):
+                n += 1
+                path_model_new = f"{base}_{n}"
+        if not path_model_new.endswith(".srmi"):
+            path_model_new = path_model_new + ".srmi"
+
         if os.path.normpath(path_prior) == os.path.normpath(path_model_new):
             fail(
                 "To avoid overwriting the prior SRMI, path cannot equal path_model_new",
@@ -2443,17 +2530,9 @@ class SRMI(Serializable):
                         srmi_other.df_containers[i].df for srmi_other in srmis_to_append
                     ]
 
-                    df = concat_wrapper(df_concat, how="diagonal")
-
-                    if pipe is not None:
-                        if pipe_kwargs is None:
-                            pipe_kwargs = {}
-
-                        extra_args = {}
-                        if _function_has_argument(pipe, "srmi_df"):
-                            extra_args["srmi_df"] = i == 0
-                        df = df.pipe(pipe, **extra_args, **pipe_kwargs)
-                    srmi_prior.df_containers[i].df = df
+                    srmi_prior.df_containers[i].df = concat_wrapper(
+                        df_concat, how="diagonal"
+                    )
 
         if append_to_index is not None:
             if isinstance(append_to_index, str):
@@ -2471,7 +2550,16 @@ class SRMI(Serializable):
                 + appended_cols
             )
         )
+        srmi_prior.append_to_original = (
+            dict(path=path_prior, columns=list_input(append_to_original), prefix=append_prefix)
+            if append_to_original
+            else None
+        )
         srmi_prior.storage.path_model = path_model_new
+        if new_folder:
+            #   So the next one to continue this run gets another folder
+            create_folders_if_needed([path_model_new], quietly=True)
+            logger.info(f"The continued run is saved in {path_model_new}")
 
         srmi_prior.variables = []
         return srmi_prior
@@ -3561,6 +3649,10 @@ class SRMI(Serializable):
         changes from one to another, so pipe has to work on both, e.g. rounding
         or filtering on the index. To add what's worked out from the completed data, see
         save_appended_cols_to_implicates().
+
+        After load_to_continue_prior() and before run(), it can merge on a file
+        with a new variable to impute, or work out a predictor from what the
+        prior run imputed.
         """
         if pipe_args is None:
             pipe_args = {}
@@ -3739,7 +3831,3 @@ def run_implicate_async(
         variable_end=variable_end,
         iteration_end=iteration_end,
     )
-
-
-def _function_has_argument(func, arg_name: str):
-    return arg_name in inspect.signature(func).parameters

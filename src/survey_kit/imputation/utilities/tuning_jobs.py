@@ -130,6 +130,8 @@ def _in_jobs(srmi: SRMI, console: Console, needed: list[int], seeds: dict[int, i
                     parameters=dict(
                         path=folder.as_posix(), i=i, seed=seeds[i], path_done=done[i].as_posix(),
                         path_log=f"{logs}/{srmi.variables[i].impute_var}.log",
+                        #   A continued run tunes on the first implicate's data (-1: load none)
+                        implicate=1 if srmi.is_continuing_srmi else -1,
                     ),
                 )
                 for i in needed
@@ -148,15 +150,14 @@ def _in_jobs(srmi: SRMI, console: Console, needed: list[int], seeds: dict[int, i
     return left
 
 
-def tune_in_job(path: str, i: int, seed: int, path_done: str, path_log: str) -> None:
+def tune_in_job(path: str, i: int, seed: int, path_done: str, path_log: str, implicate: int) -> None:
     from ..srmi import SRMI
 
     log = SurveyKitLoggingFileHandler(path_log, mode="w", encoding="utf-8")
     log.setFormatter(SurveyKitLoggingFormatting())
     logger.addHandler(log)
     try:
-        #   (-1: without the implicates' data)
-        _tune_one(SRMI.load(path, implicate_number=-1), i, seed)
+        _tune_one(SRMI.load(path, implicate_number=implicate), i, seed)
         Path(path_done).touch()
     except Exception:
         logger.exception("Tuning failed")
