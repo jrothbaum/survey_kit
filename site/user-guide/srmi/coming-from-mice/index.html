@@ -440,6 +440,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -622,6 +626,52 @@
   
   <span class="md-ellipsis">
     7. A Whole Survey
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    8. Validation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cps-asec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    9. A Real Survey: the CPS
     
   </span>
   
@@ -1349,13 +1399,25 @@
 <p>If you know R's <code>mice</code>, you already know how SRMI works. It's the same method under another name: go through
 the variables one at a time, predict each from the others, and repeat. This page shows a small example in both,
 and then where to find each <code>mice</code> setting.</p>
-<p>There are two main differences:</p>
+<p>The two aim for something slightly different. <code>mice</code> gives you a large set of methods to put together for your data.
+survey_kit is built around large household surveys, and tries to make some of their tradeoffs easier:</p>
 <ul>
-<li><strong>The default model is LightGBM</strong>, where <code>mice</code> uses a regression. Both then use predictive mean matching by
-  default for amounts. LightGBM looks for interactions and nonlinearities, so you don't have to write them into a
-  formula.</li>
-<li><strong>You say who was asked each question</strong>, and SRMI handles what follows from that. In <code>mice</code>, you do it with
-  <code>predictorMatrix</code>, <code>post</code> and the order of the variables.</li>
+<li><strong>A model you write out, or one that looks for patterns.</strong> With dozens of variables, it's hard to list every curve and
+  interaction that matters. The default model, LightGBM, looks for them. It's harder to read than a regression, so
+  <a href="../validation/">validation</a> matters more. Both packages use predictive mean matching by default for amounts.</li>
+<li><strong>Rows for people, or rows for couples.</strong> With a row for each person, everyone is in the same model, but nothing says who
+  is married to whom. With a row for each couple, spouses can predict each other, but every question becomes two variables,
+  half of them are missing for people without a spouse, and the rest of the household still has to fit in somewhere.
+  survey_kit keeps a row for each person, and uses the answers of the people they live with. See
+  <a href="../households-and-couples/">Households and Couples</a>.</li>
+<li><strong>Detailed categories, or broad ones.</strong> A detailed occupation says more than a major one, but many have only a few people.
+  Each one gets its own effect, and small ones are pulled toward the average. See
+  <a href="../categories/#issue-4-a-predictor-has-hundreds-of-categories">Categories</a>.</li>
+<li><strong>Follow-up questions that agree with the first one.</strong> Someone who didn't work shouldn't have any hours. You say who was
+  asked each question, and SRMI works out who gets a value and who can be matched to whom. See
+  <a href="../who-was-asked/">Who Was Asked</a>.</li>
+<li><strong>Checking the models, or getting on with the analysis.</strong> Hiding answers you know and imputing them is a good test, but it
+  takes time to set up. <code>srmi.validate()</code> does it in one call. See <a href="../validation/">Validation</a>.</li>
 </ul>
 <h2 id="the-same-example-in-both">The same example in both<a class="headerlink" href="#the-same-example-in-both" title="Permanent link">&para;</a></h2>
 <p>The survey has 8,084 adults. Everyone was asked if they worked and if they have health insurance. Only
@@ -1457,8 +1519,6 @@ things:</p>
 </tr>
 </tbody>
 </table>
-<p>If you leave all of that out and run <code>mice(d)</code>, about 2% of people get answers that contradict each other,
-such as hours but no work. With either version above, none do.</p>
 <details class="note">
 <summary>The full example in Python</summary>
 <div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Code</label><label for="__tabbed_2_2">Log</label></div>
@@ -1585,6 +1645,10 @@ such as hours but no work. With either version above, none do.</p>
 <td><code>transforms=Variable.Transforms(post=...)</code>, or <code>universe=</code> for a skip pattern</td>
 </tr>
 <tr>
+<td>Spouses' answers to predict each other's, by reshaping to one row per couple</td>
+<td><code>household=SRMI.Household(...)</code>, with one row per person, see <a href="../households-and-couples/">Households and Couples</a></td>
+</tr>
+<tr>
 <td>Passive imputation, <code>~ I(weight / height^2)</code></td>
 <td><code>transforms=Variable.Transforms(pre=...)</code>, see <a href="../transforms/">Your Own Steps</a></td>
 </tr>
@@ -1635,7 +1699,7 @@ doesn't learn from it.</p>
 <tr>
 <td><code>2l.*</code>, for people within groups</td>
 <td>Any of the regressions, trees or category models</td>
-<td><code>add(..., group_levels=["state"])</code></td>
+<td><code>add(..., group_levels=["state"])</code>. Automatic for a category with many small groups</td>
 </tr>
 </tbody>
 </table>
@@ -1671,8 +1735,24 @@ everything, as <code>mice</code> does, set <code>modeltype=</code> and <code>par
 <td><code>srmi.plot_imputation_quality("hours")</code></td>
 </tr>
 <tr>
+<td>Fit a model of who's missing, and plot against it with <code>xyplot()</code></td>
+<td><code>srmi.plot_propensity("hours")</code></td>
+</tr>
+<tr>
+<td>Set answers to missing, impute them, and compare</td>
+<td><code>srmi.validate()</code>, see <a href="../validation/">Validation</a></td>
+</tr>
+<tr>
+<td>Look for relationships that the models miss</td>
+<td><code>check.differences()</code>, after <code>validate()</code></td>
+</tr>
+<tr>
 <td><code>mice.mids(imp, maxit = 10)</code>, 10 more iterations</td>
 <td><code>srmi.extend(20)</code>, up to 20 in total</td>
+</tr>
+<tr>
+<td>A loop of <code>mice.mids()</code> and <code>convergence()</code>, to stop once it has settled</td>
+<td><code>n_iterations=SRMI.Convergence(...)</code>, see <a href="../running-and-reviewing/#issue-4-has-it-settled">Running and Checking</a></td>
 </tr>
 <tr>
 <td><code>with()</code> and <code>pool()</code></td>
@@ -1685,9 +1765,18 @@ everything, as <code>mice</code> does, set <code>modeltype=</code> and <code>par
 </tbody>
 </table>
 <h2 id="whats-only-in-one-of-them">What's only in one of them<a class="headerlink" href="#whats-only-in-one-of-them" title="Permanent link">&para;</a></h2>
-<p><strong>survey_kit</strong> also has <a href="../households-and-couples/">households, couples and joint accounts</a>, hot decks,
-<a href="../lightgbm/">quantile models</a>, and runs that save their progress and can be
-<a href="../running-and-reviewing/">picked up again</a>.</p>
+<p><strong>survey_kit</strong> also has:</p>
+<ul>
+<li><a href="../households-and-couples/#issue-3-joint-accounts">Joint accounts</a>, and one answer for a whole household</li>
+<li>Answers that are often <a href="../categories/#issue-5-the-variable-is-often-the-same-as-another-one-ie-occupation-last-year-and-last-week">the same as another one</a>,
+  such as occupation this year and last year</li>
+<li>Categories imputed <a href="../categories/#issue-6-you-want-to-decide-whats-imputed-first">in steps</a></li>
+<li>Matching on <a href="../lightgbm/#issue-2-one-prediction-isnt-enough-to-find-a-similar-person">several versions of a variable</a>,
+  such as earnings and log earnings, and <a href="../lightgbm/#issue-1-the-same-average-but-a-different-range">quantile models</a></li>
+<li><a href="../lightgbm/#issue-6-finding-better-settings">Tuning</a> with <code>tune=True</code></li>
+<li>Hot decks</li>
+<li>Runs that save their progress and can be <a href="../running-and-reviewing/">picked up again</a></li>
+</ul>
 <p><strong><code>mice</code></strong> has many more methods, including ones other people have written for it, and can impute several variables
 at once from one joint model. It's also much more widely used and cited, and
 <a href="https://stefvanbuuren.name/fimd">van Buuren's book</a> explains it thoroughly.</p>

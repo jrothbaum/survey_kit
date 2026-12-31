@@ -442,6 +442,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -729,6 +733,52 @@
   
   <span class="md-ellipsis">
     7. A Whole Survey
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    8. Validation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cps-asec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    9. A Real Survey: the CPS
     
   </span>
   
@@ -1488,8 +1538,10 @@ needed:</p>
   regression coefficients, and the distribution of reported values for groups of people with similar predictions. They
   are calculated from the secure data, so they may need a disclosure review. <code>save_disclosure_support=True</code> also saves
   the number of people in each group, for the reviewer.</li>
-<li><strong>The predictors</strong> have to be numbers, and be in both files with the same names and meaning. Turn categories into 0/1
-  columns first.</li>
+<li><strong>The predictors</strong> have to be in both files, with the same names and meaning. Text and the columns in
+  <code>SRMI(categorical=, ordered=)</code> are categories, and the other file can only have the categories that are in the secure
+  one. Their names and coefficients are saved. With <code>min_n_x_var=10</code>, categories with fewer than 10 people aren't, and
+  are imputed as the average category.</li>
 <li><strong>The secure file needs at least one missing value</strong> for the variable. If there's nothing to impute, the model isn't
   estimated or saved. If there aren't any, set a few to null.</li>
 <li><strong>Use a full path</strong> for <code>path_save=</code> and <code>path_load=</code>. A relative one is saved in a temporary folder, not where you
@@ -1499,6 +1551,9 @@ needed:</p>
   <code>continuous_qtiles_y_cuts=[0.1, 0.25, 0.5, 0.75, 0.9, 0.95]</code>. The more you add, the more people you need in each
   group.</li>
 <li><strong>For a yes/no variable</strong>, add <code>is_boolean=True</code>.</li>
+<li><strong>For a yes/no and its amount</strong>, use <code>srmi.add_two_part("earnings", yn_var="worked", ...)</code> with the same
+  <code>modeltype=</code> and <code>parameters=</code> in both places. It saves and loads a model for each, in folders named <code>worked</code> and
+  <code>earnings</code>. The yes/no is estimated only if it has missing values in the secure file, too.</li>
 <li><strong>The uncertainty in the model itself isn't included</strong>, because every completed file uses the same saved
   coefficients. Standard errors will be somewhat too small.</li>
 </ul>

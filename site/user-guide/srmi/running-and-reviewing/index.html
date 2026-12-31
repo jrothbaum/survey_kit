@@ -442,6 +442,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -738,6 +742,52 @@
   
   <span class="md-ellipsis">
     7. A Whole Survey
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    8. Validation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cps-asec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    9. A Real Survey: the CPS
     
   </span>
   
@@ -1387,7 +1437,14 @@ behind it, and what to do. If the table is empty, it didn't find any. There are 
   <a href="../who-was-asked/">Who Was Asked</a></li>
 <li><strong>A column calculated from the variable</strong>, such as the log of earnings. Leave it out of that variable's model.</li>
 </ul>
+<p>With <code>SRMI.Household</code>, it also looks for <strong>partners who weren't asked</strong>. Say you only ask people with their own insurance
+whether they get a subsidy. In the model, a partner without insurance looks the same as one who said no. If that makes a
+difference, it suggests what to add: <code>partner_variables=["insured"]</code>.</p>
+<p>If you set <code>auto_group_categoricals=False</code>, it also lists predictors with many small categories, such as detailed
+occupations. See <a href="../categories/#issue-4-a-predictor-has-hundreds-of-categories">Categories</a>.</p>
 <p>It doesn't change anything, so if a predictor belongs there, you can ignore it. <code>run()</code> doesn't do this check for you.</p>
+<p>To see how well your models do before a long run, hide some answers you know and impute them. That's one call,
+<code>srmi.validate()</code>: see <a href="../validation/">Validation</a>.</p>
 <h2 id="while-it-runs">While it runs<a class="headerlink" href="#while-it-runs" title="Permanent link">&para;</a></h2>
 <p><code>run()</code> prints how far along it is, and any warnings at the end:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Imputing 3 variable(s): 5 implicates, 10 iterations. The logs are in output/income.srmi/logs
